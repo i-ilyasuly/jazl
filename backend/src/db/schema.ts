@@ -43,6 +43,8 @@ export const users = app.table("users", {
   firstPlatform: text("first_platform"),
   createdAt: created(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Аккаунт жойылды (0045): жеке деректер өшірілген, жол тек төлем/чек жазбалары үшін қалады */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("users_telegram_id").on(t.telegramId), index("users_created").on(t.createdAt)]);
 
 /** Кіру жолдары (0044): бір пайдаланушыға бірнеше — телефон, Apple, Google, Telegram. subject — провайдердегі тұрақты ID. */

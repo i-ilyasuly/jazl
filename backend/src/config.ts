@@ -84,6 +84,8 @@ const Env = z.object({
   /** App Store / Google Play тексерушілеріне арналған демо-кіру: тек осы нөмір мен осы код (SMS-сіз). Екеуі де Secret Manager-де. */
   AUTH_REVIEW_PHONE: z.string().regex(/^\+77\d{9}$/).optional(),
   AUTH_REVIEW_CODE: z.string().regex(/^\d{6}$/).optional(),
+  /** Expo push (src/push.ts): «Enhanced push security» қосылса — Expo access token (Secret Manager). Жоқ болса да жұмыс істейді. */
+  EXPO_ACCESS_TOKEN: z.string().min(20).optional(),
 });
 
 export type Config = z.infer<typeof Env>;
