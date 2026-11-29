@@ -81,8 +81,9 @@ const TEXT = "T|"; // widget_state басындағы белгі: бұл кар�
 
 export function packCards(cfg: Config, db: Db, call: TgCall) {
   const bot = cfg.MINIAPP_BOT_USERNAME;
+  // Telegram ID-сі жоқ (нативті қосымша) клиентке карта жіберілмейді. where-де жоғарғы деңгейлі OR болмауы керек (бар болса — жақшада)
   const q = (where: ReturnType<typeof sql>) => db.execute(sql`select p.id, u.telegram_id as tg, u.lang, o.title, o.title_ru, v.name as venue, p.units_left, p.units_total, p.valid_until, p.status, p.widget_msg_id, p.widget_state
-    from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where ${where}`).then((r) => r.rows as PackRow[]);
+    from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where u.telegram_id is not null and ${where}`).then((r) => r.rows as PackRow[]);
 
   const markupOf = (p: PackRow, l: BotLang) => ({ inline_keyboard: [[{ text: L[l].open, url: `https://t.me/${bot}?startapp=pk_${p.id}`, style: "primary" }]] });
   async function sendWidget(p: PackRow, l: BotLang, state: string, title: string) {

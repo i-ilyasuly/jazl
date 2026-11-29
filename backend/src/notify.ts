@@ -78,6 +78,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
   const langOf = async (chatId: number): Promise<Lang> => (await rows<{ lang: string }>(sql`select lang from app.users where telegram_id = ${chatId}`))[0]?.lang === "ru" ? "ru" : "kk";
   type LMsg = { chatId: number; text: Txt; button?: { text: Txt; start?: string; url?: string }; choices?: { text: Txt; data: string }[] };
   const send = async (m: LMsg) => {
+    // Нативті қосымша пайдаланушысында Telegram ID жоқ (0044): Telegram хабары жіберілмейді (push — келесі кезеңде)
+    if (!m.chatId) return;
     const l = typeof m.text === "string" && (!m.button || typeof m.button.text === "string") && !m.choices?.some((c) => typeof c.text !== "string") ? "kk" : await langOf(m.chatId);
     await rawSend({ chatId: m.chatId, text: pick(m.text, l), ...(m.button ? { button: { ...m.button, text: pick(m.button.text, l) } } : {}),
       ...(m.choices ? { choices: m.choices.map((c) => ({ text: pick(c.text, l), data: c.data })) } : {}) });
