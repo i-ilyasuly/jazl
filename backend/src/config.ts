@@ -86,6 +86,20 @@ const Env = z.object({
   AUTH_REVIEW_CODE: z.string().regex(/^\d{6}$/).optional(),
   /** Expo push (src/push.ts): «Enhanced push security» қосылса — Expo access token (Secret Manager). Жоқ болса да жұмыс істейді. */
   EXPO_ACCESS_TOKEN: z.string().min(20).optional(),
+  // ── Нативті қосымша сілтемелері мен нұсқасы (N3, src/applinks.ts) ──
+  /** Қосымшаның URL схемасы: төлемнен кейін medeo://pay/<id> */
+  APP_SCHEME: z.string().regex(/^[a-z][a-z0-9+.-]{1,30}$/).default("medeo"),
+  /** Ең төменгі рұқсат етілген нұсқа (мысалы 1.2.0): одан ескісі 426 «update_required» алады. Бос — тексеру жоқ. */
+  APP_MIN_VERSION_IOS: z.string().regex(/^\d+(\.\d+){0,3}$/).optional(),
+  APP_MIN_VERSION_ANDROID: z.string().regex(/^\d+(\.\d+){0,3}$/).optional(),
+  APP_STORE_URL: z.string().url().optional(),
+  PLAY_STORE_URL: z.string().url().optional(),
+  /** Universal Links (iOS): Apple Team ID (10 таңба) және bundle ID */
+  APPLE_TEAM_ID: z.string().regex(/^[A-Z0-9]{10}$/).optional(),
+  APPLE_BUNDLE_ID: z.string().regex(/^[A-Za-z0-9.-]{3,155}$/).optional(),
+  /** App Links (Android): пакет атауы және қолтаңба сертификатының SHA-256 (үтірмен бірнешеу) */
+  ANDROID_PACKAGE: z.string().regex(/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/).optional(),
+  ANDROID_CERT_SHA256: z.string().optional(),
 });
 
 export type Config = z.infer<typeof Env>;

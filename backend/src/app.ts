@@ -37,6 +37,7 @@ import { snapshot } from "./metrics.js";
 import { localMediaRoutes } from "./media.js";
 import { makeNotifier, noopSender, telegramSender, type Sender } from "./notify.js";
 import { expoPost, makePush, type Push } from "./push.js";
+import { appLinkRoutes, versionGate } from "./applinks.js";
 import { authRoutes, type AuthDeps } from "./routes/auth.js";
 import { authenticate, publicUser } from "./auth/native.js";
 
@@ -54,7 +55,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     // Push: тестте — тек тест өз жинағышын берсе
     push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
+  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
 
   // Сұраныс шегі (аудит, 2026-11-21): автосынақтарда өшірулі (RATE_LIMIT=1 болса қосулы)
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
@@ -123,6 +124,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     return c.json({ ok: true, xff: c.req.header("x-forwarded-for") ?? null, realIp: c.req.header("x-real-ip") ?? null, chosen: clientIp(c), hops: Number(process.env.IP_HOPS) || 0 });
   });
   app.route("/dev", devQrRoutes(cfg, db)); // тек PAYMENTS_MODE=test
+  app.route("/", appLinkRoutes(cfg)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
   app.route("/v1/catalog", catalogRoutes(db, { installment: cfg.HALYK_INSTALLMENT === "on", reviewAi: aiEnabled(cfg) }));
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));
@@ -146,8 +148,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     }
     await next();
   });
+  app.use("/v1/*", versionGate(cfg)); // нативті қосымшаның ескі нұсқасы — 426 (мини апп X-App-Platform жібермейді)
   app.use("/v1/*", async (c, next) => {
-    if (c.req.method === "OPTIONS" || c.req.path.startsWith("/v1/catalog") || c.req.path.startsWith("/v1/emoji/") || c.req.path.startsWith("/v1/auth/")) return next();
+    if (c.req.method === "OPTIONS" || c.req.path.startsWith("/v1/app/") || c.req.path.startsWith("/v1/catalog") || c.req.path.startsWith("/v1/emoji/") || c.req.path.startsWith("/v1/auth/")) return next();
     const h = c.req.header("Authorization") ?? "";
     // Нативті қосымша (iOS/Android): «Bearer m1.<сессия>.<мерзім>.<қолтаңба>» (src/auth/native.ts). Басқару (/v1/admin) — тек Telegram арқылы.
     if (h.startsWith("Bearer ")) {

@@ -20,6 +20,7 @@
 | B6 | Нақты төлем, Қазақстандағы хостингке көшу | |
 | N1 | Нативті қосымша кіруі: телефон, Apple, Google, Telegram Login, сессия, кіру жолдарын байлау, push токені (0044) | дайын |
 | N2 | Push-хабарлама (Expo), бос аккаунтты біріктіру, аккаунтты жою (0045) | дайын |
+| N3 | Төлемнен қосымшаға қайту, нұсқа бақылауы (426), Universal/App Links | дайын |
 
 ## Нативті қосымша (iOS/Android) кіруі — 0044
 Мини апптың `tma <initData>` кіруі **өзгермейді**. Нативті қосымша `Authorization: Bearer <accessToken>` жібереді (`src/auth/native.ts`, `src/routes/auth.ts`).
@@ -52,6 +53,13 @@ Access — 1 сағат (`AUTH_ACCESS_TTL`), refresh — 60 күн (`AUTH_REFRES
 **Аккаунтты жою (N2, 0045):** `DELETE /v1/me {confirm: "DELETE"}` (+ PIN болса `X-Pin-Token`). Патша шешімі: пакеттер мен бонус өшеді, ақша қайтарылмайды;
 кіру жолдары, сессиялар, push, сақталған карталар, таңдаулылар өшеді; аты/телефон/Telegram ID өшіріледі (`deleted_at`). Төлем мен чек жазбалары
 (салық заңы) аты-жөнсіз сақталады. Мекеме иесі/менеджері мен Басқару иесі алдымен рөлін береді (409).
+
+**Сілтемелер мен нұсқа (N3, `src/applinks.ts`):**
+- Төлемнен қайту: нативті сессиямен төленсе, банктің `backLink`-і — `/r/pay/<id>` → `medeo://pay/<id>` (`APP_SCHEME`). Мини апп — бұрынғыдай `t.me/…?startapp=pay_<id>`.
+- `GET /v1/app/config?platform=&version=` (кірусіз): `updateRequired`, дүкен сілтемелері, қосулы кіру жолдары. Ескі нұсқа (`X-App-Platform` + `X-App-Version` <
+  `APP_MIN_VERSION_IOS|ANDROID`) — кез келген `/v1/*` сұрауға 426 `update_required`. Мини апп бұл тақырыпты жібермейді — тексерілмейді.
+- Universal Links / App Links: `/.well-known/apple-app-site-association` (`APPLE_TEAM_ID`, `APPLE_BUNDLE_ID`), `/.well-known/assetlinks.json`
+  (`ANDROID_PACKAGE`, `ANDROID_CERT_SHA256`) — баптау берілгенде ғана. Жолдар: `/b/*`, `/r/pay/*`, `/app/*`, `/gift/*`, `/o/*`, `/v/*`.
 
 ## Жергілікті іске қосу
 ```bash
