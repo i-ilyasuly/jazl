@@ -309,6 +309,13 @@
       "when": 1795870000000,
       "tag": "0043_venue_risk",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795950000000,
+      "tag": "0044_native_auth",
+      "breakpoints": true
     }
   ]
 }

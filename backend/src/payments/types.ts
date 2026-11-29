@@ -17,7 +17,7 @@ export interface ChargeInput {
   amount: number;
   /** Клиенттің банк қосымшасында көрінетін сипаттама: «Medeo · Тауық донері · 4 дана» */
   description: string;
-  user: { id: string; telegramId: number };
+  user: { id: string; telegramId: number | null };
   /** Сақталған картаның токені немесе бір реттік криптограмма (жаңа карта) */
   /** hosted — карта банктің қорғалған бетінде енгізіледі (клиент confirmUrl-ға өтеді) */
   /** qr — «Halyk арқылы төлеу»: карта жоқ, клиент банк қосымшасында (Homebank) растайды */

@@ -13,7 +13,7 @@ import type { Notifier } from "./notify.js";
 import { offPeakPrice, type OffPeakT } from "./offpeak.js";
 import { startPurchase } from "./routes/purchases.js";
 
-type Due = { id: string; consent: string | number | null; user_id: string; tg: string; username: string | null; units_total: number; carried_in: number; price_paid: number; off_peak: OffPeakT | null; auto_renew_card: string | null;
+type Due = { id: string; consent: string | number | null; user_id: string; tg: string | null; username: string | null; units_total: number; carried_in: number; price_paid: number; off_peak: OffPeakT | null; auto_renew_card: string | null;
   card_ok: boolean; slug: string; title: string; title_ru: string | null; o_status: string; v_status: string; price: number; units: number; sizes: { units: number; price: number }[] | null; rules: { offPeak?: OffPeakT; planOnly?: boolean } | null };
 
 export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Promise<number> {
@@ -43,7 +43,7 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
     const price = offPeak ? offPeakPrice(size.price, offPeak.pct) : size.price;
     if (price > Number(p.price_paid)) { await stop("price"); continue; } // клиент келіскен бағадан қымбат — алмаймыз
     // Төлем кілті әр келісімге бір: клиент қайта қосса — жаңа әрекет; тапсырма қайталанса — екінші рет алынбайды
-    const r = await startPurchase(db, cfg, { id: p.user_id, telegramId: Number(p.tg), username: p.username },
+    const r = await startPurchase(db, cfg, { id: p.user_id, telegramId: p.tg == null ? null : Number(p.tg), username: p.username },
       { offerSlug: p.slug, units, method: "card", card: { id: p.auto_renew_card! }, idempotencyKey: `renew_${p.id}_${p.consent ?? 0}`, fromPackId: p.id, ...(offPeak ? { offPeak: true } : {}) },
       { auto: true, renewOf: p.id }, { background: true });
     const paidPack = r.type === "paid" ? r.out.packId : r.type === "repeated" && r.pay.status === "paid" ? r.pay.packId : null;

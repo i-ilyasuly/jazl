@@ -21,7 +21,8 @@ export const staffRole = app.enum("staff_role", ["owner", "manager", "cashier"])
 /** Клиент (Telegram пайдаланушысы). Дербес дерек — 2-кезеңде Қазақстандағы дерекқорға көшеді. */
 export const users = app.table("users", {
   id: id(),
-  telegramId: bigint("telegram_id", { mode: "number" }).notNull(),
+  /** Telegram ID. Нативті қосымшада (телефон/Apple/Google арқылы) кірген пайдаланушыда бос болуы мүмкін (0044) */
+  telegramId: bigint("telegram_id", { mode: "number" }),
   firstName: text("first_name").notNull(),
   lastName: text("last_name"),
   username: text("username"),
@@ -43,6 +44,58 @@ export const users = app.table("users", {
   createdAt: created(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("users_telegram_id").on(t.telegramId), index("users_created").on(t.createdAt)]);
+
+/** Кіру жолдары (0044): бір пайдаланушыға бірнеше — телефон, Apple, Google, Telegram. subject — провайдердегі тұрақты ID. */
+export const userIdentities = app.table("user_identities", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").$type<"phone" | "apple" | "google" | "telegram">().notNull(),
+  subject: text("subject").notNull(),
+  email: text("email"),
+  createdAt: created(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("user_identities_subject").on(t.provider, t.subject), index("user_identities_user").on(t.userId)]);
+
+/** Нативті қосымша сессиялары (0044): refresh токенінің тек хэші сақталады, әр жаңартуда ауысады */
+export const authSessions = app.table("auth_sessions", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  refreshHash: text("refresh_hash").notNull(),
+  prevHash: text("prev_hash"),
+  platform: text("platform"),
+  device: text("device"),
+  appVersion: text("app_version"),
+  ip: text("ip"),
+  createdAt: created(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokeReason: text("revoke_reason"),
+}, (t) => [index("auth_sessions_user").on(t.userId)]);
+
+/** SMS-кодтар (0044): кодтың өзі емес, HMAC-ы сақталады */
+export const otpCodes = app.table("otp_codes", {
+  id: id(),
+  phone: text("phone").notNull(),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  ip: text("ip"),
+  createdAt: created(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+}, (t) => [index("otp_codes_phone").on(t.phone, t.createdAt)]);
+
+/** Push-хабарлама токендері (0044): Expo / APNs / FCM */
+export const pushTokens = app.table("push_tokens", {
+  token: text("token").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  platform: text("platform").$type<"ios" | "android">().notNull(),
+  kind: text("kind").$type<"expo" | "apns" | "fcm">().notNull().default("expo"),
+  sessionId: uuid("session_id").references(() => authSessions.id, { onDelete: "set null" }),
+  createdAt: created(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("push_tokens_user").on(t.userId)]);
 
 export const venues = app.table("venues", {
   id: id(),

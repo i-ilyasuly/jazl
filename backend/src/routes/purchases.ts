@@ -220,7 +220,7 @@ export function receiptFileRoutes(cfg: Config, db: Db) {
 }
 
 type BuyBody = z.infer<typeof Buy>;
-type BuyUser = { id: string; telegramId: number; username: string | null };
+type BuyUser = { id: string; telegramId: number | null; username: string | null };
 export type StartResult =
   | { type: "repeated"; pay: typeof payments.$inferSelect }
   | { type: "error"; code: string; status: 400 | 404 | 409; extra?: Record<string, unknown> }

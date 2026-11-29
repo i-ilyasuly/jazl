@@ -18,6 +18,31 @@
 | B4 | `POST /v1/ratings`, `POST /v1/packs/:id/extend` (7 тегін бір рет / 14 / 30), `POST /v1/purchases {fromPackId}` (көшіру, 3 күн), `{gift}` + `/v1/gifts/:code` (accept, cancel, 7 күнде қайту), `POST /v1/packs/:id/refund` | дайын |
 | B5 | Мекеме дашборды, басқару сайты | |
 | B6 | Нақты төлем, Қазақстандағы хостингке көшу | |
+| N1 | Нативті қосымша кіруі: телефон, Apple, Google, Telegram Login, сессия, кіру жолдарын байлау, push токені (0044) | дайын |
+
+## Нативті қосымша (iOS/Android) кіруі — 0044
+Мини апптың `tma <initData>` кіруі **өзгермейді**. Нативті қосымша `Authorization: Bearer <accessToken>` жібереді (`src/auth/native.ts`, `src/routes/auth.ts`).
+
+| Маршрут | Не істейді |
+|---|---|
+| `POST /v1/auth/phone/start {phone}` | SMS-код (6 таңба, 5 мин). Тек Қазақстан ұялы нөмірі (+77…). 60 с сайын бір, сағатына 5, тәулігіне 10 + IP шегі |
+| `POST /v1/auth/phone/verify {phone, code, client}` | 5 әрекет. Сәтті болса — сессия |
+| `POST /v1/auth/apple {idToken, nonce?, firstName?, lastName?, client}` | Apple ID токені (RS256, JWKS, iss/aud/exp/nonce) |
+| `POST /v1/auth/google {idToken, nonce?, client}` | Google ID токені (iOS/Android/Web клиент ID-лері) |
+| `POST /v1/auth/telegram {data, client}` | Telegram Login: бұрынғы мини апп клиенті сол аккаунтына кіреді (telegram_id бойынша) |
+| `POST /v1/auth/refresh {refreshToken}` | Жаңа жұп. Ескі refresh қайта келсе — сессия жабылады (ұрлықтан қорғаныс) |
+| `POST /v1/auth/logout {refreshToken}` | Сессияны жабу, құрылғының push токенін өшіру |
+| `GET/POST/DELETE /v1/me/identities[/phone|apple|google|telegram]` | Кіру жолдарын байлау. Басқа аккаунтқа тиесілі болса — 409 `identity_in_use` (біріктіру — бөлек кезең). Соңғы жол мен Telegram алынбайды |
+| `GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id` | Құрылғылар тізімі, басқа құрылғыдан шығару |
+| `POST/DELETE /v1/me/push-token {token, platform, kind}` | Push токені (жіберу — келесі кезеңде) |
+| `PATCH /v1/me {firstName, lastName}` | Телефонмен кірген клиенттің аты |
+
+`client = { platform: "ios" | "android", device?, appVersion? }`. Жауап: `{ ok, isNew, user, session: { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt } }`.
+Access — 1 сағат (`AUTH_ACCESS_TTL`), refresh — 60 күн (`AUTH_REFRESH_DAYS`), дерекқорда тек хэші. Bearer-мен Басқаруға (`/v1/admin`) кіруге болмайды.
+
+Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS`, `SMS_PROVIDER` (`off` | `test`; нақты провайдер — шешімнен кейін),
+`AUTH_REVIEW_PHONE` + `AUTH_REVIEW_CODE` (App Store / Google Play тексерушісіне демо-кіру, Secret Manager). Сессия қолтаңбасы — `APP_SECRET`.
+Telegram ID-сі жоқ клиентке Telegram хабары жіберілмейді (push — келесі кезеңде).
 
 ## Жергілікті іске қосу
 ```bash
