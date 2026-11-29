@@ -54,10 +54,10 @@ let packs: Pack[] = [
       { emoji: "🍴", title: "1 бірлік пайдаланылды", sub: "бүгін, 13:20 • Dämdi Doner", right: "Қалды: 3" },
       { emoji: "🛒", title: "Пакет сатып алынды", sub: "8 қараша • Kaspi Pay", right: "4 бірлік" },
     ] },
-  { id: "p2", offerId: "haircut", total: 4, left: 1, daysLeft: 2, until: "16 қарашаға дейін",
+  { id: "p2", offerId: "haircut", total: 2, left: 1, daysLeft: 2, until: "16 қарашаға дейін",
     history: [
-      { emoji: "✂️", title: "3 бірлік пайдаланылды", sub: "қазан–қараша • Qala Barber", right: "Қалды: 1" },
-      { emoji: "🛒", title: "Пакет сатып алынды", sub: "17 қыркүйек • Kaspi Pay", right: "4 бірлік" },
+      { emoji: "✂️", title: "1 бірлік пайдаланылды", sub: "9 қараша • Qala Barber", right: "Қалды: 1" },
+      { emoji: "🛒", title: "Пакет сатып алынды", sub: "3 қараша • Kaspi Pay", right: "2 бірлік" },
     ] },
   // Figma «Пакет беті / Толық пайдаланылды» 13886:29723
   { id: "p3", offerId: "burger-combo", total: 4, left: 0, daysLeft: 17, until: "2 желтоқсанға дейін",
@@ -517,7 +517,7 @@ export interface Gift { id: string; dir: "sent" | "got"; name: string; color: st
 let gifts: Gift[] = [
   { id: "g1", dir: "sent", name: "Айгерім Нұрланова", color: "#e25a7a", pack: "Тауық донері · 4 дана", emoji: "🍔", venue: "Dämdi Doner", status: "wait", label: "Күтілуде · 5 күн", sentAt: "8 қараша, 13:20", until: "15 қараша" },
   { id: "g2", dir: "sent", name: "Ерлан Серіков", color: "#4378ff", pack: "Латте · 15 стақан", emoji: "☕", venue: "Brew Point", status: "ok", label: "Қабылданды", sentAt: "5 қараша, 09:40", until: "12 қараша", offerId: "latte", acceptedAt: "5 қараша, 13:42", msg: kk("Таңғы кофе менен ☕") },
-  { id: "g3", dir: "sent", name: "Дана Әбілова", color: "#fe9500", pack: "Шаш қию · 4 рет", emoji: "✂️", venue: "Qala Barber", status: "expired", label: "Мерзімі өтті", sentAt: "1 қараша, 11:05", until: "8 қараша" },
+  { id: "g3", dir: "sent", name: "Дана Әбілова", color: "#fe9500", pack: "Шаш қию · 2 рет", emoji: "✂️", venue: "Qala Barber", status: "expired", label: "Мерзімі өтті", sentAt: "1 қараша, 11:05", until: "8 қараша" },
   { id: "g4", dir: "got", name: "Берік Нұрлан", color: "#31d158", pack: "Бургер комбо · 4 дана", emoji: "🍔", venue: "Bahandi", status: "open", label: "Ашу", sentAt: "12 қараша, 18:02", until: "19 қараша", offerId: "burger-combo", msg: kk("Туған күніңмен! Бургер менің атымнан 🎉") },
   { id: "g5", dir: "got", name: "Мадина Ж.", color: "#b00fb4", pack: "Кофе · 10 стақан", emoji: "☕", venue: "Coffee Lab", status: "ok", label: "Қабылданды", sentAt: "2 қараша, 14:30", until: "9 қараша", acceptedAt: "2 қараша, 15:05", msg: kk("Жұмысың жеңіл болсын! ☕") },
 ];

@@ -3,7 +3,7 @@ export interface Purchase { id: string; e: string; t: string; sub: string; v: st
 export const history: { month: string; items: Purchase[] }[] = [
   { month: "Қараша", items: [
     { id: "h1", e: "🍔", t: "Тауық донері · 4 дана", sub: "Dämdi Doner • 8 қараша", v: "−6 000 ₸", venue: "Dämdi Doner", date: "8 қараша, 13:20", method: "Kaspi Pay", txn: "MD-8F3K29" },
-    { id: "h2", e: "✂️", t: "Шаш қию · 4 рет", sub: "Qala Barber • 3 қараша", v: "−12 000 ₸", venue: "Qala Barber", date: "3 қараша, 18:05", method: "Kaspi Pay", txn: "MD-7C1M40" },
+    { id: "h2", e: "✂️", t: "Шаш қию · 2 рет", sub: "Qala Barber • 3 қараша", v: "−4 000 ₸", venue: "Qala Barber", date: "3 қараша, 18:05", method: "Kaspi Pay", txn: "MD-7C1M40" },
     { id: "h3", e: "🎁", t: "Латте · 15 стақан", sub: "Brew Point • сыйлық", v: "−27 000 ₸", venue: "Brew Point", date: "1 қараша, 10:42", method: "Visa •• 4417", txn: "MD-6A9P13" },
   ] },
   { month: "Қазан", items: [
@@ -18,7 +18,7 @@ export interface Usage { id: string; e: string; t: string; sub: string; v: strin
 export const usage: { month: string; items: Usage[] }[] = [
   { month: "Қараша", items: [
     { id: "u1", e: "🍔", t: "Тауық донері · 1 бірлік", sub: "Dämdi Doner • 12 қараша", v: "−1 500 ₸", packId: "p1" },
-    { id: "u2", e: "✂️", t: "Шаш қию · 1 бірлік", sub: "Qala Barber • 9 қараша • №104", v: "−3 000 ₸", packId: "p2" },
+    { id: "u2", e: "✂️", t: "Шаш қию · 1 бірлік", sub: "Qala Barber • 9 қараша • №104", v: "−2 000 ₸", packId: "p2" },
     { id: "u3", e: "☕", t: "Латте · 1 бірлік", sub: "Brew Point • 2 қараша", v: "−1 500 ₸" },
   ] },
   { month: "Қазан", items: [
