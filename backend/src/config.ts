@@ -69,6 +69,21 @@ const Env = z.object({
   REKASSA_NUMBER: z.string().min(3).optional(),
   /** Кассаның интеграция паролі (Secret Manager: medeo-rekassa-test-password) */
   REKASSA_PASSWORD: z.string().min(3).optional(),
+  // ── Нативті қосымша (iOS/Android, Expo) кіруі (0044, src/auth/native.ts). Мини апптың «tma» кіруіне әсер етпейді. ──
+  /** Access токенінің мерзімі (секунд). Қысқа: ұрланса да тез жарамсыз болады. */
+  AUTH_ACCESS_TTL: z.coerce.number().int().min(60).max(86400).default(3600),
+  /** Refresh токенінің мерзімі (күн): әр жаңартуда ұзарады, 60 күн қолданбаса — қайта кіру */
+  AUTH_REFRESH_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+  /** Apple арқылы кіру: рұқсат етілген aud мәндері (iOS bundle ID, Service ID), үтірмен. Бос болса — Apple кіруі өшірулі. */
+  APPLE_CLIENT_IDS: z.string().default(""),
+  /** Google арқылы кіру: OAuth клиент ID-лері (iOS, Android, Web), үтірмен. Бос болса — Google кіруі өшірулі. */
+  GOOGLE_CLIENT_IDS: z.string().default(""),
+  /** SMS-код провайдері: off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында жауапта қайтады).
+   *  Нақты провайдер (Mobizon, SMSC.kz т.б.) — Патша таңдағаннан кейін қосылады. */
+  SMS_PROVIDER: z.enum(["off", "test"]).default("off"),
+  /** App Store / Google Play тексерушілеріне арналған демо-кіру: тек осы нөмір мен осы код (SMS-сіз). Екеуі де Secret Manager-де. */
+  AUTH_REVIEW_PHONE: z.string().regex(/^\+77\d{9}$/).optional(),
+  AUTH_REVIEW_CODE: z.string().regex(/^\d{6}$/).optional(),
 });
 
 export type Config = z.infer<typeof Env>;
@@ -77,5 +92,5 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => Env.
 
 /** Сынақ құралдары (өзіңді мекеме иесі ету, өтінімді өзің мақұлдау): тек сынақ режимінде және тек басқару иелеріне (ADMIN_IDS).
  *  Автосынақтарда (NODE_ENV=test) — барлығына. Қауіпсіздік тексерісі, 2026-11-19: бұрын кез келген Telegram пайдаланушысына ашық болатын. */
-export const devToolsFor = (cfg: Config, telegramId: number | string) =>
-  cfg.PAYMENTS_MODE === "test" && (cfg.NODE_ENV === "test" || cfg.ADMIN_IDS.split(",").map((x) => x.trim()).filter(Boolean).includes(String(telegramId)));
+export const devToolsFor = (cfg: Config, telegramId: number | string | null) =>
+  cfg.PAYMENTS_MODE === "test" && (cfg.NODE_ENV === "test" || cfg.ADMIN_IDS.split(",").map((x) => x.trim()).filter(Boolean).includes(String(telegramId ?? "")));

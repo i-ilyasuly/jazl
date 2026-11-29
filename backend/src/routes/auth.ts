@@ -1,0 +1,255 @@
+// Нативті қосымшаның кіру маршруттары (0044). Ашық (кірусіз): /v1/auth/*. Кіргеннен кейін: /v1/me/identities, /v1/me/sessions, /v1/me/push-token.
+// Мини апп бұларды қолданбайды — оның кіруі бұрынғыдай «tma <initData>».
+import { Hono, type Context } from "hono";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Config } from "../config.js";
+import type { Db } from "../db/client.js";
+import { authSessions, otpCodes, pushTokens, userIdentities, users } from "../db/schema.js";
+import type { Env } from "../app.js";
+import { clientIp } from "../rateLimit.js";
+import { safeEqual } from "../secret.js";
+import { validateLoginWidget } from "../auth/telegram.js";
+import { createHash } from "node:crypto";
+import { APPLE, GOOGLE, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
+import {
+  codeHash, createSession, linkIdentity, maskPhone, newCode, normalizePhone, publicUser, refreshSession, revokeSession, signInIdentity,
+  testSms, type ClientInfo, type Profile, type Provider, type SmsSender, type User,
+} from "../auth/native.js";
+
+export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender };
+
+const Client = z.object({ platform: z.enum(["ios", "android"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
+const Name = z.string().trim().max(60).optional();
+const PhoneStart = z.object({ phone: z.string().min(5).max(24) }).strict();
+const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client }).strict();
+const PhoneLink = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/) }).strict();
+const IdTok = z.object({ idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional(), firstName: Name, lastName: Name });
+const TgData = z.object({ id: z.coerce.number().int().positive(), first_name: z.string().max(128), last_name: z.string().max(128).optional(), username: z.string().max(64).optional(),
+  photo_url: z.string().url().max(512).optional(), auth_date: z.coerce.number().int(), hash: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
+const Refresh = z.object({ refreshToken: z.string().min(40).max(200) }).strict();
+const Push = z.object({ token: z.string().min(10).max(300), platform: z.enum(["ios", "android"]), kind: z.enum(["expo", "apns", "fcm"]).default("expo") }).strict();
+
+const OTP_TTL_SEC = 300, OTP_RESEND_SEC = 60, OTP_MAX_ATTEMPTS = 5, OTP_PER_HOUR = 5, OTP_PER_DAY = 10;
+// Telegram Login деректері жаңа болуы керек: ұсталған деректі кейін қайта қолдануға жол бермейміз
+const TG_LOGIN_TTL = 600;
+
+export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
+  const r = new Hono<Env>();
+  const keyFor: KeyFor = jwksCache(deps.jwks);
+  const sms: SmsSender | null = deps.sms ?? (cfg.SMS_PROVIDER === "test" ? testSms().send : null);
+  const appleIds = cfg.APPLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
+  const googleIds = cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
+  const tgTokens = [cfg.MINIAPP_BOT_TOKEN, cfg.BOT_TOKEN].filter((t): t is string => Boolean(t));
+  const isReview = (phone: string) => Boolean(cfg.AUTH_REVIEW_PHONE && cfg.AUTH_REVIEW_CODE && phone === cfg.AUTH_REVIEW_PHONE);
+  const body = async <T extends z.ZodTypeAny>(c: Context<Env>, s: T) => s.safeParse(await c.req.json().catch(() => null));
+  const bad = (c: Context<Env>, error = "bad_request") => c.json({ ok: false, error }, 400);
+
+  const signedIn = async (c: Context<Env>, provider: Provider, subject: string, profile: Profile, client: ClientInfo) => {
+    const { user, isNew } = await signInIdentity(db, provider, subject, profile, client);
+    const session = await createSession(db, cfg, user.id, provider, client, clientIp(c));
+    return c.json({ ok: true, isNew, user: publicUser(user), session });
+  };
+
+  // ── Телефон: SMS-код ──
+  /** Код жіберу. Шектер: 60 с сайын бір, сағатына 5, тәулігіне 10 (нөмір бойынша) + IP шегі (app.ts). */
+  async function startOtp(c: Context<Env>) {
+    const b = await body(c, PhoneStart);
+    if (!b.success) return bad(c);
+    const phone = normalizePhone(b.data.phone);
+    if (!phone) return bad(c, "bad_phone");
+    if (isReview(phone)) return c.json({ ok: true, phone: maskPhone(phone), ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC });
+    if (!sms) return c.json({ ok: false, error: "phone_disabled" }, 503);
+    const [st] = (await db.execute(sql`select
+        count(*) filter (where created_at > now() - interval '1 hour')::int as hour,
+        count(*)::int as day,
+        coalesce(extract(epoch from now() - max(created_at)), 1e9)::int as since
+      from app.otp_codes where phone = ${phone} and created_at > now() - interval '1 day'`)).rows as { hour: number; day: number; since: number }[];
+    if (st.since < OTP_RESEND_SEC) return c.json({ ok: false, error: "too_soon", retryIn: OTP_RESEND_SEC - st.since }, 429);
+    if (st.hour >= OTP_PER_HOUR || st.day >= OTP_PER_DAY) return c.json({ ok: false, error: "too_many" }, 429);
+    const code = newCode();
+    // Жаңа код ескілерін жарамсыз етеді
+    await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)));
+    await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) });
+    try { await sms(phone, `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.`); }
+    catch (e) { console.warn(`sms: ${(e as Error).message}`); return c.json({ ok: false, error: "sms_failed" }, 502); }
+    // Код жауапта ТЕК сынақ провайдерінде және production емес ортада қайтады
+    const dev = cfg.SMS_PROVIDER === "test" && cfg.NODE_ENV !== "production" ? { devCode: code } : {};
+    return c.json({ ok: true, phone: maskPhone(phone), ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC, ...dev });
+  }
+  /** Кодты тексеру: ok | қате себебі. Қате әрекет санағы кодқа жазылады (5-тен кейін код жабылады). */
+  async function checkOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; status: 400 | 429; error: string; left?: number }> {
+    if (isReview(phone)) return safeEqual(code, cfg.AUTH_REVIEW_CODE!) ? { ok: true } : { ok: false, status: 400, error: "bad_code" };
+    const [row] = await db.select().from(otpCodes).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt), gt(otpCodes.expiresAt, new Date())))
+      .orderBy(desc(otpCodes.createdAt)).limit(1);
+    if (!row) return { ok: false, status: 400, error: "code_expired" };
+    if (row.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, status: 429, error: "too_many_attempts" };
+    if (!safeEqual(codeHash(cfg, phone, code), row.codeHash)) {
+      const [u] = await db.update(otpCodes).set({ attempts: sql`${otpCodes.attempts} + 1` }).where(eq(otpCodes.id, row.id)).returning({ a: otpCodes.attempts });
+      const left = Math.max(0, OTP_MAX_ATTEMPTS - u.a);
+      return left > 0 ? { ok: false, status: 400, error: "bad_code", left } : { ok: false, status: 429, error: "too_many_attempts" };
+    }
+    // Бір рет қана: бәсекелес екі тексерудің біреуі ғана өтеді
+    const used = await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.id, row.id), isNull(otpCodes.consumedAt))).returning({ id: otpCodes.id });
+    return used.length ? { ok: true } : { ok: false, status: 400, error: "code_expired" };
+  }
+
+  r.post("/auth/phone/start", startOtp);
+  r.post("/auth/phone/verify", async (c) => {
+    const b = await body(c, PhoneVerify);
+    if (!b.success) return bad(c);
+    const phone = normalizePhone(b.data.phone);
+    if (!phone) return bad(c, "bad_phone");
+    if (!sms && !isReview(phone)) return c.json({ ok: false, error: "phone_disabled" }, 503);
+    const ch = await checkOtp(phone, b.data.code);
+    if (!ch.ok) return c.json({ ok: false, error: ch.error, ...(ch.left !== undefined ? { left: ch.left } : {}) }, ch.status);
+    return signedIn(c, "phone", phone, {}, b.data.client);
+  });
+
+  // ── Apple / Google: ID токені ──
+  type Oidc = { ok: true; subject: string; profile: Profile } | { ok: false; res: Response };
+  async function oidc(c: Context<Env>, which: "apple" | "google", d: z.infer<typeof IdTok>): Promise<Oidc> {
+    const ids = which === "apple" ? appleIds : googleIds;
+    if (!ids.length) return { ok: false, res: c.json({ ok: false, error: `${which}_disabled` }, 503) };
+    const v = await verifyIdToken(d.idToken, { ...(which === "apple" ? APPLE : GOOGLE), audiences: ids, nonce: d.nonce, keyFor });
+    if (!v.ok) return { ok: false, res: c.json({ ok: false, error: "bad_token", reason: v.reason }, v.reason === "jwks" ? 502 : 401) };
+    const cl = v.claims;
+    const email = cl.email && truthy(cl.email_verified ?? (which === "apple")) ? cl.email.toLowerCase().slice(0, 120) : null;
+    // Apple аты-жөнін тек бірінші кіргенде қосымшаға береді (токенде жоқ) — клиент жібереді
+    const profile: Profile = which === "apple" ? { firstName: d.firstName ?? null, lastName: d.lastName ?? null, email }
+      : { firstName: d.firstName ?? cl.given_name ?? null, lastName: d.lastName ?? cl.family_name ?? null, email };
+    return { ok: true, subject: cl.sub, profile };
+  }
+  for (const which of ["apple", "google"] as const) {
+    r.post(`/auth/${which}`, async (c) => {
+      const b = await body(c, IdTok.extend({ client: Client }).strict());
+      if (!b.success) return bad(c);
+      const o = await oidc(c, which, b.data);
+      if (!o.ok) return o.res;
+      return signedIn(c, which, o.subject, o.profile, b.data.client);
+    });
+  }
+
+  // ── Telegram Login (бұрынғы мини апп клиенттері нативті қосымшада өз аккаунтына кіреді) ──
+  function tgCheck(d: z.infer<typeof TgData>) {
+    let res = validateLoginWidget(d, tgTokens[0], TG_LOGIN_TTL);
+    for (const t of tgTokens.slice(1)) { if (res.ok || res.reason !== "bad_hash") break; res = validateLoginWidget(d, t, TG_LOGIN_TTL); }
+    return res;
+  }
+  r.post("/auth/telegram", async (c) => {
+    const b = await body(c, z.object({ data: TgData, client: Client }).strict());
+    if (!b.success) return bad(c);
+    const v = tgCheck(b.data.data);
+    if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
+    const u = v.user;
+    return signedIn(c, "telegram", String(u.id), { firstName: u.first_name, lastName: u.last_name ?? null, telegram: { id: u.id, username: u.username, photoUrl: u.photo_url } }, b.data.client);
+  });
+
+  // ── Сессия ──
+  r.post("/auth/refresh", async (c) => {
+    const b = await body(c, Refresh);
+    if (!b.success) return bad(c);
+    const res = await refreshSession(db, cfg, b.data.refreshToken);
+    if (!res.ok) return c.json({ ok: false, error: `refresh_${res.error}` }, res.error === "race" ? 409 : 401);
+    return c.json({ ok: true, session: res.tokens });
+  });
+  r.post("/auth/logout", async (c) => {
+    const b = await body(c, Refresh);
+    if (!b.success) return bad(c);
+    // Refresh токені иесінікі екенін тексереміз (басқаның сессиясын жабуға болмайды), содан кейін жабамыз
+    const [sid, secret] = b.data.refreshToken.split(".");
+    const [s] = sid && /^[0-9a-f-]{36}$/.test(sid) ? await db.select().from(authSessions).where(eq(authSessions.id, sid)).limit(1) : [];
+    if (s && secret && safeEqual(createHash("sha256").update(secret).digest("hex"), s.refreshHash)) {
+      await revokeSession(db, sid, "logout");
+      await db.delete(pushTokens).where(eq(pushTokens.sessionId, sid));
+    }
+    return c.json({ ok: true });
+  });
+
+  // ── Кірген пайдаланушы: кіру жолдары ──
+  const me = (c: Context<Env>) => c.get("user") as User;
+  r.get("/me/identities", async (c) => {
+    const u = me(c);
+    const rows = await db.select().from(userIdentities).where(eq(userIdentities.userId, u.id)).orderBy(userIdentities.createdAt);
+    const list = rows.map((x) => ({ provider: x.provider, label: x.provider === "phone" ? maskPhone(x.subject) : x.provider === "telegram" ? (u.username ? "@" + u.username : "Telegram") : (x.email ?? null), createdAt: x.createdAt }));
+    // Мини апп арқылы ғана кірген (Telegram ID бар, бірақ жол жазылмаған) — Telegram да кіру жолы
+    if (u.telegramId && !rows.some((x) => x.provider === "telegram")) list.unshift({ provider: "telegram", label: u.username ? "@" + u.username : "Telegram", createdAt: u.createdAt });
+    return c.json({ ok: true, identities: list });
+  });
+  r.post("/me/identities/phone/start", startOtp);
+  r.post("/me/identities/phone", async (c) => {
+    const b = await body(c, PhoneLink);
+    if (!b.success) return bad(c);
+    const phone = normalizePhone(b.data.phone);
+    if (!phone) return bad(c, "bad_phone");
+    const ch = await checkOtp(phone, b.data.code);
+    if (!ch.ok) return c.json({ ok: false, error: ch.error, ...(ch.left !== undefined ? { left: ch.left } : {}) }, ch.status);
+    const l = await linkIdentity(db, me(c), "phone", phone, {});
+    return l.ok ? c.json({ ok: true }) : c.json({ ok: false, error: l.error }, 409);
+  });
+  for (const which of ["apple", "google"] as const) {
+    r.post(`/me/identities/${which}`, async (c) => {
+      const b = await body(c, IdTok.strict());
+      if (!b.success) return bad(c);
+      const o = await oidc(c, which, b.data);
+      if (!o.ok) return o.res;
+      const l = await linkIdentity(db, me(c), which, o.subject, o.profile);
+      return l.ok ? c.json({ ok: true }) : c.json({ ok: false, error: l.error }, 409);
+    });
+  }
+  r.post("/me/identities/telegram", async (c) => {
+    const b = await body(c, z.object({ data: TgData }).strict());
+    if (!b.success) return bad(c);
+    const v = tgCheck(b.data.data);
+    if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
+    const l = await linkIdentity(db, me(c), "telegram", String(v.user.id), { telegram: { id: v.user.id, username: v.user.username, photoUrl: v.user.photo_url } });
+    return l.ok ? c.json({ ok: true }) : c.json({ ok: false, error: l.error }, 409);
+  });
+  /** Кіру жолын алып тастау: телефон, Apple, Google. Соңғы жол алынбайды; Telegram алынбайды (мини апп аккаунты соған байланған). */
+  r.delete("/me/identities/:provider", async (c) => {
+    const p = c.req.param("provider");
+    if (!["phone", "apple", "google"].includes(p)) return bad(c, p === "telegram" ? "telegram_fixed" : "bad_request");
+    const u = me(c);
+    const rows = await db.select({ provider: userIdentities.provider }).from(userIdentities).where(eq(userIdentities.userId, u.id));
+    const methods = rows.length + (u.telegramId && !rows.some((x) => x.provider === "telegram") ? 1 : 0);
+    if (!rows.some((x) => x.provider === p)) return c.json({ ok: false, error: "not_found" }, 404);
+    if (methods <= 1) return c.json({ ok: false, error: "last_method" }, 409);
+    await db.delete(userIdentities).where(and(eq(userIdentities.userId, u.id), eq(userIdentities.provider, p as Provider)));
+    if (p === "phone") await db.update(users).set({ phone: null }).where(eq(users.id, u.id));
+    return c.json({ ok: true });
+  });
+
+  // ── Құрылғылар (сессиялар) ──
+  r.get("/me/sessions", async (c) => {
+    const rows = await db.select().from(authSessions).where(and(eq(authSessions.userId, me(c).id), isNull(authSessions.revokedAt), gt(authSessions.expiresAt, new Date()))).orderBy(desc(authSessions.lastUsedAt));
+    const cur = c.get("sessionId");
+    return c.json({ ok: true, sessions: rows.map((s) => ({ id: s.id, provider: s.provider, platform: s.platform, device: s.device, appVersion: s.appVersion, createdAt: s.createdAt, lastUsedAt: s.lastUsedAt, current: s.id === cur })) });
+  });
+  r.delete("/me/sessions/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!/^[0-9a-f-]{36}$/.test(id)) return bad(c);
+    const ok = await revokeSession(db, id, "user", me(c).id);
+    if (ok) await db.delete(pushTokens).where(eq(pushTokens.sessionId, id));
+    return ok ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
+  });
+
+  // ── Push токені (жіберу — келесі кезеңде) ──
+  r.post("/me/push-token", async (c) => {
+    const b = await body(c, Push);
+    if (!b.success) return bad(c);
+    const u = me(c);
+    const sid = c.get("sessionId") ?? null;
+    // Бір құрылғы басқа аккаунтпен кірсе — токен жаңа иесіне ауысады
+    await db.insert(pushTokens).values({ token: b.data.token, userId: u.id, platform: b.data.platform, kind: b.data.kind, sessionId: sid })
+      .onConflictDoUpdate({ target: pushTokens.token, set: { userId: u.id, platform: b.data.platform, kind: b.data.kind, sessionId: sid, lastSeenAt: new Date() } });
+    return c.json({ ok: true });
+  });
+  r.delete("/me/push-token", async (c) => {
+    const b = await body(c, Push.pick({ token: true }).strict());
+    if (!b.success) return bad(c);
+    await db.delete(pushTokens).where(and(eq(pushTokens.token, b.data.token), eq(pushTokens.userId, me(c).id)));
+    return c.json({ ok: true });
+  });
+
+  return r;
+}
