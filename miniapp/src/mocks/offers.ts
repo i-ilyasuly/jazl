@@ -61,7 +61,7 @@ export interface Offer {
 
 export const offers: Offer[] = [
   { id: "doner", packName: kk("Тойымды"), title: "Тауық донері · 4 дана", unitWord: "донер", venue: "Dämdi Doner", distance: "1,2 км", kind: "food", price: 6000, oldPrice: 8000, units: 4, buyers: 48, favorite: true, rating: 4.8, ratingCount: 23, address: "Қарағанды, Нұркен Әбдіров даңғылы 24", hours: "Ашық · бүгін 09:00–22:00", sizes: [{ units: 4, price: 6000, oldPrice: 8000 }, { units: 8, price: 11000, oldPrice: 16000 }, { units: 12, price: 15600, oldPrice: 24000 }], installment: [3, 6] },
-  { id: "haircut", packName: kk("Ұқыпты"), title: "Шаш қию · 4 рет", unitWord: "рет", venue: "Qala Barber", distance: "1,5 км", kind: "hair", price: 12000, oldPrice: 16000, units: 4, buyers: 31, favorite: false, deadline: "2 күн қалды", rating: 4.9, ratingCount: 18, address: "Қарағанды, Нұркен Әбдіров даңғылы 24", hours: "Ашық · бүгін 10:00–21:00" },
+  { id: "haircut", packName: kk("Ұқыпты"), title: "Шаш қию · 2 рет", unitWord: "рет", venue: "Qala Barber", distance: "1,5 км", kind: "hair", price: 4000, oldPrice: 6000, units: 2, buyers: 31, favorite: false, deadline: "2 күн қалды", rating: 4.9, ratingCount: 18, address: "Қарағанды, Нұркен Әбдіров даңғылы 24", hours: "Ашық · бүгін 10:00–21:00" },
   { id: "latte", packName: kk("Таңғы серпін"), promo: "hot", title: "Латте · 12 стакан", unitWord: "стакан", venue: "Coffee Lab", distance: "2,1 км", kind: "coffee", price: 10800, oldPrice: 13200, units: 12, buyers: 27, favorite: false, rating: 4.6, ratingCount: 14, address: "Қарағанды, Ерубаев көшесі 33", hours: "Ашық · бүгін 08:00–22:00" },
 ];
 
