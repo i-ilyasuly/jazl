@@ -7,6 +7,7 @@ import { limitsOf, soldThisMonth } from "./limits.js";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
+import type { Push } from "./push.js";
 
 export interface Msg { chatId: number; text: string; button?: { text: string; start?: string; url?: string };
   /** Бір қатар callback батырмалары (бот өзі өңдейді: bot/handler.ts) — мысалы, пилот сұрағы «pv:<пакет>:n» */
@@ -70,17 +71,26 @@ export const adminPrefDefaults = { complaint: true, payFail: true, pos: true, pr
 export type AdminPref = keyof typeof adminPrefDefaults;
 const URGENT: AdminPref[] = ["complaint", "payFail", "pos", "priceDrop"];
 
-export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string; adminUrl?: string; feePct?: number } = {}) {
+export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string; adminUrl?: string; feePct?: number; push?: Push } = {}) {
   const adminTg = (opts.adminIds ?? "").split(",").map((x) => x.trim()).filter(Boolean);
   const adminUrl = (path: string) => `${(opts.adminUrl ?? "").replace(/\/$/, "")}/#/a${path}`;
   const rows = async <T = Row>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
   /** Алушының тілі (users.lang): мини апп тіл таңдағанда PATCH /v1/me арқылы жаңартады */
-  const langOf = async (chatId: number): Promise<Lang> => (await rows<{ lang: string }>(sql`select lang from app.users where telegram_id = ${chatId}`))[0]?.lang === "ru" ? "ru" : "kk";
-  type LMsg = { chatId: number; text: Txt; button?: { text: Txt; start?: string; url?: string }; choices?: { text: Txt; data: string }[] };
+  const langOf = async (chatId: number, userId?: string): Promise<Lang> => (await rows<{ lang: string }>(userId ? sql`select lang from app.users where id = ${userId}` : sql`select lang from app.users where telegram_id = ${chatId}`))[0]?.lang === "ru" ? "ru" : "kk";
+  /** userId — клиенттің аккаунты: нативті қосымшасы болса, хабар push арқылы барады (push.ts) */
+  type LMsg = { chatId: number; userId?: string; text: Txt; button?: { text: Txt; start?: string; url?: string }; choices?: { text: Txt; data: string }[] };
   const send = async (m: LMsg) => {
-    // Нативті қосымша пайдаланушысында Telegram ID жоқ (0044): Telegram хабары жіберілмейді (push — келесі кезеңде)
+    const plain = typeof m.text === "string" && (!m.button || typeof m.button.text === "string") && !m.choices?.some((c) => typeof c.text !== "string");
+    // Нативті қосымша бар болса — push (Telegram-ға қайталанбайды). Таңдау батырмалы (choices) сұрақтар — тек Telegram ботында.
+    if (m.userId && opts.push && !m.choices?.length && await opts.push.has(m.userId).catch(() => false)) {
+      const l = plain ? "kk" : await langOf(m.chatId, m.userId);
+      const data: Record<string, string> | undefined = m.button?.start ? { start: m.button.start } : m.button?.url ? { url: m.button.url } : undefined;
+      await opts.push.send(m.userId, { body: pick(m.text, l), ...(data ? { data } : {}) });
+      return;
+    }
+    // Telegram ID жоқ (тек нативті қосымша) және push токені де жоқ — жіберетін арна жоқ
     if (!m.chatId) return;
-    const l = typeof m.text === "string" && (!m.button || typeof m.button.text === "string") && !m.choices?.some((c) => typeof c.text !== "string") ? "kk" : await langOf(m.chatId);
+    const l = plain ? "kk" : await langOf(m.chatId, m.userId);
     await rawSend({ chatId: m.chatId, text: pick(m.text, l), ...(m.button ? { button: { ...m.button, text: pick(m.button.text, l) } } : {}),
       ...(m.choices ? { choices: m.choices.map((c) => ({ text: pick(c.text, l), data: c.data })) } : {}) });
   };
@@ -91,8 +101,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
   /** Мекеменің белсенді қызметкерлері: рөл, филиал (филиалға бекітілмеген — бәрін көреді), баптау бойынша сүзгі */
   const staff = async (venueId: string, roles: string[], opt: { branchId?: string; pref?: VenuePref } = {}) => {
-    const list = await rows<{ tg: string; role: string; branch_id: string | null; prefs: Partial<Record<VenuePref, boolean>> | null }>(sql`
-      select u.telegram_id as tg, s.role, s.branch_id, s.prefs from app.venue_staff s join app.users u on u.id = s.user_id
+    const list = await rows<{ tg: string; uid?: string; role: string; branch_id: string | null; prefs: Partial<Record<VenuePref, boolean>> | null }>(sql`
+      select u.telegram_id as tg, u.id as uid, s.role, s.branch_id, s.prefs from app.venue_staff s join app.users u on u.id = s.user_id
       where s.venue_id = ${venueId} and s.status = 'active'`);
     return list.filter((x) => roles.includes(x.role) && (!opt.branchId || !x.branch_id || x.branch_id === opt.branchId)
       && (!opt.pref || ({ ...venuePrefDefaults, ...(x.prefs ?? {}) })[opt.pref])).map((x) => Number(x.tg));
@@ -101,7 +111,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
   /** Басқару иесіне (иелеріне): баптау және тыныш уақыт (23:00–08:00, шұғылдан басқасы жіберілмейді — таңғы қорытындыға кіреді) */
   const toAdmins = async (kind: AdminPref, text: string, button?: { text: string; path: string }, now = new Date()) => {
     if (!adminTg.length) return;
-    const list = await rows<{ tg: string; prefs: Partial<Record<AdminPref, boolean>> | null }>(sql`select u.telegram_id as tg, a.prefs from app.users u left join app.admins a on a.user_id = u.id where u.telegram_id::text in (${sql.join(adminTg.map((x) => sql`${x}`), sql`, `)})`);
+    const list = await rows<{ tg: string; uid?: string; prefs: Partial<Record<AdminPref, boolean>> | null }>(sql`select u.telegram_id as tg, u.id as uid, a.prefs from app.users u left join app.admins a on a.user_id = u.id where u.telegram_id::text in (${sql.join(adminTg.map((x) => sql`${x}`), sql`, `)})`);
     const h = hourAt(now);
     const to = list.filter((x) => { const p = { ...adminPrefDefaults, ...(x.prefs ?? {}) }; return p[kind] && (URGENT.includes(kind) || !p.quiet || (h >= 8 && h < 23)); }).map((x) => Number(x.tg));
     await sendAll(to, { text, ...(button ? { button: { text: button.text, url: adminUrl(button.path) } } : {}) });
@@ -125,17 +135,17 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Клиентке: тапсырыс дайын */
     orderReady: (orderId: string) => safe("orderReady", async () => {
-      const [o] = await rows<{ tg: string; no: string; code: string; name: string; pack_id: string }>(sql`
-        select u.telegram_id as tg, o.no, o.code, v.name, o.pack_id from app.orders o join app.users u on u.id = o.user_id join app.branches b on b.id = o.branch_id join app.venues v on v.id = b.venue_id where o.id = ${orderId}`);
-      if (o) await send({ chatId: Number(o.tg), text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`), button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${o.pack_id}` } });
+      const [o] = await rows<{ tg: string; uid?: string; no: string; code: string; name: string; pack_id: string }>(sql`
+        select u.telegram_id as tg, u.id as uid, o.no, o.code, v.name, o.pack_id from app.orders o join app.users u on u.id = o.user_id join app.branches b on b.id = o.branch_id join app.venues v on v.id = b.venue_id where o.id = ${orderId}`);
+      if (o) await send({ chatId: Number(o.tg), userId: o.uid, text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`), button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${o.pack_id}` } });
     }),
 
     /** Клиентке: ✅ Қолданылды (Figma клиент хабарламасы) */
     used: (redemptionId: string, receiptNo: string) => safe("used", async () => {
-      const [x] = await rows<{ tg: string; name: string; units: number; left: number; unit_name: string }>(sql`
-        select u.telegram_id as tg, v.name, r.units, p.units_left as left, f.unit_name from app.redemptions r join app.packs p on p.id = r.pack_id
+      const [x] = await rows<{ tg: string; uid?: string; name: string; units: number; left: number; unit_name: string }>(sql`
+        select u.telegram_id as tg, u.id as uid, v.name, r.units, p.units_left as left, f.unit_name from app.redemptions r join app.packs p on p.id = r.pack_id
         join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.users u on u.id = p.user_id where r.id = ${redemptionId}`);
-      if (x) await send({ chatId: Number(x.tg), text: L(`✅ Қолданылды: ${x.name} · ${x.units} ${x.unit_name || "дана"}. Пакетте ${x.left} ${x.unit_name || "дана"} қалды. Чек ${receiptNo}.`,
+      if (x) await send({ chatId: Number(x.tg), userId: x.uid, text: L(`✅ Қолданылды: ${x.name} · ${x.units} ${x.unit_name || "дана"}. Пакетте ${x.left} ${x.unit_name || "дана"} қалды. Чек ${receiptNo}.`,
         `✅ Использовано: ${x.name} · ${x.units} ед. В пакете осталось ${x.left} ед. Чек ${receiptNo}.`) });
     }),
 
@@ -151,13 +161,13 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Клиентке: шағымға жауап */
     complaintDone: (id: string, returned: number) => safe("complaintDone", async () => {
-      const [x] = await rows<{ tg: string; status: string; reply: string | null; name: string; pack_id: string }>(sql`
-        select u.telegram_id as tg, c.status, c.reply, v.name, c.pack_id from app.complaints c join app.users u on u.id = c.user_id join app.venues v on v.id = c.venue_id where c.id = ${id}`);
+      const [x] = await rows<{ tg: string; uid?: string; status: string; reply: string | null; name: string; pack_id: string }>(sql`
+        select u.telegram_id as tg, u.id as uid, c.status, c.reply, v.name, c.pack_id from app.complaints c join app.users u on u.id = c.user_id join app.venues v on v.id = c.venue_id where c.id = ${id}`);
       if (!x) return;
       const text = x.status === "refunded"
         ? L(`✅ ${x.name} шағымыңызды қанағаттандырды: ${returned} дана пакетіңізге қайтарылды.${x.reply ? ` Жауабы: «${x.reply}»` : ""}`, `✅ ${x.name} удовлетворило вашу жалобу: ${returned} ед. возвращено в пакет.${x.reply ? ` Ответ: «${x.reply}»` : ""}`)
         : L(`💬 ${x.name} шағымыңызға жауап берді: «${x.reply ?? ""}». Келіспесеңіз — Medeo қолдауына жазыңыз.`, `💬 ${x.name} ответило на вашу жалобу: «${x.reply ?? ""}». Если не согласны — напишите в поддержку Medeo.`);
-      await send({ chatId: Number(x.tg), text, button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${x.pack_id}` } });
+      await send({ chatId: Number(x.tg), userId: x.uid, text, button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${x.pack_id}` } });
     }),
 
     /** 👤 Жаңа қызметкер шақыру кодымен кірді → иесі растайды */
@@ -167,8 +177,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     }),
     /** Қызметкерге: иесі растады */
     staffApproved: (venueId: string, userId: string) => safe("staffApproved", async () => {
-      const [x] = await rows<{ tg: string; name: string }>(sql`select u.telegram_id as tg, v.name from app.users u, app.venues v where u.id = ${userId} and v.id = ${venueId}`);
-      if (x) await send({ chatId: Number(x.tg), text: L(`✅ Сізді «${x.name}» командасына қабылдады. Кассир режимі ашық.`, `✅ Вас приняли в команду «${x.name}». Режим кассира открыт.`), button: { text: L("Ашу", "Открыть"), start: "v_home" } });
+      const [x] = await rows<{ tg: string; uid?: string; name: string }>(sql`select u.telegram_id as tg, u.id as uid, v.name from app.users u, app.venues v where u.id = ${userId} and v.id = ${venueId}`);
+      if (x) await send({ chatId: Number(x.tg), userId: x.uid, text: L(`✅ Сізді «${x.name}» командасына қабылдады. Кассир режимі ашық.`, `✅ Вас приняли в команду «${x.name}». Режим кассира открыт.`), button: { text: L("Ашу", "Открыть"), start: "v_home" } });
     }),
 
     /** ⭐ Жаңа пікір → иесі мен басқарушы («Жаңа пікір» баптауы) */
@@ -178,28 +188,28 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Өтінім нәтижесі (мақұлданды / түзету керек / қабылданбады) — күй өзгерген соң бір рет */
     application: (appId: string) => safe("application", async () => {
-      const [a] = await rows<{ status: string; note: string | null; tg: string; name: string | null }>(sql`
-        select a.status, a.note, u.telegram_id as tg, coalesce(v.name, a.data->>'name') as name from app.venue_applications a join app.users u on u.id = a.user_id left join app.venues v on v.id = a.venue_id where a.id = ${appId}`);
+      const [a] = await rows<{ status: string; note: string | null; tg: string; uid?: string; name: string | null }>(sql`
+        select a.status, a.note, u.telegram_id as tg, u.id as uid, coalesce(v.name, a.data->>'name') as name from app.venue_applications a join app.users u on u.id = a.user_id left join app.venues v on v.id = a.venue_id where a.id = ${appId}`);
       if (!a || !["approved", "need_info", "rejected"].includes(a.status) || !(await once(`app:${appId}:${a.status}`))) return;
       const nm = a.name ? `«${a.name}» ` : "";
       const m = a.status === "approved" ? { text: L(`🎉 Өтінім мақұлданды! ${nm}Medeo-ға қосылды. Енді бірінші ұсынысты жариялаңыз.`, `🎉 Заявка одобрена! ${nm}подключено к Medeo. Теперь опубликуйте первое предложение.`), button: { text: L("Мекемеге өту", "Перейти к заведению"), start: "v_home" } }
         : a.status === "need_info" ? { text: L(`✏️ Өтінімге түзету керек${a.note ? `: ${a.note}` : "."}`, `✏️ Заявку нужно исправить${a.note ? `: ${a.note}` : "."}`), button: { text: L("Түзету", "Исправить"), start: "v_apply" } }
         : { text: L(`Өтінім қабылданбады${a.note ? `: ${a.note}` : "."} Сұрағыңыз болса — қолдауға жазыңыз.`, `Заявка отклонена${a.note ? `: ${a.note}` : "."} Если есть вопросы — напишите в поддержку.`), button: { text: L("Толығырақ", "Подробнее"), start: "v_apply" } };
-      await send({ chatId: Number(a.tg), ...m });
+      await send({ chatId: Number(a.tg), userId: a.uid, ...m });
     }),
 
     /** Medeo Басқару «Хабарлама жазу»: мекеме иесіне (иелеріне) не нақты пайдаланушыға */
     /** Автожаңарту (Патша, 2026-11-18): жаңа пакет алынды не тоқтады (себебі) → клиентке */
     autoRenew: (userId: string, title: string, titleRu: string | null, r: { ok: true; amount: number; packId: string } | { ok: false; why: "card" | "price" | "unavailable" | "payment" | "limit" }) => safe("autoRenew", async () => {
-      const [u] = await rows<{ tg: string }>(sql`select telegram_id as tg from app.users where id = ${userId}`);
+      const [u] = await rows<{ tg: string; uid?: string }>(sql`select telegram_id as tg, id as uid from app.users where id = ${userId}`);
       if (!u) return;
       const t = head(title), tr = titleRu ?? head(title);
-      if (r.ok) { await send({ chatId: Number(u.tg), text: L(`🔁 «${t}» пакеті автоматты жаңарды: картаңыздан ${money(r.amount)} алынды. Қалған бірліктер жаңа пакетке көшті. Автожаңартуды пакет бетінде өшіруге болады.`, `🔁 Пакет «${tr}» продлён автоматически: с карты списано ${money(r.amount)}. Оставшиеся единицы перенесены в новый пакет. Автопродление можно отключить на странице пакета.`), button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${r.packId}` } }); return; }
+      if (r.ok) { await send({ chatId: Number(u.tg), userId: u.uid, text: L(`🔁 «${t}» пакеті автоматты жаңарды: картаңыздан ${money(r.amount)} алынды. Қалған бірліктер жаңа пакетке көшті. Автожаңартуды пакет бетінде өшіруге болады.`, `🔁 Пакет «${tr}» продлён автоматически: с карты списано ${money(r.amount)}. Оставшиеся единицы перенесены в новый пакет. Автопродление можно отключить на странице пакета.`), button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${r.packId}` } }); return; }
       const why = { card: { kk: "сақталған карта өшірілген", ru: "сохранённая карта удалена" }, price: { kk: "мекеме бағаны көтерген", ru: "заведение повысило цену" }, unavailable: { kk: "ұсыныс қазір сатылмайды", ru: "предложение сейчас не продаётся" }, payment: { kk: "банк төлемді өткізбеді (растау не қаражат керек)", ru: "банк не провёл платёж (нужно подтверждение или средства)" },
         limit: { kk: "мекеменің осы айғы пакет лимиті таусылды (не бір адамға шекке жеттіңіз)", ru: "лимит пакетов заведения на этот месяц исчерпан (или достигнут лимит на человека)" } }[r.why];
-      if (r.why === "limit") { await send({ chatId: Number(u.tg), text: L(`⏳ «${t}» пакетін бұл айда жаңарта алмадық: ${why.kk}. Ақша алынған жоқ. Автожаңарту өшпеді — келесі айдың 1-інде өзі қайта көреді.`,
+      if (r.why === "limit") { await send({ chatId: Number(u.tg), userId: u.uid, text: L(`⏳ «${t}» пакетін бұл айда жаңарта алмадық: ${why.kk}. Ақша алынған жоқ. Автожаңарту өшпеді — келесі айдың 1-інде өзі қайта көреді.`,
         `⏳ Пакет «${tr}» не удалось продлить в этом месяце: ${why.ru}. Деньги не списаны. Автопродление не отключено — 1-го числа следующего месяца попробуем снова.`), button: { text: L("Пакеттерім", "Мои пакеты"), start: "p_packs" } }); return; }
-      await send({ chatId: Number(u.tg), text: L(`⏸ «${t}» пакетінің автожаңартуы тоқтады: ${why.kk}. Ақша алынған жоқ. Қаласаңыз, пакетті қолмен қайта алыңыз.`, `⏸ Автопродление пакета «${tr}» остановлено: ${why.ru}. Деньги не списаны. При желании купите пакет заново вручную.`), button: { text: L("Қайта алу", "Купить снова"), start: "p_packs" } });
+      await send({ chatId: Number(u.tg), userId: u.uid, text: L(`⏸ «${t}» пакетінің автожаңартуы тоқтады: ${why.kk}. Ақша алынған жоқ. Қаласаңыз, пакетті қолмен қайта алыңыз.`, `⏸ Автопродление пакета «${tr}» остановлено: ${why.ru}. Деньги не списаны. При желании купите пакет заново вручную.`), button: { text: L("Қайта алу", "Купить снова"), start: "p_packs" } });
     }),
     /** Комиссия деңгейі өзгерді (рейтинг өсті не түсті) → иесіне (Патша, 2026-11-18) */
     feeTier: (venueId: string, pct: number, prev: number, rating: number) => safe("feeTier", async () => {
@@ -211,8 +221,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     }),
     toVenue: async (venueId: string, text: string) => { const to = await staff(venueId, ["owner"]); await sendAll(to, { text: `✉️ Medeo: ${text}`, button: { text: L("Ашу", "Открыть"), start: "v_home" } }); return to.length; },
     toUser: async (userId: string, text: string, start?: string) => {
-      const [u] = await rows<{ tg: string }>(sql`select telegram_id as tg from app.users where id = ${userId}`);
-      if (u) await send({ chatId: Number(u.tg), text: `✉️ Medeo: ${text}`, ...(start ? { button: { text: L("Ашу", "Открыть"), start } } : {}) }).catch(() => null);
+      const [u] = await rows<{ tg: string; uid?: string }>(sql`select telegram_id as tg, id as uid from app.users where id = ${userId}`);
+      if (u) await send({ chatId: Number(u.tg), userId: u.uid, text: `✉️ Medeo: ${text}`, ...(start ? { button: { text: L("Ашу", "Открыть"), start } } : {}) }).catch(() => null);
     },
     /** Мекемеге: ұсыныс тексерілді (жарияланды / түзету керек / тоқтатылды) */
     offerReviewed: (offerId: string, result: "approved" | "fix" | "stopped", note?: string) => safe("offerReviewed", async () => {
@@ -272,8 +282,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       // 🎁 Күйген бірлік → клиентке Medeo бонусы (мекемеге үлес жоқ — Патша, 2026-11-17)
       for (const b of await creditBreakage(db, now).catch((e) => { console.error("creditBreakage", e); return []; })) {
         if (b.amount <= 0 || !(await once(`bonus:${b.packId}`))) continue;
-        const [u] = await rows<{ tg: string }>(sql`select telegram_id as tg from app.users where id = ${b.userId}`);
-        if (u) await send({ chatId: Number(u.tg), text: L(`🎁 «${head(b.title)}» пакетінің ${b.units} бірлігі пайдаланылмай қалды. Ақшаң күйген жоқ: ${money(b.amount)} Medeo бонусы болып қайтты. ${b.onlyAt ? `Бонус ${b.months} ай жарамды, «${b.onlyAt}» мекемесінде келесі сатып алуға жұмсалады.` : `Бонус ${b.months} ай жарамды, кез келген мекемеде келесі сатып алуға жұмсалады.`}`,
+        const [u] = await rows<{ tg: string; uid?: string }>(sql`select telegram_id as tg, id as uid from app.users where id = ${b.userId}`);
+        if (u) await send({ chatId: Number(u.tg), userId: u.uid, text: L(`🎁 «${head(b.title)}» пакетінің ${b.units} бірлігі пайдаланылмай қалды. Ақшаң күйген жоқ: ${money(b.amount)} Medeo бонусы болып қайтты. ${b.onlyAt ? `Бонус ${b.months} ай жарамды, «${b.onlyAt}» мекемесінде келесі сатып алуға жұмсалады.` : `Бонус ${b.months} ай жарамды, кез келген мекемеде келесі сатып алуға жұмсалады.`}`,
           `🎁 В пакете «${b.titleRu ?? head(b.title)}» осталось неиспользованных единиц: ${b.units}. Деньги не сгорели: ${money(b.amount)} вернулись бонусом Medeo. ${b.onlyAt ? `Бонус действует ${b.months} мес., его можно потратить на следующую покупку в «${b.onlyAt}».` : `Бонус действует ${b.months} мес., его можно потратить на следующую покупку в любом заведении.`}`), button: { text: L("Бонусты көру", "Посмотреть бонус"), start: "p_bonus" } }).catch(() => null);
         out.bonus++;
       }
@@ -295,7 +305,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
             `🔥 Лимит этого месяца по «${head(o.title)}» (${max}) распродан. Продажи откроются 1-го числа следующего месяца. Если увеличите лимит сейчас — ожидающим клиентам сразу придёт уведомление.`), button: { text: L("Лимитті өзгерту", "Изменить лимит"), start: "v_offers" } });
           out.soldOut++;
         }
-        const waits = await rows<{ user_id: string; tg: string; offer_id: string; slug: string; title: string; title_ru: string | null; rules: unknown }>(sql`select w.user_id, u.telegram_id as tg, o.id as offer_id, o.slug, o.title, o.title_ru, o.rules
+        const waits = await rows<{ user_id: string; tg: string; uid?: string; offer_id: string; slug: string; title: string; title_ru: string | null; rules: unknown }>(sql`select w.user_id, u.telegram_id as tg, u.id as uid, o.id as offer_id, o.slug, o.title, o.title_ru, o.rules
           from app.offer_waits w join app.users u on u.id = w.user_id join app.offers o on o.id = w.offer_id join app.venues v on v.id = o.venue_id
           where o.status = 'active' and v.status = 'active' limit 500`);
         const wSold = await soldThisMonth(db, [...new Set(waits.map((w) => w.offer_id))]);
@@ -304,7 +314,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
           if (max && (wSold.get(w.offer_id) ?? 0) >= max) continue; // әлі таусылған
           const del = await rows(sql`delete from app.offer_waits where user_id = ${w.user_id} and offer_id = ${w.offer_id} returning user_id`);
           if (!del.length) continue;
-          await send({ chatId: Number(w.tg), text: L(`🔔 «${head(w.title)}» қайта сатылымда! Орын шектеулі — үлгеріп ал.`, `🔔 «${w.title_ru ?? head(w.title)}» снова в продаже! Мест немного — успейте.`),
+          await send({ chatId: Number(w.tg), userId: w.uid, text: L(`🔔 «${head(w.title)}» қайта сатылымда! Орын шектеулі — үлгеріп ал.`, `🔔 «${w.title_ru ?? head(w.title)}» снова в продаже! Мест немного — успейте.`),
             button: { text: L("Ашу", "Открыть"), start: `offer_${w.slug}` } }).catch(() => null);
           out.restock++;
         }
@@ -350,42 +360,42 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       }
       if (h >= 10 && h < 21) {
         // ⏰ Пакет мерзімі 3 күннен кейін бітеді → клиент («Мерзім ескертулері» баптауы)
-        const soon = await rows<{ id: string; tg: string; title: string; title_ru: string | null; left: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
-          select p.id, u.telegram_id as tg, f.title, f.title_ru, p.units_left as left, f.unit_name, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
+        const soon = await rows<{ id: string; tg: string; uid?: string; title: string; title_ru: string | null; left: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          select p.id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, p.units_left as left, f.unit_name, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
           where p.status = 'active' and p.units_left > 0 and p.valid_until between now() + interval '2 days' and now() + interval '3 days'
             and not exists (select 1 from app.notify_log l where l.key = 'exp:' || p.id) limit 500`);
         for (const p of soon) {
           if (!({ ...clientPrefDefaults, ...(p.notify ?? {}) }).expiry || !(await once(`exp:${p.id}`))) continue;
-          await send({ chatId: Number(p.tg), text: L(`⏰ «${head(p.title)}» пакетінің мерзімі 3 күннен кейін бітеді. ${p.left} ${p.unit_name || "дана"} қалды. Қайта алсаң, қалған бірліктер жаңа пакетке көшеді — ештеңе жоғалмайды.`, `⏰ Срок пакета «${p.title_ru ?? head(p.title)}» истекает через 3 дня. Осталось ${p.left} ед. Если купите пакет снова, оставшиеся единицы перейдут в новый — ничего не пропадёт.`), button: { text: L("Пакеттерім", "Мои пакеты"), start: `pk_${p.id}` } }).catch(() => null);
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏰ «${head(p.title)}» пакетінің мерзімі 3 күннен кейін бітеді. ${p.left} ${p.unit_name || "дана"} қалды. Қайта алсаң, қалған бірліктер жаңа пакетке көшеді — ештеңе жоғалмайды.`, `⏰ Срок пакета «${p.title_ru ?? head(p.title)}» истекает через 3 дня. Осталось ${p.left} ед. Если купите пакет снова, оставшиеся единицы перейдут в новый — ничего не пропадёт.`), button: { text: L("Пакеттерім", "Мои пакеты"), start: `pk_${p.id}` } }).catch(() => null);
           out.expiry++;
         }
         const pref = (x: Partial<typeof clientPrefDefaults> | null, k: keyof typeof clientPrefDefaults) => ({ ...clientPrefDefaults, ...(x ?? {}) })[k];
         // ⏳ Мерзімге 5 күн қалды (Патша, 2026-11-27: «бір рет тегін 7 күн ұзарту» ережесі): тегін ұзарту әлі қолданылмаса — соны ұсынамыз.
         // Ұсыныс ұзартуға рұқсат бермесе (rules.extend = false) не тегін ұзарту қолданылған болса — бұл ескерту жіберілмейді (3 күндік ескерту бәрібір келеді)
-        const soon5 = await rows<{ id: string; tg: string; title: string; title_ru: string | null; left: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
-          select p.id, u.telegram_id as tg, f.title, f.title_ru, p.units_left as left, f.unit_name, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
+        const soon5 = await rows<{ id: string; tg: string; uid?: string; title: string; title_ru: string | null; left: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          select p.id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, p.units_left as left, f.unit_name, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
           where p.status = 'active' and p.units_left > 0 and not p.free_extend_used and coalesce((f.rules->>'extend')::boolean, true)
             and p.valid_until between now() + interval '4 days' and now() + interval '5 days'
             and not exists (select 1 from app.notify_log l where l.key = 'exp5:' || p.id) limit 500`);
         for (const p of soon5) {
           if (!pref(p.notify, "expiry") || !(await once(`exp5:${p.id}`))) continue;
-          await send({ chatId: Number(p.tg), text: L(`⏳ «${head(p.title)}» пакетінің мерзіміне 5 күн қалды, ${p.left} ${p.unit_name || "дана"} әлі бар. Үлгермесең — бір рет тегін 7 күнге ұзартуға болады.`,
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏳ «${head(p.title)}» пакетінің мерзіміне 5 күн қалды, ${p.left} ${p.unit_name || "дана"} әлі бар. Үлгермесең — бір рет тегін 7 күнге ұзартуға болады.`,
             `⏳ До конца срока пакета «${p.title_ru ?? head(p.title)}» 5 дней, осталось ${p.left} ед. Не успеваете — один раз можно бесплатно продлить на 7 дней.`), button: { text: L("Тегін ұзарту", "Продлить бесплатно"), start: `pk_${p.id}` } }).catch(() => null);
           out.expiry5++;
         }
         // 💰 Бонус мерзіміне 7 күн қалды (Патша, 2026-11-28: жаңа бонус 3 ай, тек сол мекемеде — inKind-тің «кенет күйген» қатесін қайталамау үшін бір рет ескертеміз)
-        const bsoon = await rows<{ id: string; tg: string; left: number; venue: string | null; notify: Record<string, boolean> | null }>(sql`
-          select b.id, u.telegram_id as tg, b."left", v.name as venue, u.notify from app.bonuses b join app.users u on u.id = b.user_id left join app.venues v on v.id = b.venue_id
+        const bsoon = await rows<{ id: string; tg: string; uid?: string; left: number; venue: string | null; notify: Record<string, boolean> | null }>(sql`
+          select b.id, u.telegram_id as tg, u.id as uid, b."left", v.name as venue, u.notify from app.bonuses b join app.users u on u.id = b.user_id left join app.venues v on v.id = b.venue_id
           where b."left" > 0 and b.expires_at between now() and now() + interval '7 days'
             and not exists (select 1 from app.notify_log l where l.key = 'bexp:' || b.id) limit 500`);
         for (const b of bsoon) {
           if (!pref(b.notify, "expiry") || !(await once(`bexp:${b.id}`))) continue;
-          await send({ chatId: Number(b.tg), text: L(`💰 ${money(b.left)} Medeo бонусыңның мерзіміне 7 күн қалды.${b.venue ? ` Оны «${b.venue}» мекемесінде келесі пакетке жұмсай аласың.` : " Оны кез келген мекемеде келесі пакетке жұмсай аласың."}`,
+          await send({ chatId: Number(b.tg), userId: b.uid, text: L(`💰 ${money(b.left)} Medeo бонусыңның мерзіміне 7 күн қалды.${b.venue ? ` Оны «${b.venue}» мекемесінде келесі пакетке жұмсай аласың.` : " Оны кез келген мекемеде келесі пакетке жұмсай аласың."}`,
             `💰 До конца срока бонуса Medeo ${money(b.left)} осталось 7 дней.${b.venue ? ` Его можно потратить на следующий пакет в «${b.venue}».` : " Его можно потратить на следующий пакет в любом заведении."}`), button: { text: L("Бонусты көру", "Посмотреть бонус"), start: "p_bonus" } }).catch(() => null);
           out.bonusSoon++;
         }
         // 📋 Пилот өлшеуі (0041): бір мекемедегі бірінші пакеттен кейін бір сұрақ — Medeo-ға дейін осы мекемеге барды ма (жаңа клиент пе, тұрақты ма)
-        const fresh = await rows<{ id: string; tg: string; venue: string }>(sql`
+        const fresh = await rows<{ id: string; tg: string; uid?: string; venue: string }>(sql`
           update app.packs p set prior_asked_at = now() from app.offers f, app.venues v, app.users u
           where f.id = p.offer_id and v.id = f.venue_id and u.id = p.user_id and p.prior_asked_at is null and p.prior_visit is null
             and p.status in ('active', 'used') and p.source = 'purchase' and p.price_paid > 0
@@ -393,9 +403,9 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
             and coalesce((u.notify->>'offers')::boolean, true)
             and not exists (select 1 from app.packs q join app.offers g on g.id = q.offer_id where q.user_id = p.user_id and g.venue_id = f.venue_id
               and q.id <> p.id and q.status <> 'pending_payment' and q.created_at < p.created_at)
-          returning p.id, u.telegram_id as tg, v.name as venue`);
+          returning p.id, u.telegram_id as tg, u.id as uid, v.name as venue`);
         for (const p of fresh) {
-          await send({ chatId: Number(p.tg), text: L(`📋 Бір қысқа сұрақ (Medeo-ны жақсартуға көмектеседі): «${p.venue}» мекемесіне Medeo-ға дейін барып па едің?`,
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`📋 Бір қысқа сұрақ (Medeo-ны жақсартуға көмектеседі): «${p.venue}» мекемесіне Medeo-ға дейін барып па едің?`,
             `📋 Один короткий вопрос (поможет улучшить Medeo): вы бывали в «${p.venue}» до Medeo?`),
             choices: [{ text: L("Жоқ, алғаш рет", "Нет, впервые"), data: `pv:${p.id}:n` }, { text: L("Кейде", "Иногда"), data: `pv:${p.id}:s` }, { text: L("Иә, жиі", "Да, часто"), data: `pv:${p.id}:r` }] }).catch(() => null);
           out.priorAsked++;
@@ -403,9 +413,9 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         // 🏪 Мекемеге ай сайынғы сұрақ (Патша, 2026-11-28; inKind Toca Madera дәлелі — 32-құжат): Medeo арқылы келген жаңа клиенттер кейін пакетсіз де қайта келе ме.
         // Тек Medeo-дан «алғаш келген» клиенті болған мекемеге (14–60 күн бұрын), айына бір рет, бір иесіне. Жауап — бот батырмасымен (vf:<id>:n|s|r|u)
         const month = now.toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 7);
-        const ask = await rows<{ id: string; tg: string; venue: string }>(sql`
+        const ask = await rows<{ id: string; tg: string; uid?: string; venue: string }>(sql`
           with cand as (
-            select distinct on (v.id) v.id as venue_id, v.name, st.user_id, u.telegram_id as tg from app.venues v
+            select distinct on (v.id) v.id as venue_id, v.name, st.user_id, u.telegram_id as tg, u.id as uid from app.venues v
             join app.venue_staff st on st.venue_id = v.id and st.role = 'owner' and st.status = 'active' join app.users u on u.id = st.user_id
             where v.status = 'active' and exists (select 1 from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = v.id and p.prior_visit = 'n'
               and p.created_at between now() - interval '60 days' and now() - interval '14 days')
@@ -413,34 +423,34 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
           ins as (insert into app.venue_feedback (venue_id, user_id, month) select venue_id, user_id, ${month} from cand on conflict (venue_id, month) do nothing returning id, venue_id)
           select ins.id, cand.tg, cand.name as venue from ins join cand on cand.venue_id = ins.venue_id`);
         for (const f of ask) {
-          await send({ chatId: Number(f.tg), text: L(`🏪 «${f.venue}» үшін бір сұрақ (айына бір рет): Medeo арқылы алғаш келген клиенттер кейін пакетсіз де, өз ақшасымен қайта келе ме?`,
+          await send({ chatId: Number(f.tg), userId: f.uid, text: L(`🏪 «${f.venue}» үшін бір сұрақ (айына бір рет): Medeo арқылы алғаш келген клиенттер кейін пакетсіз де, өз ақшасымен қайта келе ме?`,
             `🏪 Один вопрос для «${f.venue}» (раз в месяц): гости, впервые пришедшие через Medeo, потом возвращаются и без пакета, за свои деньги?`),
             choices: [{ text: L("Жоқ", "Нет"), data: `vf:${f.id}:n` }, { text: L("Кейде", "Иногда"), data: `vf:${f.id}:s` }, { text: L("Иә, жиі", "Да, часто"), data: `vf:${f.id}:r` }, { text: L("Білмеймін", "Не знаю"), data: `vf:${f.id}:u` }] }).catch(() => null);
           out.venueAsked++;
         }
         // 🍽 Соңғы бірлік қолданылды (Хормози: ең жақсы сату сәті — пайданы жаңа көрген сәт) → сол бағамен қайта алу ұсынысы.
         // Автожаңарту қосулы, жаңасы алынған не ұсыныс сатылмайтын болса — жібермейміз
-        const done = await rows<{ id: string; tg: string; slug: string; title: string; title_ru: string | null; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
-          select p.id, u.telegram_id as tg, f.slug, f.title, f.title_ru, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
+        const done = await rows<{ id: string; tg: string; uid?: string; slug: string; title: string; title_ru: string | null; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          select p.id, u.telegram_id as tg, u.id as uid, f.slug, f.title, f.title_ru, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
           where p.units_left = 0 and p.status in ('active','used') and not p.auto_renew and p.renewed_to is null and f.status = 'active'
             and exists (select 1 from app.pack_events e where e.pack_id = p.id and e.units_delta < 0 and e.created_at > now() - interval '2 days')
             and not exists (select 1 from app.packs q where q.user_id = p.user_id and q.offer_id = p.offer_id and q.created_at > p.created_at and q.status <> 'pending_payment')
             and not exists (select 1 from app.notify_log l where l.key = 'last:' || p.id) limit 300`);
         for (const p of done) {
           if (!pref(p.notify, "offers") || !(await once(`last:${p.id}`))) continue;
-          await send({ chatId: Number(p.tg), text: L(`🍽 «${head(p.title)}» пакетіңнің соңғы бірлігі қолданылды. Ұнаса — сол жеңілдікпен қайта ал, бір басу жеткілікті.`, `🍽 Последняя единица пакета «${p.title_ru ?? head(p.title)}» использована. Понравилось — купите снова с той же скидкой, в одно касание.`),
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`🍽 «${head(p.title)}» пакетіңнің соңғы бірлігі қолданылды. Ұнаса — сол жеңілдікпен қайта ал, бір басу жеткілікті.`, `🍽 Последняя единица пакета «${p.title_ru ?? head(p.title)}» использована. Понравилось — купите снова с той же скидкой, в одно касание.`),
             button: { text: L("Қайта алу", "Купить снова"), start: `offer_${p.slug}` } }).catch(() => null);
           out.lastUnit++;
         }
         // 🎟 Сатып алғанына 2 күн өтті, бірде-бір бірлік қолданылмады → жұмсақ еске салу (алғашқы қолдану — клиентті ұстаудың ең үлкен рычагы)
-        const idle = await rows<{ id: string; tg: string; title: string; title_ru: string | null; venue: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
-          select p.id, u.telegram_id as tg, f.title, f.title_ru, v.name as venue, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.users u on u.id = p.user_id
+        const idle = await rows<{ id: string; tg: string; uid?: string; title: string; title_ru: string | null; venue: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          select p.id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, v.name as venue, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.users u on u.id = p.user_id
           where p.status = 'active' and p.units_left = p.units_total and p.source <> 'carry' and p.created_at between now() - interval '72 hours' and now() - interval '48 hours'
             and not exists (select 1 from app.orders o where o.pack_id = p.id)
             and not exists (select 1 from app.notify_log l where l.key = 'idle:' || p.id) limit 300`);
         for (const p of idle) {
           if (!pref(p.notify, "expiry") || !(await once(`idle:${p.id}`))) continue;
-          await send({ chatId: Number(p.tg), text: L(`🎟 «${head(p.title)}» пакетің сені күтіп тұр. Алғашқысын бүгін ал — ${p.venue}, кассада «Medeo» деп айтсаң болды.`, `🎟 Пакет «${p.title_ru ?? head(p.title)}» ждёт вас. Заберите первую единицу сегодня — ${p.venue}, просто скажите на кассе «Medeo».`),
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`🎟 «${head(p.title)}» пакетің сені күтіп тұр. Алғашқысын бүгін ал — ${p.venue}, кассада «Medeo» деп айтсаң болды.`, `🎟 Пакет «${p.title_ru ?? head(p.title)}» ждёт вас. Заберите первую единицу сегодня — ${p.venue}, просто скажите на кассе «Medeo».`),
             button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${p.id}` } }).catch(() => null);
           out.idle++;
         }
@@ -448,18 +458,18 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         if (day.slice(8, 10) === "01") {
           const to = new Date(`${day}T00:00:00+05:00`);
           const prev = new Date(to.getTime() - 86400_000); const from = new Date(`${ymd(prev).slice(0, 7)}-01T00:00:00+05:00`);
-          const sav = await rows<{ tg: string; user_id: string; saved: number; uses: number; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          const sav = await rows<{ tg: string; uid?: string; user_id: string; saved: number; uses: number; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
             with x as (
               select p.user_id, r.units::int as units, greatest(0, r.units * f.regular_unit_price - coalesce(r.amount, round(coalesce(p.value_total, p.price_paid)::numeric * r.units / p.units_total)::int)) as saved
                 from app.redemptions r join app.packs p on p.id = r.pack_id join app.offers f on f.id = p.offer_id where r.cancelled_at is null and r.created_at >= ${from} and r.created_at < ${to}
               union all
               select p.user_id, 1, greatest(0, f.regular_unit_price - coalesce(o.amount, round(coalesce(p.value_total, p.price_paid)::numeric / p.units_total)::int))
                 from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id where o.status = 'done' and o.created_at >= ${from} and o.created_at < ${to})
-            select u.telegram_id as tg, x.user_id, sum(x.saved)::int as saved, sum(x.units)::int as uses, u.notify from x join app.users u on u.id = x.user_id group by x.user_id, u.telegram_id, u.notify having sum(x.saved) > 0 limit 2000`);
+            select u.telegram_id as tg, u.id as uid, x.user_id, sum(x.saved)::int as saved, sum(x.units)::int as uses, u.notify from x join app.users u on u.id = x.user_id group by x.user_id, u.telegram_id, u.notify, u.id having sum(x.saved) > 0 limit 2000`);
           const mon = MON[Number(ymd(prev).slice(5, 7)) - 1];
           for (const u of sav) {
             if (!pref(u.notify, "expiry") || !(await once(`sav:${u.user_id}:${ymd(prev).slice(0, 7)}`))) continue;
-            await send({ chatId: Number(u.tg), text: L(`📊 ${cap(mon)} айында Medeo-мен ${money(u.saved)} үнемдедің — ${u.uses} рет қолдандың. Жарайсың!`, `📊 В прошлом месяце вы сэкономили с Medeo ${money(u.saved)} — использований: ${u.uses}. Отлично!`),
+            await send({ chatId: Number(u.tg), userId: u.uid, text: L(`📊 ${cap(mon)} айында Medeo-мен ${money(u.saved)} үнемдедің — ${u.uses} рет қолдандың. Жарайсың!`, `📊 В прошлом месяце вы сэкономили с Medeo ${money(u.saved)} — использований: ${u.uses}. Отлично!`),
               button: { text: L("Үнемді көру", "Моя экономия"), start: "p_savings" } }).catch(() => null);
             out.savings++;
           }

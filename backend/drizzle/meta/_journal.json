@@ -316,6 +316,13 @@
       "when": 1795950000000,
       "tag": "0044_native_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795960000000,
+      "tag": "0045_account_delete",
+      "breakpoints": true
     }
   ]
 }

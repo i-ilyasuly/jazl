@@ -8,9 +8,11 @@ import type { Db } from "../db/client.js";
 import { authSessions, otpCodes, pushTokens, userIdentities, users } from "../db/schema.js";
 import type { Env } from "../app.js";
 import { clientIp } from "../rateLimit.js";
-import { safeEqual } from "../secret.js";
+import { safeEqual, signKey } from "../secret.js";
 import { validateLoginWidget } from "../auth/telegram.js";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { deleteAccount, isEmptyAccount, mergeEmptyInto } from "../account.js";
+import { pinTokenOk } from "./pin.js";
 import { APPLE, GOOGLE, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
 import {
   codeHash, createSession, linkIdentity, maskPhone, newCode, normalizePhone, publicUser, refreshSession, revokeSession, signInIdentity,
@@ -177,6 +179,34 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     return c.json({ ok: true, identities: list });
   });
   r.post("/me/identities/phone/start", startOtp);
+  // Байлау нәтижесі. Кіру жолы басқа аккаунтқа тиесілі болса — 409 + (қазіргі аккаунт бос болса) 10 минуттық біріктіру билеті:
+  // клиент «Бұл Telegram-да бұрынғы аккаунтыңыз бар — соған өтесіз бе?» деп сұрап, POST /v1/me/merge {ticket, client} шақырады.
+  const linked = async (c: Context<Env>, provider: Provider, subject: string, profile: Profile) => {
+    const u = me(c);
+    const l = await linkIdentity(db, u, provider, subject, profile);
+    if (l.ok) return c.json({ ok: true });
+    const owner = l.error === "identity_in_use" ? await ownerOf(provider, subject) : null;
+    const mergeable = Boolean(owner && owner !== u.id && await isEmptyAccount(db, u.id));
+    return c.json({ ok: false, error: l.error, mergeable, ...(mergeable ? { ticket: mergeTicket(u.id, owner!, provider, subject) } : {}) }, 409);
+  };
+  async function ownerOf(provider: Provider, subject: string): Promise<string | null> {
+    const [i] = await db.select({ u: userIdentities.userId }).from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
+    if (i) return i.u;
+    if (provider === "telegram") { const [x] = await db.select({ id: users.id }).from(users).where(eq(users.telegramId, Number(subject))).limit(1); return x?.id ?? null; }
+    if (provider === "phone") { const [x] = await db.select({ id: users.id }).from(users).where(eq(users.phone, subject)).limit(1); return x?.id ?? null; }
+    return null;
+  }
+  const ticketSig = (data: string) => createHmac("sha256", signKey(cfg)).update(`merge:${data}`).digest("base64url");
+  function mergeTicket(from: string, to: string, provider: Provider, subject: string) {
+    const data = Buffer.from(JSON.stringify({ from, to, provider, subject, exp: Math.floor(Date.now() / 1000) + 600 })).toString("base64url");
+    return `${data}.${ticketSig(data)}`;
+  }
+  function readTicket(t: string): { from: string; to: string; provider: Provider; subject: string; exp: number } | null {
+    const [data, sig] = t.split(".");
+    if (!data || !sig || !safeEqual(ticketSig(data), sig)) return null;
+    try { const x = JSON.parse(Buffer.from(data, "base64url").toString("utf8")); return x.exp > Date.now() / 1000 ? x : null; } catch { return null; }
+  }
+
   r.post("/me/identities/phone", async (c) => {
     const b = await body(c, PhoneLink);
     if (!b.success) return bad(c);
@@ -184,8 +214,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!phone) return bad(c, "bad_phone");
     const ch = await checkOtp(phone, b.data.code);
     if (!ch.ok) return c.json({ ok: false, error: ch.error, ...(ch.left !== undefined ? { left: ch.left } : {}) }, ch.status);
-    const l = await linkIdentity(db, me(c), "phone", phone, {});
-    return l.ok ? c.json({ ok: true }) : c.json({ ok: false, error: l.error }, 409);
+    return linked(c, "phone", phone, {});
   });
   for (const which of ["apple", "google"] as const) {
     r.post(`/me/identities/${which}`, async (c) => {
@@ -193,8 +222,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
       if (!b.success) return bad(c);
       const o = await oidc(c, which, b.data);
       if (!o.ok) return o.res;
-      const l = await linkIdentity(db, me(c), which, o.subject, o.profile);
-      return l.ok ? c.json({ ok: true }) : c.json({ ok: false, error: l.error }, 409);
+      return linked(c, which, o.subject, o.profile);
     });
   }
   r.post("/me/identities/telegram", async (c) => {
@@ -202,9 +230,38 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!b.success) return bad(c);
     const v = tgCheck(b.data.data);
     if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
-    const l = await linkIdentity(db, me(c), "telegram", String(v.user.id), { telegram: { id: v.user.id, username: v.user.username, photoUrl: v.user.photo_url } });
-    return l.ok ? c.json({ ok: true }) : c.json({ ok: false, error: l.error }, 409);
+    return linked(c, "telegram", String(v.user.id), { telegram: { id: v.user.id, username: v.user.username, photoUrl: v.user.photo_url } });
   });
+  /** Бос аккаунтты бұрынғы аккаунтқа біріктіру (билет — байлау кезіндегі 409 жауабынан). Жаңа сессия бұрынғы аккаунтқа беріледі. */
+  r.post("/me/merge", async (c) => {
+    const b = await body(c, z.object({ ticket: z.string().min(20).max(1000), client: Client }).strict());
+    if (!b.success) return bad(c);
+    const t = readTicket(b.data.ticket);
+    const u = me(c);
+    if (!t || t.from !== u.id) return c.json({ ok: false, error: "bad_ticket" }, 400);
+    // Билет берілгеннен кейін жағдай өзгермеді ме: кіру жолы әлі сол аккаунттікі, қазіргі аккаунт әлі бос
+    if ((await ownerOf(t.provider, t.subject)) !== t.to) return c.json({ ok: false, error: "bad_ticket" }, 400);
+    if (!(await isEmptyAccount(db, u.id))) return c.json({ ok: false, error: "not_empty" }, 409);
+    await mergeEmptyInto(db, u.id, t.to);
+    // Мини апп арқылы ғана кірген (жол жазылмаған) Telegram аккаунты: енді жолы жазылады
+    if (t.provider === "telegram") await db.insert(userIdentities).values({ userId: t.to, provider: "telegram", subject: t.subject }).onConflictDoNothing();
+    if (t.provider === "phone") await db.insert(userIdentities).values({ userId: t.to, provider: "phone", subject: t.subject }).onConflictDoNothing();
+    const [target] = await db.select().from(users).where(eq(users.id, t.to)).limit(1);
+    const session = await createSession(db, cfg, t.to, t.provider, b.data.client, clientIp(c));
+    return c.json({ ok: true, user: publicUser(target), session });
+  });
+
+  /** Аккаунтты жою (Патша, 2026-11-29): пакеттер мен бонус өшеді, ақша қайтарылмайды. PIN қойылған болса — PIN растауы міндетті. */
+  r.delete("/me", async (c) => {
+    const b = await body(c, z.object({ confirm: z.literal("DELETE") }).strict());
+    if (!b.success) return bad(c, "confirm_required");
+    const u = me(c);
+    if (u.pinHash && !pinTokenOk(cfg, u.id, c.req.header("X-Pin-Token"))) return c.json({ ok: false, error: "pin_required" }, 403);
+    const res = await deleteAccount(db, u.id);
+    if (!res.ok) return c.json({ ok: false, error: res.error }, res.error === "not_found" ? 404 : 409);
+    return c.json({ ok: true, forfeited: res.forfeited });
+  });
+
   /** Кіру жолын алып тастау: телефон, Apple, Google. Соңғы жол алынбайды; Telegram алынбайды (мини апп аккаунты соған байланған). */
   r.delete("/me/identities/:provider", async (c) => {
     const p = c.req.param("provider");
@@ -233,7 +290,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     return ok ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
   });
 
-  // ── Push токені (жіберу — келесі кезеңде) ──
+  // ── Push токені (жіберу: src/push.ts) ──
   r.post("/me/push-token", async (c) => {
     const b = await body(c, Push);
     if (!b.success) return bad(c);

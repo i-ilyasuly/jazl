@@ -85,7 +85,7 @@ export async function authenticate(db: Db, cfg: Config, token: string): Promise<
   const s = rows[0];
   if (!s || s.revoked_at || new Date(s.expires_at).getTime() <= Date.now()) return null;
   const [user] = await db.select().from(users).where(eq(users.id, s.user_id)).limit(1);
-  if (!user) return null;
+  if (!user || user.deletedAt) return null;
   if (Date.now() - new Date(s.last_used_at).getTime() > 300_000) {
     await db.update(authSessions).set({ lastUsedAt: new Date() }).where(eq(authSessions.id, p.sid));
     await db.update(users).set({ lastSeenAt: sql`now()` }).where(eq(users.id, user.id));
