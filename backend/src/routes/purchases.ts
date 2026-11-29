@@ -1,6 +1,7 @@
 // B2 · Сатып алу, пакеттер, чектер.
 // Ереже: баға тек серверде есептеледі (клиент жіберген бағаға сенбейміз); бір сатып алу кілті — бір төлем (идемпотенттік);
 // бәрі бір транзакцияда: төлем → пакет → тарих → чек. Қазір төлем сынақ режимінде (ақша жүрмейді).
+import { payReturnUrl } from "../applinks.js";
 import { fiscalForReceipt, kickFiscal } from "../fiscal/index.js";
 import { ipFrom } from "../rateLimit.js";
 import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
@@ -108,7 +109,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const ip = ipFrom(c.req.header("x-forwarded-for")) ?? "";
     const client = { platform: c.req.header("x-tg-platform") ?? null, tgVersion: c.req.header("x-tg-version") ?? null, appVersion: c.req.header("x-app-version") ?? null, userAgent: c.req.header("user-agent") ?? null,
       ipHash: ip ? createHash("sha256").update(ip).digest("hex").slice(0, 16) : null, authDate: c.get("auth").authDate, startParam: c.get("auth").startParam ?? null };
-    const r = await startPurchase(db, cfg, user, parsed.data, client);
+    const r = await startPurchase(db, cfg, user, parsed.data, client, { native: c.get("sessionId") ? { base: new URL(c.req.url).origin } : null });
     if (r.type === "repeated") return c.json(...(await paymentReply(db, user.id, r.pay, true)));
     if (r.type === "error") return c.json({ ok: false, error: r.code, ...(r.extra ?? {}) }, r.status);
     if (r.type === "failed") return c.json({ ok: false, error: "payment_failed", reason: r.reason, paymentId: r.paymentId }, 402);
@@ -232,7 +233,7 @@ export type StartResult =
  *  (2) төлем расталғанда (бірден, 3-D Secure-ден кейін не вебхукпен) finalizePurchase пакетті белсендіріп, чек жазады.
  *  Мини апп пен автожаңарту (autoRenew.ts) осы бір жолды пайдаланады. background — автожаңарту: банк растауы (3-D Secure)
  *  сұралса, клиент жоқ — төлем тоқтатылады (ақша алынбайды), клиентке хабар барады. */
-export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: BuyBody, client: Record<string, unknown>, opts: { background?: boolean } = {}): Promise<StartResult> {
+export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: BuyBody, client: Record<string, unknown>, opts: { background?: boolean; native?: { base: string } | null } = {}): Promise<StartResult> {
   // Қайталанған сұрау: бұрын сол кілтпен жасалған төлемнің күйі (екінші рет ақша алынбайды)
   const [prev] = await db.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, body.idempotencyKey))).limit(1);
   if (prev) return { type: "repeated", pay: prev };
@@ -320,7 +321,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   try {
     res = await provider.charge({ paymentId: created.id, orderNo: created.no, amount: created.amount, description: `Medeo · ${o.title}${count > 1 ? ` × ${count}` : ""}`.slice(0, 60), user: { id: user.id, telegramId: user.telegramId },
       card: { token: card!.token, cryptogram: card!.cryptogram, save: card!.save, hosted: card!.hosted, qr: card!.qr },
-      ...(cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=pay_${created.id}` });
+      ...(cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.native ?? null) });
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
   if (res.status === "action_required" && opts.background) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
   if (res.status === "failed") {

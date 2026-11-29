@@ -2,6 +2,7 @@
 // Ережелер (14-құжат): сыйлық 7 күн ішінде қабылданбаса — пакет жіберушіге қайтады; 30 күн мерзімі алушы қабылдаған сәттен басталады.
 // Ұзарту: 7 күн — мекеменің бір реттік тегін мүмкіндігі, 14 күн — 1 000 ₸, 30 күн — 2 000 ₸ (баға серверде).
 // Қайтару: src/refund.ts (карта бөлігі провайдер арқылы, бонус бөлігі бонусқа, сыйлықты тек беруші).
+import { payReturnUrl } from "../applinks.js";
 import { kickFiscal } from "../fiscal/index.js";
 import { randomUUID } from "node:crypto";
 import { kickReviewAi } from "../reviewAi.js";
@@ -91,7 +92,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
       let res: Awaited<ReturnType<typeof provider.charge>>;
       try {
         res = await provider.charge({ paymentId: pay.id, orderNo: pay.no, amount: opt.price, description: `Medeo · мерзімді ұзарту +${opt.days} күн`, user: { id: user.id, telegramId: user.telegramId },
-          card: { token: card.token, cryptogram: card.cryptogram, save: card.save, hosted: card.hosted, qr: card.qr }, returnUrl: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=pay_${pay.id}` });
+          card: { token: card.token, cryptogram: card.cryptogram, save: card.save, hosted: card.hosted, qr: card.qr }, returnUrl: payReturnUrl(cfg, pay.id, c.get("sessionId") ? { base: new URL(c.req.url).origin } : null) });
       } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
       if (res.status === "failed") {
         await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null }).where(eq(payments.id, pay.id));
