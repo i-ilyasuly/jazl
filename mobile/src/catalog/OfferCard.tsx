@@ -1,8 +1,8 @@
 // Жазылым карточкалары (Figma 03 «Карточкалар», 02 «Басты + Дүкен», 14-B «Іздеу нәтижесі»):
-// • large — «Үлкен фото»: 361×286, бұрыш 28, шегініс 12, фото 176 биік (бұрыш 20); фотода: 👥 белсенді пакеттер саны (сол асты; 0 болса жоқ — mini app),
-//   ♥ (оң үсті, 36 ақ дөңгелек), ақылы белгі иконкасы (сол үсті, 30). Астында: [белгі] атау 18 + жеңілдік; өнім · мекеме · км · Жарнама;
+// • large — «Үлкен фото»: экран ені − 16 (Басты бетте 377), бұрыш 20, шегініс 12, фото 176 биік (бұрыш 14); фотода: 👥 белсенді пакеттер саны
+//   (сол асты; 0 болса жоқ — mini app), ♥ (оң үсті, 36 ақ дөңгелек). Фотоның үстінде ақылы белгі иконкасы жоқ — «Ыстық»/«ТОП» белгісі жеткілікті (Патша, 2026-11-30). Астында: [белгі] атау 18 + жеңілдік; өнім · мекеме · км · Жарнама;
 //   баға 20 Bold + ескі баға (сызылған) + бір бірлік бағасы.
-// • row — «Көлденең»: 361×156, фото 116×132; оң жақта атау 16 + ♥ (22, 45%), өнім, мекеме · км; астында ескі/жаңа баға және жеңілдік, бір бірлік.
+// • row — «Көлденең»: 156 биік, бұрыш 20, фото 116×132 (бұрыш 14); оң жақта атау 16 + ♥ (22, 45%), өнім, мекеме · км; астында ескі/жаңа баға және жеңілдік, бір бірлік.
 // Фон: қалыпты — surface, «Ыстық» — hotCard (сары), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -95,8 +95,7 @@ export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' 
     return (
       <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
         <Photo o={o} style={s.largePhoto}>
-          {o.promo ? <View style={s.badgeL}><Icon name={o.promo === 'hot' ? 'badgeFire' : 'badgeTop'} size={30} /></View> : null}
-          <View style={s.heartPos}><Heart o={o} big /></View>
+            <View style={s.heartPos}><Heart o={o} big /></View>
           <View style={s.peopleL}><People n={o.active} /></View>
         </Photo>
         <View style={{ paddingHorizontal: 4, gap: 4 }}>
@@ -119,7 +118,6 @@ export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' 
   return (
     <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
       <Photo o={o} style={s.rowPhoto}>
-        {o.promo ? <View style={s.badgeR}><Icon name={o.promo === 'hot' ? 'badgeFire' : 'badgeTop'} size={26} /></View> : null}
         <View style={s.peopleR}><People n={o.active} /></View>
       </Photo>
       <View style={{ flex: 1, justifyContent: 'space-between' }}>
@@ -147,11 +145,11 @@ export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' 
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: 28, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  card: { borderRadius: 20, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   large: { padding: 12, gap: 12 },
-  largePhoto: { height: 176, borderRadius: 20 },
+  largePhoto: { height: 176, borderRadius: 14 },
   row: { flexDirection: 'row', paddingTop: 12, paddingBottom: 12, paddingLeft: 12, paddingRight: 14, gap: 14, minHeight: 156 },
-  rowPhoto: { width: 116, height: 132, borderRadius: 20 },
+  rowPhoto: { width: 116, height: 132, borderRadius: 14 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
@@ -161,8 +159,6 @@ const s = StyleSheet.create({
   people: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingLeft: 7, paddingRight: 8, paddingVertical: 4 },
   heartBig: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   heartPos: { position: 'absolute', top: 10, right: 10 },
-  badgeL: { position: 'absolute', top: 12, left: 10 },
-  badgeR: { position: 'absolute', top: 8, left: 8 },
   peopleL: { position: 'absolute', left: 10, bottom: 9 },
   peopleR: { position: 'absolute', left: 8, bottom: 5 },
 });
