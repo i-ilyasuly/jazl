@@ -12,6 +12,7 @@ import { Card, Note, Page, StatusTag } from '@/profile/ui';
 import { useCards, type SavedCard } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { HoldButton } from '@/ui/HoldButton';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
@@ -87,7 +88,7 @@ export default function Cards() {
         {menu ? (
           <View style={{ gap: 12 }} testID="card-menu">
             <Text size={22} weight="bold">{`${menu.brand} •• ${menu.last4}`}</Text>
-            <Button title={t('Картаны жою')} variant="danger" loading={busy} onPress={() => void drop(menu)} testID="card-remove" />
+            <HoldButton title={t('Ұстап тұрып жою')} confirmedTitle={t('Жойылуда…')} busy={busy} onConfirm={() => void drop(menu)} testID="card-remove" />
             <Button title={t('Бас тарту')} variant="secondary" onPress={() => setMenu(null)} />
           </View>
         ) : null}
