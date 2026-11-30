@@ -152,6 +152,20 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('pay-success')), `[${tag}] «Пакет сіздікі!» беті`);
   await page.getByTestId('pay-to-pack').locator('visible=true').first().click();
   await page.waitForTimeout(400);
+  // ── Мекеме беті және «Хабарла» (рұқсат парағы → жазылу серверде)
+  await page.getByRole('button', { name: T('Артқа', 'Назад') }).locator('visible=true').first().click();
+  await page.waitForTimeout(500);
+  const vSlug = await page.evaluate(() => location.pathname.split('/').pop());
+  const offerVenue = catalog.offers.find((o) => o.slug === vSlug)?.venueSlug;
+  const vName = catalog.venues.find((v) => v.slug === offerVenue)?.name;
+  await page.getByTestId('offer-venue').getByText(vName, { exact: true }).locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('venue')), `[${tag}] мекеме беті ашылды (${offerVenue})`);
+  await page.getByTestId('venue-follow').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('follow-ask')), `[${tag}] «Хабарла» → рұқсат парағы (A1)`);
+  const fResp = page.waitForResponse((r) => r.url().includes(`/v1/venues/${offerVenue}/follow`));
+  await page.getByTestId('follow-allow').locator('visible=true').first().click();
+  ok((await fResp).ok(), `[${tag}] жазылу сақталды`);
+  ok(await vis(page.getByText(T('Қосулы', 'Включено'))), `[${tag}] «Қосулы» күйі (A2)`);
 
   // ── Карта: тізім ↔ карта, мекеме таңдау
   await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });

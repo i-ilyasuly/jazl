@@ -19,7 +19,7 @@ export type OfferVM = {
   name: string; product: string; base: string; qty: string; unitWord: string; units: number;
   price: number; oldPrice: number; discount: number; unitPrice: number;
   /** sold — барлық сатылған пакет («48 адам алды»); active — қазір белсенді пакеттер (карточкадағы 👥 белгісі, mini app activeOf) */
-  promo: Promo; photo: string | null; sold: number; active: number; km: number | null; createdAt: string; order: number;
+  promo: Promo; photo: string | null; sold: number; active: number; km: number | null; createdAt: string; order: number; validDays: number;
   search: { name: string; title: string; cat: string; comp: string; venue: string };
 };
 export type VenueVM = {
@@ -104,7 +104,7 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): Offe
       unitWord: unitWord(o.unitName, 1, lang), units: o.units,
       price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
       promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
-      photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km: vv.km, createdAt: o.createdAt, order: i,
+      photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km: vv.km, validDays: o.validDays, createdAt: o.createdAt, order: i,
       search: {
         name: [pkKk, pkRu].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base)].filter(Boolean).join(' '),
         cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
