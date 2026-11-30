@@ -41,6 +41,7 @@ import { appLinkRoutes, versionGate } from "./applinks.js";
 import { authRoutes, type AuthDeps } from "./routes/auth.js";
 import { meExtraRoutes } from "./routes/me-extra.js";
 import { shareRoutes } from "./routes/share.js";
+import { searchRoutes } from "./routes/search.js";
 import { authenticate, publicUser } from "./auth/native.js";
 
 type User = typeof users.$inferSelect;
@@ -68,6 +69,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
   // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек
   app.use("/v1/auth/*", lim([{ name: "auth", max: 60, windowSec: 60, by: "ip" }]));
+  app.use("/v1/catalog/search", lim([{ name: "search", max: 120, windowSec: 60, by: "ip" }])); // ашық іздеу — теру кезінде жиі сұралады
+  app.use("/v1/catalog/map", lim([{ name: "map", max: 120, windowSec: 60, by: "ip" }]));
+  app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау
   app.use("/v1/auth/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
   app.use("/v1/auth/phone/verify", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
   app.use("/v1/me/identities/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
@@ -128,6 +132,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/dev", devQrRoutes(cfg, db)); // тек PAYMENTS_MODE=test
   app.route("/", appLinkRoutes(cfg)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
   app.route("/v1/catalog", catalogRoutes(db, { installment: cfg.HALYK_INSTALLMENT === "on", reviewAi: aiEnabled(cfg) }));
+  app.route("/v1/catalog", searchRoutes(db)); // іздеу (қашықтық, сұрыптау) және карта аймағы (Figma 14, 21)
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));
   app.route("/v1/site", siteRoutes(db, notify));
