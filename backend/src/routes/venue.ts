@@ -642,6 +642,32 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // ── 09б · Талдау (тек иесі, Патша 2026-11-23): «Squirrel. маған не берді» — клиенттер, алдын ала ақша, ұсыныстар, жүктеме ──
+  // Бүйір мәзір сандары және «жаңа тапсырыс» хабары (Figma 30 Sidebar: Ұсыныстар 6 · Тапсырыстар 3 · Пікірлер 3 · Шағымдар ● · Филиалдар 2 · Қызметкерлер 4).
+  // Панель 15–30 секунд сайын сұрайды: GET /v1/venue/:id/pulse?since=<ISO> → { now, counts, newOrders } (since-тен кейінгі жаңа тапсырыстар — жарқылмен кіреді).
+  // Кассир — тек өз филиалы және тапсырыстар (ақша/пікір санағысыз).
+  r.get("/venue/:venueId/pulse", async (c) => {
+    const venueId = c.req.param("venueId");
+    const me = await guard(c, venueId); if (!me) return deny(c);
+    const sinceRaw = c.req.query("since");
+    const since = sinceRaw && !Number.isNaN(Date.parse(sinceRaw)) ? new Date(sinceRaw) : null;
+    const br = me.branchId ? sql`and o.branch_id = ${me.branchId}` : sql``;
+    const [k] = (await db.execute(sql`select
+        (select count(*) from app.orders o join app.branches b on b.id = o.branch_id where b.venue_id = ${venueId} and o.status in ('sent', 'accepted', 'ready') ${br})::int as orders_open,
+        (select count(*) from app.offers where venue_id = ${venueId} and status = 'active')::int as offers,
+        (select count(*) from app.ratings where venue_id = ${venueId} and reply is null and coalesce(text, '') <> '' and created_at > now() - interval '30 days')::int as reviews_unanswered,
+        (select count(*) from app.complaints where venue_id = ${venueId} and status = 'new')::int as complaints_new,
+        (select count(*) from app.branches where venue_id = ${venueId} and active)::int as branches,
+        (select count(*) from app.venue_staff where venue_id = ${venueId} and status = 'active')::int as staff`)).rows as Record<string, number>[];
+    const fresh = since ? (await db.execute(sql`select o.id, o.no, o.type, o.scheduled_at, o.created_at, f.title, b.address
+        from app.orders o join app.branches b on b.id = o.branch_id join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
+        where b.venue_id = ${venueId} and o.created_at > ${since} and o.status = 'sent' ${br} order by o.created_at desc limit 20`)).rows as { id: string; no: number; type: string; scheduled_at: Date | null; created_at: Date; title: string; address: string }[] : [];
+    const cashier = me.role === "cashier";
+    c.header("Cache-Control", "no-store");
+    return c.json({ ok: true, now: new Date().toISOString(),
+      counts: cashier ? { ordersOpen: k.orders_open } : { ordersOpen: k.orders_open, offers: k.offers, reviewsUnanswered: k.reviews_unanswered, complaintsNew: k.complaints_new, branches: k.branches, staff: k.staff },
+      newOrders: fresh.map((x) => ({ id: x.id, no: x.no, type: x.type, scheduledAt: x.scheduled_at, createdAt: x.created_at, title: x.title, address: x.address })) });
+  });
+
   // «Excel-ге жүктеу» (Figma 33): қолдану тарихы CSV (UTF-8 BOM — Excel кириллицаны дұрыс ашады). Тек иесі мен менеджері.
   r.get("/venue/:venueId/history.csv", async (c) => {
     const venueId = c.req.param("venueId");

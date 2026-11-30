@@ -93,3 +93,38 @@ d("Мекеме панелі: CSV, тоқтату, тор", () => {
     if (other) expect((await dbh.pool.query("select status from app.offers where id = $1", [other])).rows[0].status).toBe("paused");
   });
 });
+
+d("Мекеме панелі: pulse (бүйір мәзір сандары, жаңа тапсырыс)", () => {
+  const OWNER = 921;
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", MEDIA_DIR: "/tmp/medeo-media-test" });
+  let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>; let venueId = ""; let branchId = "";
+  const h = (id: number) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" + id }) }, TOKEN), "Content-Type": "application/json" });
+  beforeAll(async () => {
+    const c = new pg.Client({ connectionString: URL }); await c.connect();
+    await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); app = createApp(cfg, dbh.db);
+    const r = (await dbh.pool.query("select v.id as v, b.id as b from app.venues v join app.branches b on b.venue_id = v.id where v.slug='damdi' limit 1")).rows[0];
+    venueId = r.v; branchId = r.b;
+    await app.request("/v1/venue/dev-join", { method: "POST", headers: h(OWNER), body: JSON.stringify({ venueSlug: "damdi" }) });
+  });
+  afterAll(async () => { await dbh?.pool.end(); });
+
+  it("сандар және since-тен кейінгі жаңа тапсырыс; бөгдеге — 403", async () => {
+    const p0 = await (await app.request(`/v1/venue/${venueId}/pulse`, { headers: h(OWNER) })).json();
+    expect(p0.counts.offers).toBeGreaterThan(0);
+    expect(p0.counts.staff).toBe(1);
+    expect(p0.newOrders).toEqual([]);
+    const since = p0.now as string;
+    await new Promise((r) => setTimeout(r, 20));
+    const pack = (await (await app.request("/v1/purchases", { method: "POST", headers: h(931), body: JSON.stringify({ offerSlug: "doner", idempotencyKey: "pulse-0001" }) })).json()).pack.id as string;
+    const o = await app.request("/v1/orders", { method: "POST", headers: h(931), body: JSON.stringify({ packId: pack, branchId, type: "now", idempotencyKey: "pulse-o-0001" }) });
+    expect(o.status).toBe(200);
+    const p1 = await (await app.request(`/v1/venue/${venueId}/pulse?since=${encodeURIComponent(since)}`, { headers: h(OWNER) })).json();
+    expect(p1.counts.ordersOpen).toBe(p0.counts.ordersOpen + 1);
+    expect(p1.newOrders).toHaveLength(1);
+    expect(p1.newOrders[0]).toHaveProperty("no");
+    const p2 = await (await app.request(`/v1/venue/${venueId}/pulse?since=${encodeURIComponent(p1.now)}`, { headers: h(OWNER) })).json();
+    expect(p2.newOrders).toHaveLength(0);
+    expect((await app.request(`/v1/venue/${venueId}/pulse`, { headers: h(999) })).status).toBe(403);
+  });
+});
