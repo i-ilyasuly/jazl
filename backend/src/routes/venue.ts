@@ -674,7 +674,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const me = await guard(c, venueId, ["owner", "manager"]); if (!me) return deny(c);
     const days = Math.min(92, Math.max(1, Number(c.req.query("days") ?? 30)));
     const rows = await uses(venueId, sql`${DAY} - (${days - 1} * interval '1 day')`, me.branchId ?? c.req.query("branch") ?? null, 20000);
-    const esc = (v: unknown) => { const t = v == null ? "" : String(v); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    // Мәтін = + - @ (не таб/CR) белгісінен басталса, Excel оны формула ретінде орындайды (CSV injection) — алдына ' қоямыз. Сандар өзгермейді.
+    const esc = (v: unknown) => { let t = v == null ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",;\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const at = (d: Date) => new Date(d).toLocaleString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 16);
     const head = ["Уақыты / Время", "Тәсілі / Способ", "Тапсырыс № / Заказ №", "Ұсыныс / Предложение", "Бірлік / Ед.", "Клиент", "Филиал", "Сома, ₸ / Сумма, ₸", "Комиссия, %", "Мекемеге, ₸ / Заведению, ₸", "Күйі / Статус"];
     const lines = rows.map((x) => [at(x.at), x.kind === "scan" ? "QR" : "Тапсырыс / Заказ", x.order_no ?? "", x.title, x.units, short(x.first_name, x.last_name), x.address,

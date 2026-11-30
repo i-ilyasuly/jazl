@@ -194,12 +194,18 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
 
   // Нөмір бойынша сыйлау (Figma 20 G1-C / G1-D): алушы Medeo-да бар ма — тек аты мен тегінің бас әрпі (жеке дерек ашылмайды).
   // Шектеу: /v1/gifts/* — минутына 20 сұрау (app.ts), өзіне және жойылған аккаунтқа — «табылмады».
+  const LOOKUPS_PER_DAY = 30;
   r.post("/gifts/lookup", async (c) => {
     const u = c.get("user");
     const b = z.object({ phone: z.string().max(24) }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const phone = normalizePhone(b.data.phone);
     if (!phone) return c.json({ ok: false, error: "bad_phone" }, 400);
+    // Тәулігіне 30 іздеу (0050): нөмірлерді бағдарламамен сұрыптап, иелерінің атын жинауға жол бермейміз
+    const [lk] = (await db.execute(sql`with old as (delete from app.gift_lookups where at < now() - interval '1 day')
+      select count(*)::int as n from app.gift_lookups where user_id = ${u.id} and at > now() - interval '1 day'`)).rows as { n: number }[];
+    if (lk.n >= LOOKUPS_PER_DAY) return c.json({ ok: false, error: "too_many_lookups" }, 429);
+    await db.execute(sql`insert into app.gift_lookups (user_id) values (${u.id})`);
     const res = await db.execute(sql`select x.id, x.first_name, x.last_name from app.users x
       where x.deleted_at is null and x.id <> ${u.id} and (x.phone = ${phone}
         or exists (select 1 from app.user_identities i where i.user_id = x.id and i.provider = 'phone' and i.subject = ${phone})) limit 1`);

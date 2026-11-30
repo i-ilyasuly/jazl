@@ -103,6 +103,10 @@ const DBURL = process.env.TEST_DATABASE_URL;
       const app2 = createApp(c, dbh.db, { auth: { fetch: bad.f } });
       const st2 = await app2.request("/v1/auth/phone/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "+77019998877" }) });
       expect(st2.status).toBe(502);
+      // Сәтсіз жіберу есептелмейді: жазба өшірілді, бірден қайта сұрауға болады (too_soon емес)
+      expect((await dbh.pool.query("select count(*)::int as n from app.otp_codes where phone = '+77019998877'")).rows[0].n).toBe(0);
+      const st3 = await app.request("/v1/auth/phone/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "+77019998877" }) });
+      expect(st3.status).toBe(200);
     } finally { await dbh.pool.end(); }
   });
 });
