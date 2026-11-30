@@ -642,6 +642,36 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // ── 09б · Талдау (тек иесі, Патша 2026-11-23): «Squirrel. маған не берді» — клиенттер, алдын ала ақша, ұсыныстар, жүктеме ──
+  // «Excel-ге жүктеу» (Figma 33): қолдану тарихы CSV (UTF-8 BOM — Excel кириллицаны дұрыс ашады). Тек иесі мен менеджері.
+  r.get("/venue/:venueId/history.csv", async (c) => {
+    const venueId = c.req.param("venueId");
+    const me = await guard(c, venueId, ["owner", "manager"]); if (!me) return deny(c);
+    const days = Math.min(92, Math.max(1, Number(c.req.query("days") ?? 30)));
+    const rows = await uses(venueId, sql`${DAY} - (${days - 1} * interval '1 day')`, me.branchId ?? c.req.query("branch") ?? null, 20000);
+    const esc = (v: unknown) => { const t = v == null ? "" : String(v); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const at = (d: Date) => new Date(d).toLocaleString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 16);
+    const head = ["Уақыты / Время", "Тәсілі / Способ", "Тапсырыс № / Заказ №", "Ұсыныс / Предложение", "Бірлік / Ед.", "Клиент", "Филиал", "Сома, ₸ / Сумма, ₸", "Комиссия, %", "Мекемеге, ₸ / Заведению, ₸", "Күйі / Статус"];
+    const lines = rows.map((x) => [at(x.at), x.kind === "scan" ? "QR" : "Тапсырыс / Заказ", x.order_no ?? "", x.title, x.units, short(x.first_name, x.last_name), x.address,
+      x.amount ?? "", x.fee_pct ?? "", x.cancelled_at ? 0 : payout(x), x.cancelled_at ? "Болдырылмады / Отменено" : "Расталды / Подтверждено"].map(esc).join(";"));
+    const body = "\uFEFF" + [head.join(";"), ...lines].join("\r\n");
+    return c.body(body, 200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="medeo-history-${days}d.csv"`, "Cache-Control": "no-store" });
+  });
+
+  // «Мекемені уақытша тоқтату» (Figma 38): жаңа сатылым тоқтайды (белсенді ұсыныстар → paused, белгісімен), сатылған пакеттер жарамды.
+  // Қайта қосқанда — тек осылай тоқтатылғандары оралады (мекеме өзі бұрын тоқтатқандары тоқтаулы қалады). Тек иесі.
+  r.post("/venue/:venueId/pause", async (c) => {
+    const venueId = c.req.param("venueId");
+    const me = await guard(c, venueId, ["owner"]); if (!me) return deny(c);
+    const b = z.object({ on: z.boolean() }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const res = b.data.on
+      ? await db.execute(sql`update app.offers set status = 'paused', rules = coalesce(rules, '{}'::jsonb) || '{"pausedByVenue": true}'::jsonb
+          where venue_id = ${venueId} and status = 'active' returning id`)
+      : await db.execute(sql`update app.offers set status = 'active', rules = rules - 'pausedByVenue'
+          where venue_id = ${venueId} and status = 'paused' and (rules->>'pausedByVenue')::boolean is true returning id`);
+    return c.json({ ok: true, paused: b.data.on, offers: res.rows.length });
+  });
+
   r.get("/venue/:venueId/insights", async (c) => {
     const venueId = c.req.param("venueId");
     if (!(await guard(c, venueId, ["owner"]))) return deny(c);
@@ -682,8 +712,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         (select reviews_count from app.venues where id = ${venueId})::int as reviews,
         (select avg(stars) from app.ratings rt where rt.venue_id = ${venueId} and rt.created_at >= ${from})::float as rating_period,
         (select count(*) from app.ratings rt where rt.venue_id = ${venueId} and rt.created_at >= ${from})::int as reviews_period`);
-    const offersRows = await all<{ id: string; title: string; packs: number; prepaid: number; units_sold: number; units_used: number; buyers: number; repeaters: number; uses: number }>(sql`
-      select o.id, split_part(o.title, ' · ', 1) as title,
+    const offersRows = await all<{ id: string; title: string; title_ru: string | null; packs: number; prepaid: number; units_sold: number; units_used: number; buyers: number; repeaters: number; uses: number }>(sql`
+      select o.id, split_part(o.title, ' · ', 1) as title, o.title_ru,
         count(p.id) filter (where ${sold} and p.created_at >= ${from})::int as packs,
         coalesce(sum(p.price_paid) filter (where ${sold} and p.created_at >= ${from}), 0)::int as prepaid,
         coalesce(sum(p.units_total) filter (where ${sold}), 0)::int as units_sold,
@@ -693,7 +723,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         (select count(*) from app.redemptions r join app.packs p3 on p3.id = r.pack_id where p3.offer_id = o.id and r.cancelled_at is null and r.created_at >= ${from})::int as uses
       from app.offers o left join app.packs p on p.offer_id = o.id
       where o.venue_id = ${venueId} and o.status in ('active','paused','ended')
-      group by o.id, o.title order by prepaid desc, packs desc limit 30`);
+      group by o.id, o.title, o.title_ru order by prepaid desc, packs desc limit 30`);
     const load = await all<{ dow: number; h: number; n: number }>(sql`
       select extract(isodow from t at time zone 'Asia/Almaty')::int as dow, extract(hour from t at time zone 'Asia/Almaty')::int as h, count(*)::int as n from (
         select r.created_at as t from app.redemptions r join app.branches b on b.id = r.branch_id where b.venue_id = ${venueId} and r.cancelled_at is null and r.created_at >= ${from}
@@ -701,6 +731,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
       group by 1, 2`);
     const hours = Array.from({ length: 24 }, (_, h) => load.filter((l) => l.h === h).reduce((s, l) => s + l.n, 0));
     const weekdays = Array.from({ length: 7 }, (_, d) => load.filter((l) => l.dow === d + 1).reduce((s, l) => s + l.n, 0));
+    /** Апта күні × сағат торы (Figma 31 «Жүктеме · сағат бойынша», 34 «Жүктеме»): grid[0..6 = Дс..Жс][0..23] */
+    const grid = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => load.find((l) => l.dow === d + 1 && l.h === h)?.n ?? 0));
     const share = (v: number) => Math.round((v * (100 - fee)) / 100);
     const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
     return c.json({ ok: true, insights: { period, days: len, feePct: fee,
@@ -712,7 +744,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
       rating: { all: x.rating, reviews: x.reviews, period: x.rating_period == null ? null : Math.round(x.rating_period * 10) / 10, periodReviews: x.reviews_period },
       offers: offersRows.map((o) => ({ id: o.id, title: o.title, packs: o.packs, prepaid: share(o.prepaid), uses: o.uses,
         utilization: pctOf(o.units_used, o.units_sold), repeatRate: pctOf(o.repeaters, o.buyers) })),
-      load: { hours, weekdays, total: hours.reduce((a, b) => a + b, 0) } } });
+      load: { hours, weekdays, grid, total: hours.reduce((a, b) => a + b, 0) }, tips: insightTips(grid, offersRows) } });
   });
 
   // ── 05 · Кассир: QR сеансы ───────────────────────────────────
@@ -793,4 +825,34 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
 
   void packs; void redemptions;
   return r;
+}
+
+
+const DOW = { kk: ["Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма", "Сенбі", "Жексенбі"], ru: ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"] };
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
+/** «Medeo кеңесі» (Figma 34): дерекке негізделген 3 кеңеске дейін, екі тілде. Ереже қарапайым әрі түсінікті — мекеме неге екенін көреді. */
+export function insightTips(grid: number[][], offers: { title: string; title_ru?: string | null; packs: number; units_sold: number; units_used: number }[]) {
+  const tips: { kind: "offpeak" | "bigger" | "refresh"; kk: string; ru: string }[] = [];
+  const total = grid.flat().reduce((a, b) => a + b, 0);
+  if (total >= 30) {
+    // Жұмыс уақыты (10–21) ішіндегі ең бос 2 сағаттық терезе, ең көп жүктемелі терезенің 25%-ынан аз болса
+    let best: { d: number; h: number; n: number } | null = null, peak = 0;
+    for (let d = 0; d < 7; d++) for (let h = 10; h < 21; h++) { const n = grid[d][h] + grid[d][h + 1]; peak = Math.max(peak, n); if (!best || n < best.n) best = { d, h, n }; }
+    if (best && peak > 0 && best.n <= peak * 0.25) tips.push({ kind: "offpeak",
+      kk: `${DOW.kk[best.d]} ${hh(best.h)}–${hh(best.h + 2)} бос тұр — «Тек бос сағатта» ұсынысын қосыңыз (жеңілдікпен).`,
+      ru: `${DOW.ru[best.d]} ${hh(best.h)}–${hh(best.h + 2)} пустует — добавьте предложение «Только в свободные часы» (со скидкой).` });
+  }
+  const nm = (o: { title: string }) => o.title.split(" · ")[0];
+  const nmRu = (o: { title: string; title_ru?: string | null }) => o.title_ru || nm(o);
+  const pct = (o: { units_sold: number; units_used: number }) => (o.units_sold > 0 ? Math.round((o.units_used / o.units_sold) * 100) : 0);
+  const big = offers.filter((o) => o.packs >= 5 && pct(o) >= 80).sort((a, b) => pct(b) - pct(a))[0];
+  if (big) tips.push({ kind: "bigger",
+    kk: `«${nm(big)}» бірліктерінің ${pct(big)}%-ы қолданылады — тұрақты клиенттерге үлкенірек көлем қосыңыз.`,
+    ru: `${pct(big)}% единиц «${nmRu(big)}» списываются — добавьте объём побольше для постоянных клиентов.` });
+  const top = Math.max(0, ...offers.map((o) => o.packs));
+  const low = top >= 10 ? offers.filter((o) => o.packs < top * 0.15).sort((a, b) => a.packs - b.packs)[0] : undefined;
+  if (low) tips.push({ kind: "refresh",
+    kk: `«${nm(low)}» ${low.packs} рет қана сатылды — суретін жаңартыңыз не бағасын қайта қараңыз.`,
+    ru: `«${nmRu(low)}» продан всего ${low.packs} раз — обновите фото или пересмотрите цену.` });
+  return tips.slice(0, 3);
 }
