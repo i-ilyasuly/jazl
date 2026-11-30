@@ -1,0 +1,89 @@
+// Нативті қосымшаның клиент экрандарына (Патша, 2026-11-30 бекіткен Figma нұсқалары):
+// 1) Хабарламалар жәшігі — Figma 19-B «Хабарламалар · карточкалар», 06 профильдегі «Хабарлар» белгісі (оқылмағаны).
+//    GET  /v1/me/inbox?before=<ISO>&limit=20 → { items, unread, next }
+//    POST /v1/me/inbox/read { ids?: uuid[], all?: true } → { unread }
+// 2) Үнем — Figma 17-B «Айлар бағаны»: әр ай бағаны санат түсіне бөлінген (Тағам / Кофе / Шаштараз) + санат блоктары.
+//    GET  /v1/me/savings?months=6 → { months: [{ month, total, byKind }], current: { month, total, byKind, units, activePacks, avgPerUnit, deltaPrev } }
+//    Үнем = (бөлек баға × бірлік) − пакеттен жұмсалған құн. QR қолдану (болдырылмаған) + берілген тапсырыстар есептеледі.
+import { Hono } from "hono";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "../db/client.js";
+import type { Env } from "../app.js";
+
+const KINDS = ["food", "coffee", "hair"] as const;
+type Kind = (typeof KINDS)[number];
+const zero = (): Record<Kind, number> => ({ food: 0, coffee: 0, hair: 0 });
+/** Алматы уақытымен «YYYY-MM» */
+const ym = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 7);
+
+export function meExtraRoutes(db: Db) {
+  const r = new Hono<Env>();
+  const rows = async <T>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
+
+  r.get("/me/inbox", async (c) => {
+    const u = c.get("user");
+    const limit = Math.min(50, Math.max(1, Number(c.req.query("limit")) || 20));
+    const beforeRaw = c.req.query("before");
+    const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
+    const lang = u.lang === "ru" ? "ru" : "kk";
+    const list = await rows<{ id: string; text_kk: string; text_ru: string; start: string | null; url: string | null; read_at: Date | null; created_at: Date }>(sql`
+      select id, text_kk, text_ru, start, url, read_at, created_at from app.user_inbox
+      where user_id = ${u.id} ${before ? sql`and created_at < ${before}` : sql``}
+      order by created_at desc, id desc limit ${limit + 1}`);
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null`);
+    const page = list.slice(0, limit);
+    return c.json({
+      ok: true, unread: n,
+      items: page.map((x) => ({ id: x.id, text: lang === "ru" ? x.text_ru : x.text_kk, start: x.start, url: x.url, read: Boolean(x.read_at), createdAt: new Date(x.created_at).toISOString() })),
+      next: list.length > limit ? new Date(page[page.length - 1].created_at).toISOString() : null,
+    });
+  });
+
+  const Read = z.union([z.object({ ids: z.array(z.string().uuid()).min(1).max(100) }).strict(), z.object({ all: z.literal(true) }).strict()]);
+  r.post("/me/inbox/read", async (c) => {
+    const u = c.get("user");
+    const b = Read.safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    if ("all" in b.data) await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null`);
+    else await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null
+      and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null`);
+    return c.json({ ok: true, unread: n });
+  });
+
+  r.get("/me/savings", async (c) => {
+    const u = c.get("user");
+    const months = Math.min(12, Math.max(1, Number(c.req.query("months")) || 6));
+    // Айдың басы (Алматы): ағымдағы ай + алдыңғы (months-1) ай
+    const now = new Date();
+    const keys: string[] = [];
+    for (let i = months - 1; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 15)); keys.push(ym(d)); }
+    const from = `${keys[0]}-01`;
+    const list = await rows<{ m: string; kind: Kind; saving: number; units: number }>(sql`
+      with used as (
+        select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
+        where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
+        union all
+        select o.done_at as at, 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
+        where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
+      )
+      select to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') as m, v.kind,
+        greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
+      from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
+      where timezone('Asia/Almaty', x.at) >= ${from}::date
+      group by 1, 2`);
+    const by = new Map(keys.map((k) => [k, { month: k, total: 0, units: 0, byKind: zero() }]));
+    for (const x of list) { const e = by.get(x.m); if (!e || !KINDS.includes(x.kind)) continue; e.byKind[x.kind] += x.saving; e.total += x.saving; e.units += x.units; }
+    const out = keys.map((k) => by.get(k)!);
+    const cur = out[out.length - 1], prev = out.length > 1 ? out[out.length - 2] : null;
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.packs where user_id = ${u.id} and status = 'active' and units_left > 0`);
+    return c.json({
+      ok: true, currency: "KZT",
+      months: out.map(({ month, total, byKind }) => ({ month, total, byKind })),
+      current: { ...cur, activePacks: n, avgPerUnit: cur.units ? Math.round(cur.total / cur.units) : 0, deltaPrev: prev ? cur.total - prev.total : null },
+    });
+  });
+
+  return r;
+}
