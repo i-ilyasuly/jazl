@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Medeo мобильді қосымшасын EAS (Expo) арқылы жинау — Cloud Shell-де (не ноутбукте gcloud бар болса).
+# Expo токені тек Secret Manager-де: medeo-expo-token. Экранға шығарылмайды, файлға жазылмайды.
+#   bash ops/eas.sh init      — бір рет: Expo-да «medeo» жобасын ашады, projectId-ні app.json-ға жазады (Тұранға жіберіңіз)
+#   bash ops/eas.sh android   — Android сынақ нұсқасы (APK, телефонға тікелей орнатылады)
+#   bash ops/eas.sh ios       — iOS (TestFlight үшін Apple Developer аккаунты керек)
+#   bash ops/eas.sh status    — соңғы жинаулар және жүктеу сілтемелері
+set -euo pipefail
+cd "$(dirname "$0")/../mobile"
+EXPO_TOKEN=$(gcloud secrets versions access latest --secret medeo-expo-token 2>/dev/null) || { echo "medeo-expo-token құпиясы табылмады. Алдымен оны Secret Manager-ге қосыңыз."; exit 1; }
+export EXPO_TOKEN
+[ -d node_modules ] || npm ci --no-audit --no-fund
+EAS="npx --yes eas-cli@latest"
+case "${1:-}" in
+  init)
+    $EAS whoami
+    $EAS init --force
+    echo; echo "== Тұранға жіберіңіз (құпия емес) =="
+    node -e "const j=require('./app.json').expo; console.log('owner:', j.owner, ' projectId:', j.extra?.eas?.projectId)"
+    ;;
+  android) $EAS build --platform android --profile preview ;;
+  ios) $EAS build --platform ios --profile preview ;;
+  status) $EAS build:list --limit 5 ;;
+  *) echo "Қолданылуы: bash ops/eas.sh init | android | ios | status"; exit 2 ;;
+esac
