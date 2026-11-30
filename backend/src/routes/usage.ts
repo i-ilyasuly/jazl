@@ -6,7 +6,7 @@ import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
 import { onPackChanged } from "../bot/packCard.js";
 import { createHash, randomInt } from "node:crypto";
 import { Hono, type Context } from "hono";
-import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
@@ -243,10 +243,14 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [] }; }) });
   });
 
+  // ?from=&to= (ISO) — жоспарланған уақыт аралығы (Figma 16 P1-A күнтізбесінің түсті нүктелері: kind бойынша түс)
   r.get("/orders", async (c) => {
+    const d = (k: string) => { const v = c.req.query(k); return v && !Number.isNaN(Date.parse(v)) ? new Date(v) : null; };
+    const from = d("from"), to = d("to");
+    const where = and(eq(orders.userId, c.get("user").id), ...(from ? [gte(orders.scheduledAt, from)] : []), ...(to ? [lt(orders.scheduledAt, to)] : []));
     const rows = await db.select({ o: orders, off: offers, v: venues, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
-      .innerJoin(venues, eq(offers.venueId, venues.id)).innerJoin(branches, eq(orders.branchId, branches.id)).where(eq(orders.userId, c.get("user").id)).orderBy(desc(orders.createdAt)).limit(50);
-    return c.json({ ok: true, orders: rows.map((x) => ({ ...orderDto(x.o), title: x.off.title, venue: x.v.name, address: x.b.address })) });
+      .innerJoin(venues, eq(offers.venueId, venues.id)).innerJoin(branches, eq(orders.branchId, branches.id)).where(where).orderBy(desc(orders.createdAt)).limit(from || to ? 200 : 50);
+    return c.json({ ok: true, orders: rows.map((x) => ({ ...orderDto(x.o), title: x.off.title, titleRu: x.off.titleRu, offerSlug: x.off.slug, venue: x.v.name, venueSlug: x.v.slug, kind: x.v.kind, address: x.b.address })) });
   });
 
   // Бас тарту: жоспарда — уақытқа 2 сағаттан көп қалса бірлік қайтады; тапсырыста — мекеме әлі қабылдамаса
