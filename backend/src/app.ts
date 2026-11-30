@@ -40,6 +40,7 @@ import { expoPost, expoReceipts, makePush, type Push } from "./push.js";
 import { appLinkRoutes, versionGate } from "./applinks.js";
 import { authRoutes, type AuthDeps } from "./routes/auth.js";
 import { meExtraRoutes } from "./routes/me-extra.js";
+import { shareRoutes } from "./routes/share.js";
 import { authenticate, publicUser } from "./auth/native.js";
 
 type User = typeof users.$inferSelect;
@@ -131,6 +132,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));
   app.route("/v1/site", siteRoutes(db, notify));
   app.route("/", stickerRoutes(cfg, db)); // мекеме жапсырмасы: /b/<код> → Mini App (кейін қосымша)
+  app.route("/", shareRoutes(cfg, db)); // бөлісу беттері /o, /v, /gift (Universal Links fallback + OG) және /account/delete (Google Play)
   app.route("/v1/emoji", emojiRoutes(cfg)); // Telegram анимациялық эмодзилері (ашық, кіру талап етілмейді)
 
   // Клиент қайдан келді (0030, метрикалар): тек БІРІНШІ кіргенде жазылады. ad_<код> — жарнама сілтемесі, ref_<код> — шақыру.

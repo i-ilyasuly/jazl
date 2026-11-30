@@ -53,7 +53,9 @@ export function makePush(db: Db, post: ExpoPost, receipts?: ExpoReceipts): Push 
     async send(userId, m) {
       const list = await tokens(userId);
       if (!list.length) return 0;
-      const msgs = list.map((t) => ({ to: t.token, title: m.title ?? "Medeo", body: m.body, sound: "default", ...(m.data ? { data: m.data } : {}) }));
+      // iOS белгішесіндегі сан (badge) — оқылмаған хабарламалар (0046 user_inbox): Figma 06 «Хабарлар 2»
+      const [{ n }] = (await db.execute(sql`select count(*)::int as n from app.user_inbox where user_id = ${userId} and read_at is null`)).rows as { n: number }[];
+      const msgs = list.map((t) => ({ to: t.token, title: m.title ?? "Medeo", body: m.body, sound: "default", badge: n, ...(m.data ? { data: m.data } : {}) }));
       const res = await post(msgs);
       let ok = 0;
       for (const [i, t] of (res.data ?? []).entries()) {
