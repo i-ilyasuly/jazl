@@ -106,3 +106,44 @@ const DBURL = process.env.TEST_DATABASE_URL;
     } finally { await dbh.pool.end(); }
   });
 });
+
+describe("WhatsApp арнасы (Meta Cloud API)", () => {
+  const wa = { WA_TOKEN: "wa_system_user_token_0123456789", WA_PHONE_NUMBER_ID: "1234567890123", WA_TEMPLATE: "medeo_code", WA_TEMPLATE_LANG: "kk" };
+  it("үлгі хабары: дұрыс URL, Bearer, body мен көшіру батырмасында бірдей код", async () => {
+    const ok = fake([() => ({ messaging_product: "whatsapp", messages: [{ id: "wamid.X" }] })]);
+    const s = makeCodeSender(cfg({ SMS_PROVIDER: "telegram", ...wa }), { fetch: ok.f })!;
+    expect(await s(msg)).toEqual({ channel: "whatsapp" });
+    expect(ok.calls[0].url).toBe("https://graph.facebook.com/v23.0/1234567890123/messages");
+    expect((ok.calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer wa_system_user_token_0123456789");
+    const b = JSON.parse(String(ok.calls[0].init.body));
+    expect(b).toMatchObject({ messaging_product: "whatsapp", to: "77011234512", type: "template", template: { name: "medeo_code", language: { code: "kk" } } });
+    expect(b.template.components).toEqual([
+      { type: "body", parameters: [{ type: "text", text: "123456" }] },
+      { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: "123456" }] },
+    ]);
+  });
+
+  it("рет: Telegram → WhatsApp → SMS; таңдалған арна ғана; бапталмаған арна — channel_unavailable", async () => {
+    const env = { SMS_PROVIDER: "mobizon", MOBIZON_API_KEY: "kz_test_key_0123456789", TG_GATEWAY_TOKEN: "tg_gateway_token_0123456789", ...wa };
+    const chain = fake([() => ({ ok: false, error: "PHONE_NUMBER_NOT_FOUND" }), () => ({ error: { code: 131026, message: "x" } }), () => ({ code: 0, data: {} })]);
+    expect(await makeCodeSender(cfg(env), { fetch: chain.f })!(msg)).toEqual({ channel: "sms" });
+    expect(chain.calls.map((c) => new URL(c.url).host)).toEqual(["gatewayapi.telegram.org", "graph.facebook.com", "api.mobizon.kz"]);
+    const only = fake([() => ({ messages: [{ id: "w" }] })]);
+    expect(await makeCodeSender(cfg(env), { fetch: only.f })!({ ...msg, prefer: "whatsapp" })).toEqual({ channel: "whatsapp" });
+    expect(only.calls).toHaveLength(1);
+    // Ретті өзгерту: WhatsApp бірінші
+    const first = fake([() => ({ messages: [{ id: "w" }] })]);
+    expect(await makeCodeSender(cfg({ ...env, OTP_CHANNELS: "whatsapp,telegram,sms" }), { fetch: first.f })!(msg)).toEqual({ channel: "whatsapp" });
+    // WhatsApp бапталмаған
+    const noWa = makeCodeSender(cfg({ SMS_PROVIDER: "mobizon", MOBIZON_API_KEY: "kz_test_key_0123456789" }), { fetch: first.f })!;
+    await expect(noWa({ ...msg, prefer: "whatsapp" })).rejects.toMatchObject({ code: "channel_unavailable" });
+  });
+});
+
+describe("WhatsApp тілі", () => {
+  it("клиент тілі ru болса — үлгі тілі ru", async () => {
+    const ok = fake([() => ({ messages: [{ id: "w" }] })]);
+    await makeCodeSender(cfg({ SMS_PROVIDER: "telegram", WA_TOKEN: "wa_system_user_token_0123456789", WA_PHONE_NUMBER_ID: "1234567890123" }), { fetch: ok.f })!({ ...msg, lang: "ru" });
+    expect(JSON.parse(String(ok.calls[0].init.body)).template.language.code).toBe("ru");
+  });
+});
