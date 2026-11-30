@@ -1,5 +1,5 @@
 // Жазылым карточкалары (Figma 03 «Карточкалар», 02 «Басты + Дүкен», 14-B «Іздеу нәтижесі»):
-// • large — «Үлкен фото»: 361×286, бұрыш 28, шегініс 12, фото 176 биік (бұрыш 20); фотода: сатып алушылар (сол асты),
+// • large — «Үлкен фото»: 361×286, бұрыш 28, шегініс 12, фото 176 биік (бұрыш 20); фотода: 👥 белсенді пакеттер саны (сол асты; 0 болса жоқ — mini app),
 //   ♥ (оң үсті, 36 ақ дөңгелек), ақылы белгі иконкасы (сол үсті, 30). Астында: [белгі] атау 18 + жеңілдік; өнім · мекеме · км · Жарнама;
 //   баға 20 Bold + ескі баға (сызылған) + бір бірлік бағасы.
 // • row — «Көлденең»: 361×156, фото 116×132; оң жақта атау 16 + ♥ (22, 45%), өнім, мекеме · км; астында ескі/жаңа баға және жеңілдік, бір бірлік.
@@ -49,7 +49,7 @@ function People({ n }: { n: number }) {
   const { tt } = useT();
   if (n <= 0) return null;
   return (
-    <View style={[s.people, { backgroundColor: c.surface }]} accessibilityLabel={tt('{0} адам алды', [n])}>
+    <View style={[s.people, { backgroundColor: c.surface }]} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
       <Icon name="people" size={14} />
       <Text size={12} weight="bold">{n}</Text>
     </View>
@@ -98,7 +98,7 @@ export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' 
         <Photo o={o} style={s.largePhoto}>
           {o.promo ? <View style={s.badgeL}><Icon name={o.promo === 'hot' ? 'badgeFire' : 'badgeTop'} size={30} /></View> : null}
           <View style={s.heartPos}><Heart o={o} big /></View>
-          <View style={s.peopleL}><People n={o.sold} /></View>
+          <View style={s.peopleL}><People n={o.active} /></View>
         </Photo>
         <View style={{ paddingHorizontal: 4, gap: 4 }}>
           <View style={s.rowBetween}>
@@ -121,7 +121,7 @@ export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' 
     <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
       <Photo o={o} style={s.rowPhoto}>
         {o.promo ? <View style={s.badgeR}><Icon name={o.promo === 'hot' ? 'badgeFire' : 'badgeTop'} size={26} /></View> : null}
-        <View style={s.peopleR}><People n={o.sold} /></View>
+        <View style={s.peopleR}><People n={o.active} /></View>
       </Photo>
       <View style={{ flex: 1, justifyContent: 'space-between' }}>
         <View style={{ gap: 4 }}>

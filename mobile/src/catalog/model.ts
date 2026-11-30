@@ -18,12 +18,15 @@ export type OfferVM = {
   slug: string; kind: Kind; venueSlug: string; venueName: string;
   name: string; product: string; base: string; qty: string; unitWord: string; units: number;
   price: number; oldPrice: number; discount: number; unitPrice: number;
-  promo: Promo; photo: string | null; sold: number; km: number | null; createdAt: string; order: number;
+  /** sold — барлық сатылған пакет («48 адам алды»); active — қазір белсенді пакеттер (карточкадағы 👥 белгісі, mini app activeOf) */
+  promo: Promo; photo: string | null; sold: number; active: number; km: number | null; createdAt: string; order: number;
   search: { name: string; title: string; cat: string; comp: string; venue: string };
 };
 export type VenueVM = {
   slug: string; name: string; kind: Kind; rating: number | null; reviews: number;
   branch: SrvBranch | null; km: number | null; open: boolean | null; offers: number; fromPrice: number | null; maxDiscount: number | null;
+  /** Белгі/тізім суреті: мекеме логотипі каталогта жоқ — бірінші ұсынысының фотосы (жоқ болса — санат суреті) */
+  photo: string | null;
 };
 
 const norm1 = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -73,7 +76,9 @@ function almaty(now: Date) {
 }
 export function isOpen(h: Hours, now = new Date()): boolean | null {
   if (!h) return null;
-  const p = almaty(now);
+  let p: { min: number; dow: number };
+  try { p = almaty(now); } catch { return null; } // Intl уақыт белдеуі жоқ құрылғыда — «Ашық/Жабық» көрсетілмейді
+  if (p.dow < 0 || Number.isNaN(p.min)) return null;
   if (Array.isArray(h.days) && h.days.length === 7) {
     const d: Day = h.days[p.dow], y: Day = h.days[(p.dow + 6) % 7];
     if (y.on && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return true;
@@ -99,7 +104,7 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): Offe
       unitWord: unitWord(o.unitName, 1, lang), units: o.units,
       price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
       promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
-      photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, km: vv.km, createdAt: o.createdAt, order: i,
+      photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km: vv.km, createdAt: o.createdAt, order: i,
       search: {
         name: [pkKk, pkRu].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base)].filter(Boolean).join(' '),
         cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
@@ -118,6 +123,7 @@ export function buildVenues(cat: Catalog, offers: OfferVM[], here: LatLng | null
       open: branch ? isOpen(branch.hours, now) : null, offers: mine.length,
       fromPrice: mine.length ? Math.min(...mine.map((o) => o.price)) : null,
       maxDiscount: mine.length ? Math.max(...mine.map((o) => o.discount)) : null,
+      photo: mine.find((o) => o.photo)?.photo ?? null,
     };
   }).filter((v) => v.offers > 0);
 }

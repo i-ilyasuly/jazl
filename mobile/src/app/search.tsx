@@ -167,8 +167,9 @@ export default function Search() {
   );
 }
 
-// «Бізге ұсыныңыз»: клиент жоқ мекеменің атын жазады. Әзірге бөлек API жоқ — оқиға ретінде жіберіледі (/v1/events, k: search, via: suggest),
-// Басқару тақтасының «Іздеу» көрсеткішінде көрінеді. Кіру керек (оқиғалар аккаунтқа байланады).
+// «Бізге ұсыныңыз»: клиент жоқ мекеменің атын жазады. Бөлек API жоқ — іздеу оқиғасы ретінде жіберіледі (/v1/events: k=search,
+// ref=атауы, m.n=0, m.via=suggest). Басқару → Көрсеткіштер → «Сұраныс: не іздейді, нені таппайды» тізімінде (metrics.ts) нәтижесіз сұрау
+// болып көрінеді. Кіру керек (оқиғалар аккаунтқа байланады).
 function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () => void; initial: string }) {
   const { t } = useT();
   const toast = useToast();
@@ -182,7 +183,7 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
     if (!requireAuth()) { onClose(); return; }
     setBusy(true);
     try {
-      await api.post('/v1/events', { events: [{ k: 'search', ref: 'suggest', m: { via: 'suggest', src: v.slice(0, 120) } }] });
+      await api.post('/v1/events', { events: [{ k: 'search', ref: v.slice(0, 80), m: { n: 0, via: 'suggest' } }] });
       toast(t('Рақмет! Ұсынысыңызды алдық'));
       onClose();
     } catch { toast(t('Жіберілмеді. Қайталап көріңіз'), 'error'); } finally { setBusy(false); }
@@ -192,7 +193,7 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
       <View style={{ paddingHorizontal: 16, gap: 14 }}>
         <Text size={22} weight="bold" accessibilityRole="header">{t('Бізге ұсыныңыз')}</Text>
         <Text size={15} color="ink2">{t('Атауын жазыңыз — қосуға тырысамыз.')}</Text>
-        <Field testID="suggest-input" value={name} onChangeText={setName} placeholder={t('Мекеме атауы')} size={17} autoFocus maxLength={120} returnKeyType="send" onSubmitEditing={() => void send()} />
+        <Field testID="suggest-input" value={name} onChangeText={setName} placeholder={t('Мекеме атауы')} size={17} autoFocus maxLength={80} returnKeyType="send" onSubmitEditing={() => void send()} />
         <Button title={t('Жіберу')} onPress={() => void send()} loading={busy} disabled={name.trim().length < 2} testID="suggest-send" />
       </View>
     </Sheet>
