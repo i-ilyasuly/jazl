@@ -3,7 +3,6 @@
 //   ♥ (оң үсті, 36 ақ дөңгелек), ақылы белгі иконкасы (сол үсті, 30). Астында: [белгі] атау 18 + жеңілдік; өнім · мекеме · км · Жарнама;
 //   баға 20 Bold + ескі баға (сызылған) + бір бірлік бағасы.
 // • row — «Көлденең»: 361×156, фото 116×132; оң жақта атау 16 + ♥ (22, 45%), өнім, мекеме · км; астында ескі/жаңа баға және жеңілдік, бір бірлік.
-// • compact — «OfferRow» (Басты бет · жаңа клиент «Ең тиімділері»): фото 76, атау, өнім, мекеме · км; оңда −%, баға, ескі баға.
 // Фон: қалыпты — surface, «Ыстық» — hotCard (сары), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -147,34 +146,12 @@ export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' 
   );
 }
 
-export function OfferRow({ o }: { o: OfferVM }) {
-  const { t } = useT();
-  const where = [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
-  return (
-    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={`${o.name}. ${o.product}. ${where}. ${money(o.price)}`} onPress={() => open(o)} scaleTo={0.98} style={s.compact}>
-      <Photo o={o} style={s.compactPhoto} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text size={16} weight="semibold" numberOfLines={1}>{o.name}</Text>
-        <Text size={13} color="ink2" numberOfLines={1}>{o.product}</Text>
-        <Text size={13} color="ink3" numberOfLines={1}>{where || t('Мекеме')}</Text>
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <DiscountPill pct={o.discount} arrow={false} radius={12} />
-        <Text size={16} weight="semibold">{money(o.price)}</Text>
-        {o.oldPrice > o.price ? <Text size={12} color="ink3" style={s.strike}>{money(o.oldPrice)}</Text> : null}
-      </View>
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
   card: { borderRadius: 28, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   large: { padding: 12, gap: 12 },
   largePhoto: { height: 176, borderRadius: 20 },
   row: { flexDirection: 'row', paddingTop: 12, paddingBottom: 12, paddingLeft: 12, paddingRight: 14, gap: 14, minHeight: 156 },
   rowPhoto: { width: 116, height: 132, borderRadius: 20 },
-  compact: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 14 },
-  compactPhoto: { width: 76, height: 76, borderRadius: 20 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

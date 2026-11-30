@@ -4,7 +4,6 @@
 //   мерзімі ≤ 3 күн — қызыл сақина және «N күн қалды!» қызғылт сары. Басқанда — пакет беті.
 // • Banners — ауыспалы жарнама: 320×156 слайдтар, бұрыш 28, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
-// • HowItWorks — жаңа клиент: «Қалай жұмыс істейді?» 3 қадам.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +11,7 @@ import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type Nativ
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { photoBg, PromoTag } from '@/catalog/OfferCard';
+import { photoBg } from '@/catalog/OfferCard';
 import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
@@ -39,7 +38,7 @@ export function CategoryTiles({ counts, onPick }: { counts: Record<Kind, number>
         <Pressable key={k} testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [counts[k]])}`} onPress={() => onPick(k)} style={[s.tile, { backgroundColor: c.surface }]}>
           <Image source={TILE_ART[k]} style={s.tileArt} contentFit="contain" />
           <Text size={15} weight="semibold" numberOfLines={1}>{t(KIND_LABEL[k])}</Text>
-          <Text size={12} color="ink3" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ letterSpacing: -0.2 }}>{tt('{0} ұсыныс', [counts[k]])}</Text>
+          <Text size={12} color="ink3" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{tt('{0} ұсыныс', [counts[k]])}</Text>
         </Pressable>
       ))}
     </View>
@@ -98,7 +97,7 @@ export function Banners() {
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
   const slides: Slide[] = [
-    { key: 'save', bg: 'violet', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/shop', params: { sort: 'best' } }) },
+    { key: 'save', bg: 'violet', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
     { key: 'gift', bg: 'teal', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') },
     { key: 'map', bg: 'promoBlue', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
   ];
@@ -142,6 +141,7 @@ function Dots() {
 
 export function WeekCard({ o }: { o: OfferVM }) {
   const { c } = useTheme();
+  const { t } = useT();
   const where = [o.venueName, o.km !== null ? fmtKm(o.km) : null, o.qty].filter(Boolean).join(' · ');
   const title = `${o.name} · ${o.base.charAt(0).toLowerCase()}${o.base.slice(1)}`;
   return (
@@ -152,7 +152,14 @@ export function WeekCard({ o }: { o: OfferVM }) {
       </View>
       <View style={s.weekText}>
         <View style={{ flex: 1, gap: 3 }}>
-          {o.promo ? <View style={{ flexDirection: 'row' }}><PromoTag promo={o.promo} /></View> : null}
+          {o.promo ? (
+            // Figma «Жарнама орны»: белгі 11 Bold, шегініс 2/8, бұрыш 8, биіктігі 17 (карточкадағыдан кішірек); ТОП — blue, Ыстық — orangeInk
+            <View style={{ flexDirection: 'row' }}>
+              <View style={[s.weekTag, { backgroundColor: o.promo === 'top' ? c.blue : c.orangeInk }]}>
+                <Text size={11} weight="bold" lineHeight={13} style={{ color: c.onAccent }}>{o.promo === 'top' ? t('ТОП') : t('Ыстық')}</Text>
+              </View>
+            </View>
+          ) : null}
           <Text size={16} weight="semibold" numberOfLines={1}>{title}</Text>
           <Text size={13} color="ink2" numberOfLines={1}>{where}</Text>
         </View>
@@ -162,30 +169,6 @@ export function WeekCard({ o }: { o: OfferVM }) {
         </View>
       </View>
     </Pressable>
-  );
-}
-
-export function HowItWorks() {
-  const { c } = useTheme();
-  const { t } = useT();
-  const steps: [ColorName, ColorName, string, string][] = [
-    ['orangeSoft', 'orange', 'Пакетті алдын ала алыңыз', 'Мысалы, 4 донер — 25% арзан'],
-    ['violetSoft', 'violet', 'Кассада сканерлеңіз', '«Medeo бойынша» деп, QR-ды оқыңыз'],
-    ['greenSoft', 'greenInk', 'Қалғанын бақылаңыз', 'Бірліктер «Пакеттерім»-де көрінеді'],
-  ];
-  return (
-    <View style={[s.how, { backgroundColor: c.surface }]} testID="how-it-works">
-      <Text size={18} weight="semibold" accessibilityRole="header">{t('Қалай жұмыс істейді?')}</Text>
-      {steps.map(([bg, fg, a, b], k) => (
-        <View key={a} style={s.step}>
-          <View style={[s.stepNo, { backgroundColor: c[bg] }]}><Text size={15} weight="bold" color={fg}>{k + 1}</Text></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={15} weight="semibold">{t(a)}</Text>
-            <Text size={13} color="ink2">{t(b)}</Text>
-          </View>
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -205,10 +188,10 @@ export function SectionHead({ title, action, onAction, testID }: { title: string
 
 const s = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, height: 125, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 10, gap: 2 }, // RU «12 предложений» (Figma-да 96 px) сыюы үшін көлденең шегініс 10
-  tileArt: { width: '100%', height: 64, marginBottom: 2, flexShrink: 0 },
+  tile: { flex: 1, height: 125, borderRadius: 24, padding: 12, gap: 2 }, // Figma: шегініс 12, сурет 90×64, атау 78-де, сан 98-де
+  tileArt: { width: 90, height: 64, flexShrink: 0 },
   ring: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  ringCard: { height: 62, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 8 },
+  ringCard: { height: 62, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 8 }, // Figma: сақина 9-да (жиек 1 + 8), мәтін 57-де
   slide: { width: SLIDE_W, height: 156, borderRadius: 28, overflow: 'hidden' },
   slideArt: { position: 'absolute', left: 192, top: 22, width: 120, height: 120 },
   slideTitle: { position: 'absolute', left: 20, top: 22, width: 168 },
@@ -216,10 +199,8 @@ const s = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
   dot: { height: 6, borderRadius: 3 },
   week: { borderRadius: 28, overflow: 'hidden' },
+  weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
-  how: { borderRadius: 28, padding: 18, gap: 14 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepNo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
   headBtn: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
 });

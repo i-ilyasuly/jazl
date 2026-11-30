@@ -1,4 +1,4 @@
-// 2-кезеңнің web e2e тексерісі (Playwright, 393×852): басты бет (қонақ / пакеті бар), дүкен, іздеу, сұрыптау, таңдаулылар, карта.
+// 2-кезеңнің web e2e тексерісі (Playwright, 393×852): басты бет (қонақ / пакеті бар), іздеу (санатпен), сұрыптау, таңдаулылар, карта.
 // Бэкенд: жергілікті (SMS_PROVIDER=test, ALLOWED_ORIGINS=http://localhost:8090), каталог сиді бар (backend/seed). Пакет — psql арқылы қосылады
 // (DATABASE_URL ортада болуы керек). Экспорт: EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo export -p web --output-dir dist-web
 // Іске қосу: DATABASE_URL=postgres://… node scripts/e2e-web-2.mjs <скриншот-бумасы>
@@ -43,24 +43,29 @@ async function run({ scheme, lang, full }) {
   const T = (kk, ru) => (lang === 'ru' ? ru : kk);
   const shot = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: `${out}/${n}-${tag}.png` }); };
 
-  // ── Басты бет: қонақ (пакеті жоқ нұсқа)
+  // ── Басты бет: қонақ — бір ғана нұсқа (Figma 02 «1»), сақиналарсыз; «Қалай жұмыс істейді» мен Дүкен жоқ
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
-  ok(await vis(page.getByTestId('how-it-works')), `[${tag}] қонақ: «Қалай жұмыс істейді?»`);
+  ok(await vis(page.getByTestId('banner-save')), `[${tag}] қонақ: ауыспалы жарнама`);
+  ok(await vis(page.getByTestId('week-offer')), `[${tag}] қонақ: «Апта ұсынысы»`);
+  ok(!(await page.locator('[data-testid^="ring-"]').count()), `[${tag}] қонақ: пакет сақиналары жоқ`);
+  ok(!(await page.getByTestId('how-it-works').count()) && !(await page.getByText(T('Дүкенде', 'В магазине')).count()), `[${tag}] «Қалай жұмыс істейді» мен «Дүкенде» жоқ`);
   ok(await vis(page.getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам санатында ${nFood} ұсыныс (каталогпен бірдей)`);
-  ok(await vis(page.getByText(T('Ең тиімділері', 'Самые выгодные'))), `[${tag}] «Ең тиімділері»`);
-  await shot('02-2-home-guest');
-  // санат → дүкен (Тағам сүзгісімен)
+  await shot('02-1-home-guest');
+  // басты беттегі барлық ұсыныстар (төмен жылжыған сайын жүктеледі)
+  for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 3000); await page.waitForTimeout(250); }
+  ok(await page.locator('[data-testid^="offer-"]').count() >= active.length, `[${tag}] басты бетте барлық ${active.length} ұсыныс`);
+  // санат → іздеу (Тағам сүзгісімен)
+  await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.getByTestId('cat-food').locator('visible=true').first().click();
-  ok(await vis(page.getByTestId('shop-count').getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам → дүкен, ${nFood} ұсыныс`);
-  await shot('02-3-shop-food');
+  ok(await vis(page.getByTestId('search-count').getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам → іздеу, ${nFood} ұсыныс`);
+  await shot('14-kind-food');
   if (!full) { if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; } await ctx.close(); return; }
-  await page.getByTestId('kind-all').locator('visible=true').first().click();
-  ok(await vis(page.getByTestId('shop-count').getByText(T(`${active.length} ұсыныс`, `${active.length} предложени`), { exact: false })), `[${tag}] «Барлығы» — ${active.length} ұсыныс`);
-  await page.getByTestId('shop-sort-cheap').locator('visible=true').first().click();
-  const cheapest = [...active].sort((a, b) => a.price - b.price)[0];
+  await page.getByTestId('search-sort-cheap').locator('visible=true').first().click();
+  const cheapest = [...active].filter((o) => o.kind === 'food').sort((a, b) => a.price - b.price)[0];
   const firstCard = page.locator('[data-testid^="offer-"]').locator('visible=true').first();
-  ok((await firstCard.getAttribute('data-testid')) === `offer-${cheapest.slug}`, `[${tag}] «Арзан» — ең арзаны бірінші (${cheapest.slug})`);
-  await shot('02-3-shop-cheap');
+  ok((await firstCard.getAttribute('data-testid')) === `offer-${cheapest.slug}`, `[${tag}] «Бағасы төмен» — ең арзан тағам бірінші (${cheapest.slug})`);
+  await page.getByTestId('search-kind').locator('visible=true').first().click();
+  ok(await vis(page.getByText(T('Танымал', 'Популярное'))), `[${tag}] санат сүзгісі алынды → бастапқы іздеу беті`);
 
   // ── Іздеу: пакет атауы, нәтиже жоқ, сұрыптау парағы
   await page.goto('http://localhost:8090/search', { waitUntil: 'networkidle' });
@@ -78,8 +83,9 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('search-sort-cheap')), `[${tag}] «Бағасы төмен» таңдалды`);
   await page.getByTestId('search-cancel').locator('visible=true').first().click();
 
-  // ── Таңдаулылар: қонақ → кіру беті
-  await page.goto('http://localhost:8090/shop', { waitUntil: 'networkidle' });
+  // ── Таңдаулылар: қонақ → кіру беті (іздеу нәтижесіндегі ♥)
+  await page.goto('http://localhost:8090/search', { waitUntil: 'networkidle' });
+  await page.getByTestId('search-input').fill('тойымды');
   await page.getByTestId('fav-doner').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('login-telegram')), `[${tag}] қонақ ♥ басты → кіру беті`);
 
@@ -96,10 +102,10 @@ async function run({ scheme, lang, full }) {
   ok(gj.ok === true, `[${tag}] кірді`);
   await page.waitForTimeout(900);
   const uid = gj.user.id;
-  ok(await vis(page.getByTestId('shop')), `[${tag}] кіргеннен кейін — дүкенге оралды`);
+  ok(await vis(page.getByTestId('search-input')), `[${tag}] кіргеннен кейін — іздеу бетіне оралды`);
   sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 4, 1, price, now() + interval '2 days', 'active' from app.offers where slug = 'haircut'`);
   sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 12, 8, price, now() + interval '21 days', 'active' from app.offers where slug = 'latte'`);
-  // ♥ кіргеннен кейін (вебте сессия жадта — бетті қайта жүктемей, қосымша ішінде жүреміз; кіру біткен соң дүкенге оралдық)
+  // ♥ кіргеннен кейін (вебте сессия жадта — бетті қайта жүктемей, қосымша ішінде жүреміз)
   const favResp = page.waitForResponse((r) => r.url().includes('/v1/offers/doner/favorite'));
   await page.getByTestId('fav-doner').locator('visible=true').first().click();
   ok((await favResp).ok(), `[${tag}] ♥ сақталды (POST /favorite)`);
@@ -107,7 +113,6 @@ async function run({ scheme, lang, full }) {
   ok(favs.includes('doner'), `[${tag}] таңдаулыларда бар (GET /v1/favorites)`);
 
   // «Бізге ұсыныңыз» (кірген соң): атауы іздеу оқиғасы ретінде сақталады (Басқару → «нені таппайды»)
-  await page.getByTestId('shop-search').locator('visible=true').first().click();
   await page.getByTestId('search-input').fill('матча латте xyz');
   await page.getByTestId('suggest-open').locator('visible=true').first().click();
   const venueName = `E2E Кофейня ${Date.now() % 100000}`;
@@ -118,7 +123,7 @@ async function run({ scheme, lang, full }) {
   await page.getByTestId('search-cancel').locator('visible=true').first().click();
   await page.waitForTimeout(400);
 
-  await page.getByTestId('shop-to-map').locator('visible=true').first().click();
+  await page.getByRole('tab', { name: T('Карта', 'Карта') }).click();
   await page.waitForTimeout(500);
   await page.getByRole('tab', { name: T('Басты', 'Главная') }).click();
   await page.waitForTimeout(1200);
@@ -155,12 +160,12 @@ async function runGeo() {
   const dist = (b) => { const r = (d) => d * Math.PI / 180; const h = Math.sin(r(b.lat - here.latitude) / 2) ** 2 + Math.cos(r(here.latitude)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - here.longitude) / 2) ** 2; return 6371 * 2 * Math.asin(Math.sqrt(h)); };
   const vKm = new Map(catalog.venues.map((v) => [v.slug, Math.min(...v.branches.filter((b) => b.lat != null).map(dist))]));
   const nearest = [...active].sort((a, b) => vKm.get(a.venueSlug) - vKm.get(b.venueSlug))[0];
-  await page.goto('http://localhost:8090/shop', { waitUntil: 'networkidle' });
+  await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1500);
-  ok(await vis(page.getByText(/\d,\d км/)), '[geo] дүкен карточкасында қашықтық («… км»)');
+  ok(await vis(page.getByText(/\d,\d км/)), '[geo] басты бет карточкасында қашықтық («… км»)');
   const first = page.locator('[data-testid^="offer-"]').locator('visible=true').first();
   ok((await first.getAttribute('data-testid')) === `offer-${nearest.slug}`, `[geo] «Жақын» — ең жақыны бірінші (${nearest.slug})`);
-  await page.screenshot({ path: `${out}/02-3-shop-geo.png` });
+  await page.screenshot({ path: `${out}/02-1-home-geo.png` });
   await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
   await page.getByTestId('map-to-list').locator('visible=true').first().click();
