@@ -26,6 +26,9 @@ export const palette = {
     dangerText: '#D70015',
     promoBlue: '#2F6BEB', // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
     teal: '#0F766E', // профиль «Қауіпсіздік» белгішесінің фоны
+    visa: '#1A1F71', // Visa белгісінің фоны (брендбук; Figma 23 P2)
+    amber: '#F59E0B', // профиль «Medeo бонусы» белгішесі (Figma 06)
+    tileGrey: '#6B6B70', // профиль «Чектер», «Шарттар» белгішесі (қараңғыда #636368)
     radio: '#D4D4D0', // таңдалмаған радио/белгі жиегі (Figma 09 «Тіл таңдау»)
     telegram: '#0088CC', // Telegram батырмасы (Figma 09/10 ережесі: #2AABEE → #0088CC, 3,9:1)
     googleBorder: '#747775', // Google батырмасының жиегі (Google брендбук; қараңғыда — line)
@@ -58,6 +61,9 @@ export const palette = {
     dangerText: '#FF5A5A',
     promoBlue: '#2F6BEB',
     teal: '#0F766E',
+    visa: '#1A1F71',
+    amber: '#F59E0B',
+    tileGrey: '#636368',
     radio: '#48484A',
     telegram: '#0088CC',
     googleBorder: '#2C2C2E',

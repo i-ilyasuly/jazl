@@ -68,6 +68,18 @@ function Shell() {
         <Stack.Screen name="pack/[id]" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="gift" />
+        <Stack.Screen name="profile-edit" />
+        <Stack.Screen name="cards" />
+        <Stack.Screen name="purchases" />
+        <Stack.Screen name="how" />
+        <Stack.Screen name="terms" />
+        <Stack.Screen name="savings" />
+        <Stack.Screen name="bonus" />
+        <Stack.Screen name="favorites" />
+        <Stack.Screen name="notify-settings" />
+        <Stack.Screen name="security" />
+        <Stack.Screen name="help" />
+        <Stack.Screen name="gifts" />
         {/* Төлем нәтижесі: банк бетінен medeo://pay/<id> арқылы да ашылады */}
         <Stack.Screen name="pay/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
         {/* 4-кезең: тапсырыс (Figma 16 O1), жоспарлау күнтізбесі (P1), билет / жоспар (O3, O4, P2) */}

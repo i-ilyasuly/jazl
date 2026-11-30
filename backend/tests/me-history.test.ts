@@ -58,6 +58,25 @@ d("Тарих, тапсырыстар сүзгісі, push түбіртекте�
     expect((await (await app.request("/v1/me/history", { headers: tma(8202, "Бөгде") })).json()).items).toHaveLength(0);
   });
 
+  it("сатып алу тарихы: төленген/қайтарылған, бонус, карта белгісі; ұсыныс бойынша үнем; /v1/me телефоны мен баптаулары", async () => {
+    const { uid, o, pack } = await setup(8205);
+    await q("update app.users set phone = '+77011234512' where id = $1", [uid]);
+    const card = (await q("insert into app.payment_cards (user_id, provider, token, brand, last4, exp_month, exp_year) values ($1, 'test', 'tok8205', 'Visa', '4417', 8, 2028) returning id", [uid])).rows[0].id;
+    await q(`insert into app.payments (user_id, pack_id, provider, amount, status, method, paid_at, meta, card_id) values ($1, $2, 'test', 5600, 'paid', 'card', now() - interval '1 day', '{"bonus":{"used":400},"count":1}', $3)`, [uid, pack, card]);
+    await q(`insert into app.payments (user_id, pack_id, provider, amount, status, method, paid_at, refunded) values ($1, $2, 'test', 4000, 'refunded', 'kaspi', now() - interval '2 days', 4000)`, [uid, pack]);
+    await q(`insert into app.payments (user_id, provider, amount, status, method) values ($1, 'test', 999, 'failed', 'card')`, [uid]);
+    const r = await (await app.request("/v1/me/purchases", { headers: tma(8205) })).json();
+    expect(r.items).toHaveLength(2);
+    expect(r.items[0]).toMatchObject({ amount: 5600, bonus: 400, total: 6000, label: "Visa •• 4417", status: "paid", kind: "food" });
+    expect(r.items[1]).toMatchObject({ status: "refunded", label: "Kaspi Pay" });
+    expect((await (await app.request("/v1/me/purchases", { headers: tma(8206, "Бөгде") })).json()).items).toHaveLength(0);
+    await q("insert into app.redemptions (pack_id, branch_id, units, amount) values ($1, $2, 2, $3)", [pack, o.branch, 2 * (o.r - 500)]);
+    const sv = await (await app.request("/v1/me/savings", { headers: tma(8205) })).json();
+    expect(sv.byOffer[0]).toMatchObject({ saving: 1000, units: 2, kind: "food" });
+    const me = await (await app.request("/v1/me", { headers: tma(8205) })).json();
+    expect(me.user).toMatchObject({ phone: "+7 701 ••• 45 12", telegram: true, notify: { expiry: true, promo: false } });
+  });
+
   it("тапсырыстар: from/to сүзгісі мен санат (күнтізбе нүктелері)", async () => {
     const { uid, o, pack } = await setup(8203);
     for (const days of [2, 10, 40]) await q(`insert into app.orders (type, pack_id, user_id, branch_id, code, scheduled_at) values ('plan', $1, $2, $3, '1111', now() + make_interval(days => $4))`, [pack, uid, o.branch, days]);

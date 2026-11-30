@@ -12,7 +12,11 @@ import type { Tokens } from '@/api/tokens';
 import { useT } from '@/i18n';
 import { prefs } from '@/lib/prefs';
 
-export type User = { id: string; firstName: string; lastName: string | null; username: string | null; photoUrl: string | null; lang: 'kk' | 'ru' | null; city: string | null; hasPin: boolean };
+export type Notify = { expiry: boolean; rating: boolean; offers: boolean; promo: boolean };
+/** phone, telegram, notify — сервердің жаңа нұсқасынан (ескі серверде жоқ болуы мүмкін — сондықтан міндетті емес) */
+export type User = { id: string; firstName: string; lastName: string | null; username: string | null; photoUrl: string | null; lang: 'kk' | 'ru' | null; city: string | null; hasPin: boolean;
+  phone?: string | null; telegram?: boolean; notify?: Notify };
+export type MePatch = { firstName?: string; lastName?: string | null; lang?: 'kk' | 'ru'; city?: string; notify?: Partial<Notify> };
 type Status = 'loading' | 'guest' | 'signedIn';
 type Ctx = {
   status: Status;
@@ -21,6 +25,10 @@ type Ctx = {
   finishOnboarding: () => Promise<void>;
   signIn: (session: Tokens, user: User) => Promise<void>;
   signOut: () => Promise<void>;
+  /** PATCH /v1/me: жауап келгенше-ақ жергілікті күй жаңарады (сәтсіз болса — кері қайтады) */
+  updateMe: (p: MePatch) => Promise<void>;
+  /** Аккаунт жойылды не сессия біржола жабылды — жергілікті тазалау */
+  forget: () => Promise<void>;
   /** Кіру керек әрекет: кірген болса — true, әйтпесе кіру бетін ашып false қайтарады (кейін next-ке оралады) */
   requireAuth: (next?: string) => boolean;
 };
@@ -70,6 +78,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => { await api.logout(); }, []);
 
+  const updateMe = useCallback(async (p: MePatch) => {
+    const prev = user;
+    if (prev) setUser({ ...prev, ...p, notify: p.notify && prev.notify ? { ...prev.notify, ...p.notify } : prev.notify } as User);
+    // Бос p — тек серверден қайта оқу (мыс. PIN қойылғаннан кейін hasPin)
+    try { const r = Object.keys(p).length ? await api.request<{ user: User }>('/v1/me', { method: 'PATCH', body: p }) : await api.get<{ user: User }>('/v1/me'); setUser(r.user); } catch (e) { setUser(prev); throw e; }
+  }, [user]);
+
+  const forget = useCallback(async () => { await api.logout(); }, []); // сервер сессияны жойған — logout жергілікті тазалайды
+
   const requireAuth = useCallback((next?: string) => {
     if (status === 'signedIn') return true;
     if (status === 'loading') return false; // сессия әлі оқылып жатыр — кіру бетіне бұрмаймыз
@@ -77,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return false;
   }, [status]);
 
-  const value = useMemo<Ctx>(() => ({ status, user, onboarded, finishOnboarding, signIn, signOut, requireAuth }), [status, user, onboarded, finishOnboarding, signIn, signOut, requireAuth]);
+  const value = useMemo<Ctx>(() => ({ status, user, onboarded, finishOnboarding, signIn, signOut, updateMe, forget, requireAuth }), [status, user, onboarded, finishOnboarding, signIn, signOut, updateMe, forget, requireAuth]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }
 

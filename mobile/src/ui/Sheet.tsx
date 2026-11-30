@@ -9,11 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { radius, type ColorName } from '@/theme/tokens';
 
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
-export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+/** bg — парақ фоны: әдепкі surface; Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
+export function Sheet({ open, onClose, children, bg = 'surface' }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -54,7 +55,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
           <RNPressable accessibilityRole="button" accessibilityLabel={t('Жабу')} style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View accessibilityViewIsModal style={[s.sheet, { backgroundColor: c.surface, paddingBottom: Math.max(ins.bottom, 16) + 18 }, sheetStyle]}>
+          <Animated.View accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, sheetStyle]}>
             <View style={[s.grabber, { backgroundColor: c.track }]} />
             {children}
           </Animated.View>

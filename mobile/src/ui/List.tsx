@@ -14,8 +14,8 @@ export function ListGroup({ children, title }: { children: ReactNode; title?: st
   const { c } = useTheme();
   const items = Children.toArray(children).filter(isValidElement);
   return (
-    <View style={{ gap: 8 }}>
-      {title ? <Text size={12} weight="semibold" color="ink3" style={{ marginLeft: 4, letterSpacing: 0.3 }}>{title}</Text> : null}
+    <View style={{ gap: 10 }}>
+      {title ? <Text size={13} weight="semibold" color="ink3" style={{ marginLeft: 6, paddingTop: 6 }}>{title}</Text> : null}
       <View style={{ backgroundColor: c.surface, borderRadius: radius.card, overflow: 'hidden' }}>
         {items.map((el, i) => (
           <Fragment key={el.key ?? i}>
@@ -37,29 +37,37 @@ type RowProps = {
   danger?: boolean;
   onPress?: () => void;
   right?: ReactNode;
+  /** Белгіше түсі (әдепкі onAccent; қараңғы тақтада — мыс. «Тақырып» белгішесі) */
+  iconColor?: ColorName;
+  /** Қызыл сан белгісі (Figma 06 «Хабарландырулар» · 2) */
+  badge?: number;
+  testID?: string;
 };
 
-export function ListRow({ title, subtitle, icon, iconBg = 'ink', value, danger, onPress, right }: RowProps) {
+export function ListRow({ title, subtitle, icon, iconBg = 'ink', value, danger, onPress, right, iconColor = 'onAccent', badge, testID }: RowProps) {
   const { c } = useTheme();
   const body = (
-    <View style={s.row}>
+    <View style={[s.row, subtitle ? null : s.rowTall]}>
       {icon ? (
-        <View style={[s.tile, { backgroundColor: c[iconBg] }]}><Icon name={icon} size={20} color="onAccent" /></View>
+        <View style={[s.tile, { backgroundColor: c[iconBg] }]}><Icon name={icon} size={20} color={iconColor} /></View>
       ) : null}
       <View style={{ flex: 1, gap: 1 }}>
         <Text size={15} weight="medium" color={danger ? 'dangerText' : 'ink'} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text size={12} color="ink3" numberOfLines={1}>{subtitle}</Text> : null}
       </View>
       {value ? <Text size={15} weight="semibold" tabular>{value}</Text> : null}
+      {badge ? <View style={[s.badge, { backgroundColor: c.danger }]}><Text size={12} weight="bold" color="onAccent">{String(badge)}</Text></View> : null}
       {right ?? (onPress ? <Icon name="chev" size={18} color="chev" /> : null)}
     </View>
   );
   return onPress ? (
-    <Pressable onPress={onPress} scaleTo={0.985} feedback="selection" accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title} style={{ backgroundColor: c.surface }}>{body}</Pressable>
+    <Pressable testID={testID} onPress={onPress} scaleTo={0.985} feedback="selection" accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title} style={{ backgroundColor: c.surface }}>{body}</Pressable>
   ) : body;
 }
 
 const s = StyleSheet.create({
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 11, paddingBottom: 11, paddingLeft: 14, paddingRight: 12 },
+  rowTall: { minHeight: 58, paddingTop: 13, paddingBottom: 13 },
+  badge: { minWidth: 22, height: 19, borderRadius: 10, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
   tile: { width: 32, height: 32, borderRadius: 9.6, alignItems: 'center', justifyContent: 'center' },
 });
