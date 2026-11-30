@@ -9,8 +9,8 @@ import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useRef, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { ApiError } from '@/api';
@@ -19,6 +19,8 @@ import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
+import { prefs } from '@/lib/prefs';
+import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -26,11 +28,15 @@ import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
-import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, usePayConfig, type Method, type PayResult } from './api';
+import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type Method, type PayResult } from './api';
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
-type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string };
+type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string }
+  | { k: 'kaspiPhone' } | { k: 'kaspiWait'; step: number };
+type PayWay = { key: string; id: Method; cardId?: string; title: string; sub: string };
+const digits = (v: string) => { const d = v.replace(/\D/g, ''); return (d.length === 10 ? '7' + d : d.replace(/^8/, '7').replace(/^(?!7)/, '7')).slice(0, 11); };
+const mask = (d: string) => { const x = d.slice(1); return `+7 ${x.slice(0, 3)} ${x.slice(3, 6)} ${x.slice(6, 8)} ${x.slice(8, 10)}`.trim(); };
 
 const KASPI = require('../../assets/images/kaspi.png');
 
@@ -44,23 +50,31 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
   const bonusQ = useBonus(offer.slug);
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
   const halyk = Boolean(cfg.data?.hosted.some((h) => h.id === 'halyk'));
-  const methods: { id: Method; title: string; sub: string }[] = [
-    { id: 'kaspi', title: 'Kaspi Pay', sub: t('Kaspi.kz қосымшасында растайсыз') },
-    ...(halyk ? [{ id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
-    ...(halyk && offer.installment?.length ? [{ id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('{0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
-    ...(cfg.data && !cfg.data.live && !halyk ? [{ id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
+  const cards = useCards();
+  const [kaspiPhone, setKaspiPhone] = useState('');
+  const [phone, setPhone] = useState('7');
+  const [keep, setKeep] = useState(true);
+  useEffect(() => { void prefs.get('kaspiPhone').then((v) => { if (v) { setKaspiPhone(v); setPhone(v); } }); }, []);
+  // Тәсілдер: Kaspi Pay (нөмірге шот), сақталған карталар (Halyk-та сақталған), жаңа банк картасы, Halyk бөліп төлеу (Патша, 2026-11-30)
+  const ways: PayWay[] = [
+    { key: 'kaspi', id: 'kaspi', title: 'Kaspi Pay', sub: kaspiPhone ? tt('Шот {0} нөміріне', [mask(kaspiPhone)]) : t('Kaspi.kz қосымшасында растайсыз') },
+    ...(cards.data ?? []).map((x) => ({ key: `saved:${x.id}`, id: 'card' as const, cardId: x.id, title: `${x.brand} •• ${x.last4}`, sub: t('Сақталған карта') })),
+    ...(halyk ? [{ key: 'card', id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
+    ...(halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
+    ...(cfg.data && !cfg.data.live && !halyk ? [{ key: 'test', id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
   ];
-  const [method, setMethod] = useState<Method>('kaspi');
+  const [method, setMethod] = useState<string>('kaspi');
   const [useBon, setUseBon] = useState(true);
   const [agree, setAgree] = useState(true);
   const [stage, setStage] = useState<Stage>({ k: 'form' });
+  const [saveCard, setSaveCard] = useState(true);
   const key = useRef(newKey());
   const [shown, setShown] = useState(open);
   if (open !== shown) { setShown(open); if (open) setStage({ k: 'form' }); }
 
   const bonus = useBon ? usable : 0;
   const total = Math.max(0, size.price - bonus);
-  const cur = methods.find((m) => m.id === method) ?? methods[0];
+  const cur = ways.find((m) => m.key === method) ?? ways[0];
 
   const finish = (r: PayResult) => {
     if (r.status === 'paid') {
@@ -91,11 +105,27 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
     }
     setStage({ k: 'error', text: t('Төлем әлі расталмады. «Пакеттерім»-де тексеріңіз — ақша алынса, пакет сонда пайда болады') });
   };
+  // Kaspi (mini app ағыны, Figma 08 «Kaspi · шот күтілуде»): нөмір (бір рет, сақталады) → шот жіберіледі → 3 қадам → пакет қосылады
+  const kaspiSend = async (num: string) => {
+    if (num.length !== 11) { haptic.error(); return; }
+    if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
+    setStage({ k: 'kaspiWait', step: 0 });
+    try {
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0 });
+      if (r.status === 'paid') {
+        setStage({ k: 'kaspiWait', step: 1 }); await sleep(900);
+        setStage({ k: 'kaspiWait', step: 2 }); await sleep(700);
+        finish(r); return;
+      }
+      await poll(r.paymentId);
+    } catch (e) { fail(e); }
+  };
   const pay = async () => {
     if (!agree) { haptic.error(); return; }
+    if (cur.id === 'kaspi' && total > 0) { if (kaspiPhone) void kaspiSend(kaspiPhone); else setStage({ k: 'kaspiPhone' }); return; }
     setStage({ k: 'busy', text: t('Төлем жіберілуде…') });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, idempotencyKey: key.current, useBonus: bonus > 0 });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0 });
       if (finish(r)) return;
       if (r.status === 'action_required') {
         const url = r.confirmUrl ?? '';
@@ -111,7 +141,7 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
   };
 
   return (
-    <Sheet open={open} onClose={() => { if (stage.k !== 'busy') onClose(); }}>
+    <Sheet open={open} onClose={() => { if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 20, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">
@@ -125,14 +155,54 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
         ) : stage.k === 'methods' ? (
           <View style={{ gap: 10 }} testID="pay-methods">
             <Text size={20} weight="bold" accessibilityRole="header">{t('Төлем тәсілі')}</Text>
-            {methods.map((m) => (
-              <Pressable key={m.id} testID={`method-${m.id}`} accessibilityRole="radio" accessibilityState={{ checked: m.id === cur.id }} onPress={() => { setMethod(m.id); setStage({ k: 'form' }); }}
+            {ways.map((m) => (
+              <Pressable key={m.key} testID={`method-${m.key}`} accessibilityRole="radio" accessibilityState={{ checked: m.key === cur.key }} onPress={() => { setMethod(m.key); setStage({ k: 'form' }); }}
                 style={[s.method, { backgroundColor: c.fill }]}>
-                <MethodLogo id={m.id} />
+                <MethodLogo id={m.id} brand={m.cardId ? m.title : undefined} />
                 <View style={{ flex: 1 }}><Text size={16} weight="semibold">{m.title}</Text><Text size={13} color="ink2">{m.sub}</Text></View>
-                {m.id === cur.id ? <Icon name="check" size={20} color="greenInk" /> : null}
+                {m.key === cur.key ? <Icon name="check" size={20} color="greenInk" /> : null}
               </Pressable>
             ))}
+          </View>
+        ) : stage.k === 'kaspiPhone' ? (
+          <View style={{ gap: 14 }} testID="kaspi-phone">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Image source={KASPI} style={{ width: 44, height: 44, borderRadius: 22 }} contentFit="contain" />
+              <Text size={22} weight="bold" accessibilityRole="header">Kaspi Pay</Text>
+            </View>
+            <Text size={15} color="ink2">{t('Шот жіберілетін, Kaspi.kz-ке тіркелген нөмірді көрсетіңіз')}</Text>
+            <View style={[s.field, { backgroundColor: c.fill }]}>
+              <Text size={12} color="ink2">{t('Kaspi.kz нөмірі')}</Text>
+              <TextInput testID="kaspi-input" autoFocus value={mask(phone)} keyboardType="phone-pad" maxLength={16} onChangeText={(v) => setPhone(digits(v))}
+                style={{ fontSize: 20, fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
+            </View>
+            <Text size={13} color="ink2">{t('Шот Kaspi.kz қосымшасына келеді, төлемді сол жерде растайсыз.')}</Text>
+            <Pressable testID="kaspi-keep" accessibilityRole="checkbox" accessibilityState={{ checked: keep }} onPress={() => setKeep(!keep)} scaleTo={1} style={s.agree}>
+              <View style={[s.box, keep ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.radio }]}>{keep ? <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={c.bg} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg> : null}</View>
+              <Text size={14} style={{ flex: 1 }}>{t('Нөмірді келесі төлемдер үшін сақтау')}</Text>
+            </Pressable>
+            <Button title={t('Шот жіберу')} disabled={phone.length !== 11} onPress={() => void kaspiSend(phone)} testID="kaspi-send" style={{ height: 56, borderRadius: 20, backgroundColor: '#F14635' }} />
+          </View>
+        ) : stage.k === 'kaspiWait' ? (
+          <View style={{ gap: 14, alignItems: 'center' }} testID="kaspi-wait">
+            <Image source={KASPI} style={{ width: 64, height: 64, borderRadius: 16 }} contentFit="contain" />
+            <Text size={22} weight="bold" align="center" accessibilityRole="header">{t('Kaspi.kz қосымшасын ашыңыз')}</Text>
+            <Text size={14} color="ink2" align="center">{tt('{0} шоты {1} нөміріне жіберілді', [money(total), mask(kaspiPhone || phone)])}</Text>
+            <View style={[s.steps, { backgroundColor: c.fill }]} accessibilityLiveRegion="polite">
+              {[t('Kaspi.kz-ке шот келді'), t('Төлемді растаңыз'), t('Пакет автоматты қосылады')].map((x, i) => {
+                const done = i < stage.step, now = i === stage.step;
+                return (
+                  <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={[s.stepDot, { backgroundColor: done ? c.green : now ? c.ink : c.track }]}>
+                      {done ? <Icon name="checkBold" size={12} color="onAccent" /> : <Text size={12} weight="bold" style={{ color: now ? c.bg : c.ink3 }}>{String(i + 1)}</Text>}
+                    </View>
+                    <Text size={15} weight={now ? 'semibold' : 'regular'} color={done || now ? 'ink' : 'ink3'}>{x}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            <Button title={t('Kaspi.kz ашу')} onPress={() => void Linking.openURL('kaspi://').catch(() => Linking.openURL('https://kaspi.kz/'))} testID="kaspi-open" style={{ height: 56, borderRadius: 20, backgroundColor: '#F14635', alignSelf: 'stretch' }} />
+            <Text size={12} color="ink3" align="center">{t('Төлегеннен кейін осында автоматты ораласыз')}</Text>
           </View>
         ) : stage.k === 'test3ds' ? (
           <View style={{ gap: 12 }} testID="pay-3ds">
@@ -163,10 +233,16 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
             <View style={[s.line, { backgroundColor: c.line }]} />
             <Row k={<Text size={15} weight="semibold">{t('Төленеді')}</Text>} v={<Text size={22} weight="bold" testID="pay-total">{money(total)}</Text>} />
             <Pressable testID="pay-method" onPress={() => setStage({ k: 'methods' })} scaleTo={0.99} style={[s.method, { backgroundColor: c.fill }]}>
-              <MethodLogo id={cur.id} />
+              <MethodLogo id={cur.id} brand={cur.cardId ? cur.title : undefined} />
               <View style={{ flex: 1 }}><Text size={16} weight="semibold">{cur.title}</Text><Text size={13} color="ink2" numberOfLines={1}>{cur.sub}</Text></View>
               <Text size={14} weight="medium" color="ink2">{t('Өзгерту')}</Text>
             </Pressable>
+            {cur.key === 'card' ? (
+              <Pressable testID="pay-save-card" accessibilityRole="checkbox" accessibilityState={{ checked: saveCard }} onPress={() => setSaveCard(!saveCard)} scaleTo={1} style={[s.agree, { minHeight: 32 }]}>
+                <View style={[s.box, saveCard ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.radio }]}>{saveCard ? <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={c.bg} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg> : null}</View>
+                <Text size={13} color="ink2" style={{ flex: 1 }}>{t('Картаны келесі төлемдер үшін сақтау')}</Text>
+              </Pressable>
+            ) : null}
             <Pressable testID="pay-agree" accessibilityRole="checkbox" accessibilityState={{ checked: agree }} onPress={() => setAgree(!agree)} scaleTo={1} style={s.agree}>
               <View style={[s.box, agree ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.radio }]}>{agree ? <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={c.bg} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg> : null}</View>
               <Text size={13} color="ink2" style={{ flex: 1 }}>
@@ -208,7 +284,8 @@ function Chip({ children }: { children: React.ReactNode }) {
 }
 
 // Kaspi — ресми иконка; карта / бөліп төлеу — Halyk Bank белгісі
-function MethodLogo({ id }: { id: Method }) {
+function MethodLogo({ id, brand }: { id: Method; brand?: string }) {
+  if (brand) return <View style={[s.mLogo, { backgroundColor: '#FFFFFF' }]}>{/master/i.test(brand) ? <Mastercard h={14} /> : <Visa h={9} />}</View>;
   if (id === 'kaspi') return <Image source={KASPI} style={s.mLogo} contentFit="contain" accessibilityIgnoresInvertColors />;
   return <View style={[s.mLogo, { backgroundColor: '#FFFFFF' }]}><HalykMark size={24} /></View>;
 }
@@ -223,5 +300,8 @@ const s = StyleSheet.create({
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   logos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   logo: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, height: 28, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  field: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
+  steps: { alignSelf: 'stretch', borderRadius: 16, padding: 14, gap: 12 },
+  stepDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   errIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
 });

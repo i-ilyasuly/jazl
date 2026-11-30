@@ -33,8 +33,16 @@ export type PayResult =
 
 export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean }) {
-  const card = b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: false }
+export type SavedCard = { id: string; brand: string; last4: string; exp: string };
+/** Сақталған карталар (GET /v1/cards): төлем парағында «Visa •• 4417» болып көрінеді */
+export function useCards() {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['cards'], queryFn: () => api.get<{ cards: SavedCard[] }>('/v1/cards').then((r) => r.cards), enabled: status === 'signedIn', staleTime: 60_000 });
+}
+
+export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean }) {
+  const card = b.method === 'card' && b.cardId ? { id: b.cardId }
+    : b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: Boolean(b.save) }
     : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true } : undefined;
   const method = b.method === 'installment' ? 'card' : b.method;
   return api.post<PayResult>('/v1/purchases', { offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey, useBonus: b.useBonus || undefined, ...(card ? { card } : {}) });
