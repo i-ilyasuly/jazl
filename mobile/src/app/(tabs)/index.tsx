@@ -11,6 +11,7 @@ import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip } from '@/catalog/Filters';
 import { sortOffers, weekPick, type SortKey } from '@/catalog/model';
@@ -43,7 +44,9 @@ export default function Home() {
   const [chip, setChip] = useState<SortKey>('near'); // бірден боялады
   const [sort, setSort] = useState<SortKey>('near'); // тізім — кейін
   const [, startTransition] = useTransition();
-  const pickSort = (k: SortKey) => { setChip(k); startTransition(() => { setSort(k); setCount(PAGE); }); };
+  const { perm, asked } = useLocation();
+  // «Жақын»: орналасу әлі сұралмаған болса — алдымен түсіндірме (Figma 21-C)
+  const pickSort = (k: SortKey) => { if (k === 'near' && perm !== 'granted' && !asked) router.push('/location'); setChip(k); startTransition(() => { setSort(k); setCount(PAGE); }); };
   const [count, setCount] = useState(PAGE);
   // Басты бетке оралғанда (сатып алудан, пакет бетінен) пакеттер жаңарады
   const refetchPacks = packsQ.refetch;
