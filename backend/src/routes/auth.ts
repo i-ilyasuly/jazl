@@ -19,11 +19,12 @@ import {
   testSms, type ClientInfo, type Profile, type Provider, type SmsSender, type User,
 } from "../auth/native.js";
 
-export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender };
+import { makeCodeSender, type CodeSender } from "../auth/sms.js";
+export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS провайдерінің HTTP шақыруы (тесттерге) */ fetch?: typeof fetch };
 
 const Client = z.object({ platform: z.enum(["ios", "android"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
 const Name = z.string().trim().max(60).optional();
-const PhoneStart = z.object({ phone: z.string().min(5).max(24) }).strict();
+const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "sms"]).optional() }).strict();
 const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client }).strict();
 const PhoneLink = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/) }).strict();
 const IdTok = z.object({ idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional(), firstName: Name, lastName: Name });
@@ -39,7 +40,9 @@ const TG_LOGIN_TTL = 600;
 export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   const r = new Hono<Env>();
   const keyFor: KeyFor = jwksCache(deps.jwks);
-  const sms: SmsSender | null = deps.sms ?? (cfg.SMS_PROVIDER === "test" ? testSms().send : null);
+  // Код жіберуші: тестте — deps.sms (жадта), test режимінде — ештеңе жібермейді, әйтпесе нақты провайдер (auth/sms.ts)
+  const legacy: SmsSender | null = deps.sms ?? (cfg.SMS_PROVIDER === "test" ? testSms().send : null);
+  const sms: CodeSender | null = legacy ? async ({ phone, text }) => { await legacy(phone, text); return { channel: "sms" as const }; } : makeCodeSender(cfg, { fetch: deps.fetch });
   const appleIds = cfg.APPLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
   const googleIds = cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
   const tgTokens = [cfg.MINIAPP_BOT_TOKEN, cfg.BOT_TOKEN].filter((t): t is string => Boolean(t));
@@ -73,11 +76,13 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     // Жаңа код ескілерін жарамсыз етеді
     await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)));
     await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) });
-    try { await sms(phone, `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.`); }
+    let channel: "telegram" | "sms";
+    try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", text: `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
     catch (e) { console.warn(`sms: ${(e as Error).message}`); return c.json({ ok: false, error: "sms_failed" }, 502); }
     // Код жауапта ТЕК сынақ провайдерінде және production емес ортада қайтады
     const dev = cfg.SMS_PROVIDER === "test" && cfg.NODE_ENV !== "production" ? { devCode: code } : {};
-    return c.json({ ok: true, phone: maskPhone(phone), ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC, ...dev });
+    // channel: «telegram» — қосымша «Кодты Telegram-ға жібердік · SMS-пен алу» көрсетеді (қайта сұрау: channel: "sms")
+    return c.json({ ok: true, phone: maskPhone(phone), channel, ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC, ...dev });
   }
   /** Кодты тексеру: ok | қате себебі. Қате әрекет санағы кодқа жазылады (5-тен кейін код жабылады). */
   async function checkOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; status: 400 | 429; error: string; left?: number }> {

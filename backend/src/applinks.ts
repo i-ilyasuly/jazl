@@ -5,6 +5,7 @@
 // 3) Нұсқа: GET /v1/app/config (ашық) және ескі нұсқаға 426 «update_required» (тек нативті қосымша, X-App-Platform + X-App-Version).
 import { Hono, type MiddlewareHandler } from "hono";
 import type { Config } from "./config.js";
+import { makeCodeSender } from "./auth/sms.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -66,7 +67,7 @@ export function appLinkRoutes(cfg: Config) {
       minVersion: { ios: cfg.APP_MIN_VERSION_IOS ?? null, android: cfg.APP_MIN_VERSION_ANDROID ?? null },
       updateRequired: Boolean(min && v && cmpVersion(v, min) < 0),
       storeUrls: { ios: cfg.APP_STORE_URL ?? null, android: cfg.PLAY_STORE_URL ?? null },
-      auth: { phone: cfg.SMS_PROVIDER !== "off" || Boolean(cfg.AUTH_REVIEW_PHONE), apple: Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()), telegram: true },
+      auth: { phone: cfg.SMS_PROVIDER === "test" || makeCodeSender(cfg) !== null || Boolean(cfg.AUTH_REVIEW_PHONE), apple: Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()), telegram: true },
       support: { telegram: cfg.SUPPORT_USERNAME ? `https://t.me/${cfg.SUPPORT_USERNAME}` : `https://t.me/${cfg.MINIAPP_BOT_USERNAME}` },
     }, 200, { "Cache-Control": "public, max-age=300" });
   });
