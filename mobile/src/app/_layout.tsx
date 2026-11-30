@@ -65,6 +65,8 @@ function Shell() {
         <Stack.Screen name="pack/[id]" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="gift" />
+        {/* Төлем нәтижесі: банк бетінен medeo://pay/<id> арқылы да ашылады */}
+        <Stack.Screen name="pay/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
     </>
   );

@@ -13,15 +13,15 @@ const cat: Catalog = {
   offers: [
     { slug: 'lamb-doner', venueSlug: 'kebab', title: 'Қой етінен донер · 4 дана', titleRu: 'Донер из баранины', category: 'Дөнер', kind: 'food', unitName: 'донер', units: 4,
       price: 7600, regularUnitPrice: 2500, validDays: 30, sizes: null, details: { packName: 'Шопан', promo: 'top', keywords: ['баранина'] }, photos: ['https://x/1.jpg'],
-      promoted: true, status: 'active', stats: { sold: 31, active: 0 }, saleUntil: null, createdAt: '2026-11-01T00:00:00Z' },
+      rules: null, limit: null, promoted: true, status: 'active', stats: { sold: 31, active: 0 }, saleUntil: null, createdAt: '2026-11-01T00:00:00Z' },
     { slug: 'doner', venueSlug: 'damdi', title: 'Тауық донері · 4 дана', titleRu: null, category: 'Дөнер', kind: 'food', unitName: 'донер', units: 4,
       price: 6000, regularUnitPrice: 2000, validDays: 30, sizes: null, details: { packName: 'Тойымды', packNameRu: null, keywords: ['шаурма'] }, photos: [],
-      promoted: false, status: 'active', stats: { sold: 48, active: 1 }, saleUntil: null, createdAt: '2026-11-10T00:00:00Z' },
+      rules: null, limit: null, promoted: false, status: 'active', stats: { sold: 48, active: 1 }, saleUntil: null, createdAt: '2026-11-10T00:00:00Z' },
     { slug: 'americano', venueSlug: 'qala', title: 'Американо · 10 кесе', titleRu: 'Американо', category: 'Кофе', kind: 'coffee', unitName: 'кесе', units: 10,
       price: 10000, regularUnitPrice: 1300, validDays: 30, sizes: null, details: { packName: 'Қара алтын', promo: 'hot' }, photos: [],
-      promoted: true, status: 'active', stats: { sold: 2, active: 0 }, saleUntil: null, createdAt: '2026-11-05T00:00:00Z' },
+      rules: null, limit: null, promoted: true, status: 'active', stats: { sold: 2, active: 0 }, saleUntil: null, createdAt: '2026-11-05T00:00:00Z' },
     { slug: 'old', venueSlug: 'qala', title: 'Латте · 12 стакан', titleRu: null, category: 'Кофе', kind: 'coffee', unitName: 'стакан', units: 12,
-      price: 10800, regularUnitPrice: 1100, validDays: 30, sizes: null, details: null, photos: [], promoted: false, status: 'ended', stats: { sold: 0, active: 0 }, saleUntil: null, createdAt: '2026-10-01T00:00:00Z' },
+      price: 10800, regularUnitPrice: 1100, validDays: 30, sizes: null, details: null, photos: [], rules: null, limit: null, promoted: false, status: 'ended', stats: { sold: 0, active: 0 }, saleUntil: null, createdAt: '2026-10-01T00:00:00Z' },
   ],
 };
 const here = { lat: 49.8065, lng: 73.0880 };

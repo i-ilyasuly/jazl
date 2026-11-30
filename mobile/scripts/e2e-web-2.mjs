@@ -138,8 +138,20 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('banner-save')), `[${tag}] ауыспалы жарнама`);
   ok(await vis(page.getByTestId('week-offer')), `[${tag}] «Апта ұсынысы»`);
   await shot('02-1-home-packs');
+  // ── 3-кезең: ұсыныс беті → төлем парағы → «Пакет сіздікі!»
   await page.getByTestId('week-offer').locator('visible=true').first().click();
-  ok(await vis(page.getByText(T('Бұл бет келесі кезеңде жасалады', 'Этот экран появится на следующем этапе'), { exact: false })), `[${tag}] ұсыныс беті → 3-кезең белгісі (бос басу жоқ)`);
+  ok(await vis(page.getByTestId('offer-pay')), `[${tag}] ұсыныс беті ашылды («Төлеу» батырмасы)`);
+  ok(await vis(page.getByTestId('offer-terms')), `[${tag}] «Пакет шарттары» блогы`);
+  await page.getByTestId('offer-pay').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('buy-sheet')), `[${tag}] төлем парағы ашылды`);
+  ok(await vis(page.getByText(T('Сынақ режимі · ақша алынбайды', 'Тестовый режим · деньги не списываются'))), `[${tag}] сынақ режимі белгісі көрінеді`);
+  const buyResp = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
+  await page.getByTestId('pay-submit').locator('visible=true').first().click();
+  const bj = await (await buyResp).json();
+  ok(bj.status === 'paid', `[${tag}] сатып алу өтті (${bj.status})`);
+  ok(await vis(page.getByTestId('pay-success')), `[${tag}] «Пакет сіздікі!» беті`);
+  await page.getByTestId('pay-to-pack').locator('visible=true').first().click();
+  await page.waitForTimeout(400);
 
   // ── Карта: тізім ↔ карта, мекеме таңдау
   await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
