@@ -24,6 +24,8 @@ import { goBack } from '@/lib/nav';
 import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@/offer/parts';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
 import { BuySheet } from '@/purchase/BuySheet';
+import { useUse } from '@/packs/UseSheet';
+import { usePackVM } from '@/packs/view';
 import { setWait } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Skeleton, useToast } from '@/ui/Feedback';
@@ -55,6 +57,8 @@ export default function OfferScreen() {
   const vvm = model?.venues.find((v) => v.slug === raw?.venueSlug);
   const packs = usePacks();
   const mine = activePacks(packs.data).find((p) => p.offerSlug === slug);
+  const mineVm = usePackVM(mine);
+  const { start, sheet: useSheet } = useUse();
   const favs = useFavorites();
   const toggleFav = useToggleFavorite();
   const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<{ count: number; avg: number | null; reviews: { text: string | null }[] }>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
@@ -293,7 +297,7 @@ export default function OfferScreen() {
         {mine ? (
           <>
             <Pressable testID="offer-buy-more" onPress={onBuy} style={[s.btnSide, { backgroundColor: c.fill }]}><Text size={16} weight="semibold">{t('Тағы алу')}</Text></Pressable>
-            <Pressable testID="offer-use" onPress={() => router.push('/scanner')} style={[s.btnMain, { backgroundColor: c.greenInk }]}><Text size={17} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қолдану · QR')}</Text></Pressable>
+            <Pressable testID="offer-use" onPress={() => { if (mineVm) start(mineVm); }} style={[s.btnMain, { backgroundColor: c.greenInk }]}><Text size={17} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қолдану · QR')}</Text></Pressable>
           </>
         ) : ended || soldOut ? (
           <Pressable testID="offer-wait" onPress={onWait} style={[s.btnMain, { backgroundColor: c.ink }]}>
@@ -334,6 +338,7 @@ export default function OfferScreen() {
 
       <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: raw.rules?.installment ?? null }} size={size} />
       </> : null}
+      {useSheet}
     </View>
   );
 }

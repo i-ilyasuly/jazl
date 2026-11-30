@@ -15,7 +15,7 @@ import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { liveOrder, packState, type HistoryItem, type Order } from './api';
 import { SOON_INK, Stars } from './parts';
-import { cap, dayWord, hhmm, when } from './time';
+import { cap, dayWord, hhmm, useNow, when } from './time';
 import type { PackVM } from './view';
 
 const GIFT = require('../../assets/tiles/b_gift.webp');
@@ -131,6 +131,7 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
   const { t, tt, lang } = useT();
   const cat = useCatalog();
   const [rating, setRating] = useState<string | null>(null);
+  const now = useNow();
   const rows: Row[] = [];
   for (const h of items ?? []) {
     if (h.cancelled) continue;
@@ -142,7 +143,7 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
   for (const vm of all) {
     const st = packState(vm.pack);
     if (st !== 'used' && st !== 'expired') continue;
-    const end = st === 'used' && vm.pack.usedAt ? Date.parse(vm.pack.usedAt) : Math.min(Date.parse(vm.pack.validUntil), Date.now());
+    const end = st === 'used' && vm.pack.usedAt ? Date.parse(vm.pack.usedAt) : Math.min(Date.parse(vm.pack.validUntil), now);
     rows.push({ key: 'p' + vm.pack.id, at: end, vm, kind: vm.kind, slug: vm.pack.offerSlug, title: tt('{0} аяқталды', [vm.name]),
       sub: `${tt('{0} / {1} қолданылды', [vm.pack.unitsTotal - vm.pack.unitsLeft, vm.pack.unitsTotal])} · ${dayWord(new Date(end).toISOString(), lang, t)}`, right: vm.offerActive ? 'again' : null });
   }

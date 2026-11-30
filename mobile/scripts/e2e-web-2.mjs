@@ -172,6 +172,59 @@ async function run({ scheme, lang, full }) {
   ok((await fResp).ok(), `[${tag}] жазылу сақталды`);
   ok(await vis(page.getByText(T('Қосулы', 'Включено'))), `[${tag}] «Қосулы» күйі (A2)`);
 
+  // ── 4-кезең: Пакеттерім → пакет беті; сканер (QR → растау → «Төленді!»); тапсырыс → билет; жоспар → бас тарту
+  sql(`update app.branches set is_247 = true, closed_until = null`);
+  sql(`update app.venues set accepts_preorder = true`);
+  sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 4, 3, price, now() + interval '20 days', 'active' from app.offers where slug = 'doner'`);
+  const latteId = sql(`select p.id from app.packs p join app.offers o on o.id = p.offer_id where p.user_id = '${uid}' and o.slug = 'latte' limit 1`);
+  const donerId = sql(`select p.id from app.packs p join app.offers o on o.id = p.offer_id where p.user_id = '${uid}' and o.slug = 'doner' and p.units_total = 4 order by p.created_at desc limit 1`);
+  const hairId = sql(`select p.id from app.packs p join app.offers o on o.id = p.offer_id where p.user_id = '${uid}' and o.slug = 'haircut' limit 1`);
+  const nav = async (path) => { await page.evaluate((u) => { window.history.pushState({}, '', u); window.dispatchEvent(new PopStateEvent('popstate')); }, path); await page.waitForTimeout(700); };
+  await nav('/packs');
+  ok(await vis(page.getByTestId(`pack-${latteId}`)), `[${tag}] Пакеттерім: латте пакеті көрінеді`);
+  ok(await vis(page.getByTestId(`pack-${hairId}`)) && await vis(page.getByText(T('2 күн қалды', 'Осталось 2 дня')).first()), `[${tag}] мерзімі жақын пакет — «2 күн қалды»`);
+  await shot('05-A-packs');
+  await page.getByTestId(`pack-${latteId}`).locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('pack-main')) && (await page.getByTestId('pack-left').locator('visible=true').first().innerText()).includes('8 / 12'), `[${tag}] пакет беті: «8 / 12»`);
+  await shot('11-A-pack');
+  // Сканер: сынақ режиміндегі динамикалық QR (кассир 1 стақан енгізді)
+  const latteBranch = sql(`select b.id from app.branches b join app.offers o on o.venue_id = b.venue_id where o.slug = 'latte' order by b.created_at limit 1`);
+  const qr = await page.evaluate(async ([br, tok]) => (await (await fetch('http://localhost:8787/dev/qr', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${tok}` }, body: JSON.stringify({ branchId: br, units: 1 }) })).json()).payload, [latteBranch, gj.session.accessToken]);
+  ok(typeof qr === 'string' && qr.length > 10, `[${tag}] сынақ QR жасалды`);
+  await nav(`/scanner?pack=${latteId}&qr=${encodeURIComponent(qr)}`);
+  ok(await vis(page.getByTestId('scan-confirm')), `[${tag}] сканер: растау парағы (мекеме, кассир енгізгені, қалады)`);
+  await shot('07-confirm');
+  const rdResp = page.waitForResponse((r) => r.url().includes('/v1/redeem'));
+  await page.getByTestId('scan-ok').locator('visible=true').first().click();
+  ok((await rdResp).ok() && await vis(page.getByTestId('scan-paid')), `[${tag}] «Төленді!» экраны`);
+  await shot('07-paid');
+  ok(sql(`select units_left from app.packs where id = '${latteId}'`) === '7', `[${tag}] серверде бірлік шегерілді (8 → 7)`);
+  await page.getByTestId('paid-done').locator('visible=true').first().click();
+  // Тапсырыс (қазір) → билет
+  await nav(`/order/${donerId}`);
+  ok(await vis(page.getByTestId('order-now')), `[${tag}] тапсырыс беті (O1)`);
+  const orResp = page.waitForResponse((r) => r.url().includes('/v1/orders') && r.request().method() === 'POST');
+  await page.getByTestId('order-submit').locator('visible=true').first().click();
+  ok((await orResp).ok() && await vis(page.getByTestId('ticket-code')), `[${tag}] тапсырыс жіберілді — 4 таңбалы код (O3)`);
+  await shot('16-O3-ticket');
+  ok(sql(`select units_left from app.packs where id = '${donerId}'`) === '2', `[${tag}] тапсырыс: бірлік шегерілді (3 → 2)`);
+  // Жоспар (шаштараз) → бас тарту
+  await nav(`/plan/${hairId}`);
+  ok(await vis(page.getByTestId('plan-slots')), `[${tag}] жоспарлау: күнтізбе және уақыттар (P1)`);
+  await shot('16-P1-plan');
+  const plResp = page.waitForResponse((r) => r.url().includes('/v1/orders') && r.request().method() === 'POST');
+  await page.getByTestId('plan-submit').locator('visible=true').first().click();
+  ok((await plResp).ok() && await vis(page.getByTestId('ticket-plan')), `[${tag}] жоспарланды (P2)`);
+  await page.getByTestId('plan-cancel').locator('visible=true').first().click();
+  const cnResp = page.waitForResponse((r) => r.url().includes('/cancel'));
+  await page.getByTestId('cancel-yes').locator('visible=true').first().click();
+  ok((await cnResp).ok() && sql(`select units_left from app.packs where id = '${hairId}'`) === '1', `[${tag}] жоспардан бас тарту — бірлік қайтты`);
+  await nav('/packs');
+  await page.getByRole('tab', { name: T('Тапсырыстар', 'Заказы') }).locator('visible=true').first().click();
+  await page.waitForTimeout(700);
+  ok(await vis(page.getByTestId('packs-orders').getByText(T('Кассирге айтатын код', 'Код для кассира'))), `[${tag}] «Тапсырыстар» қойындысы: белсенді тапсырыс коды`);
+  await shot('05-orders');
+
   // ── Карта: тізім ↔ карта, мекеме таңдау
   await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
   await page.getByTestId('pin-damdi').locator('visible=true').first().click();
