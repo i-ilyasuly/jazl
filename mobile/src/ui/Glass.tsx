@@ -24,9 +24,10 @@ export function Glass({ children, style, radius, interactive, blurTarget }: { ch
     <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
       {Platform.OS !== 'web' ? (
         <BlurView intensity={Platform.OS === 'android' ? 60 : 40} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill}
-          {...(Platform.OS === 'android' && blurTarget ? { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const } : null)} />
+          {...(Platform.OS === 'android' && blurTarget ? { blurTarget, blurMethod: 'dimezisBlurView' as const } : null)} />
       ) : null}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'web' ? c.surface : c.glassTint }]} />
+      {/* Нағыз бұлдыр бар жерде бояу жұқа (шыны көрінсін), жоқ жерде — қалың (мәтін оқылсын) */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'web' ? c.surface : (Platform.OS === 'android' && blurTarget) || Platform.OS === 'ios' ? c.glassTintThin : c.glassTint }]} />
       {children}
     </View>
   );

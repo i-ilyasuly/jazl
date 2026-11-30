@@ -35,6 +35,7 @@ export const palette = {
     hotCard: '#FEF5CA', topCard: '#DEEBFC', // ақылы карточка фоны: «Ыстық» (сары), «ТОП» (көк) — Figma 03
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
+    glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
     shadow: '#000000',
   },
   dark: {
@@ -66,6 +67,7 @@ export const palette = {
     hotCard: '#3A321A', topCard: '#17253F',
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
+    glassTintThin: 'rgba(28,28,30,0.45)',
     shadow: '#000000',
   },
 } as const;

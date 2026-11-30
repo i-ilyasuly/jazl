@@ -29,7 +29,8 @@ export default function TabsLayout() {
       <Target ref={target} style={{ flex: 1 }}>
         <Tabs screenOptions={{ headerShown: false, animation: 'none', lazy: false }} tabBar={(p) => <Bridge p={p} set={setBar} />}>
           <Tabs.Screen name="index" />
-          <Tabs.Screen name="map" />
+          {/* Карта құрылғыда әлі расталмаған — алдын ала жүктемейміз (ашылғанда ғана) */}
+          <Tabs.Screen name="map" options={{ lazy: true }} />
           <Tabs.Screen name="packs" />
           <Tabs.Screen name="profile" />
         </Tabs>
