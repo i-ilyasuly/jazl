@@ -31,7 +31,7 @@ export default function Login() {
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <ScrollView contentContainerStyle={[s.body, { paddingTop: ins.top + 8, paddingBottom: ins.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-        {router.canGoBack() ? <View style={{ marginBottom: 8 }}><BackButton size={44} /></View> : null}
+        <View style={{ marginBottom: 8 }}><BackButton size={44} /></View>
         <View style={s.logo} accessibilityRole="image" accessibilityLabel="Medeo">
           <View style={[s.dot, { backgroundColor: c.green }]} />
           <Text size={24} weight="bold">medeo</Text>

@@ -16,6 +16,9 @@ import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui/Feedback';
 import { UpdateRequired } from '@/ui/UpdateRequired';
 
+// Түбір стектің негізі әрқашан табтар: кез келген бет (сілтеме, қалпына келтіру) ашылса да, «Артқа» Басты бетке апарады
+export const unstable_settings = { initialRouteName: '(tabs)' };
+
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const queryClient = new QueryClient({
