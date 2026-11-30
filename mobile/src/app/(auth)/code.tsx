@@ -5,12 +5,13 @@
 // • E5 тізімі /v1/app/config → auth.otpChannels-тан құрылады; бір ғана арна болса сілтеме көрінбейді.
 //   Бэкенд кез келген арнаға 60 с шегін қояды — таймер біткенше басқа арна да сұралмайды (парақта айтылады).
 // • 6 цифр толғанда бірден тексеріледі (батырмасыз). devCode тек әзірлеу режимінде (__DEV__) толтырылады.
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable as RNPressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { goBack } from '@/lib/nav';
 
 import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
@@ -164,7 +165,7 @@ export default function Code() {
         <View style={s.pad}>
           <Text size={28} weight="bold" accessibilityRole="header" style={{ marginTop: 18 }}>{t('Кодты енгізіңіз')}</Text>
           <Text size={15} color="ink2" style={{ marginTop: 8 }}>{t(SENT_TO[channel])}{'\n'}{shown}</Text>
-          <Button title={t('Нөмірді өзгерту')} variant="plain" width="auto" onPress={() => router.back()} style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 32 }} />
+          <Button title={t('Нөмірді өзгерту')} variant="plain" width="auto" onPress={goBack} style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 32 }} />
         </View>
 
         <RNPressable onPress={() => input.current?.focus()} accessible={false}>

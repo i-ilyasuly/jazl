@@ -16,6 +16,7 @@ import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { CategoryTiles } from '@/home/parts';
 import { useT } from '@/i18n';
+import { goBack } from '@/lib/nav';
 import { useLocation } from '@/location/LocationProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -86,7 +87,7 @@ export default function Search() {
             </Pressable>
           ) : null}
         </View>
-        <Pressable testID="search-cancel" onPress={() => router.back()} hitSlop={8} scaleTo={0.96}>
+        <Pressable testID="search-cancel" onPress={goBack} hitSlop={8} scaleTo={0.96}>
           <Text size={15} weight="semibold" color="ink2">{t('Болдырмау')}</Text>
         </Pressable>
       </View>

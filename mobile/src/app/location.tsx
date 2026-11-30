@@ -1,11 +1,12 @@
 // Орналасу рұқсаты (Figma 21-C): алдымен өз түсіндірмеміз (мини апп мәтіні), сосын жүйе сұрауы.
 // Бас тартса — жабылады, карта бәрібір ашылады, тек қашықтық көрсетілмейді. Бір рет қана көрсетіледі.
-import { router } from 'expo-router';
+import { useRef } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
+import { goBack } from '@/lib/nav';
 import { useLocation } from '@/location/LocationProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -19,7 +20,9 @@ export default function LocationAsk() {
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { request, markAsked, perm } = useLocation();
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Бір рет қана жабылады: жүйе сұрауы кезінде экран қайта көрінгенде не екі рет басылса, екінші «артқа» кетпейді
+  const closed = useRef(false);
+  const close = () => { if (closed.current) return; closed.current = true; goBack(); };
   return (
     <Animated.View entering={FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, justifyContent: 'flex-end' }]}>
       <Pressable accessibilityLabel={t('Жабу')} feedback="none" scaleTo={1} onPress={() => { markAsked(); close(); }} style={StyleSheet.absoluteFill}><View /></Pressable>

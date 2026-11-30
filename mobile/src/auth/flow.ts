@@ -4,7 +4,10 @@ import { router, type Href } from 'expo-router';
 
 export function afterSignIn(next?: string) {
   if (router.canDismiss()) router.dismissAll();
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-  if (next && next.startsWith('/') && !next.startsWith('//')) router.push(next as Href);
+  // dismissAll күйі келесі кадрда жаңарады — canGoBack-ті сонда сұраймыз (әйтпесе ескі күй бойынша GO_BACK бос кетеді)
+  setTimeout(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+    if (next && next.startsWith('/') && !next.startsWith('//')) router.push(next as Href);
+  }, 0);
 }

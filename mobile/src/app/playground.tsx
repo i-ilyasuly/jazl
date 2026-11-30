@@ -1,9 +1,9 @@
 // Ойын алаңы (0-кезең): дизайн жүйесінің барлық бөлшегі бір бетте — түстер, қаріп (қазақ әріптері мен ₸), батырмалар,
 // белгішелер, тізім, қойындылар, чиптер, өріс, парақ, хабарлама, скелетон, тақырып пен тіл ауыстыру.
 // Web-скриншот (393×852) Figma-мен орналасуды салыстыру үшін; шыны/діріл/серіппе — тек құрылғыда.
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { goBack } from '@/lib/nav';
 
 import { money, useT } from '@/i18n';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
@@ -39,7 +39,7 @@ export default function Playground() {
   return (
     <Screen scroll contentStyle={{ gap: 28, paddingTop: 72 }} bottomInset={40}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <IconButton icon="arrow" label={t('Артқа')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ transform: [{ scaleX: -1 }] }} />
+        <IconButton icon="arrow" label={t('Артқа')} onPress={goBack} style={{ transform: [{ scaleX: -1 }] }} />
         <Text size={28} weight="bold">{t('Дизайн жүйесі')}</Text>
       </View>
 

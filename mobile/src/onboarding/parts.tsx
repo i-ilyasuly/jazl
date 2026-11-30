@@ -3,11 +3,11 @@
 //   1/3-те артқа батырмасы жоқ (Figma), прогресс сол жиектен басталады.
 // • Option: карточка 361 ені, бұрыш 16, шегініс 18/16 (не 16), таңдалғаны — 2px ink жиек; оң жақта радио 24×24.
 // • Radio: таңдалғаны — ink дөңгелек + ақ белгі; таңдалмағаны — 2px radio жиек.
-import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { goBack } from '@/lib/nav';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -26,7 +26,7 @@ export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?
   const { c } = useTheme();
   const { t } = useT();
   return (
-    <Pressable accessibilityLabel={t('Артқа')} hitSlop={8} onPress={onPress ?? (() => router.back())} style={[s.back, { width: size, height: size, borderRadius: size / 2, backgroundColor: c.surface }]}>
+    <Pressable accessibilityLabel={t('Артқа')} hitSlop={8} onPress={onPress ?? goBack} style={[s.back, { width: size, height: size, borderRadius: size / 2, backgroundColor: c.surface }]}>
       <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M14.5 6 9 12l5.5 6" stroke={c.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
     </Pressable>
   );
