@@ -107,6 +107,9 @@ export default function OfferScreen() {
   const instList = raw.rules?.installment?.length ? raw.rules.installment : PREVIEW ? [3, 6] : null;
   const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
   const inst = instList ? Math.max(...instList) : null;
+  // «Қалды» түсі қалған үлеске қарай (Патша, 2026-11-30): көп (> 50%) — жасыл, орташа (20–50%) — сары (бөліп төлеудегідей), аз — қызғылт сары
+  const leftShare = limit?.monthly ? (limit.left ?? 0) / limit.monthly : 0;
+  const leftTone = leftShare > 0.5 ? { bg: 'greenSoft' as const, ink: c.greenInk } : leftShare > 0.2 ? { bg: 'yellowSoft' as const, ink: c.yellowInk } : { bg: 'orangeSoft' as const, ink: '#D9480F' };
   const photos = raw.photos?.length ? raw.photos : [];
   const d = raw.details ?? {};
   const about = (lang === 'ru' && d.aboutRu && (typeof d.aboutRu !== 'string' || d.aboutRu.trim()) ? d.aboutRu : d.about) ?? null;
@@ -171,7 +174,7 @@ export default function OfferScreen() {
               <Icon name={fav ? 'heartFill' : 'heart'} size={24} color={fav ? 'red' : 'ink'} />
             </Pressable>
           </View>
-          <Text size={16} weight="medium" color="ink2" lineHeight={22} style={{ marginTop: 4 }}>{productLine({ title: raw.title.replace(/ · \d+ \S+$/, '') + ` · ${size.units} ${qtyWord}`, titleRu: raw.titleRu }, lang)}</Text>
+          <Text size={16} weight="medium" color="ink2" lineHeight={22} style={{ marginTop: 4 }}>{productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0]}</Text>
           {mine ? (
             <View style={{ marginTop: 14 }}>
               <ActivePack left={mine.unitsLeft} total={mine.unitsTotal} meta={tt('{0}-тен {1} {2} қалды · мерзімі {3} күн', [mine.unitsTotal, mine.unitsLeft, unitWord(raw.unitName, mine.unitsLeft, lang), daysLeft(mine.validUntil)])} />
@@ -194,13 +197,9 @@ export default function OfferScreen() {
                     return (
                       <Pressable key={x.units} testID={`size-${x.units}`} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={ended || soldOut} scaleTo={0.97}
                         onPress={() => setSel(i)} style={[s.size, on ? { backgroundColor: c.ink, borderColor: c.ink } : { backgroundColor: c.fillWeak, borderColor: c.line }]}>
-                        {sizes.length >= 3 && i === Math.floor(sizes.length / 2) ? (
-                          <View style={[s.recommend, { backgroundColor: c.greenInk }]}><Text size={12} weight="bold" style={{ color: c.onAccent }}>{t('Ұсынамыз')}</Text></View>
-                        ) : null}
-                        <View style={s.sizeTop}>
-                          <Text size={18} weight="bold" numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.ink, flexShrink: 1 }}>{x.units}<Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }}>{` ${qtyWord}`}</Text></Text>
-                          {dd > 0 ? <View style={[s.sizeDisc, { backgroundColor: on ? 'rgba(48,209,88,0.28)' : c.greenSoft }]}><Text size={12} weight="bold" maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.greenInk }}>{`−${dd}%`}</Text></View> : null}
-                        </View>
+                        {/* Жеңілдік белгісі ұяшықтың үстіңгі жиегінде — жартысы сыртта (Патша, 2026-11-30); «Ұсынамыз» жоқ */}
+                        {dd > 0 ? <View style={[s.sizeDisc, { backgroundColor: c.greenSoft }]}><Text size={12} weight="bold" maxFontSizeMultiplier={1.1} style={{ color: c.greenInk }}>{`−${dd}%`}</Text></View> : null}
+                        <Text size={18} weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.ink }}>{x.units}<Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }}>{` ${qtyWord}`}</Text></Text>
                         <Text size={13} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.ink3 }}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
                       </Pressable>
                     );
@@ -210,9 +209,9 @@ export default function OfferScreen() {
               {limit?.monthly != null || inst ? (
                 <View style={s.infoRow}>
                   {limit?.monthly != null ? (
-                    <View style={[s.info, { backgroundColor: c.orangeSoft }]} testID="offer-left">
+                    <View style={[s.info, { backgroundColor: c[leftTone.bg] }]} testID="offer-left">
                       <Text size={15} weight="medium">{soldOut ? t('Осы айға таусылды') : t('Қалды')}</Text>
-                      <Text size={20} weight="bold" style={{ color: '#D9480F' }}>{tt('{0} пакет', [limit.left ?? 0])}<Text size={14} weight="medium" style={{ color: '#D9480F' }}>{` / ${limit.monthly}`}</Text></Text>
+                      <Text size={20} weight="bold" style={{ color: leftTone.ink }}>{tt('{0} пакет', [limit.left ?? 0])}<Text size={14} weight="medium" style={{ color: leftTone.ink }}>{` / ${limit.monthly}`}</Text></Text>
                     </View>
                   ) : null}
                   {inst && !ended ? (
@@ -389,12 +388,11 @@ const s = StyleSheet.create({
   round44: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   validRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  sizes: { flexDirection: 'row', gap: 6, marginTop: 22 },
+  sizes: { flexDirection: 'row', gap: 6, marginTop: 20 },
   // Figma 04 «Көлем: 4 дана»: 115×64 (таңдалғаны 117×66), шегініс 12/7/11/9 — биіктігі бекітулі, мәтін бір жолда (Android қаріп масштабы үлкейтпейді)
-  size: { flex: 1, height: 64, borderRadius: 12, borderWidth: 1, paddingTop: 11, paddingBottom: 10, paddingLeft: 8, paddingRight: 6, gap: 3, justifyContent: 'center' },
+  size: { flex: 1, height: 64, borderRadius: 12, borderWidth: 1, paddingTop: 11, paddingBottom: 10, paddingLeft: 9, paddingRight: 7, gap: 3, justifyContent: 'flex-start' },
   sizeTop: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  sizeDisc: { borderRadius: 6, paddingVertical: 2, paddingHorizontal: 4 },
-  recommend: { position: 'absolute', top: -14, left: 10, borderRadius: 8, paddingVertical: 3, paddingHorizontal: 8 },
+  sizeDisc: { position: 'absolute', top: -10, right: 8, borderRadius: 8, paddingVertical: 2, paddingHorizontal: 6 },
   infoRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   info: { flex: 1, borderRadius: 12, paddingVertical: 12, paddingRight: 12, paddingLeft: 14, gap: 6 },
   instBox: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },

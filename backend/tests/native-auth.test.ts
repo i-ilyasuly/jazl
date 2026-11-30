@@ -10,6 +10,9 @@ import { signInitData, signLoginWidget } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { normalizePhone, testSms } from "../src/auth/native.js";
 import type { Jwk } from "../src/auth/oidc.js";
+import { Hono } from "hono";
+import { botRoutes } from "../src/bot/handler.js";
+import { webhookSecret } from "../src/bot/api.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -213,6 +216,37 @@ d("Нативті кіру", () => {
     expect(r.user.firstName).toBe("Ерлан");
     const cfgNo = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" });
     expect((await createApp(cfgNo, dbh.db).request("/v1/auth/apple", json({ idToken: t, client }))).status).toBe(503);
+  });
+
+  it("Telegram арқылы кіру — бот арқылы: кілт → /start login_… → «Иә, кіремін» → poll сессия береді (бір рет); «Бұл мен емес» — жабылады", async () => {
+    const sentBot: { method: string; body: Record<string, unknown> }[] = [];
+    const bot = new Hono(); bot.route("/bot", botRoutes(cfg, dbh.db, async (method, body) => { sentBot.push({ method, body: (body ?? {}) as Record<string, unknown> }); return { ok: true, result: true }; }));
+    const upd = (u: object) => bot.request("/bot/webhook", { method: "POST", headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": webhookSecret(cfg) }, body: JSON.stringify(u) });
+    const from = { id: 5551234, first_name: "Ерлан", last_name: "Б", username: "erlan_b", language_code: "kk" };
+    const st = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    expect(st.url).toBe(`https://t.me/Mmedeo_bot?start=login_${st.token}`);
+    const poll = () => app.request("/v1/auth/telegram/link/poll", json({ token: st.token, client }));
+    expect((await poll()).status).toBe(202);
+    expect((await q("select count(*)::int n from app.tg_logins where token_hash = $1", [st.token])).rows[0].n).toBe(0); // кілт ашық сақталмайды
+    await upd({ update_id: 1, message: { message_id: 1, chat: { id: from.id, type: "private" }, from, text: `/start login_${st.token}` } });
+    const ask = sentBot.filter((x) => x.method === "sendMessage").at(-1)!.body;
+    const btns = (ask.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard.flat();
+    expect(btns[0].callback_data).toMatch(/^tl:/);
+    await upd({ update_id: 2, callback_query: { id: "c1", from, message: { message_id: 5, chat: { id: from.id } }, data: btns[0].callback_data } });
+    const ok = await poll();
+    expect(ok.status).toBe(200);
+    const j = await ok.json();
+    expect(j.session.accessToken).toBeTruthy();
+    expect((await q("select telegram_id::text t from app.users where id = $1", [j.user.id])).rows[0].t).toBe("5551234");
+    expect((await poll()).status).toBe(410); // бір рет
+    // «Бұл мен емес»
+    const st2 = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    await upd({ update_id: 3, message: { message_id: 3, chat: { id: from.id, type: "private" }, from, text: `/start login_${st2.token}` } });
+    const b2 = ((sentBot.filter((x) => x.method === "sendMessage").at(-1)!.body.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard.flat());
+    await upd({ update_id: 4, callback_query: { id: "c2", from, message: { message_id: 6, chat: { id: from.id } }, data: b2[1].callback_data } });
+    expect((await app.request("/v1/auth/telegram/link/poll", json({ token: st2.token, client }))).status).toBe(410);
+    // Жарамсыз кілт
+    expect((await app.request("/v1/auth/telegram/link/poll", json({ token: "x", client }))).status).toBe(400);
   });
 
   it("Telegram Login: бұрынғы мини апп клиенті нативті қосымшада сол аккаунтына кіреді", async () => {

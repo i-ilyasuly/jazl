@@ -74,6 +74,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау
   app.use("/v1/auth/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
   app.use("/v1/auth/phone/verify", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
+  app.use("/v1/auth/telegram/link", lim([{ name: "tglink", max: 10, windowSec: 600, by: "ip" }]));
   app.use("/v1/me/identities/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
   app.use("/v1/me/identities/phone", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
 

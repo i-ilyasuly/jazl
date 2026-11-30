@@ -14,10 +14,10 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip } from '@/catalog/Filters';
-import { sortOffers, weekPick, type SortKey } from '@/catalog/model';
+import { sortOffers, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
-import { Banners, CategoryMosaic, PackRings, SectionHead, WeekCard } from '@/home/parts';
+import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -50,7 +50,8 @@ export default function Home() {
   const [count, setCount] = useState(PAGE);
   // Басты бетке оралғанда (сатып алудан, пакет бетінен) пакеттер жаңарады
   const refetchPacks = packsQ.refetch;
-  useFocusEffect(useCallback(() => { if (status === 'signedIn') void refetchPacks(); }, [status, refetchPacks]));
+  // Бетке оралғанда — өту анимациясы біткен соң ғана (артқа сырғу кезінде қайта салу кадр тастамасын)
+  useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refetchPacks(), 400); return () => clearTimeout(id); }, [status, refetchPacks]));
 
   const counts = useMemo(() => {
     const r: Record<Kind, number> = { food: 0, coffee: 0, hair: 0 };
@@ -63,7 +64,6 @@ export default function Home() {
     id: `demo-${i}`, offerSlug: o.slug, unitsTotal: [4, 12, 4][i], unitsLeft: [1, 8, 3][i], pricePaid: o.price,
     validUntil: new Date(BOOT + [3, 21, 24][i] * 86_400_000 - 3_600_000).toISOString(), status: 'active' as const, source: 'demo', createdAt: '',
   })) : []), [model, hasPacks]);
-  const week = useMemo(() => (model ? weekPick(model.offers) : null), [model]);
   const nameOf = (slug: string) => model?.offers.find((o) => o.slug === slug)?.name ?? t('Пакет');
 
   const header = (
@@ -79,11 +79,9 @@ export default function Home() {
       </View>
       {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock onRetry={() => void refetch()} /> : (
         <>
-          <CategoryMosaic counts={counts} onPick={(k) => router.push({ pathname: '/search', params: { kind: k } })} />
+          <CategoryMosaic counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
           {hasPacks ? <PackRings packs={mine} nameOf={nameOf} /> : demo.length ? <PackRings packs={demo} nameOf={nameOf} /> : null}
           <Banners />
-          {week ? <SectionHead title={t('Апта ұсынысы')} /> : null}
-          {week ? <WeekCard o={week} /> : null}
           <SectionHead title={t('Ұсыныстар')} />
           <ChipRow label={t('Сұрыптау')}>
             {SORTS.map((k) => <FilterChip key={k} testID={`home-sort-${k}`} label={t(SORT_CHIP[k])} on={chip === k} onPress={() => pickSort(k)} />)}
