@@ -1,0 +1,47 @@
+// Орналасу рұқсаты (Figma 21-C): алдымен өз түсіндірмеміз (мини апп мәтіні), сосын жүйе сұрауы.
+// Бас тартса — жабылады, карта бәрібір ашылады, тек қашықтық көрсетілмейді. Бір рет қана көрсетіледі.
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useT } from '@/i18n';
+import { useLocation } from '@/location/LocationProvider';
+import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/Pressable';
+import { Text } from '@/ui/Text';
+
+export default function LocationAsk() {
+  const { c } = useTheme();
+  const { t } = useT();
+  const ins = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+  const { request, markAsked } = useLocation();
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  return (
+    <Animated.View entering={FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, justifyContent: 'flex-end' }]}>
+      <Pressable accessibilityLabel={t('Жабу')} feedback="none" scaleTo={1} onPress={() => { markAsked(); close(); }} style={StyleSheet.absoluteFill}><View /></Pressable>
+      <Animated.View entering={reduce ? undefined : SlideInDown.springify().damping(30).stiffness(320)} accessibilityViewIsModal
+        style={[s.sheet, { backgroundColor: c.bg, paddingBottom: ins.bottom + 16 }]} testID="location-ask">
+        <View style={[s.handle, { backgroundColor: c.track }]} />
+        <View style={[s.icon, { backgroundColor: c.blueSoft }]}><Icon name="locate" size={30} color="blue" /></View>
+        <Text size={22} weight="bold" align="center" accessibilityRole="header">{t('Орналасу рұқсаты')}</Text>
+        <Text size={15} color="ink2" align="center" style={{ marginTop: -4 }}>{t('Medeo жақын маңдағы мекемелерді көрсету үшін орналасқан жеріңізді білгісі келеді.')}</Text>
+        <Button title={t('Рұқсат ету')} testID="location-allow" onPress={async () => { await request(); close(); }} style={{ height: 53, borderRadius: 18, marginTop: 6 }} />
+        <Pressable testID="location-deny" onPress={() => { markAsked(); close(); }} style={[s.deny, { backgroundColor: c.surface }]}>
+          <Text size={17} weight="semibold">{t('Бас тарту')}</Text>
+        </Pressable>
+        <Text size={12} color="ink3" align="center">{t('Рұқсат берілмесе, қашықтық көрсетілмейді')}</Text>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const s = StyleSheet.create({
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 10, gap: 14, alignItems: 'stretch' },
+  handle: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
+  icon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  deny: { height: 53, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+});

@@ -6,9 +6,9 @@ import { join } from 'path';
 import { RU } from './ru';
 
 const SRC = join(__dirname, '..');
-const SKIP_FILES = new Set(['ru.ts', 'playground.tsx', 'icon-data.ts', 'decor.ts']);
+const SKIP_FILES = new Set(['ru.ts', 'playground.tsx', 'icon-data.ts', 'decor.ts', 'dict.ts']);
 const ALLOW = new Set([
-  'useAuth: AuthProvider жоқ', 'useT: LangProvider жоқ', 'useTheme: ThemeProvider жоқ', // әзірлеуші қатесі
+  'useAuth: AuthProvider жоқ', 'useT: LangProvider жоқ', 'useTheme: ThemeProvider жоқ', 'useLocation: LocationProvider жоқ', // әзірлеуші қатесі
   'Тойымды', // өнім атауы (мекеме береді, аударылмайды)
 ]);
 

@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const requireAuth = useCallback((next?: string) => {
     if (status === 'signedIn') return true;
+    if (status === 'loading') return false; // сессия әлі оқылып жатыр — кіру бетіне бұрмаймыз
     router.push({ pathname: '/login', params: next ? { next } : {} });
     return false;
   }, [status]);

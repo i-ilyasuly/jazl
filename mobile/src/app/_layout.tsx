@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { LangProvider, useT } from '@/i18n';
+import { LocationProvider } from '@/location/LocationProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui/Feedback';
 import { UpdateRequired } from '@/ui/UpdateRequired';
@@ -52,6 +53,15 @@ function Shell() {
         {/* Кіру (Figma 10): кез келген жерден ашылады, біткен соң next-ке оралады */}
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="playground" />
+        {/* 2-кезең: дүкен, іздеу (Figma 02-3, 14); ұсыныс/мекеме/пакет/хабарлама беттері — 3–5 кезеңдерде (әзірге белгі) */}
+        <Stack.Screen name="shop" />
+        <Stack.Screen name="search" options={{ animation: 'fade' }} />
+        <Stack.Screen name="location" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+        <Stack.Screen name="offer/[slug]" />
+        <Stack.Screen name="venue/[slug]" />
+        <Stack.Screen name="pack/[id]" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="gift" />
       </Stack>
     </>
   );
@@ -67,9 +77,11 @@ export default function RootLayout() {
           <ThemeProvider>
             <LangProvider>
               <AuthProvider>
+                <LocationProvider>
                 <ToastProvider>
                   <Shell />
                 </ToastProvider>
+                </LocationProvider>
               </AuthProvider>
             </LangProvider>
           </ThemeProvider>

@@ -13,6 +13,8 @@ Expo SDK 58 · React Native 0.88 · Expo Router · TypeScript strict · Reanimat
 | `src/i18n/` | Қазақша (кілт) → орысша сөздік, көпше түр; `figma-glossary.ru.json` — Figma RU экрандарының терминдері |
 | `src/api/` | API клиенті: нұсқа тақырыптары, 426, Bearer, бір мезгілде бір refresh, SecureStore |
 | `scripts/web-shots.mjs` | Web-экспорт скриншоттары (393×852, жарық/қараңғы) — тек орналасуды тексеру |
+| `scripts/e2e-web.mjs` | 1-кезең e2e: сәлемдесу → кіру → код → профиль → шығу (жергілікті бэкенд, SMS_PROVIDER=test) |
+| `scripts/e2e-web-2.mjs` | 2-кезең e2e: басты бет (қонақ / пакеті бар), дүкен, іздеу, сұрыптау, ♥, карта (DATABASE_URL — пакет қосу үшін) |
 
 ## Командалар
 
