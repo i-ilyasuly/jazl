@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
+import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { LangProvider, useT } from '@/i18n';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { ToastProvider } from '@/ui/Feedback';
@@ -29,17 +30,27 @@ const queryClient = new QueryClient({
 function Shell() {
   const { scheme, c } = useTheme();
   const { ready } = useT();
+  const { status, onboarded } = useAuth();
   const [update, setUpdate] = useState<UpdateRequiredError | null>(null);
   useEffect(() => onUpdateRequired(setUpdate), []);
-  useEffect(() => { if (ready) void SplashScreen.hideAsync().catch(() => undefined); }, [ready]);
-  if (!ready) return null;
+  // Splash: тіл, сессия және «сәлемдесуді көрді ме» анықталғанша — бірінші экран бірден дұрыс ашылады
+  const booted = ready && status !== 'loading' && onboarded !== null;
+  useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
+  if (!booted) return null;
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+        {/* Табтар: сәлемдесуді көрмеген клиентті (tabs)/_layout өзі /welcome-ға бұрады (анық бағыт) */}
         <Stack.Screen name="(tabs)" />
+        {/* Сәлемдесу (Figma 09) — аяқталған соң қайта ашылмайды */}
+        <Stack.Protected guard={!onboarded}>
+          <Stack.Screen name="(onboarding)" />
+        </Stack.Protected>
         <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        {/* Кіру (Figma 10): кез келген жерден ашылады, біткен соң next-ке оралады */}
+        <Stack.Screen name="(auth)" />
         <Stack.Screen name="playground" />
       </Stack>
     </>
@@ -55,9 +66,11 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <LangProvider>
-              <ToastProvider>
-                <Shell />
-              </ToastProvider>
+              <AuthProvider>
+                <ToastProvider>
+                  <Shell />
+                </ToastProvider>
+              </AuthProvider>
             </LangProvider>
           </ThemeProvider>
         </QueryClientProvider>

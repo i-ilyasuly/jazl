@@ -1,0 +1,87 @@
+// Кіру күйі (1-кезең). Figma бойынша сәлемдесу (тіл → қала → шарттар) біткен соң клиент Басты бетке ҚОНАҚ ретінде өтеді;
+// кіру тек қажет кезде сұралады (сатып алу, пакеттер, профиль) — requireAuth(next).
+// • status: loading (қоймадан оқылып жатыр) | guest | signedIn
+// • onboarded: сәлемдесу аяқталды ма (prefs) — splash жасырылмас бұрын анықталады
+// • Кірген соң: таңдалған тіл мен қала серверге жазылады (PATCH /v1/me — бот/push хабарламаларының тілі осыдан), кэш тазаланады
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+import { api, ApiError, NetworkError, onSignedOut } from '@/api';
+import type { Tokens } from '@/api/tokens';
+import { useT } from '@/i18n';
+import { prefs } from '@/lib/prefs';
+
+export type User = { id: string; firstName: string; lastName: string | null; username: string | null; photoUrl: string | null; lang: 'kk' | 'ru' | null; city: string | null; hasPin: boolean };
+type Status = 'loading' | 'guest' | 'signedIn';
+type Ctx = {
+  status: Status;
+  user: User | null;
+  onboarded: boolean | null;
+  finishOnboarding: () => Promise<void>;
+  signIn: (session: Tokens, user: User) => Promise<void>;
+  signOut: () => Promise<void>;
+  /** Кіру керек әрекет: кірген болса — true, әйтпесе кіру бетін ашып false қайтарады (кейін next-ке оралады) */
+  requireAuth: (next?: string) => boolean;
+};
+
+const AuthCtx = createContext<Ctx | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const { lang } = useT();
+  const [status, setStatus] = useState<Status>('loading');
+  const [user, setUser] = useState<User | null>(null);
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      setOnboarded((await prefs.get('onboarded')) === '1');
+      if (!(await api.hasSession())) { if (alive) setStatus('guest'); return; }
+      try {
+        const r = await api.get<{ user: User }>('/v1/me');
+        if (alive) { setUser(r.user); setStatus('signedIn'); }
+      } catch (e) {
+        // Желі жоқ — сессия бар, кірген күйінде қаламыз (деректер кейін жүктеледі); 401 — қонақ
+        if (!alive) return;
+        if (e instanceof NetworkError || (e instanceof ApiError && e.status >= 500)) setStatus('signedIn');
+        else setStatus('guest');
+      }
+    })();
+    const off = onSignedOut(() => { setUser(null); setStatus('guest'); qc.clear(); });
+    return () => { alive = false; off(); };
+  }, [qc]);
+
+  const finishOnboarding = useCallback(async () => { await prefs.set('onboarded', '1'); setOnboarded(true); }, []);
+
+  const signIn = useCallback(async (session: Tokens, u: User) => {
+    await api.setSession(session);
+    qc.clear();
+    setUser(u);
+    setStatus('signedIn');
+    // Сәлемдесуде таңдалған тіл мен қаланы аккаунтқа жазамыз (сәтсіз болса — келесі кіргенде қайталанады)
+    const city = await prefs.get('city');
+    const patch: Record<string, string> = {};
+    if (u.lang !== lang) patch.lang = lang;
+    if (city && u.city !== city) patch.city = city;
+    if (Object.keys(patch).length) api.request<{ user: User }>('/v1/me', { method: 'PATCH', body: patch }).then((r) => setUser(r.user)).catch(() => undefined);
+  }, [qc, lang]);
+
+  const signOut = useCallback(async () => { await api.logout(); }, []);
+
+  const requireAuth = useCallback((next?: string) => {
+    if (status === 'signedIn') return true;
+    router.push({ pathname: '/login', params: next ? { next } : {} });
+    return false;
+  }, [status]);
+
+  const value = useMemo<Ctx>(() => ({ status, user, onboarded, finishOnboarding, signIn, signOut, requireAuth }), [status, user, onboarded, finishOnboarding, signIn, signOut, requireAuth]);
+  return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+}
+
+export function useAuth() {
+  const v = useContext(AuthCtx);
+  if (!v) throw new Error('useAuth: AuthProvider жоқ');
+  return v;
+}

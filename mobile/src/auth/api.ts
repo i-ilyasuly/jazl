@@ -1,0 +1,70 @@
+// Кіру API-ы (backend/src/routes/auth.ts, applinks.ts). Барлығы кірусіз (auth: false).
+import { useQuery } from '@tanstack/react-query';
+import * as Device from 'expo-device';
+import { Platform } from 'react-native';
+
+import { api, APP_VERSION, ApiError, NetworkError } from '@/api';
+import type { Tokens } from '@/api/tokens';
+import type { Lang } from '@/i18n';
+import type { User } from './AuthProvider';
+
+export type OtpChannel = 'telegram' | 'whatsapp' | 'sms';
+export type AppConfig = {
+  updateRequired: boolean;
+  storeUrls: { ios: string | null; android: string | null };
+  auth: { phone: boolean; apple: boolean; google: boolean; telegram: boolean; otpChannels: OtpChannel[] };
+  support: { telegram: string };
+};
+
+const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+
+export function useAppConfig() {
+  return useQuery({
+    queryKey: ['app-config'],
+    queryFn: () => api.get<AppConfig>(`/v1/app/config?platform=${platform}&version=${encodeURIComponent(APP_VERSION)}`, { auth: false }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Сессия ашылатын құрылғы (Профиль → Қауіпсіздік → сессиялар тізімінде көрінеді) */
+export const clientInfo = () => ({
+  platform,
+  device: (Device.modelName ?? Device.deviceName ?? undefined)?.slice(0, 80),
+  appVersion: APP_VERSION.slice(0, 20),
+});
+
+export type OtpStart = { channel: OtpChannel; ttl: number; resendIn: number; phone: string; devCode?: string };
+export function startOtp(phone: string, lang: Lang, channel: 'auto' | OtpChannel = 'auto') {
+  return api.post<OtpStart>('/v1/auth/phone/start', { phone, channel, lang }, { auth: false });
+}
+
+export type SignedIn = { session: Tokens; user: User; isNew: boolean };
+export function verifyOtp(phone: string, code: string) {
+  return api.post<SignedIn>('/v1/auth/phone/verify', { phone, code, client: clientInfo() }, { auth: false });
+}
+
+/** Telegram Login деректері (backend TgData — 7 өріс, strict) */
+export type TgLogin = { id: number; first_name: string; last_name?: string; username?: string; photo_url?: string; auth_date: number; hash: string };
+export function telegramSignIn(data: TgLogin) {
+  return api.post<SignedIn>('/v1/auth/telegram', { data, client: clientInfo() }, { auth: false });
+}
+
+/** Сервер қатесінің кілті: қазақша мәтін (t арқылы аударылады). retryIn/left — үлгіде қолданылады. */
+export function otpError(e: unknown): { key: string; vals?: unknown[] } {
+  if (e instanceof NetworkError) return { key: 'Интернет жоқ. Байланысты тексеріп, қайта көріңіз' };
+  if (!(e instanceof ApiError)) return { key: 'Қате орын алды' };
+  switch (e.code) {
+    case 'bad_phone': return { key: '10 цифр керек, мысалы: 701 234 45 12' };
+    case 'too_soon': return { key: 'Жаңа кодты {0} секундтан кейін сұрауға болады', vals: [Number(e.data.retryIn ?? 60)] };
+    case 'too_many':
+    case 'too_many_requests': return { key: 'Тым көп әрекет. Біраз уақыттан кейін қайталаңыз' };
+    case 'bad_code': return { key: 'Код қате. Тағы {0} мүмкіндік қалды', vals: [Number(e.data.left ?? 0)] };
+    case 'code_expired': return { key: 'Кодтың мерзімі өтті. Жаңа код сұраңыз' };
+    case 'too_many_attempts': return { key: 'Қате код тым көп енгізілді. Жаңа код сұраңыз' };
+    case 'sms_failed': return { key: 'Кодты жіберу мүмкін болмады. Басқа жолмен алып көріңіз' };
+    case 'channel_unavailable': return { key: 'Бұл арна әзірге қолжетімсіз' };
+    case 'phone_disabled': return { key: 'Телефонмен кіру уақытша қолжетімсіз' };
+    case 'bad_token': return { key: 'Растау өтпеді. Қайта көріңіз' };
+    default: return { key: 'Қате орын алды' };
+  }
+}

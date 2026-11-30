@@ -4,7 +4,7 @@
 // • Chip (Figma 14 «Іздеу»): 35 биік, бұрыш 18, шегініс 9/10/9/14, мәтін 14 Semi Bold.
 // • Field (Figma 10 «Өріс»): 60 биік, бұрыш 16, шегініс 16; белсенді — 2px ink жиек, қате — 2px red.
 import { forwardRef, useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
+import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -71,7 +71,7 @@ export const Field = forwardRef<React.ComponentRef<typeof TextInput>, FieldProps
         cursorColor={c.blue}
         onFocus={(e) => { setFocus(true); onFocus?.(e); }}
         onBlur={(e) => { setFocus(false); onBlur?.(e); }}
-        style={[{ flex: 1, color: c.ink, fontFamily: fonts.semibold, fontSize: size, lineHeight: lineHeightFor(size), padding: 0 }, style]}
+        style={[{ flex: 1, color: c.ink, fontFamily: fonts.semibold, fontSize: size, lineHeight: lineHeightFor(size), padding: 0 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}
         {...rest}
       />
     </Animated.View>
