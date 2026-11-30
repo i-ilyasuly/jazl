@@ -48,3 +48,7 @@ dist-check/
 /android
 .env
 dist-web/
+
+# e2e скриншоттары (жергілікті тексеру нәтижесі)
+e2e-shots/
+e2e-shots-2/
