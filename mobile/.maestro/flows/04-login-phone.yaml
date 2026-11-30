@@ -1,0 +1,20 @@
+# Телефонмен кіру (тест сервері): нөмір → код (devCode — тест режимінде экранда емес, сондықтан PHONE/CODE айнымалылары)
+# maestro test -e PHONE=7051234567 -e CODE=123456 .maestro/flows/04-login-phone.yaml
+appId: medeo.app
+---
+- launchApp
+- tapOn: "Профиль"
+- tapOn:
+    id: "profile-login"
+- tapOn:
+    id: "login-phone-field"
+- tapOn:
+    id: "phone-input"
+- inputText: ${PHONE}
+- tapOn:
+    id: "phone-submit"
+- tapOn:
+    id: "code-input"
+- inputText: ${CODE}
+- assertVisible:
+    id: "profile-name"

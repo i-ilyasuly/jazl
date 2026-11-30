@@ -87,6 +87,8 @@ function Shell() {
         <Stack.Screen name="gift-sent" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="gift-open/[code]" />
         <Stack.Screen name="receipt/[no]" />
+        <Stack.Screen name="rebuy/[pack]" />
+        <Stack.Screen name="rebuy-done" options={{ animation: 'fade', gestureEnabled: false }} />
         {/* Төлем нәтижесі: банк бетінен medeo://pay/<id> арқылы да ашылады */}
         <Stack.Screen name="pay/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
         {/* 4-кезең: тапсырыс (Figma 16 O1), жоспарлау күнтізбесі (P1), билет / жоспар (O3, O4, P2) */}

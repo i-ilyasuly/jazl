@@ -6,7 +6,7 @@
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, useTransition } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -103,7 +103,12 @@ export default function Home() {
             <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
           </Animated.View>
         )}
-        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        ItemSeparatorComponent={Sep}
+        // Әлсіз Android: алғашқы сурет аз, экраннан тыс карточкалар жадтан шығарылады
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
@@ -112,6 +117,8 @@ export default function Home() {
     </View>
   );
 }
+
+const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 10, alignItems: 'center' },

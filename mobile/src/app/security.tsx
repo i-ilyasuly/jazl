@@ -88,7 +88,7 @@ export default function Security() {
         {right}
       </View>
     );
-    return onPress ? <Pressable onPress={onPress} scaleTo={0.99}>{body}</Pressable> : body;
+    return onPress ? <Pressable onPress={onPress} scaleTo={0.99} accessibilityRole="button">{body}</Pressable> : body;
   };
 
   return (

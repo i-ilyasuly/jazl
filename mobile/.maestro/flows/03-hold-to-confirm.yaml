@@ -1,0 +1,20 @@
+# «Басып ұстап растау»: жай басу жоймайды. Кірген аккаунт керек (алдымен 04-login ағыны).
+# Бұл ағын аккаунтты ЖОЙМАЙДЫ — тек жай басуды тексереді, содан кейін «Бас тарту».
+appId: medeo.app
+---
+- launchApp
+- tapOn: "Профиль"
+- scrollUntilVisible:
+    element:
+      id: "row-delete"
+- tapOn:
+    id: "row-delete"
+- assertVisible:
+    id: "delete-sheet"
+- tapOn:
+    id: "delete-confirm"
+- assertVisible:
+    id: "delete-sheet"
+- tapOn: "Бас тарту"
+- assertNotVisible:
+    id: "delete-sheet"

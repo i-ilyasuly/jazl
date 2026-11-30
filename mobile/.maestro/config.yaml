@@ -1,0 +1,4 @@
+# Maestro (құрылғыдағы e2e): https://maestro.mobile.dev — `maestro test .maestro/` (Android эмулятор / iOS симулятор, development не preview жинағы).
+# Бэкенд: тест режимі (SMS_PROVIDER=test) — телефон коды жауапта devCode ретінде келеді; нақты серверде кіру ағыны орындалмайды.
+flows:
+  - "flows/*"

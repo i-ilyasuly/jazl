@@ -13,7 +13,7 @@ import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
-import { liveOrder, packState, type HistoryItem, type Order } from './api';
+import { carryOpen, liveOrder, packState, type HistoryItem, type Order } from './api';
 import { SOON_INK, Stars } from './parts';
 import { cap, dayWord, hhmm, useNow, when } from './time';
 import type { PackVM } from './view';
@@ -163,7 +163,7 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
             {r.right === 'rate' ? (
               <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[s.smallBtn, { backgroundColor: c.fill }]}><Text size={13} weight="semibold">{t('Бағалау')}</Text></Pressable>
             ) : r.right === 'again' ? (
-              <Pressable onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } })} style={[s.smallBtn, { backgroundColor: c.greenInk }]}><Text size={13} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қайта алу')}</Text></Pressable>
+              <Pressable onPress={() => (carryOpen(r.vm!.pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: r.vm!.pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } }))} style={[s.smallBtn, { backgroundColor: c.greenInk }]}><Text size={13} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қайта алу')}</Text></Pressable>
             ) : r.right ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Icon name="starFill" size={14} color="yellow" /><Text size={14} weight="semibold" style={{ color: SOON_INK }}>{r.right.stars}</Text></View>
             ) : null}

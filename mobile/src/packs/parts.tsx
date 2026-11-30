@@ -93,7 +93,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
       {st === 'soon' && vm.offerActive ? (
         <View style={[u.again, { backgroundColor: c.greenSoft }]}>
           <Text size={13} weight="medium" style={{ flex: 1 }}>{t('Қазір қайта алсаңыз, қалған бірлік жаңа пакетке қосылады')}</Text>
-          <Pressable testID={`again-${p.id}`} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: p.offerSlug } })} style={[u.againBtn, { backgroundColor: c.greenInk }]}>
+          <Pressable testID={`again-${p.id}`} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })} style={[u.againBtn, { backgroundColor: c.greenInk }]}>
             <Text size={13} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қайта алу')}</Text>
           </Pressable>
         </View>
