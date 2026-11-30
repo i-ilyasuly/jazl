@@ -43,7 +43,13 @@
         }
       ],
       "expo-secure-store",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Medeo жақын маңдағы мекемелерді және оларға дейінгі қашықтықты көрсету үшін орналасуыңызды пайдаланады."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

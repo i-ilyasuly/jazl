@@ -1,0 +1,55 @@
+// Күйлер: жүктелу қаңқасы (мазмұн пішінімен), желі қатесі (қайталау батырмасымен), бос нәтиже.
+import { StyleSheet, View } from 'react-native';
+
+import { useT } from '@/i18n';
+import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from './Button';
+import { Skeleton } from './Feedback';
+import { Icon } from './Icon';
+import type { IconName } from './icon-data';
+import { Text } from './Text';
+
+export function HomeSkeleton() {
+  return (
+    <View style={{ gap: 18 }} accessibilityLabel="…" accessibilityState={{ busy: true }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{[0, 1, 2].map((k) => <Skeleton key={k} width="31%" height={125} radius={24} />)}</View>
+      <Skeleton height={208} radius={28} />
+      <Skeleton height={156} radius={28} />
+      <Skeleton height={156} radius={28} />
+    </View>
+  );
+}
+
+export function ListSkeleton({ n = 3 }: { n?: number }) {
+  return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={156} radius={28} />)}</View>;
+}
+
+export function ErrorBlock({ onRetry }: { onRetry: () => void }) {
+  const { c } = useTheme();
+  const { t } = useT();
+  return (
+    <View style={[s.box, { backgroundColor: c.surface }]} accessibilityLiveRegion="polite">
+      <Text size={17} weight="semibold" align="center">{t('Байланыс жоқ')}</Text>
+      <Text size={14} color="ink2" align="center">{t('Интернетті тексеріп, қайталап көріңіз')}</Text>
+      <Button title={t('Қайталау')} variant="secondary" onPress={onRetry} width="auto" testID="retry" />
+    </View>
+  );
+}
+
+export function Empty({ icon = 'searchX', title, text, children }: { icon?: IconName; title: string; text?: string; children?: React.ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <View style={s.empty} accessibilityLiveRegion="polite">
+      <View style={[s.circle, { backgroundColor: c.surface }]}><Icon name={icon} size={88} color="ink3" /></View>
+      <Text size={22} weight="bold" align="center" accessibilityRole="header">{title}</Text>
+      {text ? <Text size={15} color="ink2" align="center" style={{ maxWidth: 300 }}>{text}</Text> : null}
+      {children}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  box: { borderRadius: 28, padding: 24, gap: 10, alignItems: 'center' },
+  empty: { alignItems: 'center', gap: 10, paddingTop: 56, paddingHorizontal: 24 },
+  circle: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+});

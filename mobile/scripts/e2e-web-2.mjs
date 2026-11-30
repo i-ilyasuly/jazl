@@ -1,0 +1,142 @@
+// 2-кезеңнің web e2e тексерісі (Playwright, 393×852): басты бет (қонақ / пакеті бар), дүкен, іздеу, сұрыптау, таңдаулылар, карта.
+// Бэкенд: жергілікті (SMS_PROVIDER=test, ALLOWED_ORIGINS=http://localhost:8090), каталог сиді бар (backend/seed). Пакет — psql арқылы қосылады
+// (DATABASE_URL ортада болуы керек). Экспорт: EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo export -p web --output-dir dist-web
+// Іске қосу: DATABASE_URL=postgres://… node scripts/e2e-web-2.mjs <скриншот-бумасы>
+// Ескерту: веб — орналасу мен логиканы тексереді. Нағыз карта, геолокация, діріл, шыны — тек құрылғыда.
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] ?? 'e2e-shots-2';
+const DB = process.env.DATABASE_URL;
+if (!DB) { console.error('DATABASE_URL керек (пакет қосу үшін)'); process.exit(2); }
+const root = new URL('../dist-web/', import.meta.url).pathname;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
+const srv = createServer(async (req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  for (const t of [p, p + '.html', join(p, 'index.html'), '/index.html']) {
+    try { const b = await readFile(join(root, t)); res.writeHead(200, { 'Content-Type': types[extname(t)] ?? 'application/octet-stream' }); return res.end(b); } catch { /* келесі */ }
+  }
+  res.writeHead(404); res.end();
+}).listen(8090);
+await mkdir(out, { recursive: true });
+const sql = (q) => execFileSync('psql', [DB, '-Atc', q], { encoding: 'utf8' }).trim();
+
+const browser = await chromium.launch();
+let failures = 0;
+const vis = (loc) => loc.locator('visible=true').first().waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
+const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) failures++; };
+const catalog = await (await fetch('http://localhost:8787/v1/catalog')).json();
+const active = catalog.offers.filter((o) => o.status === 'active');
+const nFood = active.filter((o) => o.kind === 'food').length;
+
+async function run({ scheme, lang, full }) {
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce', locale: lang === 'ru' ? 'ru-RU' : 'kk-KZ' });
+  await ctx.addInitScript((l) => { localStorage.setItem('medeo.onboarded', '1'); localStorage.setItem('medeo.lang', l); localStorage.setItem('medeo.locAsked', '1'); }, lang);
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const tag = `${lang}-${scheme}`;
+  const T = (kk, ru) => (lang === 'ru' ? ru : kk);
+  const shot = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: `${out}/${n}-${tag}.png` }); };
+
+  // ── Басты бет: қонақ (пакеті жоқ нұсқа)
+  await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
+  ok(await vis(page.getByTestId('how-it-works')), `[${tag}] қонақ: «Қалай жұмыс істейді?»`);
+  ok(await vis(page.getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам санатында ${nFood} ұсыныс (каталогпен бірдей)`);
+  ok(await vis(page.getByText(T('Ең тиімділері', 'Самые выгодные'))), `[${tag}] «Ең тиімділері»`);
+  await shot('02-2-home-guest');
+  // санат → дүкен (Тағам сүзгісімен)
+  await page.getByTestId('cat-food').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('shop-count').getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам → дүкен, ${nFood} ұсыныс`);
+  await shot('02-3-shop-food');
+  if (!full) { if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; } await ctx.close(); return; }
+  await page.getByTestId('kind-all').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('shop-count').getByText(T(`${active.length} ұсыныс`, `${active.length} предложени`), { exact: false })), `[${tag}] «Барлығы» — ${active.length} ұсыныс`);
+  await page.getByTestId('shop-sort-cheap').locator('visible=true').first().click();
+  const cheapest = [...active].sort((a, b) => a.price - b.price)[0];
+  const firstCard = page.locator('[data-testid^="offer-"]').locator('visible=true').first();
+  ok((await firstCard.getAttribute('data-testid')) === `offer-${cheapest.slug}`, `[${tag}] «Арзан» — ең арзаны бірінші (${cheapest.slug})`);
+  await shot('02-3-shop-cheap');
+
+  // ── Іздеу: пакет атауы, нәтиже жоқ, сұрыптау парағы
+  await page.goto('http://localhost:8090/search', { waitUntil: 'networkidle' });
+  await page.getByTestId('search-input').fill('ТОЙЫМДЫ');
+  ok(await vis(page.getByTestId('offer-doner')), `[${tag}] іздеу «ТОЙЫМДЫ» → Тойымды (пакет атауы, регистрсіз)`);
+  await page.getByTestId('search-input').fill('матча латте xyz');
+  ok(await vis(page.getByText(T('Ештеңе табылмады', 'Ничего не найдено'))), `[${tag}] нәтиже жоқ (14-D)`);
+  await shot('14-D');
+  await page.getByTestId('search-input').fill('кофе');
+  await page.getByTestId('search-sort-relevance').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('sort-sheet')), `[${tag}] сұрыптау парағы (14-E)`);
+  await page.getByTestId('sort-cheap').locator('visible=true').first().click();
+  await page.getByTestId('sort-apply').locator('visible=true').first().click();
+  await page.waitForTimeout(400);
+  ok(await vis(page.getByTestId('search-sort-cheap')), `[${tag}] «Бағасы төмен» таңдалды`);
+  await page.getByTestId('search-cancel').locator('visible=true').first().click();
+
+  // ── Таңдаулылар: қонақ → кіру беті
+  await page.goto('http://localhost:8090/shop', { waitUntil: 'networkidle' });
+  await page.getByTestId('fav-doner').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('login-telegram')), `[${tag}] қонақ ♥ басты → кіру беті`);
+
+  // ── Кіру (телефон, тест коды) → пакет қосамыз → басты бет «пакеті бар»
+  await page.getByTestId('login-phone-field').click();
+  const phone = `702${String(Date.now()).slice(-7)}`;
+  await page.getByTestId('phone-input').fill(phone);
+  const startResp = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));
+  await page.getByTestId('phone-submit').click();
+  const sj = await (await startResp).json();
+  const good = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/verify'));
+  await page.getByTestId('code-input').fill(sj.devCode);
+  const gj = await (await good).json();
+  ok(gj.ok === true, `[${tag}] кірді`);
+  await page.waitForTimeout(900);
+  const uid = gj.user.id;
+  ok(await vis(page.getByTestId('shop')), `[${tag}] кіргеннен кейін — дүкенге оралды`);
+  sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 4, 1, price, now() + interval '2 days', 'active' from app.offers where slug = 'haircut'`);
+  sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 12, 8, price, now() + interval '21 days', 'active' from app.offers where slug = 'latte'`);
+  // ♥ кіргеннен кейін (вебте сессия жадта — бетті қайта жүктемей, қосымша ішінде жүреміз; кіру біткен соң дүкенге оралдық)
+  const favResp = page.waitForResponse((r) => r.url().includes('/v1/offers/doner/favorite'));
+  await page.getByTestId('fav-doner').locator('visible=true').first().click();
+  ok((await favResp).ok(), `[${tag}] ♥ сақталды (POST /favorite)`);
+  const favs = await page.evaluate(async (tok) => (await (await fetch('http://localhost:8787/v1/favorites', { headers: { Authorization: `Bearer ${tok}` } })).json()).items.map((x) => x.slug), gj.session.accessToken);
+  ok(favs.includes('doner'), `[${tag}] таңдаулыларда бар (GET /v1/favorites)`);
+
+  await page.getByTestId('shop-to-map').locator('visible=true').first().click();
+  await page.waitForTimeout(500);
+  await page.getByRole('tab', { name: T('Басты', 'Главная') }).click();
+  await page.waitForTimeout(1200);
+  ok(await vis(page.locator('[data-testid^="ring-"]')), `[${tag}] пакеті бар: сақиналар`);
+  ok(await vis(page.getByText(T('2 күн қалды!', 'Осталось 2 дня!'))), `[${tag}] мерзімі жақын пакет — «2 күн қалды!»`);
+  ok(await vis(page.getByTestId('banner-save')), `[${tag}] ауыспалы жарнама`);
+  ok(await vis(page.getByTestId('week-offer')), `[${tag}] «Апта ұсынысы»`);
+  await shot('02-1-home-packs');
+  await page.getByTestId('week-offer').locator('visible=true').first().click();
+  ok(await vis(page.getByText(T('Бұл бет келесі кезеңде жасалады', 'Этот экран появится на следующем этапе'), { exact: false })), `[${tag}] ұсыныс беті → 3-кезең белгісі (бос басу жоқ)`);
+
+  // ── Карта: тізім ↔ карта, мекеме таңдау
+  await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
+  await page.getByTestId('pin-damdi').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('map-card')), `[${tag}] белгі басылды → мекеме карточкасы`);
+  await shot('21-A');
+  await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
+  await page.getByTestId('map-to-list').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('venue-damdi')), `[${tag}] тізімде: мекемелер (А–Я, орналасусыз)`);
+  await shot('21-B');
+  await page.getByTestId('map-kind-hair').locator('visible=true').first().click();
+  ok(!(await page.getByTestId('venue-damdi').locator('visible=true').count()), `[${tag}] Шаштараз сүзгісі: тағам мекемесі жасырылды`);
+  if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; }
+  await ctx.close();
+}
+
+await run({ scheme: 'light', lang: 'kk', full: true });
+await run({ scheme: 'dark', lang: 'kk', full: false });
+await run({ scheme: 'light', lang: 'ru', full: true });
+await browser.close();
+srv.close();
+console.log(failures ? `\n${failures} тексеріс өтпеді` : '\nБарлығы өтті');
+process.exit(failures ? 1 : 0);

@@ -32,6 +32,7 @@ export const palette = {
     telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
     chev: '#9A9A9F', // тізімдегі › белгісі
     photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
+    hotCard: '#FEF5CA', topCard: '#DEEBFC', // ақылы карточка фоны: «Ыстық» (сары), «ТОП» (көк) — Figma 03
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     shadow: '#000000',
@@ -62,6 +63,7 @@ export const palette = {
     telegramBrand: '#2AABEE',
     chev: '#636366',
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
+    hotCard: '#3A321A', topCard: '#17253F',
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     shadow: '#000000',

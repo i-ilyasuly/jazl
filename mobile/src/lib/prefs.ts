@@ -1,7 +1,7 @@
-// Құпия емес баптаулар (тіл, тақырып, қала, сәлемдесуді көрді ме). Құпиялар (refresh токен) — тек api/session.ts → SecureStore.
+// Құпия емес баптаулар (тіл, тақырып, қала, сәлемдесуді көрді ме, соңғы іздеулер, каталог кэші, орналасу сұралды ма). Құпиялар (refresh токен) — тек api/session.ts → SecureStore.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-type Keys = { theme: string; lang: string; city: string; onboarded: string };
+type Keys = { theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string };
 const P = 'medeo.';
 
 export const prefs = {

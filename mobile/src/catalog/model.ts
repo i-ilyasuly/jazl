@@ -1,0 +1,172 @@
+// Каталог → экран деректері (Figma 02 «Басты + Дүкен», 03 «Карточкалар», 14 «Іздеу», 21 «Карта»). Таза функциялар — тестіленеді.
+// Ережелер mini app-тан көшірілді (catalog.ts offerPatch, search.ts, i18n locTitle/locUnit, backend hours.ts):
+// • Карточка атауы — пакет атауы (details.packName; орысшасы packNameRu, жоқ болса қазақшасы). Пакет атауы жоқ болса — өнім атауы.
+// • Өнім жолы — «Тауық донері · 4 дана» (орысшада titleRu не өнім сөздігі + орысша бірлік: «Куриный донер · 4 шт.»).
+// • Ескі баға = бір бірліктің қалыпты бағасы × бірлік саны; жеңілдік % және бір бірлік бағасы осыдан.
+// • Ақылы белгілер тек екеу: «Ыстық» (hot) және «ТОП» (top) — Патша шешімі (2026-11-29), жүйелік белгілер көрсетілмейді.
+// • Қашықтық — ең жақын белсенді филиалға дейін (гаверсинус), орналасу рұқсаты болса ғана.
+// • Іздеу — каталогтың өзінен (пакет атауы, өнім, санат+кілт сөздер, құрам, мекеме; екі тілде, қазақ әріптері бірдейленеді).
+//   Сервердегі /v1/catalog/search пакет атауы мен кілт сөздерді іздемейді — сондықтан клиентте (каталог шағын, пилотқа жеткілікті).
+import { plural, type Lang } from '@/i18n';
+import { KIND_WORDS, LETTERS, PRODUCTS, UNIT_RU } from './dict';
+import type { Catalog, Day, Hours, Kind, SrvBranch, SrvOffer, SrvVenue } from './types';
+
+export type LatLng = { lat: number; lng: number };
+export type Promo = 'hot' | 'top' | null;
+
+export type OfferVM = {
+  slug: string; kind: Kind; venueSlug: string; venueName: string;
+  name: string; product: string; base: string; qty: string; unitWord: string; units: number;
+  price: number; oldPrice: number; discount: number; unitPrice: number;
+  promo: Promo; photo: string | null; sold: number; km: number | null; createdAt: string; order: number;
+  search: { name: string; title: string; cat: string; comp: string; venue: string };
+};
+export type VenueVM = {
+  slug: string; name: string; kind: Kind; rating: number | null; reviews: number;
+  branch: SrvBranch | null; km: number | null; open: boolean | null; offers: number; fromPrice: number | null; maxDiscount: number | null;
+};
+
+const norm1 = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+export const ruOf = (kk: string) => PRODUCTS.find((p) => norm1(p[0]) === norm1(kk))?.[1] ?? null;
+
+export function unitWord(w: string, n: number, lang: Lang) {
+  if (lang !== 'ru') return w;
+  const f = UNIT_RU[w.toLowerCase()];
+  return f ? plural(n, ...f) : w;
+}
+
+/** «Тауық донері · 4 дана» → орысшада «Куриный донер · 4 шт.» */
+export function productLine(o: Pick<SrvOffer, 'title' | 'titleRu'>, lang: Lang) {
+  const m = / · (\d+) (\S+)$/.exec(o.title);
+  const base = o.title.split(' · ')[0];
+  if (lang !== 'ru') return o.title;
+  const ru = o.titleRu?.trim() || ruOf(base) || base;
+  return m ? `${ru} · ${m[1]} ${unitWord(m[2], Number(m[1]), 'ru')}` : ru;
+}
+
+export const discountOf = (price: number, oldPrice: number) => (oldPrice > 0 ? Math.max(0, Math.round((1 - price / oldPrice) * 100)) : 0);
+
+export function distanceKm(a: LatLng, b: LatLng) {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+/** 1,2 км (бір ондық, үтірмен — Figma) */
+export const fmtKm = (km: number) => `${(Math.round(km * 10) / 10).toFixed(1).replace('.', ',')} км`;
+
+function nearest(v: SrvVenue, here: LatLng | null): { branch: SrvBranch | null; km: number | null } {
+  const bs = v.branches.filter((b) => b.lat !== null && b.lng !== null);
+  if (!bs.length) return { branch: v.branches[0] ?? null, km: null };
+  if (!here) return { branch: bs[0], km: null };
+  let best = bs[0], d = Infinity;
+  for (const b of bs) { const x = distanceKm(here, { lat: b.lat!, lng: b.lng! }); if (x < d) { d = x; best = b; } }
+  return { branch: best, km: Math.round(d * 10) / 10 };
+}
+
+// Жұмыс уақыты — Алматы уақытымен (backend hours.ts). Ескі пішім {daily} тек ақпарат: ашық/жабық деп есептейміз.
+const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const inRange = (min: number, open: string, close: string) => { const a = toMin(open), b = toMin(close); return b > a ? min >= a && min < b : min >= a || min < b; };
+function almaty(now: Date) {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Almaty', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(now);
+  const g = (t: string) => f.find((x) => x.type === t)?.value ?? '0';
+  return { min: Number(g('hour')) * 60 + Number(g('minute')), dow: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(g('weekday')) };
+}
+export function isOpen(h: Hours, now = new Date()): boolean | null {
+  if (!h) return null;
+  const p = almaty(now);
+  if (Array.isArray(h.days) && h.days.length === 7) {
+    const d: Day = h.days[p.dow], y: Day = h.days[(p.dow + 6) % 7];
+    if (y.on && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return true;
+    return d.on && inRange(p.min, d.open, d.close) && !(toMin(d.close) <= toMin(d.open) && p.min < toMin(d.close));
+  }
+  if (Array.isArray(h.daily)) return inRange(p.min, h.daily[0], h.daily[1]);
+  return null;
+}
+
+export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): OfferVM[] {
+  const venues = new Map(cat.venues.map((v) => [v.slug, { v, ...nearest(v, here) }]));
+  return cat.offers.filter((o) => o.status === 'active' && venues.has(o.venueSlug)).map((o, i) => {
+    const vv = venues.get(o.venueSlug)!;
+    const d = o.details ?? {};
+    const pkKk = d.packName?.trim() || '', pkRu = d.packNameRu?.trim() || '';
+    const product = productLine(o, lang);
+    const base = o.title.split(' · ')[0];
+    const oldPrice = o.regularUnitPrice * o.units;
+    return {
+      slug: o.slug, kind: o.kind, venueSlug: o.venueSlug, venueName: vv.v.name,
+      name: (lang === 'ru' ? pkRu || pkKk : pkKk) || product.split(' · ')[0],
+      product, base: product.split(' · ')[0], qty: product.split(' · ')[1] ?? `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
+      unitWord: unitWord(o.unitName, 1, lang), units: o.units,
+      price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
+      promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
+      photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, km: vv.km, createdAt: o.createdAt, order: i,
+      search: {
+        name: [pkKk, pkRu].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base)].filter(Boolean).join(' '),
+        cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
+        comp: [d.composition, d.compositionRu].filter(Boolean).join(' '), venue: vv.v.name,
+      },
+    };
+  });
+}
+
+export function buildVenues(cat: Catalog, offers: OfferVM[], here: LatLng | null, now = new Date()): VenueVM[] {
+  return cat.venues.map((v) => {
+    const { branch, km } = nearest(v, here);
+    const mine = offers.filter((o) => o.venueSlug === v.slug);
+    return {
+      slug: v.slug, name: v.name, kind: v.kind, rating: v.rating, reviews: v.reviewsCount, branch, km,
+      open: branch ? isOpen(branch.hours, now) : null, offers: mine.length,
+      fromPrice: mine.length ? Math.min(...mine.map((o) => o.price)) : null,
+      maxDiscount: mine.length ? Math.max(...mine.map((o) => o.discount)) : null,
+    };
+  }).filter((v) => v.offers > 0);
+}
+
+// ── Іздеу (mini app search.ts) ──
+const MAP: Record<string, string> = Object.fromEntries(LETTERS.split(' ').map((p) => [p[0], p[1]]));
+export function norm(s: string) {
+  let out = '';
+  for (const ch of s.toLowerCase()) { const m = MAP[ch] ?? ch; out += /[\p{L}\p{N}]/u.test(m) ? m : ' '; }
+  return out;
+}
+const words = (q: string) => norm(q).split(' ').filter(Boolean);
+const W = { name: 100, title: 50, cat: 35, comp: 15, venue: 25 } as const;
+/** 0 — сәйкес емес; көп болған сайын маңыздырақ. Әр сөз әйтеуір бір өрісте табылуы керек. */
+export function score(o: OfferVM, q: string): number {
+  const ws = words(q); if (!ws.length) return 0;
+  const f = { name: norm(o.search.name), title: norm(o.search.title), cat: norm(o.search.cat), comp: norm(o.search.comp), venue: norm(o.search.venue) };
+  let total = 0;
+  for (const w of ws) {
+    let best = 0;
+    for (const k of Object.keys(W) as (keyof typeof W)[]) {
+      const t = f[k]; if (!t.includes(w)) continue;
+      const toks = t.split(' ').filter(Boolean);
+      best = Math.max(best, W[k] * (toks.includes(w) ? 1 : toks.some((x) => x.startsWith(w)) ? 0.8 : 0.5));
+    }
+    if (!best) return 0;
+    total += best;
+  }
+  const nq = ws.join(' '), nn = norm(o.search.name).split(' ').filter(Boolean).join(' ');
+  if (nn && nn === nq) total += 1000;
+  return total;
+}
+
+// ── Сұрыптау ── Дүкен: Жақын / Арзан / Тиімді / Жаңа (02-3). Іздеу: Сәйкестігі / Жақын / Бағасы төмен / Үнемі көп / Жаңа (14-E).
+export type SortKey = 'relevance' | 'near' | 'cheap' | 'best' | 'new';
+export function sortOffers(list: OfferVM[], key: SortKey, q = ''): OfferVM[] {
+  const a = [...list];
+  const byOrder = (x: OfferVM, y: OfferVM) => x.order - y.order;
+  if (key === 'near') a.sort((x, y) => (x.km ?? Infinity) - (y.km ?? Infinity) || byOrder(x, y));
+  else if (key === 'cheap') a.sort((x, y) => x.price - y.price || byOrder(x, y));
+  else if (key === 'best') a.sort((x, y) => y.discount - x.discount || byOrder(x, y));
+  else if (key === 'new') a.sort((x, y) => y.createdAt.localeCompare(x.createdAt) || byOrder(x, y));
+  else if (q) a.sort((x, y) => score(y, q) - score(x, q) || byOrder(x, y));
+  else a.sort(byOrder);
+  return a;
+}
+
+/** «Апта ұсынысы»: ТОП белгілі ұсыныстардың ең көп сатылғаны; ТОП жоқ болса — жеңілдігі ең үлкені */
+export function weekPick(list: OfferVM[]): OfferVM | null {
+  const top = list.filter((o) => o.promo === 'top').sort((a, b) => b.sold - a.sold || a.order - b.order);
+  return top[0] ?? [...list].sort((a, b) => b.discount - a.discount || a.order - b.order)[0] ?? null;
+}
