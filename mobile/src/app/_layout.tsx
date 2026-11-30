@@ -45,7 +45,8 @@ function Shell() {
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      {/* Беттер арасындағы өту — iOS-тағыдай (оңнан сырғу, алдыңғысы сәл артқа ығысады), Android-та да; iOS-та экранның кез келген жерінен артқа сырғыту */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'ios_from_right', fullScreenGestureEnabled: true }}>
         {/* Табтар: сәлемдесуді көрмеген клиентті (tabs)/_layout өзі /welcome-ға бұрады (анық бағыт) */}
         <Stack.Screen name="(tabs)" />
         {/* Сәлемдесу (Figma 09) — аяқталған соң қайта ашылмайды */}

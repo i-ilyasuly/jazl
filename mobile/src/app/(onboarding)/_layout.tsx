@@ -7,5 +7,5 @@ export const unstable_settings = { initialRouteName: 'welcome' };
 
 export default function OnboardingLayout() {
   const { c } = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'ios_from_right', fullScreenGestureEnabled: true }} />;
 }

@@ -198,7 +198,7 @@ const s = StyleSheet.create({
   slideCta: { position: 'absolute', left: 20, top: 104, height: 32, borderRadius: 18, paddingLeft: 14, paddingRight: 12, justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
   dot: { height: 6, borderRadius: 3 },
-  week: { borderRadius: 28, overflow: 'hidden' },
+  week: { borderRadius: 20, overflow: 'hidden' },
   weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
