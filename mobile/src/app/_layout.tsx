@@ -56,8 +56,7 @@ function Shell() {
         {/* Кіру (Figma 10): кез келген жерден ашылады, біткен соң next-ке оралады */}
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="playground" />
-        {/* 2-кезең: дүкен, іздеу (Figma 02-3, 14); ұсыныс/мекеме/пакет/хабарлама беттері — 3–5 кезеңдерде (әзірге белгі) */}
-        <Stack.Screen name="shop" />
+        {/* 2-кезең: іздеу (Figma 14); ұсыныс/мекеме/пакет/хабарлама беттері — 3–5 кезеңдерде (әзірге белгі) */}
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="location" options={{ presentation: 'transparentModal', animation: 'fade' }} />
         <Stack.Screen name="offer/[slug]" />

@@ -2,7 +2,7 @@
 // сәйкестері жоғарыда, астында «Басқа ұсыныстар»); D — ештеңе табылмады («Сүзгіні тазалау», «Бізге ұсыныңыз»); E — сұрыптау парағы.
 // Өріс: фокуста 2 px ink жиек, «×» тазалау (басу аймағы 44), «Болдырмау» — артқа. Іздеу каталогтың өзінен, әр әріп басылған сайын.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { ChipRow, FilterChip, SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { score, sortOffers, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
-import { CategoryTiles } from '@/home/parts';
+import { CategoryTiles, KIND_LABEL } from '@/home/parts';
 import { useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useLocation } from '@/location/LocationProvider';
@@ -43,9 +43,13 @@ export default function Search() {
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { model } = useCatalogModel();
   const { perm, asked } = useLocation();
+  // Басты беттен: санат (?kind=food) не «ең тиімділері» (?sort=best) — сұраусыз да тізім көрінеді
+  const p = useLocalSearchParams<{ kind?: string; sort?: string }>();
+  const [kind, setKind] = useState<Kind | null>(p.kind === 'food' || p.kind === 'coffee' || p.kind === 'hair' ? p.kind : null);
+  const [browse, setBrowse] = useState(Boolean(kind) || p.sort === 'best');
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(true);
-  const [sort, setSort] = useState<SortKey>('relevance');
+  const [sort, setSort] = useState<SortKey>(p.sort === 'best' ? 'best' : 'relevance');
   const [sheet, setSheet] = useState(false);
   const [suggest, setSuggest] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
@@ -54,7 +58,8 @@ export default function Search() {
   const offers = useMemo(() => model?.offers ?? [], [model]);
   const counts = useMemo(() => { const r: Record<Kind, number> = { food: 0, coffee: 0, hair: 0 }; for (const o of offers) r[o.kind]++; return r; }, [offers]);
   const query = q.trim();
-  const matched = useMemo(() => (query ? offers.filter((o) => score(o, query) > 0) : []), [offers, query]);
+  const base = useMemo(() => (kind ? offers.filter((o) => o.kind === kind) : offers), [offers, kind]);
+  const matched = useMemo(() => (query ? base.filter((o) => score(o, query) > 0) : browse ? base : []), [base, query, browse]);
   const results = useMemo(() => sortOffers(matched, sort, query), [matched, sort, query]);
   const others = useMemo(() => (query && matched.length ? sortOffers(offers.filter((o) => !matched.includes(o)), 'near').slice(0, 4) : []), [offers, matched, query]);
 
@@ -93,7 +98,7 @@ export default function Search() {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 32, gap: 16, paddingTop: 18 }}>
-        {!query ? (
+        {!query && !browse ? (
           <>
             {recent.length ? (
               <View style={{ gap: 12 }} testID="recent">
@@ -114,7 +119,7 @@ export default function Search() {
               </View>
             ) : null}
             <Text size={17} weight="semibold" accessibilityRole="header">{t('Санаттар')}</Text>
-            <View style={{ marginTop: -4 }}><CategoryTiles counts={counts} onPick={(k) => router.push({ pathname: '/shop', params: { kind: k } })} /></View>
+            <View style={{ marginTop: -4 }}><CategoryTiles counts={counts} onPick={(k) => { setKind(k); setBrowse(true); }} /></View>
             <Text size={17} weight="semibold" accessibilityRole="header">{t('Танымал')}</Text>
             <View style={[s.popular, { backgroundColor: c.surface }]}>
               {POPULAR.map((p, i) => (
@@ -129,6 +134,7 @@ export default function Search() {
         ) : (
           <>
             <ChipRow label={t('Сұрыптау')}>
+              {kind ? <FilterChip testID="search-kind" label={`${t(KIND_LABEL[kind])}  ×`} on onPress={() => { setKind(null); if (!query) setBrowse(false); }} /> : null}
               {SORTS.map((k) => (
                 <FilterChip key={k} testID={`search-sort-${k}`} label={t(SORT_LABEL[k].chip)} on={sort === k} icon={sort === k ? 'sort' : undefined}
                   onPress={() => (sort === k ? setSheet(true) : pickSort(k))} />
@@ -136,7 +142,7 @@ export default function Search() {
             </ChipRow>
             {results.length ? (
               <>
-                <Text size={14} color="ink3" testID="search-count">{tt('{0} ұсыныс · «{1}»', [results.length, query])}</Text>
+                <Text size={14} color="ink3" testID="search-count">{query ? tt('{0} ұсыныс · «{1}»', [results.length, query]) : tt('{0} ұсыныс', [results.length])}</Text>
                 <View style={{ gap: 12, marginTop: -4 }}>{results.map((o) => <OfferCard key={o.slug} o={o} />)}</View>
                 {others.length ? (
                   <>
