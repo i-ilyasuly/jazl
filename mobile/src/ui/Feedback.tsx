@@ -1,0 +1,78 @@
+// Кері байланыс: Toast (жоғарыдан түседі, 2.5 с, жоғары сырғытып жабуға болады) және Skeleton (1.2 с жылтыр; Reduce Motion — жай сұр).
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Easing, FadeIn, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { haptic } from '@/lib/haptics';
+import { useTheme } from '@/theme/ThemeProvider';
+import { motion } from '@/theme/tokens';
+import { Icon } from './Icon';
+import { Text } from './Text';
+
+type ToastKind = 'success' | 'info' | 'error';
+type ToastMsg = { id: number; text: string; kind: ToastKind };
+const ToastCtx = createContext<(text: string, kind?: ToastKind) => void>(() => undefined);
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
+  const n = useRef(0);
+  const show = useCallback((text: string, kind: ToastKind = 'success') => {
+    n.current += 1;
+    setMsg({ id: n.current, text, kind });
+    if (kind === 'success') haptic.success(); else if (kind === 'error') haptic.error();
+  }, []);
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      {msg ? <ToastView key={msg.id} msg={msg} onDone={() => setMsg((m) => (m?.id === msg.id ? null : m))} /> : null}
+    </ToastCtx.Provider>
+  );
+}
+
+function ToastView({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
+  const { c, scheme } = useTheme();
+  const ins = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+  const y = useSharedValue(reduce ? 0 : -120);
+  const o = useSharedValue(reduce ? 0 : 1);
+  const hide = useCallback(() => {
+    if (reduce) o.set(withTiming(0, { duration: 150 }, (d) => { if (d) runOnJS(onDone)(); }));
+    else y.set(withTiming(-140, { duration: motion.exit.duration }, (d) => { if (d) runOnJS(onDone)(); }));
+  }, [onDone, o, y, reduce]);
+  useEffect(() => {
+    if (reduce) o.set(withTiming(1, { duration: 150 })); else y.set(withSpring(0, { damping: 22, stiffness: 260 }));
+    const t = setTimeout(hide, 2500);
+    return () => clearTimeout(t);
+  }, [hide, o, y, reduce]);
+  const pan = Gesture.Pan().onUpdate((e) => { y.set(Math.min(0, e.translationY)); }).onEnd((e) => { if (e.translationY < -20) runOnJS(hide)(); else y.set(withSpring(0)); });
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }], opacity: o.get() }));
+  const bg = scheme === 'dark' ? c.surface : c.ink;
+  const fg = scheme === 'dark' ? 'ink' : 'bg';
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[t.wrap, { top: ins.top + 8, backgroundColor: bg }, a]}>
+        {msg.kind === 'success' ? <Icon name="check" size={20} /> : null}
+        <Text size={15} weight="semibold" color={fg} style={{ flexShrink: 1 }}>{msg.text}</Text>
+      </Animated.View>
+    </GestureDetector>
+  );
+}
+const t = StyleSheet.create({
+  wrap: { position: 'absolute', alignSelf: 'center', maxWidth: 361, minHeight: 48, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+});
+
+export function Skeleton({ width = '100%', height, radius = 12, style }: { width?: DimensionValue; height: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+  const { c } = useTheme();
+  const reduce = useReducedMotion();
+  const o = useSharedValue(1);
+  useEffect(() => {
+    if (!reduce) o.set(withRepeat(withSequence(withTiming(0.55, { duration: motion.skeleton.period / 2, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: motion.skeleton.period / 2, easing: Easing.inOut(Easing.quad) })), -1));
+  }, [o, reduce]);
+  const a = useAnimatedStyle(() => ({ opacity: o.get() }));
+  return <Animated.View entering={FadeIn.duration(150)} accessibilityElementsHidden style={[{ width, height, borderRadius: radius, backgroundColor: c.fillAlt }, a, style]} />;
+}
+
+export function Spacer({ h = 0, w = 0 }: { h?: number; w?: number }) { return <View style={{ height: h, width: w }} />; }

@@ -1,0 +1,107 @@
+// Medeo дизайн токендері — Figma «Medeo — мобильді қосымша» (2026-11-30).
+// 1) Түстер: «Medeo / Түстер» айнымалылары (Жарық / Қараңғы), 27 токен — Figma атауымен бірдей.
+// 2) Қосымша түстер: Figma-да айнымалыға байланбаған, бірақ экрандарда қайталанатын мәндер (санағы: клиент экрандары, жарық/қараңғы).
+//    Жаңа түсті осында атымен қосамыз — компонентте hex жазбаймыз.
+// 3) Қаріп: Inter (статикалық салмақтар). Жол биіктігі Figma «auto» (Inter) = round(өлшем × 1.21) — Figma мәтін биіктіктерімен тексерілді
+//    (13→16, 15→18, 17→21, 20→24, 28→34).
+// 4) Қозғалыс: «Анимация және қозғалыс жоспары» 4-бөлім (Патша бекіткен 2026-11-29).
+
+export const palette = {
+  light: {
+    bg: '#F4F4F2', surface: '#FFFFFF', ink: '#121211', ink2: '#606065', ink3: '#6B6B70', line: '#ECECEA', fill: '#F4F4F2',
+    green: '#22C55E', greenSoft: '#E7F8EE', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
+    orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
+    violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
+    blue: '#2457D6', blueSoft: '#E9F0FD',
+    yellow: '#F2BE1E', yellowSoft: '#FDF4D6', yellowInk: '#854D0E',
+    red: '#D70015', redSoft: '#FDECEC', redStrong: '#D70015',
+    // Қосымша (айнымалысыз) түстер
+    onAccent: '#FFFFFF', // қара / түсті фондағы мәтін (281 рет)
+    black: '#000000', // Apple батырмасы (брендбук)
+    segment: '#E9E9E6', // қойындылар (сегмент) жолағы
+    track: '#E4E4E0', // прогресс жолағы, бөлгіш
+    fillAlt: '#EDEDEA', // екінші деңгейлі фон
+    fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
+    danger: '#DC2626', // жою әрекеті (белгіше, батырма)
+    dangerText: '#D70015',
+    promoBlue: '#2F6BEB', // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
+    teal: '#0F766E', // профиль «Қауіпсіздік» белгішесінің фоны
+    chev: '#9A9A9F', // тізімдегі › белгісі
+    photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
+    scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
+    glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
+    shadow: '#000000',
+  },
+  dark: {
+    bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F2F2F2', ink2: '#B4B4B8', ink3: '#A0A0A5', line: '#2C2C2E', fill: '#2A2A2C',
+    green: '#30D158', greenSoft: '#15301F', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
+    orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
+    violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
+    blue: '#4C8DFF', blueSoft: '#17253F',
+    yellow: '#F5C842', yellowSoft: '#3A321A', yellowInk: '#F5C842',
+    red: '#FF5A5A', redSoft: '#3A1C1C', redStrong: '#D70015',
+    // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
+    // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.
+    onAccent: '#FFFFFF',
+    black: '#000000',
+    segment: '#2C2C2E',
+    track: '#383D3B',
+    fillAlt: '#2C2C2E',
+    fillWeak: '#222224',
+    danger: '#EF4444',
+    dangerText: '#FF5A5A',
+    promoBlue: '#2F6BEB',
+    teal: '#0F766E',
+    chev: '#636366',
+    photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
+    scrim: 'rgba(0,0,0,0.60)',
+    glassTint: 'rgba(28,28,30,0.72)',
+    shadow: '#000000',
+  },
+} as const;
+
+export type ColorName = keyof typeof palette.light;
+export type Colors = { readonly [K in ColorName]: string };
+export type Scheme = 'light' | 'dark';
+
+/** Inter статикалық салмақтары: fontFamily атауы = useFonts кілті */
+export const fonts = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+} as const;
+export type Weight = keyof typeof fonts;
+
+/** Figma-да қолданылатын өлшемдер (санағы бойынша): 10–32 */
+export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34] as const;
+export type FontSize = (typeof fontSizes)[number];
+/** Figma Inter «auto» жол биіктігі */
+export const lineHeightFor = (size: number) => Math.round(size * 1.21);
+
+/** Бұрыштар (Figma жиілігі: 12, 16, 14, 10, 18, 22, 20, 28 ...) */
+export const radius = { xs: 4, sm: 6, md: 10, lg: 12, xl: 14, card: 16, cardLg: 18, sheetRow: 16, chip: 20, panel: 22, sheet: 28, pill: 999 } as const;
+
+/** 4-торы бойынша аралықтар; экран жиегі — 16 (кей беттерде 24) */
+export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 28, 8: 32, 10: 40, 12: 48 } as const;
+export const screen = { width: 393, gutter: 16, gutterWide: 24 } as const;
+
+/** Қозғалыс токендері (ms; серіппе — Reanimated withSpring параметрлері) */
+export const motion = {
+  press: { scale: 0.97, spring: { stiffness: 500, damping: 30, mass: 1 } },
+  enter: { duration: 220, easing: [0.2, 0, 0, 1] as const, translateY: 8 },
+  exit: { duration: 160, easing: [0.4, 0, 1, 1] as const },
+  stagger: { step: 30, max: 6 },
+  screen: { dampingRatio: 1, duration: 350 },
+  number: { duration: 600 },
+  celebrate: { duration: 1000, bounce: 0.2 },
+  skeleton: { period: 1200 },
+  reduce: { duration: 150 },
+} as const;
+
+/** Көлеңкелер (Figma эффектілері) */
+export const shadows = {
+  tabBar: { offsetY: 8, blur: 24, opacity: 0.06 },
+  fab: { offsetY: 8, blur: 20, opacity: 0.18 },
+  card: { offsetY: 2, blur: 8, opacity: 0.04 },
+} as const;
