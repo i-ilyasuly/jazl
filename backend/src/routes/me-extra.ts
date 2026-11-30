@@ -7,6 +7,7 @@
 //    Үнем = (бөлек баға × бірлік) − пакеттен жұмсалған құн. QR қолдану (болдырылмаған) + берілген тапсырыстар есептеледі.
 // 3) Таңдаулылар — Figma 18-A: GET /v1/favorites → { count: { offers, venues }, items }; POST /v1/offers/:slug/favorite { on }
 // 4) Мекемеге жазылу — Figma 12 A1/A2: GET /v1/follows; POST /v1/venues/:slug/follow { on } (жаңа ұсыныс хабары — notify.tick)
+// 5) Қолдану тарихы — Figma 19-E: GET /v1/me/history?before=&limit= (QR + тапсырыс, үнем, чек нөмірі)
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -128,6 +129,38 @@ export function meExtraRoutes(db: Db) {
     if (b.data.on) await db.execute(sql`insert into app.venue_follows (user_id, venue_id) values (${uid}, ${v.id}) on conflict do nothing`);
     else await db.execute(sql`delete from app.venue_follows where user_id = ${uid} and venue_id = ${v.id}`);
     return c.json({ ok: true, on: b.data.on });
+  });
+
+  // 🧾 Қолдану тарихы (Figma 19-E): барлық пакет бойынша QR қолданулар мен берілген тапсырыстар, жаңасы жоғарыда.
+  //    GET /v1/me/history?before=<ISO>&limit=30 → { items: [{ id, type: qr|order, at, units, title, venue, kind, address, amount, saved, cancelled, receiptNo }], next }
+  r.get("/me/history", async (c) => {
+    const u = c.get("user");
+    const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 30));
+    const beforeRaw = c.req.query("before");
+    const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
+    const list = await rows<{ id: string; type: "qr" | "order"; at: Date; units: number; amount: number | null; cancelled: boolean; title: string; title_ru: string | null; regular: number;
+      venue: string; kind: string; address: string; receipt_no: number | null }>(sql`
+      with x as (
+        select r.id, 'qr' as type, r.created_at as at, r.units, r.amount, r.cancelled_at is not null as cancelled, r.pack_id, r.branch_id
+        from app.redemptions r join app.packs p on p.id = r.pack_id where p.user_id = ${u.id}
+        union all
+        select o.id, 'order', coalesce(o.done_at, o.created_at), 1, o.amount, false, o.pack_id, o.branch_id
+        from app.orders o where o.user_id = ${u.id} and o.status = 'done'
+      )
+      select x.id, x.type, x.at, x.units, x.amount, x.cancelled, f.title, f.title_ru, f.regular_unit_price as regular, v.name as venue, v.kind, b.address,
+        (select rc.no from app.receipts rc where rc.kind = 'use' and rc.user_id = ${u.id}
+           and (rc.internal->>'redemptionId' = x.id::text or rc.internal->>'orderId' = x.id::text) limit 1) as receipt_no
+      from x join app.packs p on p.id = x.pack_id join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.branches b on b.id = x.branch_id
+      where ${before ? sql`x.at < ${before}` : sql`true`}
+      order by x.at desc, x.id desc limit ${limit + 1}`);
+    const page = list.slice(0, limit);
+    return c.json({
+      ok: true,
+      items: page.map((x) => ({ id: x.id, type: x.type, at: new Date(x.at).toISOString(), units: x.units, title: u.lang === "ru" && x.title_ru ? x.title_ru : x.title,
+        venue: x.venue, kind: x.kind, address: x.address, amount: x.amount, saved: x.amount === null || x.cancelled ? 0 : Math.max(0, x.regular * x.units - x.amount),
+        cancelled: x.cancelled, receiptNo: x.receipt_no ? `MD-${x.receipt_no}` : null })),
+      next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
+    });
   });
 
   return r;

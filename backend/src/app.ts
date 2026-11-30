@@ -36,7 +36,7 @@ import { autoRenewTick } from "./autoRenew.js";
 import { snapshot } from "./metrics.js";
 import { localMediaRoutes } from "./media.js";
 import { makeNotifier, noopSender, telegramSender, type Sender } from "./notify.js";
-import { expoPost, makePush, type Push } from "./push.js";
+import { expoPost, expoReceipts, makePush, type Push } from "./push.js";
 import { appLinkRoutes, versionGate } from "./applinks.js";
 import { authRoutes, type AuthDeps } from "./routes/auth.js";
 import { meExtraRoutes } from "./routes/me-extra.js";
@@ -54,7 +54,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   // Бот хабарламалары: тестте — ештеңе жібермейді (не тест өз жинағышын береді)
   const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_WEB_URL, feePct: cfg.MEDEO_FEE_PCT,
     // Push: тестте — тек тест өз жинағышын берсе
-    push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg))) });
+    push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg), expoReceipts(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
   app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
 
