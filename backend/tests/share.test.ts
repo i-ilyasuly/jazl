@@ -17,7 +17,7 @@ const d = URL ? describe : describe.skip;
 const json = (body: unknown, headers: Record<string, string> = {}, method = "POST") => ({ method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 d("Бөлісу беттері және аккаунтты жою беті", () => {
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test", PUBLIC_URL: "https://api.medeo.test", PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=kz.medeo.app" });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test", PUBLIC_URL: "https://api.medeo.test", PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=medeo.app" });
   let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>;
   const sms = testSms();
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p);

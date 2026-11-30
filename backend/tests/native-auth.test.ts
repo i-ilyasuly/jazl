@@ -30,7 +30,7 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({ method:
 
 d("Нативті кіру", () => {
   const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test",
-    APPLE_CLIENT_IDS: "kz.medeo.app", GOOGLE_CLIENT_IDS: "google-ios.apps.googleusercontent.com,google-android.apps.googleusercontent.com",
+    APPLE_CLIENT_IDS: "medeo.app", GOOGLE_CLIENT_IDS: "google-ios.apps.googleusercontent.com,google-android.apps.googleusercontent.com",
     AUTH_REVIEW_PHONE: "+77000000001", AUTH_REVIEW_CODE: "246810" });
   let dbh: ReturnType<typeof createDb>;
   let app: ReturnType<typeof createApp>;
@@ -177,7 +177,7 @@ d("Нативті кіру", () => {
   });
 
   it("Apple: дұрыс токен → сессия; басқа aud / мерзімі өткен / қате nonce / бөтен кілт — 401", async () => {
-    const base = { iss: "https://appleid.apple.com", aud: "kz.medeo.app", sub: "001234.apple.user", iat: now(), exp: now() + 600, email: "x@privaterelay.appleid.com", email_verified: "true" };
+    const base = { iss: "https://appleid.apple.com", aud: "medeo.app", sub: "001234.apple.user", iat: now(), exp: now() + 600, email: "x@privaterelay.appleid.com", email_verified: "true" };
     const ok = await app.request("/v1/auth/apple", json({ idToken: idToken({ ...base, nonce: "abcdefgh12345678" }), nonce: "abcdefgh12345678", firstName: "Айгерім", client }));
     expect(ok.status).toBe(200);
     const j = await ok.json();
@@ -232,7 +232,7 @@ d("Нативті кіру", () => {
   it("кіру жолдарын байлау: Apple қосу, бөтен Telegram — 409, тізім, соңғы жол алынбайды", async () => {
     const l = await phoneLogin("+77016667788");
     const h = { ...bearer(l.session.accessToken) };
-    const t = idToken({ iss: "https://appleid.apple.com", aud: "kz.medeo.app", sub: "apple-link-1", iat: now(), exp: now() + 600 });
+    const t = idToken({ iss: "https://appleid.apple.com", aud: "medeo.app", sub: "apple-link-1", iat: now(), exp: now() + 600 });
     expect((await app.request("/v1/me/identities/apple", json({ idToken: t }, h))).status).toBe(200);
     // Сол Apple-мен кіру → сол аккаунт
     expect((await (await app.request("/v1/auth/apple", json({ idToken: t, client }))).json()).user.id).toBe(l.user.id);
