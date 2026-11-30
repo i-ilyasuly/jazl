@@ -7,6 +7,7 @@
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { prefs } from '@/lib/prefs';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
@@ -59,7 +60,8 @@ export default function Scanner() {
   const [bio, setBio] = useState(false);
   const lock = useRef(false);
 
-  useEffect(() => { void LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)).then(setBio).catch(() => setBio(false)); }, []);
+  // Биометрия: құрылғыда бапталған және Профиль → Қауіпсіздік-те өшірілмеген болса
+  useEffect(() => { void prefs.get('bio').then((p) => (p === '0' ? false : LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)))).then(setBio).catch(() => setBio(false)); }, []);
   useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) void ask(); }, [perm?.granted, perm?.canAskAgain]); // eslint-disable-line react-hooks/exhaustive-deps
   const denied = Boolean(perm && !perm.granted && !perm.canAskAgain && !qrParam);
   // Сынақ/терең сілтеме: ?qr=… — сканерлегендей

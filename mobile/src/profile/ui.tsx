@@ -1,0 +1,79 @@
+// Профиль ішкі беттерінің қаңқасы (Figma 23 P1–P11, 17–22): навбар (‹ 44 ақ дөңгелек + ортада атауы 17 SemiBold),
+// мазмұн — шегініс 8, аралық 8–14; төменде қара батырма (51 биік, бұрыш 18, шегініс 12/16/34).
+import { type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Nav } from '@/packs/parts';
+import { useTheme } from '@/theme/ThemeProvider';
+import type { ColorName } from '@/theme/tokens';
+import { Icon } from '@/ui/Icon';
+import type { IconName } from '@/ui/icon-data';
+import { Pressable } from '@/ui/Pressable';
+import { Text } from '@/ui/Text';
+
+export function Page({ title, right, children, bottom, gap = 10, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; children: ReactNode; bottom?: ReactNode; gap?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
+  const { c } = useTheme();
+  const ins = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID={testID}>
+      <Nav title={title} right={right} />
+      {scroll ? (
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: bottom ? 24 : ins.bottom + 30, gap }} keyboardShouldPersistTaps="handled" {...rest}>{children}</ScrollView>
+      ) : <View style={{ flex: 1, paddingHorizontal: 8, paddingTop: 8, gap }}>{children}</View>}
+      {bottom ? <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(ins.bottom, 16) + 10, backgroundColor: c.bg }}>{bottom}</View> : null}
+    </View>
+  );
+}
+
+export function BigButton({ title, onPress, disabled, busy, testID, tone = 'ink' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; testID?: string; tone?: 'ink' | 'danger' }) {
+  const { c, scheme } = useTheme();
+  const bg = tone === 'danger' ? c.danger : c.ink;
+  const fg = tone === 'danger' ? '#FFFFFF' : scheme === 'dark' ? c.bg : '#FFFFFF';
+  return (
+    <Pressable testID={testID} disabled={disabled || busy} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
+      style={[st.big, { backgroundColor: bg, opacity: disabled ? 0.4 : 1 }]}>
+      <Text size={16} weight="semibold" style={{ color: fg }}>{busy ? '…' : title}</Text>
+    </Pressable>
+  );
+}
+
+export function Card({ children, style, r = 16 }: { children: ReactNode; style?: StyleProp<ViewStyle>; r?: number }) {
+  const { c } = useTheme();
+  return <View style={[{ backgroundColor: c.surface, borderRadius: r }, style]}>{children}</View>;
+}
+
+/** Ескертпе (Figma P1/P2: ақ, бұрыш 12, белгіше 18 + 13 Medium ink2) */
+export function Note({ icon = 'gLock', children, bg = 'surface' }: { icon?: IconName; children: ReactNode; bg?: ColorName }) {
+  const { c } = useTheme();
+  return (
+    <View style={[st.note, { backgroundColor: c[bg] }]}>
+      <View style={{ paddingTop: 1 }}><Icon name={icon} size={18} color="ink2" /></View>
+      <Text size={13} weight="medium" color="ink2" lineHeight={19} style={{ flex: 1 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Күй белгісі (реф. №22): Төленді (жасыл), Қайтарылды (сұр), Күтілуде (сары) … — 23 биік, бұрыш 12, 12 SemiBold */
+export function StatusTag({ text, tone, icon, style }: { text: string; tone: 'green' | 'grey' | 'yellow' | 'blue' | 'violet'; icon?: IconName; style?: StyleProp<ViewStyle> }) {
+  const { c } = useTheme();
+  const map = { green: [c.greenSoft, 'greenInk'], grey: [c.fill, 'ink2'], yellow: [c.yellowSoft, 'yellowInk'], blue: [c.blueSoft, 'blue'], violet: [c.violetSoft, 'violetInk'] } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <View style={[st.tag, { backgroundColor: bg }, style]}>
+      {icon ? <Icon name={icon} size={13} color={fg} /> : null}
+      <Text size={12} weight="semibold" color={fg} numberOfLines={1} style={{ flexShrink: 1 }}>{text}</Text>
+    </View>
+  );
+}
+
+/** Бөлім атауы (Figma P4 «Қараша»: 14 SemiBold ink3, жиегі 10, үсті 8) */
+export function Section({ children }: { children: string }) {
+  return <Text size={14} weight="semibold" color="ink3" style={{ paddingLeft: 10, paddingTop: 8 }}>{children}</Text>;
+}
+
+export const st = StyleSheet.create({
+  big: { height: 51, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12 },
+  tag: { alignSelf: 'flex-start', maxWidth: '100%', height: 23, borderRadius: 12, paddingLeft: 8, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
+});

@@ -1,0 +1,190 @@
+// 5-кезеңнің web e2e тексерісі (Playwright, 393×852): Профиль (Figma 06) және ішкі беттері (17–20, 22, 23).
+// Бэкенд: жергілікті (SMS_PROVIDER=test, ALLOWED_ORIGINS=http://localhost:8090). Деректер psql арқылы қосылады (DATABASE_URL).
+// Іске қосу: DATABASE_URL=postgres://… node scripts/e2e-web-5.mjs <скриншот-бумасы>
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] ?? 'e2e-shots-5';
+const DB = process.env.DATABASE_URL;
+if (!DB) { console.error('DATABASE_URL керек'); process.exit(2); }
+const root = new URL('../dist-web/', import.meta.url).pathname;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
+const srv = createServer(async (req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  for (const t of [p, p + '.html', join(p, 'index.html'), '/index.html']) {
+    try { const b = await readFile(join(root, t)); res.writeHead(200, { 'Content-Type': types[extname(t)] ?? 'application/octet-stream' }); return res.end(b); } catch { /* келесі */ }
+  }
+  res.writeHead(404); res.end();
+}).listen(8090);
+await mkdir(out, { recursive: true });
+const sql = (q) => execFileSync('psql', [DB, '-Atc', q], { encoding: 'utf8' }).trim();
+
+const browser = await chromium.launch();
+let failures = 0;
+const vis = (loc) => loc.locator('visible=true').first().waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
+const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) failures++; };
+
+async function run(scheme) {
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce', locale: 'kk-KZ' });
+  await ctx.addInitScript(() => { localStorage.setItem('medeo.onboarded', '1'); localStorage.setItem('medeo.lang', 'kk'); localStorage.setItem('medeo.locAsked', '1'); });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const tag = scheme;
+  const shot = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: `${out}/${n}-${tag}.png`, fullPage: false }); };
+  const nav = async (path) => { await page.evaluate((u) => { window.history.pushState({}, '', u); window.dispatchEvent(new PopStateEvent('popstate')); }, path); await page.waitForTimeout(700); };
+  const tid = (id) => page.getByTestId(id).locator('visible=true').first();
+
+  // ── Қонақ: профиль — «Кіру», баптаулар бар, жеке жолдар жоқ
+  await page.goto('http://localhost:8090/profile', { waitUntil: 'networkidle' });
+  ok(await vis(page.getByTestId('profile-login')), `[${tag}] қонақ: «Кіру» батырмасы`);
+  ok(await vis(page.getByTestId('row-lang')) && !(await page.getByTestId('row-savings').count()), `[${tag}] қонақ: тіл бар, үнем жолы жоқ`);
+  await shot('06-guest');
+
+  // ── Аккаунт алдын ала (API арқылы) жасалады да, деректер қосылады; содан кейін UI арқылы сол нөмірмен кіреміз
+  const phone = `705${String(Date.now()).slice(-7)}`;
+  const api = (p, b) => fetch(`http://localhost:8787${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  const st0 = await api('/v1/auth/phone/start', { phone: `+7${phone}`, lang: 'kk' });
+  const v0 = await api('/v1/auth/phone/verify', { phone: `+7${phone}`, code: st0.devCode, client: { platform: 'web', device: 'e2e', appVersion: '1.0.0' } });
+  const uid = v0.user?.id;
+  ok(Boolean(uid), `[${tag}] аккаунт жасалды`);
+  sql(`update app.users set first_name = 'Айгерім', last_name = 'Нұрланова' where id = '${uid}'`);
+  const pack = sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 4, 3, price, now() + interval '20 days', 'active' from app.offers where slug = 'doner' returning id`).split('\n')[0];
+  sql(`insert into app.redemptions (pack_id, branch_id, units, amount) select '${pack}', b.id, 1, f.regular_unit_price - 500 from app.offers f join app.branches b on b.venue_id = f.venue_id where f.slug = 'doner' limit 1`);
+  sql(`insert into app.payments (user_id, pack_id, provider, amount, status, method, paid_at, meta) values ('${uid}', '${pack}', 'test', 5600, 'paid', 'kaspi', now(), '{"bonus":{"used":400}}')`);
+  sql(`insert into app.payments (user_id, pack_id, provider, amount, status, method, paid_at, refunded) values ('${uid}', '${pack}', 'test', 4000, 'refunded', 'kaspi', now() - interval '40 days', 4000)`);
+  sql(`insert into app.bonuses (user_id, kind, amount, "left", expires_at) values ('${uid}', 'manual', 1200, 1200, now() + interval '30 days')`);
+  sql(`insert into app.user_inbox (user_id, text_kk, text_ru, start) values ('${uid}', '⏰ «Тойымды» пакетінің мерзімі 3 күннен кейін бітеді. 3 дана қалды.', '⏰ Срок пакета истекает через 3 дня.', 'pk_${pack}'), ('${uid}', '💰 1 200 ₸ Medeo бонусыңның мерзіміне 7 күн қалды.', '💰 Бонус', 'p_bonus')`);
+  sql(`insert into app.favorites (user_id, offer_id) select '${uid}', id from app.offers where slug in ('doner', 'latte')`);
+
+  sql(`update app.otp_codes set created_at = now() - interval '10 minutes' where phone = '+7${phone}'`); // қайта сұрау шегін айналып өту (тек сынақта)
+  await tid('profile-login').click();
+  await tid('login-phone-field').click();
+  await page.getByTestId('phone-input').fill(phone);
+  const startResp = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));
+  await page.getByTestId('phone-submit').click();
+  const sj = await (await startResp).json();
+  const good = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/verify'));
+  await page.getByTestId('code-input').fill(sj.devCode);
+  const gj = await (await good).json();
+  ok(gj.ok === true && gj.user.id === uid, `[${tag}] UI арқылы сол аккаунтқа кірді`);
+  await page.waitForTimeout(1200);
+  await nav('/profile');
+  ok(await vis(page.getByTestId('profile-name').getByText('Айгерім Нұрланова')), `[${tag}] профиль: аты-жөні`);
+  ok(await vis(page.getByText(/\+7 705 ••• \d\d \d\d/)), `[${tag}] профиль: жасырын телефон`);
+  ok(await vis(page.getByTestId('row-savings').getByText('500 ₸')), `[${tag}] «Осы айдағы үнем» — 500 ₸`);
+  ok(await vis(page.getByTestId('row-bonus').getByText('1 200 ₸')), `[${tag}] «Medeo бонусы» — 1 200 ₸`);
+  ok(await vis(page.getByTestId('quick-inbox').getByText('2')), `[${tag}] «Хабарлар» — оқылмаған 2`);
+  ok(await vis(page.getByTestId('row-favorites').getByText('2 ұсыныс · 2 мекеме')), `[${tag}] «Таңдаулы» — 2 ұсыныс · 2 мекеме`);
+  await shot('06-profile');
+  await page.mouse.wheel(0, 1200); await page.waitForTimeout(300);
+  await shot('06-profile-bottom');
+
+  // Тіл парағы → орысша → профиль орысша → қайта қазақша
+  await tid('row-lang').click();
+  ok(await vis(page.getByTestId('lang-sheet')), `[${tag}] тіл парағы`);
+  await shot('23-p6-lang');
+  await tid('lang-ru').click(); await page.waitForTimeout(600);
+  ok(await vis(page.getByText('Экономия в этом месяце')), `[${tag}] тіл ауысты: «Экономия в этом месяце»`);
+  ok(sql(`select lang from app.users where id = '${uid}'`) === 'ru', `[${tag}] тіл серверге жазылды (users.lang = ru)`);
+  await tid('row-lang').click(); await tid('lang-kk').click(); await page.waitForTimeout(600);
+  // Қала, тақырып
+  await tid('row-city').click();
+  ok(await vis(page.getByTestId('city-sheet')) && await vis(page.getByText('жуырда')), `[${tag}] қала парағы, «жуырда» белгісі`);
+  await shot('23-p7-city');
+  await page.keyboard.press('Escape'); await page.mouse.click(200, 100); await page.waitForTimeout(400);
+  await tid('row-theme').click();
+  ok(await vis(page.getByTestId('theme-sheet')), `[${tag}] тақырып парағы`);
+  await shot('23-p8-theme');
+  await page.mouse.click(200, 100); await page.waitForTimeout(400);
+
+  // P1 — профильді өзгерту
+  await tid('profile-edit').click();
+  ok(await vis(page.getByTestId('profile-edit-page')), `[${tag}] P1 ашылды`);
+  await page.getByTestId('edit-last').fill('Нұрланқызы');
+  await shot('23-p1-edit');
+  await tid('profile-save').click(); await page.waitForTimeout(800);
+  ok(sql(`select last_name from app.users where id = '${uid}'`) === 'Нұрланқызы', `[${tag}] P1: тегі сақталды`);
+  sql(`update app.users set last_name = 'Нұрланова' where id = '${uid}'`);
+
+  // P2 — төлем тәсілдері
+  await nav('/cards');
+  ok(await vis(page.getByText('Kaspi Pay')) && await vis(page.getByTestId('card-add')), `[${tag}] P2: Kaspi Pay, «Карта қосу»`);
+  await shot('23-p2-cards');
+  // P4 — сатып алу тарихы
+  await nav('/purchases');
+  ok(await vis(page.getByText('6 000 ₸')) && await vis(page.getByText('−400 ₸ бонус')), `[${tag}] P4: 6 000 ₸, −400 ₸ бонус`);
+  ok(await vis(page.getByText('Қайтарылды')), `[${tag}] P4: «Қайтарылды» жолы`);
+  await shot('23-p4-purchases');
+  // P5, P9
+  await nav('/how');
+  ok(await vis(page.getByTestId('how-page').getByText('Кассада сканерлеңіз')), `[${tag}] P5: 3 қадам`);
+  await shot('23-p5-how');
+  await nav('/terms');
+  ok(await vis(page.getByTestId('doc-offer')) && await vis(page.getByTestId('doc-privacy')), `[${tag}] P9: құжаттар тізімі`);
+  await shot('23-p9-terms');
+  // 17 — үнем, бонус
+  await nav('/savings');
+  ok(await vis(page.getByTestId('savings-total').getByText('500 ₸')) && await vis(page.getByText('Пакеттер бойынша')), `[${tag}] 17-B: үнем 500 ₸, «Пакеттер бойынша»`);
+  await shot('17-b-savings');
+  await nav('/bonus');
+  ok(await vis(page.getByTestId('bonus-balance').getByText('1 200 ₸')) && await vis(page.getByText('кез келген мекемеде', { exact: false })), `[${tag}] 17-C: бонус 1 200 ₸, «кез келген мекемеде»`);
+  await shot('17-c-bonus');
+  // 18 — таңдаулы
+  await nav('/favorites');
+  ok(await vis(page.getByTestId('favorites-page').getByTestId('offer-doner')), `[${tag}] 18-A: таңдаулыда донер`);
+  await shot('18-a-favorites');
+  // 19 — хабарлар → оқылды; баптаулар
+  await nav('/notifications');
+  ok(await vis(page.getByText('Пакетті ашу')) && await vis(page.getByText('Бонусты көру')), `[${tag}] 19-B: хабар карточкалары, әрекет батырмалары`);
+  await shot('19-b-inbox');
+  await page.waitForTimeout(2200);
+  ok(sql(`select count(*) from app.user_inbox where user_id = '${uid}' and read_at is null`) === '0', `[${tag}] 19-B: бәрі оқылды деп белгіленді`);
+  await tid('inbox-settings').click();
+  ok(await vis(page.getByTestId('notify-settings')), `[${tag}] 19-C: баптаулар`);
+  await tid('notify-promo').click(); await page.waitForTimeout(700);
+  ok(sql(`select notify->>'promo' from app.users where id = '${uid}'`) === 'true', `[${tag}] 19-C: «Акциялар» қосылды (users.notify)`);
+  await shot('19-c-settings');
+  // 22 — қауіпсіздік (PIN қою), көмек
+  await nav('/security');
+  await tid('sec-pin').click();
+  ok(await vis(page.getByTestId('pin-setup')), `[${tag}] 22-A: PIN қою парағы`);
+  await page.getByTestId('pin-setup-input').fill('1234'); await page.waitForTimeout(300);
+  await page.getByTestId('pin-setup-input').fill('1234'); await page.waitForTimeout(1200);
+  ok(sql(`select pin_hash is not null from app.users where id = '${uid}'`) === 't', `[${tag}] 22-A: PIN серверде қойылды`);
+  await shot('22-a-security');
+  await nav('/help');
+  await tid('faq-2').click();
+  ok(await vis(page.getByText('Ақшаны қайтару', { exact: false })), `[${tag}] 22-D: сұрақ ашылды`);
+  await shot('22-d-help');
+  await nav('/gifts');
+  ok(await vis(page.getByTestId('gifts-page')), `[${tag}] 20-G4: сыйлықтарым`);
+  await shot('20-g4-gifts');
+
+  // Шығу парағы (шықпаймыз), жою — PIN-мен
+  await nav('/profile');
+  await page.mouse.wheel(0, 1500); await page.waitForTimeout(300);
+  await tid('row-logout').click();
+  ok(await vis(page.getByTestId('logout-sheet')), `[${tag}] P11: шығу парағы`);
+  await shot('23-p11-logout');
+  await page.mouse.click(200, 100); await page.waitForTimeout(400);
+  await tid('row-delete').click();
+  ok(await vis(page.getByTestId('delete-sheet').getByText('1 белсенді пакет (3 бірлік) жабылады')) && await vis(page.getByText('1 200 ₸ бонус күйеді')), `[${tag}] 06: жою парағы — не жоғалатыны`);
+  await shot('06-delete');
+  await tid('delete-confirm').click();
+  ok(await vis(page.getByTestId('pin-sheet')), `[${tag}] жою: PIN сұралды`);
+  await page.getByTestId('pin-input').fill('1234'); await page.waitForTimeout(1500);
+  ok(sql(`select deleted_at is not null from app.users where id = '${uid}'`) === 't', `[${tag}] аккаунт жойылды`);
+  ok(await vis(page.getByTestId('profile-login')), `[${tag}] жойылғаннан кейін — қонақ`);
+
+  if (errs.length) { console.log('PAGE ERRORS', errs.slice(0, 5)); failures++; }
+  await ctx.close();
+}
+
+try { await run('light'); await run('dark'); } finally { await browser.close(); srv.close(); }
+console.log(failures ? `\n✗ ${failures} сәтсіз` : '\n✓ барлығы өтті');
+process.exit(failures ? 1 : 0);

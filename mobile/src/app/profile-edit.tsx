@@ -1,0 +1,82 @@
+// P1 — Профильді өзгерту (Figma 23, 107:3): аватар 96 (күлгін, бас әрпі 40 Bold), «Аты», «Тегі» (ақ өріс 47, бұрыш 14, 16 Medium),
+// «Телефон» + «Расталған» (greenSoft), «Кіру тәсілі», ескертпе (құлып белгісі) және төменде «Сақтау».
+// Сурет жүктеу серверде әлі жоқ — аватар бас әрпімен (Telegram суреті болса — сол).
+import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
+
+import { api } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
+import { useT } from '@/i18n';
+import { BigButton, Note, Page, StatusTag } from '@/profile/ui';
+import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
+import { useToast } from '@/ui/Feedback';
+import { Text } from '@/ui/Text';
+
+const PROVIDER: Record<string, string> = { telegram: 'Telegram', phone: 'Телефон', apple: 'Apple', google: 'Google' };
+
+export default function ProfileEdit() {
+  const { c } = useTheme();
+  const { t } = useT();
+  const toast = useToast();
+  const { user, updateMe } = useAuth();
+  const [first, setFirst] = useState(user?.firstName ?? '');
+  const [last, setLast] = useState(user?.lastName ?? '');
+  const [busy, setBusy] = useState(false);
+  const ids = useQuery({ queryKey: ['identities'], queryFn: () => api.get<{ identities: { provider: string; label: string | null }[] }>('/v1/me/identities').then((r) => r.identities), staleTime: 60_000 });
+  const ways = (ids.data ?? []).map((x) => t(PROVIDER[x.provider] ?? x.provider)).join(', ') || (user?.telegram ? 'Telegram' : '—');
+  const changed = first.trim() !== (user?.firstName ?? '') || last.trim() !== (user?.lastName ?? '');
+  const name = [first, last].filter(Boolean).join(' ') || 'M';
+
+  const save = async () => {
+    if (!first.trim()) { toast(t('Атыңызды жазыңыз'), 'error'); return; }
+    setBusy(true);
+    try { await updateMe({ firstName: first.trim(), lastName: last.trim() || null }); toast(t('Сақталды')); router.back(); }
+    catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
+    finally { setBusy(false); }
+  };
+
+  const field = (label: string, value: string, set: (v: string) => void, testID: string) => (
+    <View style={{ gap: 6 }}>
+      <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{label}</Text>
+      <TextInput testID={testID} value={value} onChangeText={set} maxLength={60} autoCapitalize="words" autoComplete="off" accessibilityLabel={label}
+        selectionColor={c.blue} placeholderTextColor={c.ink3}
+        style={[s.input, { backgroundColor: c.surface, color: c.ink }]} />
+    </View>
+  );
+
+  return (
+    <Page title={t('Профиль')} gap={14} testID="profile-edit-page" bottom={<BigButton testID="profile-save" title={t('Сақтау')} onPress={() => void save()} busy={busy} disabled={!changed} />}>
+      <View style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
+        <View style={[s.ava, { backgroundColor: c.violetStrong }]}>
+          {user?.photoUrl ? <Image source={{ uri: user.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text size={40} weight="bold" color="onAccent">{name.charAt(0).toUpperCase()}</Text>}
+        </View>
+      </View>
+      {field(t('Аты'), first, setFirst, 'edit-first')}
+      {field(t('Тегі'), last, setLast, 'edit-last')}
+      {user?.phone ? (
+        <View style={{ gap: 6 }}>
+          <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Телефон')}</Text>
+          <View style={[s.row, { backgroundColor: c.surface, height: 51 }]}>
+            <Text size={16} weight="medium" style={{ flex: 1 }}>{user.phone}</Text>
+            <StatusTag tone="green" icon="checkBold" text={t('Расталған')} style={{ alignSelf: 'center' }} />
+          </View>
+        </View>
+      ) : null}
+      <View style={{ gap: 6 }}>
+        <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Кіру тәсілі')}</Text>
+        <View style={[s.row, { backgroundColor: c.surface }]}><Text size={16} weight="medium" style={{ flex: 1 }}>{ways}</Text></View>
+      </View>
+      <Note>{t('Телефон нөмірі кіру аккаунтыңызбен байланысқан. Оны өзгерту үшін қолдауға жазыңыз.')}</Note>
+    </Page>
+  );
+}
+
+const s = StyleSheet.create({
+  ava: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  input: { height: 47, borderRadius: 14, paddingHorizontal: 14, fontFamily: fonts.medium, fontSize: 16, paddingVertical: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  row: { minHeight: 47, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+});

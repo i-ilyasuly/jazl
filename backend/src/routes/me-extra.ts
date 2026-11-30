@@ -62,7 +62,9 @@ export function meExtraRoutes(db: Db) {
     // Айдың басы (Алматы): ағымдағы ай + алдыңғы (months-1) ай
     const now = new Date();
     const keys: string[] = [];
-    for (let i = months - 1; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 15)); keys.push(ym(d)); }
+    // Ағымдағы ай — Алматы уақытымен (UTC бойынша есептесе, айдың соңғы түнінде 5 сағат бұрынғы айда қалып қоятын)
+    const [cy, cm] = ym(now).split("-").map(Number);
+    for (let i = months - 1; i >= 0; i--) keys.push(ym(new Date(Date.UTC(cy, cm - 1 - i, 15))));
     const from = `${keys[0]}-01`;
     const list = await rows<{ m: string; kind: Kind; saving: number; units: number }>(sql`
       with used as (
@@ -82,8 +84,22 @@ export function meExtraRoutes(db: Db) {
     const out = keys.map((k) => by.get(k)!);
     const cur = out[out.length - 1], prev = out.length > 1 ? out[out.length - 2] : null;
     const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.packs where user_id = ${u.id} and status = 'active' and units_left > 0`);
+    // «Пакеттер бойынша» (Figma 17-B): ағымдағы айдағы үнем ұсыныс бойынша, көбі жоғарыда
+    const byOffer = await rows<{ slug: string; title: string; title_ru: string | null; kind: Kind; photo: string | null; saving: number; units: number }>(sql`
+      with used as (
+        select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
+        where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
+        union all
+        select o.done_at as at, 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
+        where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
+      )
+      select f.slug, f.title, f.title_ru, v.kind, f.photos[1] as photo, greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
+      from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
+      where to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') = ${keys[keys.length - 1]}
+      group by f.slug, f.title, f.title_ru, v.kind, f.photos[1] order by 6 desc limit 20`);
     return c.json({
       ok: true, currency: "KZT",
+      byOffer: byOffer.map((x) => ({ slug: x.slug, title: (u.lang === "ru" && x.title_ru ? x.title_ru : x.title).split(" · ")[0], kind: x.kind, photo: x.photo, saving: x.saving, units: x.units })),
       months: out.map(({ month, total, byKind }) => ({ month, total, byKind })),
       current: { ...cur, activePacks: n, avgPerUnit: cur.units ? Math.round(cur.total / cur.units) : 0, deltaPrev: prev ? cur.total - prev.total : null },
     });
@@ -160,6 +176,37 @@ export function meExtraRoutes(db: Db) {
       items: page.map((x) => ({ id: x.id, type: x.type, at: new Date(x.at).toISOString(), units: x.units, title: u.lang === "ru" && x.title_ru ? x.title_ru : x.title,
         venue: x.venue, kind: x.kind, address: x.address, amount: x.amount, saved: x.amount === null || x.cancelled ? 0 : Math.max(0, x.regular * x.units - x.amount),
         cancelled: x.cancelled, receiptNo: x.receipt_no ? `MD-${x.receipt_no}` : null })),
+      next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
+    });
+  });
+
+  // 🧾 Сатып алу тарихы (Figma 23 P4): төленген және қайтарылған төлемдер, жаңасы жоғарыда.
+  //    GET /v1/me/purchases?before=<ISO>&limit=30 → { items: [{ id, at, amount, bonus, total, method, label, auto, status, refunded, title, units, unitName, venue, kind, photo, packId }], next }
+  r.get("/me/purchases", async (c) => {
+    const u = c.get("user");
+    const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 30));
+    const beforeRaw = c.req.query("before");
+    const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
+    const list = await rows<{ id: string; at: Date; amount: number; status: string; method: string; refunded: number; meta: Record<string, unknown> | null; pack_id: string | null;
+      title: string | null; title_ru: string | null; units: number | null; unit_name: string | null; venue: string | null; kind: string | null; photo: string | null; brand: string | null; last4: string | null }>(sql`
+      select y.id, coalesce(y.paid_at, y.created_at) as at, y.amount, y.status, y.method, y.refunded, y.meta, y.pack_id,
+        f.title, f.title_ru, f.units, f.unit_name, v.name as venue, v.kind, f.photos[1] as photo, pc.brand, pc.last4
+      from app.payments y left join app.packs p on p.id = y.pack_id left join app.offers f on f.id = p.offer_id left join app.venues v on v.id = f.venue_id
+      left join app.payment_cards pc on pc.id = y.card_id
+      where y.user_id = ${u.id} and y.status in ('paid', 'refunded') ${before ? sql`and coalesce(y.paid_at, y.created_at) < ${before}` : sql``}
+      order by 2 desc, y.id desc limit ${limit + 1}`);
+    const page = list.slice(0, limit);
+    return c.json({
+      ok: true,
+      items: page.map((x) => {
+        const m = x.meta ?? {};
+        const bonus = Number((m.bonus as { used?: number } | undefined)?.used ?? 0);
+        const count = Number(m.count ?? 1);
+        const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? "Medeo бонусы" : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
+        return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + bonus, method: x.method, label, auto: Boolean(m.auto),
+          status: x.status === "refunded" || (x.refunded > 0 && x.refunded >= x.amount) ? "refunded" : "paid", refunded: x.refunded, count,
+          title: x.title ? (u.lang === "ru" && x.title_ru ? x.title_ru : x.title).split(" · ")[0] : null, units: x.units, unitName: x.unit_name, venue: x.venue, kind: x.kind, photo: x.photo, packId: x.pack_id };
+      }),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
     });
   });

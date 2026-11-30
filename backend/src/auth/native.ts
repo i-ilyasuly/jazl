@@ -14,7 +14,10 @@ export type User = typeof users.$inferSelect;
 export type Provider = "phone" | "apple" | "google" | "telegram";
 export type ClientInfo = { platform: "ios" | "android" | "web"; device?: string; appVersion?: string };
 
-export const publicUser = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, username: u.username, photoUrl: u.photoUrl, lang: u.lang, city: u.city, hasPin: Boolean(u.pinHash) });
+// phone — иесінің өзіне ғана (Figma 06: «+7 701 ••• 45 12»), notify — хабарландыру баптаулары (Figma 19-C), әдепкімен толықтырылған
+export const publicUser = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, username: u.username, photoUrl: u.photoUrl, lang: u.lang, city: u.city, hasPin: Boolean(u.pinHash),
+  phone: u.phone ? u.phone.replace(/^(\+7)(\d{3})(\d{3})(\d{2})(\d{2})$/, "$1 $2 ••• $4 $5") : null, telegram: Boolean(u.telegramId),
+  notify: { expiry: true, rating: true, offers: true, promo: false, ...((u.notify ?? {}) as Record<string, boolean>) } });
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
