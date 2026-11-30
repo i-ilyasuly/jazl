@@ -1,0 +1,37 @@
+// Мәтін: Figma өлшемі (size) + салмағы (weight) + түс токені (color). Жол биіктігі Figma «auto»-ға тең (tokens.lineHeightFor).
+// Android: includeFontPadding өшірулі — Figma-дағыдай тығыз жол.
+import { Text as RNText, type TextProps, type TextStyle, Platform } from 'react-native';
+
+import { useTheme } from '@/theme/ThemeProvider';
+import { fonts, lineHeightFor, type ColorName, type FontSize, type Weight } from '@/theme/tokens';
+
+export type TxtProps = TextProps & {
+  size?: FontSize;
+  weight?: Weight;
+  color?: ColorName;
+  align?: TextStyle['textAlign'];
+  /** Figma-да жол биіктігі нақты берілген жерлер (мыс. 14/20) */
+  lineHeight?: number;
+  tabular?: boolean;
+};
+
+export function Text({ size = 15, weight = 'regular', color = 'ink', align, lineHeight, tabular, style, ...rest }: TxtProps) {
+  const { c } = useTheme();
+  return (
+    <RNText
+      {...rest}
+      style={[
+        {
+          fontFamily: fonts[weight],
+          fontSize: size,
+          lineHeight: lineHeight ?? lineHeightFor(size),
+          color: c[color],
+          textAlign: align,
+          ...(tabular ? { fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] } : null),
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+        },
+        style,
+      ]}
+    />
+  );
+}

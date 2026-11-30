@@ -1,0 +1,61 @@
+# Medeo нативті қосымшасы (mobile/): типтер, lint, тесттер, iOS/Android бандлдары және API клиентінің нақты бэкендпен тексерісі.
+# Бұлтқа ештеңе шығармайды (EAS build жоқ).
+name: Mobile CI
+on:
+  push:
+    branches: [main, "ccr-*"]
+    paths: ["mobile/**", ".github/workflows/mobile-ci.yml"]
+  pull_request:
+    paths: ["mobile/**"]
+env:
+  EXPO_NO_TELEMETRY: "1"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo lint
+      - run: npm test -- --ci
+      - name: iOS + Android бандлдары (Hermes)
+        run: npx expo export --platform ios --platform android --output-dir dist-check
+
+  live-api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: medeo_dev }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/medeo_dev
+      DB_SSL: disable
+      BOT_TOKEN: "123456:TEST-token-not-real"
+      NODE_ENV: development
+      SMS_PROVIDER: test
+      PAYMENTS_MODE: test
+      PORT: "8787"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Бэкенд (тест режимі)
+        working-directory: backend
+        run: |
+          npm ci
+          npx tsx src/db/migrate.ts
+          npx tsx src/db/seed.ts
+          nohup npx tsx src/server.ts > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8787/health && break; sleep 2; done
+      - name: API клиенті ↔ бэкенд
+        working-directory: mobile
+        run: |
+          npm ci
+          MEDEO_API_URL=http://localhost:8787 npm run test:live
+      - if: failure()
+        run: tail -50 /tmp/api.log
