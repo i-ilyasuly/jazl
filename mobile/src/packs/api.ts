@@ -1,6 +1,13 @@
-// Клиенттің пакеттері: GET /v1/packs (кіру керек). Басты беттегі сақиналар (Figma 02-1) — белсенді, бірлігі бар, мерзімі өтпегендер;
-// мерзімі жақындағаны (≤ 3 күн — mini app packState «soon») алдымен, қызылмен.
-import { useQuery } from '@tanstack/react-query';
+// Клиенттің пакеттері және оларды қолдану (backend: purchases.ts, usage.ts, b4.ts, me-extra.ts).
+// • GET /v1/packs — пакеттер (белсенді / біткен / мерзімі өткен), бағалау күйі (rated, usedAt), ұзарту қоры (extendLeft)
+// • GET /v1/packs/:id/events — пакет тарихы (Figma 11 «Пайдалану тарихы»)
+// • GET /v1/orders — тапсырыстар мен жоспарлар (Figma 05 «Тапсырыстар», 16)
+// • GET /v1/me/history — қолданулар тарихы (Figma 05 «Тарих»)
+// • POST /v1/qr/resolve → /v1/redeem (кассадағы QR), /v1/qr/code (4 таңбалы код), /v1/orders (қазір / жоспар), /v1/orders/:id/cancel
+// • POST /v1/ratings, /v1/packs/:id/refund, /v1/packs/:id/extend
+// PIN: мини апп-та PIN қойған клиентте жұмсау әрекеттері X-Pin-Token сұрайды (pin_required) — PinSheet арқылы /v1/me/pin/verify.
+// Мерзімі жақын (≤ 3 күн) — mini app packState «soon» ережесі.
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
@@ -8,7 +15,31 @@ import { useAuth } from '@/auth/AuthProvider';
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
   status: 'active' | 'used' | 'expired'; source: string; createdAt: string;
+  freeExtendUsed?: boolean; autoRenew?: boolean; extendLeft?: number;
+  receipt?: { id: string; no: string } | null; rated?: number | null; usedAt?: string | null;
 };
+export type PackEvent = { id: string; type: string; units: number; at: string; price: number | null; days: number | null; orderNo: number | null; scheduledAt: string | null; via: string | null };
+export type Order = {
+  id: string; no: number; type: 'now' | 'plan'; packId: string; branchId: string; scheduledAt: string | null; code: string; courier: boolean;
+  status: 'sent' | 'accepted' | 'ready' | 'done' | 'missed' | 'cancelled' | 'failed'; createdAt: string;
+  title?: string; titleRu?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string;
+};
+export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null };
+export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; kind: string; until: string | null; today: string | null; hours: unknown };
+
+export const SOON_DAYS = 3;
+export const daysLeft = (validUntil: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(validUntil) - now) / 86_400_000));
+
+export type PackState = 'active' | 'soon' | 'used' | 'expired';
+export function packState(p: Pack, now = Date.now()): PackState {
+  if (p.status === 'expired' || Date.parse(p.validUntil) <= now) return p.unitsLeft > 0 ? 'expired' : 'used';
+  if (p.unitsLeft < 1 || p.status === 'used') return 'used';
+  return daysLeft(p.validUntil, now) <= SOON_DAYS ? 'soon' : 'active';
+}
+/** Ақшаны қайтару (Figma 11 К4): бірде-бір бірлік жұмсалмаса, сатып алғаннан 14 күн ішінде */
+export const canRefund = (p: Pack, now = Date.now()) => p.status === 'active' && p.unitsLeft === p.unitsTotal && p.source !== 'gift' && now - Date.parse(p.createdAt) < 14 * 86_400_000;
+/** Мерзімі өткен пакеттің қалдығы 3 күн ішінде қайта алғанда жаңасына көшеді (CARRY_DAYS) */
+export const carryOpen = (p: Pack, now = Date.now()) => p.unitsLeft > 0 && now - Date.parse(p.validUntil) <= 3 * 86_400_000;
 
 export function usePacks() {
   const { status } = useAuth();
@@ -20,11 +51,97 @@ export function usePacks() {
   });
 }
 
-export const daysLeft = (validUntil: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(validUntil) - now) / 86_400_000));
-export const SOON_DAYS = 3;
-
 export function activePacks(list: Pack[] | undefined, now = Date.now()) {
   return (list ?? [])
     .filter((p) => p.status === 'active' && p.unitsLeft > 0 && Date.parse(p.validUntil) > now)
     .sort((a, b) => Date.parse(a.validUntil) - Date.parse(b.validUntil));
+}
+
+export function usePackEvents(id: string | undefined) {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['pack-events', id], queryFn: () => api.get<{ events: PackEvent[] }>(`/v1/packs/${encodeURIComponent(id!)}/events`).then((r) => r.events), enabled: status === 'signedIn' && Boolean(id), staleTime: 15_000 });
+}
+
+/** Тапсырыстар: белсенді тапсырыс бар кезде 5 с сайын жаңарады (мекеме «Қабылдады» / «Дайын» басқанда) */
+export function useOrders() {
+  const { status } = useAuth();
+  return useQuery({
+    queryKey: ['orders'],
+    queryFn: () => api.get<{ orders: Order[] }>('/v1/orders').then((r) => r.orders),
+    enabled: status === 'signedIn',
+    staleTime: 10_000,
+    refetchInterval: (q) => (q.state.data?.some((o) => o.type === 'now' && ['sent', 'accepted'].includes(o.status)) ? 5000 : false),
+  });
+}
+export const liveOrder = (o: Order, now = Date.now()) =>
+  (o.type === 'now' && ['sent', 'accepted', 'ready'].includes(o.status) && now - Date.parse(o.createdAt) < 6 * 3600_000)
+  || (o.type === 'plan' && ['sent', 'accepted', 'ready'].includes(o.status) && o.scheduledAt !== null && Date.parse(o.scheduledAt) > now - 2 * 3600_000);
+
+export function useHistory() {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['history'], queryFn: () => api.get<{ items: HistoryItem[] }>('/v1/me/history?limit=30').then((r) => r.items), enabled: status === 'signedIn', staleTime: 30_000 });
+}
+
+export function useBonusBalance() {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['bonus'], queryFn: () => api.get<{ balance: number }>('/v1/bonus').then((r) => r.balance), enabled: status === 'signedIn', staleTime: 60_000 });
+}
+
+export function usePackBranches(id: string | undefined) {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['pack-branches', id], queryFn: () => api.get<{ branches: Branch[] }>(`/v1/packs/${encodeURIComponent(id!)}/branches`).then((r) => r.branches), enabled: status === 'signedIn' && Boolean(id), staleTime: 60_000 });
+}
+
+// ── PIN токені (мини апп-та PIN қойылған болса) ──
+let pinToken: { v: string; at: number } | null = null;
+export const setPinToken = (v: string) => { pinToken = { v, at: Date.now() }; };
+const pinHeaders = (): Record<string, string> => (pinToken && Date.now() - pinToken.at < 9 * 60_000 ? { 'X-Pin-Token': pinToken.v } : {});
+export const verifyPin = (pin: string) => api.post<{ pinToken: string }>('/v1/me/pin/verify', { pin }).then((r) => { setPinToken(r.pinToken); return true; });
+
+export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+export type QrInfo = { kind: 'dynamic' | 'static' | 'amount'; sticker: boolean; venue: { slug: string; name: string }; branch: { id: string; address: string }; units: number | null; offer: { slug: string; title: string } | null; amount: number | null; valid: boolean; expired: boolean };
+export const resolveQr = (qr: string) => api.post<QrInfo>('/v1/qr/resolve', { qr });
+export const qrByCode = (code: string) => api.post<{ qr: string }>('/v1/qr/code', { code }).then((r) => r.qr);
+export type RedeemOut = { repeated: boolean; left: number; units: number; receipt: { id: string; no: string } | null };
+export const redeem = (b: { packId: string; qr: string; units: number; idempotencyKey: string }) => api.post<RedeemOut>('/v1/redeem', b, { headers: pinHeaders() });
+export type OrderOut = { order: Order; left: number; receipt: { id: string; no: string } };
+export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; idempotencyKey: string }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
+export const cancelOrder = (id: string) => api.post<{ returned: number }>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {}, { headers: pinHeaders() });
+export const ratePack = (packId: string, stars: number) => api.post('/v1/ratings', { packId, stars, tags: [] });
+export const refundPack = (id: string) => api.post<{ refunded?: number }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
+export const extendPack = (id: string, days: 7 | 14 | 30) => api.post(`/v1/packs/${encodeURIComponent(id)}/extend`, { days, idempotencyKey: newKey() });
+
+/** Жұмсау не тапсырыстан кейін: пакеттер, тапсырыстар, тарих, басты бет сақиналары бірге жаңарады */
+export function useRefreshPacks() {
+  const qc = useQueryClient();
+  return () => Promise.all(['packs', 'orders', 'history', 'pack-events', 'bonus'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
+/** Қолдану / тапсырыс қателерінің мәтіні (сервер кодтары) */
+export function actionError(code: string | undefined): string {
+  switch (code) {
+    case 'qr_expired': return 'QR-дың мерзімі өтті. Кассирден жаңасын сұраңыз';
+    case 'qr_used': return 'Бұл QR бұрын қолданылған. Кассирден жаңасын сұраңыз';
+    case 'qr_cancelled': return 'Кассир бұл QR-ды болдырмады';
+    case 'not_medeo_qr': case 'bad_qr': return 'Бұл Medeo QR-ы емес';
+    case 'code_not_found': return 'Код табылмады не мерзімі өтті';
+    case 'branch_closed': return 'Мекеме қазір жабық';
+    case 'branch_not_found': return 'Мекеме табылмады';
+    case 'plan_only': return 'Бұл пакет тек алдын ала жоспар бойынша қолданылады';
+    case 'other_offer': return 'Кассир басқа пакетке QR шығарды';
+    case 'units_mismatch': return 'Пакетте бірлік жеткіліксіз';
+    case 'no_units': case 'pack_empty': return 'Пакетте бірлік қалмады';
+    case 'pack_expired': return 'Пакеттің мерзімі өтті';
+    case 'no_preorder': return 'Мекеме алдын ала тапсырыс қабылдамайды';
+    case 'bad_slot': return 'Уақыт тым жақын. Кемінде 15 минуттан кейінгі уақытты таңдаңыз';
+    case 'slot_after_expiry': return 'Уақыт пакет мерзімінен кейін';
+    case 'too_late': return 'Тегін бас тарту уақыты өтті';
+    case 'other_branch': return 'Бұл пакет мекеменің басқа филиалында ғана жарамды';
+    case 'off_peak_slot': return 'Бұл пакет тек мекеменің бос сағаттарында жарамды';
+    case 'amount_mismatch': return 'Терминалдағы сома бір бірлік бағасына сай емес';
+    case 'units_used': return 'Пакеттен бірлік жұмсалған — ақша қайтарылмайды';
+    case 'pin_required': return 'PIN-кодпен растаңыз';
+    default: return 'Әрекет орындалмады. Қайталап көріңіз';
+  }
 }

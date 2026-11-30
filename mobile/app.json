@@ -49,6 +49,28 @@
         {
           "locationWhenInUsePermission": "Medeo жақын маңдағы мекемелерді және оларға дейінгі қашықтықты көрсету үшін орналасуыңызды пайдаланады."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Medeo кассадағы QR-ды сканерлеу үшін камераны пайдаланады.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Medeo бірлікті жұмсауды Face ID арқылы растайды."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Medeo галереядағы QR суретін оқу үшін фотоларға қол жеткізеді.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

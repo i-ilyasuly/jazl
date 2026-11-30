@@ -86,7 +86,7 @@ export const fonts = {
 export type Weight = keyof typeof fonts;
 
 /** Figma-да қолданылатын өлшемдер (санағы бойынша): 10–32 */
-export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34] as const;
+export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 56, 64] as const;
 export type FontSize = (typeof fontSizes)[number];
 /** Figma Inter «auto» жол биіктігі */
 export const lineHeightFor = (size: number) => Math.round(size * 1.21);
