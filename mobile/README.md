@@ -17,6 +17,7 @@ Expo SDK 58 · React Native 0.88 · Expo Router · TypeScript strict · Reanimat
 | `scripts/e2e-web-2.mjs` | 2-кезең e2e: басты бет (қонақ / пакеті бар), іздеу (санатпен), сұрыптау, ♥, карта (DATABASE_URL — пакет қосу үшін) |
 | `scripts/e2e-web-5.mjs` | 5–6-кезең e2e: Профиль және ішкі беттері, тіл/қала/тақырып, PIN, хабарландырулар, сыйлық (G1→G2→G3), чек, аккаунтты жою |
 | `eas.json` | EAS жинау профильдері (development / preview / production). `eas init` — Патшаның Expo аккаунтымен, projectId app.json-ға жазылады |
+| `.maestro/` | Құрылғыдағы e2e (Maestro): сәлемдесу → қонақ → ұсыныс, профиль тілі/тақырыбы, «басып ұстап растау», телефонмен кіру. `maestro test .maestro/` — эмулятор/құрылғыда (бұл ортада іске қосылмайды) |
 
 ## Командалар
 

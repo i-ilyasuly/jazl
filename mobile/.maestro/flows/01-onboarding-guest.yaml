@@ -1,0 +1,29 @@
+# Сәлемдесу (3 слайд → тіл → қала → шарттар) → қонақ ретінде Басты бет → ұсыныс беті → артқа
+appId: medeo.app
+---
+- clearState
+- launchApp
+- assertVisible: "Пакетті алдын ала алыңыз"
+- tapOn:
+    id: "onboarding-next"
+- tapOn:
+    id: "onboarding-next"
+- tapOn:
+    id: "onboarding-next"
+- tapOn:
+    id: "lang-continue"
+- tapOn:
+    id: "city-continue"
+- tapOn:
+    id: "terms-agree"
+- tapOn:
+    id: "terms-start"
+- assertVisible:
+    id: "home"
+- tapOn:
+    id: "offer-doner"
+- assertVisible:
+    id: "offer-pay"
+- back
+- assertVisible:
+    id: "home"

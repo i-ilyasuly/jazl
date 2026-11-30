@@ -5,7 +5,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCatalogModel } from '@/catalog/api';
@@ -117,7 +117,11 @@ export default function CategoryScreen() {
         keyExtractor={(o) => o.slug}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />}
-        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        ItemSeparatorComponent={Sep}
+        initialNumToRender={6}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         ListEmptyComponent={model ? (
           <View style={{ alignItems: 'center', gap: 10, paddingTop: 40 }} testID="cat-empty">
             <Icon name="searchX" size={88} color="ink3" />
@@ -126,8 +130,6 @@ export default function CategoryScreen() {
           </View>
         ) : undefined}
         keyboardShouldPersistTaps="handled"
-        initialNumToRender={6}
-        windowSize={7}
         contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: ins.bottom + 100 }}
       />
       <Pressable testID="cat-map" onPress={() => router.push('/map')} style={[s.map, { bottom: ins.bottom + 24, backgroundColor: c.ink }]}>
@@ -188,6 +190,8 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
     </Sheet>
   );
 }
+
+const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   search: { height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },

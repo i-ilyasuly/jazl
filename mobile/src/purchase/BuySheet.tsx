@@ -43,7 +43,8 @@ const KASPI = require('../../assets/images/kaspi.png');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** gift — сыйлыққа алу (Figma 20 G1): төленген соң «Сілтеме дайын» (G2) беті ашылады; count > 1 — бағасы × адам саны */
-export function BuySheet({ open, onClose, offer, size, gift }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq }) {
+/** fromPackId — қайта алу (Figma 20 R1): ескі пакеттің қалған бірлігі жаңасына көшеді, төленген соң R2 беті */
+export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const qc = useQueryClient();
@@ -89,6 +90,8 @@ export function BuySheet({ open, onClose, offer, size, gift }: { open: boolean; 
         void qc.invalidateQueries({ queryKey: ['gifts'] });
         const codes = r.gifts?.length ? r.gifts.map((x) => x.code) : r.gift ? [r.gift.code] : [];
         router.replace({ pathname: '/gift-sent', params: { codes: codes.join(','), title: offer.name, to: gift.toPhone ? 'phone' : 'link' } });
+      } else if (fromPackId) {
+        router.replace({ pathname: '/rebuy-done', params: { id: r.pack.id, total: String(r.pack.unitsTotal), until: r.pack.validUntil, paid: String(r.pack.pricePaid), word: offer.qtyWord } });
       } else router.push({ pathname: '/pay/[id]', params: { id: r.paymentId } });
       return true;
     }
@@ -116,7 +119,7 @@ export function BuySheet({ open, onClose, offer, size, gift }: { open: boolean; 
     if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
     setStage({ k: 'kaspiWait', step: 0 });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
       if (r.status === 'paid') {
         setStage({ k: 'kaspiWait', step: 1 }); await sleep(900);
         setStage({ k: 'kaspiWait', step: 2 }); await sleep(700);
@@ -130,7 +133,7 @@ export function BuySheet({ open, onClose, offer, size, gift }: { open: boolean; 
     if (cur.id === 'kaspi' && total > 0) { if (kaspiPhone) void kaspiSend(kaspiPhone); else setStage({ k: 'kaspiPhone' }); return; }
     setStage({ k: 'busy', text: t('Төлем жіберілуде…') });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
       if (finish(r)) return;
       if (r.status === 'action_required') {
         const url = r.confirmUrl ?? '';

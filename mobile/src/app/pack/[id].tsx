@@ -67,7 +67,8 @@ export default function PackScreen() {
   const refundable = canRefund(pack);
   const extendable = st === 'soon' && !pack.freeExtendUsed && (pack.extendLeft ?? 7) >= 7;
   const rated = pack.rated ?? stars;
-  const again = () => router.push({ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } });
+  // Қалған бірлік көше алса — «Қайта алу» беті (Figma 20 R1), әйтпесе ұсыныс беті
+  const again = () => (carryOpen(pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }));
   const receipt = async () => {
     if (!pack.receipt) return;
     try { const l = await api.post<{ url: string }>(`/v1/receipts/${pack.receipt.id}/link`, {}); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }

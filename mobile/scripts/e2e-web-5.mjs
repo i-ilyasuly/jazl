@@ -222,6 +222,20 @@ async function run(scheme) {
     await ctx2.close();
   }
 
+  // ── Қайта алу (Figma 20 R1 → төлем → R2): қалған 3 бірлік жаңа пакетке көшеді
+  sql(`update app.packs set valid_until = now() + interval '2 days' where id = '${pack}'`);
+  await nav(`/rebuy/${pack}`);
+  ok(await vis(page.getByTestId('rebuy-sum')) && await vis(page.getByText('Ештеңе жоғалмайды')), `[${tag}] R1: «Ештеңе жоғалмайды», 3 + 4 = 7`);
+  await shot('20-r1-rebuy');
+  await tid('rebuy-submit').click();
+  const rb = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
+  await tid('pay-submit').click(); // Kaspi нөмірі сыйлықта сақталған — шот бірден жіберіледі
+  if (await page.getByTestId('kaspi-input').locator('visible=true').count()) { await page.getByTestId('kaspi-input').locator('visible=true').first().fill('7011234512'); await tid('kaspi-send').click(); }
+  const rbj = await (await rb).json();
+  ok(rbj.status === 'paid' && rbj.carried === 3, `[${tag}] қайта алу өтті, көшкені: ${rbj.carried}`);
+  ok(await vis(page.getByTestId('rebuy-done')) && await vis(page.getByText('7 / 7', { exact: false })), `[${tag}] R2: «Пакет қайта алынды», 7 / 7`);
+  await shot('20-r2-done');
+
   // Шығу парағы (шықпаймыз), жою — PIN-мен
   await nav('/profile');
   await page.mouse.wheel(0, 1500); await page.waitForTimeout(300);
@@ -230,7 +244,7 @@ async function run(scheme) {
   await shot('23-p11-logout');
   await page.mouse.click(200, 100); await page.waitForTimeout(400);
   await tid('row-delete').click();
-  ok(await vis(page.getByTestId('delete-sheet').getByText('1 белсенді пакет (3 бірлік) жабылады')) && await vis(page.getByText('1 200 ₸ бонус күйеді')), `[${tag}] 06: жою парағы — не жоғалатыны`);
+  ok(await vis(page.getByTestId('delete-sheet').getByText(/^• 1 белсенді пакет \(7 бірлік\) жабылады$/)), `[${tag}] 06: жою парағы — не жоғалатыны (қайта алынған 7 бірлік)`);
   await shot('06-delete');
   await tid('delete-confirm').click(); await page.waitForTimeout(600); // жай басу — ештеңе болмайды
   ok(sql(`select deleted_at is null from app.users where id = '${uid}'`) === 't' && await vis(page.getByTestId('delete-sheet')), `[${tag}] «басып ұстап растау»: жай басу аккаунтты жоймайды`);

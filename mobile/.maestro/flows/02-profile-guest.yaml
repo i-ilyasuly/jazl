@@ -1,0 +1,22 @@
+# Профиль (қонақ): тіл парағы → орысша → қайта қазақша; тақырып парағы
+appId: medeo.app
+---
+- launchApp
+- tapOn: "Профиль"
+- assertVisible:
+    id: "profile-login"
+- tapOn:
+    id: "row-lang"
+- tapOn:
+    id: "lang-ru"
+- assertVisible: "Язык"
+- tapOn:
+    id: "row-lang"
+- tapOn:
+    id: "lang-kk"
+- tapOn:
+    id: "row-theme"
+- assertVisible:
+    id: "theme-sheet"
+- tapOn:
+    id: "theme-dark"

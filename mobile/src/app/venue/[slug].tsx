@@ -235,7 +235,7 @@ function InfoRow({ icon, title, sub, onPress, line = true }: { icon: IconName; t
       <Icon name="chev" size={20} color="chev" />
     </View>
   );
-  return onPress ? <Pressable onPress={onPress} scaleTo={0.99}>{body}</Pressable> : body;
+  return onPress ? <Pressable onPress={onPress} scaleTo={0.99} accessibilityRole="button">{body}</Pressable> : body;
 }
 
 const s = StyleSheet.create({
