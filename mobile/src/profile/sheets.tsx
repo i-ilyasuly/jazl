@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { useT, type Lang } from '@/i18n';
 import { CITIES } from '@/onboarding/cities';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
+import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -157,9 +158,7 @@ export function DeleteSheet({ open, onClose, onConfirm, busy, lines }: { open: b
           {lines.map((x) => <Text key={x} size={14} weight="medium">{`• ${x}`}</Text>)}
         </View>
         <Text size={13} color="ink2">{t('Алдымен пакеттерді қолданып немесе ақшасын қайтаруды сұраған дұрыс.')}</Text>
-        <Pressable testID="delete-confirm" disabled={busy} onPress={onConfirm} style={[u.btn, { backgroundColor: c.danger, borderRadius: 16 }]} accessibilityRole="button">
-          <Text size={16} weight="semibold" color="onAccent">{busy ? '…' : t('Иә, жоямын')}</Text>
-        </Pressable>
+        <HoldButton testID="delete-confirm" title={t('Ұстап тұрып жою')} confirmedTitle={t('Жойылуда…')} busy={busy} onConfirm={onConfirm} duration={2000} />
         <Pressable disabled={busy} onPress={onClose} style={[u.btn, { backgroundColor: c.fill, borderRadius: 16 }]} accessibilityRole="button">
           <Text size={16} weight="semibold">{t('Бас тарту')}</Text>
         </Pressable>

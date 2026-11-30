@@ -27,6 +27,7 @@ import { go, waysOf } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -231,7 +232,7 @@ export default function PackScreen() {
             <Text size={15} color="ink2" style={{ flex: 1 }}>{t('Қайтарылады')}</Text>
             <Text size={20} weight="bold">{money(pack.pricePaid)}</Text>
           </View>
-          <Pressable testID="refund-yes" disabled={busy} onPress={doRefund} style={[s.sheetBtn, { backgroundColor: c.danger, opacity: busy ? 0.6 : 1 }]}><Text size={17} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Иә, қайтару')}</Text></Pressable>
+          <HoldButton testID="refund-yes" title={t('Ұстап тұрып қайтару')} confirmedTitle={t('Қайтарылуда…')} busy={busy} onConfirm={doRefund} />
           <Pressable onPress={() => setSheet(null)} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Жоқ')}</Text></Pressable>
         </View>
       </Sheet>

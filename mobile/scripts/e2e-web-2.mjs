@@ -230,7 +230,7 @@ async function run({ scheme, lang, full }) {
   ok((await plResp).ok() && await vis(page.getByTestId('ticket-plan')), `[${tag}] жоспарланды (P2)`);
   await page.getByTestId('plan-cancel').locator('visible=true').first().click();
   const cnResp = page.waitForResponse((r) => r.url().includes('/cancel'));
-  await page.getByTestId('cancel-yes').locator('visible=true').first().click();
+  await page.getByTestId('cancel-yes').locator('visible=true').first().click({ delay: 1700 }); // «басып ұстап растау»
   ok((await cnResp).ok() && sql(`select units_left from app.packs where id = '${hairId}'`) === '1', `[${tag}] жоспардан бас тарту — бірлік қайтты`);
   await nav('/packs');
   await page.getByRole('tab', { name: T('Тапсырыстар', 'Заказы') }).locator('visible=true').first().click();

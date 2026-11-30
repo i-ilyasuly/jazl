@@ -232,7 +232,12 @@ async function run(scheme) {
   await tid('row-delete').click();
   ok(await vis(page.getByTestId('delete-sheet').getByText('1 белсенді пакет (3 бірлік) жабылады')) && await vis(page.getByText('1 200 ₸ бонус күйеді')), `[${tag}] 06: жою парағы — не жоғалатыны`);
   await shot('06-delete');
-  await tid('delete-confirm').click();
+  await tid('delete-confirm').click(); await page.waitForTimeout(600); // жай басу — ештеңе болмайды
+  ok(sql(`select deleted_at is null from app.users where id = '${uid}'`) === 't' && await vis(page.getByTestId('delete-sheet')), `[${tag}] «басып ұстап растау»: жай басу аккаунтты жоймайды`);
+  await page.getByTestId('delete-confirm').locator('visible=true').first().hover();
+  await page.mouse.down(); await page.waitForTimeout(900);
+  await shot('06-delete-holding');
+  await page.waitForTimeout(1400); await page.mouse.up(); // «басып ұстап растау» (2 с)
   ok(await vis(page.getByTestId('pin-sheet')), `[${tag}] жою: PIN сұралды`);
   await page.getByTestId('pin-input').fill('1234'); await page.waitForTimeout(1500);
   ok(sql(`select deleted_at is not null from app.users where id = '${uid}'`) === 't', `[${tag}] аккаунт жойылды`);

@@ -18,6 +18,7 @@ import { actionError, cancelOrder, useOrders, usePacks, useRefreshPacks } from '
 import { usePinGate } from '@/packs/PinSheet';
 import { cap, dayWord, hhmm, useNow } from '@/packs/time';
 import { useTheme } from '@/theme/ThemeProvider';
+import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -107,7 +108,7 @@ export default function TicketScreen() {
               <Icon name={free ? 'check' : 'warn'} size={16} color={free ? 'greenInk' : 'yellowInk'} />
               <Text size={13} weight="semibold" color={free ? 'greenInk' : 'yellowInk'}>{free ? t('Қазір тегін: жоспарға 2 сағаттан артық бар') : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')}</Text>
             </View>
-            <Pressable testID="cancel-yes" disabled={busy || !free} onPress={doCancel} style={[s.btn, { alignSelf: 'stretch', backgroundColor: c.danger, opacity: busy || !free ? 0.5 : 1 }]}><Text size={17} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Иә, бас тарту')}</Text></Pressable>
+            <HoldButton testID="cancel-yes" title={t('Ұстап тұрып бас тарту')} confirmedTitle={t('Бас тартылуда…')} disabled={!free} busy={busy} onConfirm={doCancel} style={{ alignSelf: 'stretch' }} />
             <Pressable onPress={() => setAsk(false)} style={[s.btn, { alignSelf: 'stretch', backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Жоқ')}</Text></Pressable>
           </View>
         </Sheet>
