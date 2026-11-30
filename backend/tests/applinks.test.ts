@@ -55,12 +55,12 @@ d("applinks: маршруттар", () => {
     const off = createApp(loadConfig(base), dbh.db);
     expect((await off.request("/.well-known/apple-app-site-association")).status).toBe(404);
     expect((await off.request("/.well-known/assetlinks.json")).status).toBe(404);
-    const on = createApp(loadConfig({ ...base, APPLE_TEAM_ID: "ABCDE12345", APPLE_BUNDLE_ID: "kz.medeo.app", ANDROID_PACKAGE: "kz.medeo.app", ANDROID_CERT_SHA256: "AA:BB:CC" }), dbh.db);
+    const on = createApp(loadConfig({ ...base, APPLE_TEAM_ID: "ABCDE12345", APPLE_BUNDLE_ID: "medeo.app", ANDROID_PACKAGE: "medeo.app", ANDROID_CERT_SHA256: "AA:BB:CC" }), dbh.db);
     const aasa = await (await on.request("/.well-known/apple-app-site-association")).json();
-    expect(aasa.applinks.details[0].appIDs).toEqual(["ABCDE12345.kz.medeo.app"]);
+    expect(aasa.applinks.details[0].appIDs).toEqual(["ABCDE12345.medeo.app"]);
     expect(aasa.applinks.details[0].components).toContainEqual({ "/": "/b/*" });
     const al = await (await on.request("/.well-known/assetlinks.json")).json();
-    expect(al[0].target).toMatchObject({ namespace: "android_app", package_name: "kz.medeo.app", sha256_cert_fingerprints: ["AA:BB:CC"] });
+    expect(al[0].target).toMatchObject({ namespace: "android_app", package_name: "medeo.app", sha256_cert_fingerprints: ["AA:BB:CC"] });
   });
 
   it("GET /v1/app/config — кірусіз; ескі нұсқа: updateRequired және API 426; мини апп тексерілмейді", async () => {
