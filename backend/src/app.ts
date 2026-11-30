@@ -39,6 +39,7 @@ import { makeNotifier, noopSender, telegramSender, type Sender } from "./notify.
 import { expoPost, makePush, type Push } from "./push.js";
 import { appLinkRoutes, versionGate } from "./applinks.js";
 import { authRoutes, type AuthDeps } from "./routes/auth.js";
+import { meExtraRoutes } from "./routes/me-extra.js";
 import { authenticate, publicUser } from "./auth/native.js";
 
 type User = typeof users.$inferSelect;
@@ -212,6 +213,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/packs/:id/refund", guard);
   app.route("/v1", pinRoutes(cfg, db));
   app.route("/v1", authRoutes(cfg, db, opts.auth)); // нативті қосымша: /v1/auth/* (ашық), /v1/me/identities|sessions|push-token
+  app.route("/v1", meExtraRoutes(db)); // хабарламалар жәшігі, айлық үнем (Figma 19-B, 17-B)
 
 
   app.get("/v1/me", (c) => c.json({ ok: true, user: publicUser(c.get("user")) }));

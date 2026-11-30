@@ -80,6 +80,12 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
   /** userId — клиенттің аккаунты: нативті қосымшасы болса, хабар push арқылы барады (push.ts) */
   type LMsg = { chatId: number; userId?: string; text: Txt; button?: { text: Txt; start?: string; url?: string }; choices?: { text: Txt; data: string }[] };
   const send = async (m: LMsg) => {
+    // Клиенттің хабарламалар жәшігі (0046): userId берілген әр хабар (сұрақ-батырмаларсыз) сақталады — арна жоқ болса да
+    if (m.userId && !m.choices?.length) {
+      const kk = typeof m.text === "string" ? m.text : m.text.kk, ru = typeof m.text === "string" ? m.text : m.text.ru;
+      await db.execute(sql`insert into app.user_inbox (user_id, text_kk, text_ru, start, url) values (${m.userId}, ${kk}, ${ru}, ${m.button?.start ?? null}, ${m.button?.url ?? null})`)
+        .catch((e) => console.warn(`notify inbox: ${(e as Error).message}`));
+    }
     const plain = typeof m.text === "string" && (!m.button || typeof m.button.text === "string") && !m.choices?.some((c) => typeof c.text !== "string");
     // Нативті қосымша бар болса — push (Telegram-ға қайталанбайды). Таңдау батырмалы (choices) сұрақтар — тек Telegram ботында.
     if (m.userId && opts.push && !m.choices?.length && await opts.push.has(m.userId).catch(() => false)) {

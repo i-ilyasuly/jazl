@@ -507,6 +507,18 @@ export const complaints = app.table("complaints", {
   createdAt: created(),
 }, (t) => [index("complaints_venue").on(t.venueId, t.status)]);
 
+/** Клиенттің хабарламалар жәшігі (0046, Figma 19-B): клиентке кеткен әр хабар екі тілде; read_at — оқылған сәт. */
+export const userInbox = app.table("user_inbox", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  textKk: text("text_kk").notNull(),
+  textRu: text("text_ru").notNull(),
+  start: text("start"),
+  url: text("url"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: created(),
+}, (t) => [index("user_inbox_user_time").on(t.userId, t.createdAt)]);
+
 /** Бот хабарламаларының журналы (notify.ts): кілт бойынша бір рет жіберу — күндік қорытынды, мерзім ескертуі, өтінім нәтижесі қайталанбайды. */
 export const notifyLog = app.table("notify_log", {
   key: text("key").primaryKey(),
