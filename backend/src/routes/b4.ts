@@ -13,6 +13,7 @@ import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { Notifier } from "../notify.js";
+import { maskPhone, normalizePhone } from "../auth/native.js";
 import { gifts, offers, packEvents, packs, paymentCards, payments, ratings, receipts, users, venues } from "../db/schema.js";
 import { CardBody, GIFT_DAYS, paymentReply, resolveCard, saveCard } from "./purchases.js";
 import { paymentProvider } from "../payments/index.js";
@@ -191,15 +192,38 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
       toUsername: x.g.toUsername, forMe: !x.g.toUsername || x.g.toUsername === (c.get("user").username ?? "").toLowerCase() } });
   });
 
+  // Нөмір бойынша сыйлау (Figma 20 G1-C / G1-D): алушы Medeo-да бар ма — тек аты мен тегінің бас әрпі (жеке дерек ашылмайды).
+  // Шектеу: /v1/gifts/* — минутына 20 сұрау (app.ts), өзіне және жойылған аккаунтқа — «табылмады».
+  r.post("/gifts/lookup", async (c) => {
+    const u = c.get("user");
+    const b = z.object({ phone: z.string().max(24) }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const phone = normalizePhone(b.data.phone);
+    if (!phone) return c.json({ ok: false, error: "bad_phone" }, 400);
+    const res = await db.execute(sql`select x.id, x.first_name, x.last_name from app.users x
+      where x.deleted_at is null and x.id <> ${u.id} and (x.phone = ${phone}
+        or exists (select 1 from app.user_identities i where i.user_id = x.id and i.provider = 'phone' and i.subject = ${phone})) limit 1`);
+    const f = res.rows[0] as { id: string; first_name: string | null; last_name: string | null } | undefined;
+    if (!f) return c.json({ ok: true, found: false, phone: maskPhone(phone) });
+    const name = [f.first_name, f.last_name ? f.last_name.slice(0, 1) + "." : null].filter(Boolean).join(" ") || null;
+    return c.json({ ok: true, found: true, name, phone: maskPhone(phone) });
+  });
+
   r.post("/gifts/:code/accept", async (c) => {
     const u = c.get("user");
     try {
       const out = await db.transaction(async (tx) => {
         const res = await tx.execute(sql`select * from app.gifts where code = ${c.req.param("code")} for update`);
-        const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string; from_user_id: string; to_username: string | null } | undefined;
+        const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string; from_user_id: string; to_username: string | null; to_phone: string | null } | undefined;
         if (!g) throw new B4Error("not_found", 404);
         if (g.from_user_id === u.id) throw new B4Error("own_gift");
         if (g.to_username && g.to_username !== (u.username ?? "").toLowerCase()) throw new B4Error("not_for_you");
+        // Нөмір бойынша сыйлық (0047): алушының аккаунтындағы телефон (users.phone не телефонмен кіру жолы) сәйкес болуы керек
+        if (g.to_phone) {
+          const own = await tx.execute(sql`select 1 from app.users where id = ${u.id} and phone = ${g.to_phone}
+            union all select 1 from app.user_identities where user_id = ${u.id} and provider = 'phone' and subject = ${g.to_phone} limit 1`);
+          if (!own.rows.length) throw new B4Error("not_for_you");
+        }
         if (g.status !== "sent") throw new B4Error("gift_" + g.status);
         if (new Date(g.expires_at).getTime() < Date.now()) throw new B4Error("gift_expired");
         const [o] = await tx.select({ d: offers.validDays }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));

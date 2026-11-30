@@ -103,4 +103,72 @@ d("Хабарламалар жәшігі және үнем", () => {
     expect(sum).toBe(1600);
     expect(r.current.deltaPrev).toBe(r.current.total - r.months[1].total);
   });
+  it("таңдаулылар: қосу/алу, санағыш (ұсыныс + мекеме), белгісіз ұсыныс — 404", async () => {
+    const h = tma(8105, "Асем");
+    await app.request("/v1/me", { headers: h });
+    const slugs = (await q("select f.slug, f.venue_id from app.offers f where f.status = 'active' order by f.slug limit 3")).rows as { slug: string; venue_id: string }[];
+    for (const o of slugs) expect((await app.request(`/v1/offers/${o.slug}/favorite`, json({ on: true }, h))).status).toBe(200);
+    await app.request(`/v1/offers/${slugs[0].slug}/favorite`, json({ on: true }, h)); // қайталау — қате емес
+    let r = await (await app.request("/v1/favorites", { headers: h })).json();
+    expect(r.count.offers).toBe(3);
+    expect(r.count.venues).toBe(new Set(slugs.map((x) => x.venue_id)).size);
+    expect(r.items[0]).toHaveProperty("venue.slug");
+    await app.request(`/v1/offers/${slugs[1].slug}/favorite`, json({ on: false }, h));
+    r = await (await app.request("/v1/favorites", { headers: h })).json();
+    expect(r.count.offers).toBe(2);
+    expect((await app.request("/v1/offers/zzz-none/favorite", json({ on: true }, h))).status).toBe(404);
+    expect((await app.request(`/v1/offers/${slugs[0].slug}/favorite`, json({ on: "yes" }, h))).status).toBe(400);
+  });
+
+  it("мекемеге жазылу: жаңа ұсыныс шыққанда хабар бір рет келеді; жазылмағанға келмейді", async () => {
+    const h = tma(8106, "Нұрлан");
+    await app.request("/v1/me", { headers: h });
+    const uid = (await q("select id from app.users where telegram_id = 8106")).rows[0].id as string;
+    const v = (await q("select id, slug from app.venues where status = 'active' order by slug limit 1")).rows[0] as { id: string; slug: string };
+    expect((await app.request(`/v1/venues/${v.slug}/follow`, json({ on: true }, h))).status).toBe(200);
+    expect((await (await app.request("/v1/follows", { headers: h })).json()).items[0].slug).toBe(v.slug);
+    // Жазылғаннан кейін жаңа ұсыныс жарияланды
+    const base = (await q("select * from app.offers where venue_id = $1 limit 1", [v.id])).rows[0];
+    await q(`insert into app.offers (venue_id, slug, title, kind, unit_name, units, price, regular_unit_price, status, created_at)
+      values ($1, 'follow-new-offer', 'Жаңа сет · 3 дана', $2, $3, 3, 3000, 1200, 'active', now() + interval '1 second')`, [v.id, base.kind, base.unit_name]);
+    const sent: number[] = [];
+    const n = makeNotifier(dbh.db, async (m) => { sent.push(m.chatId); });
+    const noon = new Date(); noon.setUTCHours(7, 0, 0, 0); // 12:00 Алматы
+    const o1 = await n.tick(noon); const o2 = await n.tick(noon);
+    expect(o1.follow).toBeGreaterThanOrEqual(1);
+    expect(o2.follow).toBe(0);
+    expect(sent).toContain(8106);
+    const inbox = (await q("select text_kk, start from app.user_inbox where user_id = $1 and start = 'offer_follow-new-offer'", [uid])).rows;
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0].text_kk).toContain("Жаңа сет");
+    await app.request(`/v1/venues/${v.slug}/follow`, json({ on: false }, h));
+    expect((await (await app.request("/v1/follows", { headers: h })).json()).items).toHaveLength(0);
+  });
+
+  it("нөмір бойынша сыйлау: іздеу (аты ғана), сатып алу, алушыға хабар, тек сол нөмір қабылдайды", async () => {
+    const from = tma(8107, "Жанар"), to = tma(8108, "Әсем"), stranger = tma(8109, "Бөгде");
+    for (const hh of [from, to, stranger]) await app.request("/v1/me", { headers: hh });
+    await q("update app.users set phone = '+77011234512', last_name = 'Төлеген' where telegram_id = 8108");
+    let r = await (await app.request("/v1/gifts/lookup", json({ phone: "8 701 123 45 12" }, from))).json();
+    expect(r).toMatchObject({ found: true, name: "Әсем Т.", phone: "+7 701 ••• •• 12" });
+    r = await (await app.request("/v1/gifts/lookup", json({ phone: "+7 705 987 65 43" }, from))).json();
+    expect(r).toMatchObject({ found: false });
+    expect((await app.request("/v1/gifts/lookup", json({ phone: "123" }, from))).status).toBe(400);
+    // Сатып алу (сынақ төлемі)
+    const buy = await app.request("/v1/purchases", json({ offerSlug: "doner", idempotencyKey: "gift-phone-0001", gift: { toPhone: "+7 701 123 45 12" } }, from));
+    const b = await buy.json();
+    expect(buy.status).toBe(200);
+    const code = b.gift.code as string;
+    expect((await q("select to_phone from app.gifts where code = $1", [code])).rows[0].to_phone).toBe("+77011234512");
+    // Қате нөмір — ақша алынбай тұрып тоқтайды
+    expect((await (await app.request("/v1/purchases", json({ offerSlug: "doner", idempotencyKey: "gift-phone-0002", gift: { toPhone: "12" } }, from))).json()).error).toBe("bad_phone");
+    // Алушыға хабар (tick)
+    const sent: number[] = [];
+    await makeNotifier(dbh.db, async (m) => { sent.push(m.chatId); }).tick();
+    expect(sent).toContain(8108);
+    // Бөгде қабылдай алмайды, алушы қабылдайды
+    expect((await (await app.request(`/v1/gifts/${code}/accept`, json({}, stranger))).json()).error).toBe("not_for_you");
+    const acc = await app.request(`/v1/gifts/${code}/accept`, json({}, to));
+    expect(acc.status).toBe(200);
+  });
 });

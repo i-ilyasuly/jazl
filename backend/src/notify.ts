@@ -284,7 +284,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Жоспарлы жұмыс (Cloud Scheduler, 15 минут сайын): өтінім нәтижелері, 22:00 күндік қорытынды, 10:00 мерзім ескертуі */
     tick: async (now = new Date()) => {
-      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0 };
+      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, giftPhone: 0, follow: 0 };
       // 🎁 Күйген бірлік → клиентке Medeo бонусы (мекемеге үлес жоқ — Патша, 2026-11-17)
       for (const b of await creditBreakage(db, now).catch((e) => { console.error("creditBreakage", e); return []; })) {
         if (b.amount <= 0 || !(await once(`bonus:${b.packId}`))) continue;
@@ -481,6 +481,37 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
           }
         }
       }
+      // 🎁 Нөмір бойынша сыйлық (0047): алушы Medeo-да бар болса — өзіне хабар (тәулік бойы, кешікпей)
+      await safe("giftPhone", async () => {
+        const list = await rows<{ id: string; code: string; tg: string | null; uid: string; title: string; title_ru: string | null; from_name: string; anonymous: boolean }>(sql`
+          select g.id, g.code, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, s.first_name as from_name, g.anonymous
+          from app.gifts g join app.packs p on p.id = g.pack_id join app.offers f on f.id = p.offer_id join app.users s on s.id = g.from_user_id
+          join lateral (select x.id, x.telegram_id from app.users x where x.deleted_at is null and x.id <> g.from_user_id and (x.phone = g.to_phone
+            or exists (select 1 from app.user_identities i where i.user_id = x.id and i.provider = 'phone' and i.subject = g.to_phone)) limit 1) u on true
+          where g.to_phone is not null and g.status = 'sent' and g.expires_at > now() and g.created_at > now() - interval '7 days'
+            and not exists (select 1 from app.notify_log l where l.key = 'gph:' || g.id) limit 200`);
+        for (const g of list) {
+          if (!(await once(`gph:${g.id}`))) continue;
+          const who = g.anonymous ? { kk: "Досыңыз", ru: "Друг" } : { kk: g.from_name, ru: g.from_name };
+          await send({ chatId: Number(g.tg ?? 0), userId: g.uid, text: L(`🎁 ${who.kk} сізге сыйлық жіберді: «${head(g.title)}». Ашып, қабылдаңыз.`, `🎁 ${who.ru} отправил вам подарок: «${g.title_ru ?? head(g.title)}». Откройте и примите.`),
+            button: { text: L("Сыйлықты ашу", "Открыть подарок"), start: `gift_${g.code}` } }).catch(() => null);
+          out.giftPhone++;
+        }
+      });
+      // 🔔 Жазылған мекемеде жаңа ұсыныс (Figma 12 A2): жазылғаннан кейін құрылып, белсенді болған ұсыныс → «Ұсыныстар» баптауы қосулы клиентке
+      if (h >= 10 && h < 21) await safe("follow", async () => {
+        const list = await rows<{ offer_id: string; slug: string; title: string; title_ru: string | null; venue: string; tg: string | null; uid: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          select f.id as offer_id, f.slug, f.title, f.title_ru, v.name as venue, u.telegram_id as tg, u.id as uid, u.notify
+          from app.venue_follows x join app.venues v on v.id = x.venue_id join app.offers f on f.venue_id = v.id join app.users u on u.id = x.user_id
+          where f.status = 'active' and f.created_at > x.created_at and f.created_at > now() - interval '14 days' and u.deleted_at is null
+            and not exists (select 1 from app.notify_log l where l.key = 'fol:' || f.id || ':' || u.id) limit 500`);
+        for (const x of list) {
+          if (!({ ...clientPrefDefaults, ...(x.notify ?? {}) }).offers || !(await once(`fol:${x.offer_id}:${x.uid}`))) continue;
+          await send({ chatId: Number(x.tg ?? 0), userId: x.uid, text: L(`🔔 ${x.venue}: жаңа ұсыныс — «${head(x.title)}».`, `🔔 ${x.venue}: новое предложение — «${x.title_ru ?? head(x.title)}».`),
+            button: { text: L("Ұсынысты ашу", "Открыть предложение"), start: `offer_${x.slug}` } }).catch(() => null);
+          out.follow++;
+        }
+      });
       return out;
     },
   };

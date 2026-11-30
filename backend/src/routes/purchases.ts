@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { normalizePhone } from "../auth/native.js";
 import { branches, feedback, gifts, offerWaits, offers, packEvents, packs, paymentCards, payments, receipts, users, venues } from "../db/schema.js";
 import { hostedProviders, paymentProvider, providerByName, type CardInfo, type PaymentProvider } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
@@ -69,6 +70,8 @@ const Buy = z.object({
   fromPackId: z.string().uuid().optional(),
   /** B4 · сыйлыққа алу: пакет алушы қабылдағанша «gifted» күйінде тұрады */
   gift: z.object({ message: z.string().max(120).optional(), anonymous: z.boolean().default(false), toUsername: z.string().regex(/^@?[A-Za-z0-9_]{4,32}$/).optional(),
+    /** Нөмір бойынша сыйлау (Figma 20 G1-C): +7 7xx… — тек осы нөмірлі клиент қабылдайды */
+    toPhone: z.string().max(24).optional(),
     /** Корпоративтік сыйлық (Патша, 2026-11-18): бір төлеммен 2–50 адамға — әрқайсысына жеке сыйлық сілтемесі */
     count: z.number().int().min(1).max(50).optional() }).optional(),
   /** Бос сағат жеңілдігі: пакет арзанырақ, бірақ келу уақыты тек мекеменің бос терезесінде (offpeak.ts) */
@@ -221,7 +224,7 @@ export function receiptFileRoutes(cfg: Config, db: Db) {
 }
 
 type BuyBody = z.infer<typeof Buy>;
-type BuyUser = { id: string; telegramId: number | null; username: string | null };
+type BuyUser = { id: string; telegramId: number | null; username: string | null; phone?: string | null };
 export type StartResult =
   | { type: "repeated"; pay: typeof payments.$inferSelect }
   | { type: "error"; code: string; status: 400 | 404 | 409; extra?: Record<string, unknown> }
@@ -257,7 +260,11 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   }
   // Ақша алынбай тұрып тексерілетін қателер (төленген соң пакет берілмей қалмауы үшін)
   const count = body.gift?.count ?? 1;
-  if (count > 1 && (body.gift?.toUsername || body.fromPackId)) return err("bad_request", 400);
+  if (count > 1 && (body.gift?.toUsername || body.gift?.toPhone || body.fromPackId)) return err("bad_request", 400);
+  if (body.gift?.toUsername && body.gift?.toPhone) return err("bad_request", 400);
+  const toPhone = body.gift?.toPhone ? normalizePhone(body.gift.toPhone) : null;
+  if (body.gift?.toPhone && !toPhone) return err("bad_phone");
+  if (toPhone && user.phone && toPhone === user.phone) return err("gift_to_self");
   const toUsername = body.gift?.toUsername?.replace(/^@/, "").toLowerCase() ?? null;
   if (toUsername && user.username && toUsername === user.username.toLowerCase()) return err("gift_to_self");
   if (body.fromPackId) {
@@ -438,7 +445,8 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
         // Корпоративтік сыйлыққа 30 күн (көп адамға тарату уақыт алады), жеке сыйлыққа — 7 күн
         const code = giftCode(); const expiresAt = new Date(Date.now() + (bulk ? BULK_GIFT_DAYS : GIFT_DAYS) * 86400_000);
         const toUsername = body.gift.toUsername?.replace(/^@/, "").toLowerCase() ?? null;
-        await tx.insert(gifts).values({ packId: pack.id, fromUserId: user.id, toUsername, code, message: body.gift.message ?? null, anonymous: body.gift.anonymous, status: "sent", expiresAt });
+        const toPhone = body.gift.toPhone ? normalizePhone(body.gift.toPhone) : null;
+        await tx.insert(gifts).values({ packId: pack.id, fromUserId: user.id, toUsername, toPhone, code, message: body.gift.message ?? null, anonymous: body.gift.anonymous, status: "sent", expiresAt });
         gifts_.push({ code, link: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=gift_${code}`, expiresAt });
       }
       const share = bulk ? Math.round(pay.amount / ids.length) : pay.amount; // бұл пакетке картадан келген үлес

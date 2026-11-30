@@ -401,6 +401,8 @@ export const gifts = app.table("gifts", {
   toUserId: uuid("to_user_id").references(() => users.id),
   /** Жіберуші алушыны көрсетсе (@username) — тек сол адам қабылдай алады */
   toUsername: text("to_username"),
+  /** Нөмір бойынша сыйлау (0047): +77…; тек осы нөмірлі клиент қабылдайды */
+  toPhone: text("to_phone"),
   code: text("code").notNull(),
   message: text("message"),
   anonymous: boolean("anonymous").notNull().default(false),
