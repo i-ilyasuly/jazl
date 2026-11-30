@@ -79,8 +79,8 @@ const Env = z.object({
   /** Google арқылы кіру: OAuth клиент ID-лері (iOS, Android, Web), үтірмен. Бос болса — Google кіруі өшірулі. */
   GOOGLE_CLIENT_IDS: z.string().default(""),
   /** Растау коды провайдері (src/auth/sms.ts): off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында
-   *  жауапта қайтады); mobizon | smsc — нақты SMS (Қазақстан); telegram — тек Telegram Gateway (SMS-сіз).
-   *  TG_GATEWAY_TOKEN берілсе, mobizon/smsc режимінде де код алдымен Telegram-ға кетеді (арзан), жетпесе — SMS. */
+   *  жауапта қайтады); mobizon | smsc — нақты SMS (Қазақстан); telegram — SMS-сіз, тек мессенджерлер (Telegram, WhatsApp).
+   *  TG_GATEWAY_TOKEN / WA_TOKEN берілсе, код алдымен мессенджерге кетеді (OTP_CHANNELS реті), жетпесе — SMS. */
   SMS_PROVIDER: z.enum(["off", "test", "mobizon", "smsc", "telegram"]).default("off"),
   /** Mobizon API кілті (Secret Manager) — кабинеттегі «API» баптауында */
   MOBIZON_API_KEY: z.string().min(10).optional(),
@@ -91,6 +91,15 @@ const Env = z.object({
   SMS_SENDER: z.string().regex(/^[A-Za-z0-9 ._-]{2,11}$/).optional(),
   /** Telegram Gateway токені (gateway.telegram.org, Secret Manager): растау кодын Telegram арқылы жіберу */
   TG_GATEWAY_TOKEN: z.string().min(20).optional(),
+  /** WhatsApp Cloud API (Meta): жүйелік пайдаланушы токені (Secret Manager), WhatsApp Business нөмірінің ID-сі,
+   *  бекітілген «authentication» үлгісінің аты мен тілі (kk / ru), Graph API нұсқасы */
+  WA_TOKEN: z.string().min(20).optional(),
+  WA_PHONE_NUMBER_ID: z.string().regex(/^\d{6,20}$/).optional(),
+  WA_TEMPLATE: z.string().regex(/^[a-z0-9_]{1,512}$/).default("medeo_code"),
+  WA_TEMPLATE_LANG: z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/).default("kk"),
+  WA_GRAPH_VERSION: z.string().regex(/^v\d{2,3}\.\d$/).default("v23.0"),
+  /** Растау коды арналарының реті (бар кілттерімен ғана): telegram, whatsapp, sms */
+  OTP_CHANNELS: z.string().default("telegram,whatsapp,sms"),
   /** App Store / Google Play тексерушілеріне арналған демо-кіру: тек осы нөмір мен осы код (SMS-сіз). Екеуі де Secret Manager-де. */
   AUTH_REVIEW_PHONE: z.string().regex(/^\+77\d{9}$/).optional(),
   AUTH_REVIEW_CODE: z.string().regex(/^\d{6}$/).optional(),

@@ -24,7 +24,7 @@ export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS прова
 
 const Client = z.object({ platform: z.enum(["ios", "android"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
 const Name = z.string().trim().max(60).optional();
-const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "sms"]).optional() }).strict();
+const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "telegram", "whatsapp", "sms"]).optional(), /** WhatsApp үлгісінің тілі (қосымша тілі) */ lang: z.enum(["kk", "ru"]).optional() }).strict();
 const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client }).strict();
 const PhoneLink = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/) }).strict();
 const IdTok = z.object({ idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional(), firstName: Name, lastName: Name });
@@ -76,12 +76,16 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     // Жаңа код ескілерін жарамсыз етеді
     await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)));
     await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) });
-    let channel: "telegram" | "sms";
-    try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", text: `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
-    catch (e) { console.warn(`sms: ${(e as Error).message}`); return c.json({ ok: false, error: "sms_failed" }, 502); }
+    let channel: "telegram" | "whatsapp" | "sms";
+    try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", lang: b.data.lang, text: `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
+    catch (e) {
+      // Сұралған арна бапталмаған — клиент қатесі (кодты жібермедік, бірақ жазба бар: қайта сұрағанда 60 с шегі ескеріледі)
+      if ((e as { code?: string }).code === "channel_unavailable") return c.json({ ok: false, error: "channel_unavailable" }, 400);
+      console.warn(`sms: ${(e as Error).message}`); return c.json({ ok: false, error: "sms_failed" }, 502);
+    }
     // Код жауапта ТЕК сынақ провайдерінде және production емес ортада қайтады
     const dev = cfg.SMS_PROVIDER === "test" && cfg.NODE_ENV !== "production" ? { devCode: code } : {};
-    // channel: «telegram» — қосымша «Кодты Telegram-ға жібердік · SMS-пен алу» көрсетеді (қайта сұрау: channel: "sms")
+    // channel: қайда кетті — қосымша «Кодты Telegram-ға / WhatsApp-қа жібердік · басқа жолмен алу» көрсетеді (қайта сұрау: channel: "sms" т.б.)
     return c.json({ ok: true, phone: maskPhone(phone), channel, ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC, ...dev });
   }
   /** Кодты тексеру: ok | қате себебі. Қате әрекет санағы кодқа жазылады (5-тен кейін код жабылады). */
