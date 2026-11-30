@@ -1,15 +1,17 @@
 // Басты беттің бөліктері (Figma 02-1 «пакеті бар», 02-2 «пакеті жоқ»):
-// • CategoryTiles — 3 санат (114×125, бұрыш 24, сурет 90×64, атау 15 SemiBold, «N ұсыныс» 12). Іздеу бетінде де (14-A).
+// • CategoryMosaic — басты бет (Патша, 2026-11-30: mini app-тағыдай): Тағам — сол жақта үлкен (152×244), Кофе мен Шаштараз — оң жақта
+//   бір-бірінің астында (216×116, аралық 12), бұрыш 22, ашық градиент, атау 20 SemiBold (18/16), үлкен 3D-сурет төменгі оң жақта.
+// • CategoryTiles — 3 тең санат (114×125, бұрыш 24, сурет 90×64, атау 15 SemiBold, «N ұсыныс» 12) — іздеу бетінде (14-A).
 // • PackRings — белсенді пакеттер сақинасы (62 биік, бұрыш 22, жиек line): сақина 40 (4 px), ішінде қалған бірлік;
 //   мерзімі ≤ 3 күн — қызыл сақина және «N күн қалды!» қызғылт сары. Басқанда — пакет беті.
-// • Banners — ауыспалы жарнама: 320×156 слайдтар, бұрыш 28, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
+// • Banners — ауыспалы жарнама: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 24, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { fmtKm, type OfferVM } from '@/catalog/model';
@@ -41,6 +43,43 @@ export function CategoryTiles({ counts, onPick }: { counts: Record<Kind, number>
           <Text size={12} color="ink3" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{tt('{0} ұсыныс', [counts[k]])}</Text>
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+// mini app Home.module.css: градиент 165°, күндізгі / түнгі түстер; сурет өлшемі мен орны плиткаға қатысты
+const MOSAIC: Record<Kind, { light: [string, string]; dark: [string, string]; art: { width: number; height: number; right: number; bottom: number; rotate?: string } }> = {
+  food: { light: ['#FBF3EE', '#F3E6DE'], dark: ['#3A3330', '#2C2826'], art: { width: 182, height: 182, right: -16, bottom: -6 } },
+  coffee: { light: ['#F8F3EE', '#EFE5DB'], dark: ['#38322D', '#2B2724'], art: { width: 150, height: 120, right: -14, bottom: -10 } },
+  hair: { light: ['#EEF2F9', '#E2E8F3'], dark: ['#2F3A4A', '#26303D'], art: { width: 128, height: 128, right: -30, bottom: -34, rotate: '18deg' } },
+};
+const MOSAIC_H = 244, MOSAIC_GAP = 12;
+
+function MosaicTile({ k, count, onPick, style }: { k: Kind; count: number; onPick: (k: Kind) => void; style: StyleProp<ViewStyle> }) {
+  const { scheme } = useTheme();
+  const { t, tt } = useT();
+  const m = MOSAIC[k];
+  const [a, b] = scheme === 'dark' ? m.dark : m.light;
+  return (
+    <Pressable testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(k)} scaleTo={0.97} style={[s.mTile, style]}>
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+        <Defs><LinearGradient id={`g-${k}`} x1="0.37" y1="0" x2="0.63" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs>
+        <Rect width="100%" height="100%" fill={`url(#g-${k})`} />
+      </Svg>
+      <Image source={TILE_ART[k]} style={[s.mArt, { width: m.art.width, height: m.art.height, right: m.art.right, bottom: m.art.bottom }, m.art.rotate ? { transform: [{ rotate: m.art.rotate }] } : null]} contentFit="contain" />
+      <Text size={20} weight="semibold" lineHeight={25} numberOfLines={1} style={s.mTitle}>{t(KIND_LABEL[k])}</Text>
+    </Pressable>
+  );
+}
+
+export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
+  return (
+    <View style={s.mosaic}>
+      <MosaicTile k="food" count={counts.food} onPick={onPick} style={{ flex: 152, height: MOSAIC_H }} />
+      <View style={{ flex: 216, gap: MOSAIC_GAP }}>
+        <MosaicTile k="coffee" count={counts.coffee} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
+        <MosaicTile k="hair" count={counts.hair} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
+      </View>
     </View>
   );
 }
@@ -87,7 +126,7 @@ export function PackRings({ packs, nameOf }: { packs: Pack[]; nameOf: (slug: str
 }
 
 type Slide = { key: string; bg: ColorName; title: string; cta: string; art: number; go: () => void };
-const SLIDE_W = 320, GAP = 12;
+const SLIDE_W = 320, SLIDE_H = 120, GAP = 12;
 
 export function Banners() {
   const { c } = useTheme();
@@ -118,7 +157,7 @@ export function Banners() {
           <Pressable testID={`banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98} style={[s.slide, { backgroundColor: c[item.bg] }]}>
             <Dots />
             <Image source={item.art} style={s.slideArt} contentFit="contain" />
-            <Text size={18} weight="bold" lineHeight={22} style={[s.slideTitle, { color: c.onAccent }]}>{item.title}</Text>
+            <Text size={17} weight="bold" lineHeight={21} numberOfLines={2} style={[s.slideTitle, { color: c.onAccent }]}>{item.title}</Text>
             <View style={[s.slideCta, { backgroundColor: '#FFFFFF' }]}>
               <Text size={13} weight="semibold" style={{ color: c[item.bg] }}>{`${item.cta}  ›`}</Text>
             </View>
@@ -136,7 +175,7 @@ export function Banners() {
 const DOTS: [number, number, number, number][] = [[21, 33, 4, 0.5], [30, 30, 4, 0.7], [39, 24, 3, 0.6], [26, 20, 5, 0.7], [15, 23, 4, 0.4], [44, 17, 3, 0.65], [161, 23, 4, 0.3], [182, 22, 3, 0.75], [167, 19, 3, 0.35], [174, 18, 4, 0.7], [178, 11, 5, 0.35],
   [20, 123, 4, 0.75], [46, 123, 5, 0.45], [36, 128, 4, 0.7], [22, 133, 4, 0.65], [39, 136, 5, 0.35], [165, 126, 4, 0.6], [180, 133, 5, 0.55], [153, 143, 4, 0.55], [170, 129, 4, 0.7], [177, 139, 4, 0.65]];
 function Dots() {
-  return <>{DOTS.map(([x, y, d, o], k) => <View key={k} style={{ position: 'absolute', left: x, top: y, width: d, height: d, borderRadius: d, backgroundColor: '#FFFFFF', opacity: o }} />)}</>;
+  return <>{DOTS.map(([x, y, d, o], k) => <View key={k} style={{ position: 'absolute', left: x, top: Math.round((y * SLIDE_H) / 156), width: d, height: d, borderRadius: d, backgroundColor: '#FFFFFF', opacity: o }} />)}</>;
 }
 
 export function WeekCard({ o }: { o: OfferVM }) {
@@ -192,10 +231,14 @@ const s = StyleSheet.create({
   tileArt: { width: 90, height: 64, flexShrink: 0 },
   ring: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   ringCard: { height: 62, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 8 }, // Figma: сақина 9-да (жиек 1 + 8), мәтін 57-де
-  slide: { width: SLIDE_W, height: 156, borderRadius: 28, overflow: 'hidden' },
-  slideArt: { position: 'absolute', left: 192, top: 22, width: 120, height: 120 },
-  slideTitle: { position: 'absolute', left: 20, top: 22, width: 168 },
-  slideCta: { position: 'absolute', left: 20, top: 104, height: 32, borderRadius: 18, paddingLeft: 14, paddingRight: 12, justifyContent: 'center' },
+  slide: { width: SLIDE_W, height: SLIDE_H, borderRadius: 24, overflow: 'hidden' },
+  slideArt: { position: 'absolute', left: 214, top: 12, width: 96, height: 96 },
+  slideTitle: { position: 'absolute', left: 18, top: 16, width: 186 },
+  slideCta: { position: 'absolute', left: 18, top: 76, height: 30, borderRadius: 16, paddingLeft: 12, paddingRight: 10, justifyContent: 'center' },
+  mosaic: { flexDirection: 'row', gap: MOSAIC_GAP },
+  mTile: { borderRadius: 22, overflow: 'hidden' },
+  mArt: { position: 'absolute' },
+  mTitle: { position: 'absolute', left: 18, top: 16, right: 12 },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
   dot: { height: 6, borderRadius: 3 },
   week: { borderRadius: 20, overflow: 'hidden' },

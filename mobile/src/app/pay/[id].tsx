@@ -1,5 +1,5 @@
 // Төлем нәтижесі (Figma 08 «Сәтті · пакет қосылды»): жасыл белгі → «Пакет сіздікі!» → не төленді, үнем, жарамдылығы, тәсіл →
-// кеңес (кассада QR) → «Пакетке өту» және «Чекті жүктеу». Банк бетінен medeo://pay/<id> арқылы оралғанда да осы бет ашылады —
+// «Пакетке өту» және «Чекті жүктеу». Банк бетінен medeo://pay/<id> арқылы оралғанда да осы бет ашылады —
 // төлем әлі расталмаса, күйін бірнеше рет сұраймыз.
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,7 +16,6 @@ import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
 import { Text } from '@/ui/Text';
 
 
@@ -77,10 +76,6 @@ export default function PayResultScreen() {
         <Row k={t('Жарамды')} v={untilText} />
         {paid.receipt ? <Row k={t('Чек')} v={paid.receipt.no} /> : null}
       </View>
-      <View style={[s.tip, { backgroundColor: c.greenSoft }]}>
-        <Icon name="qr" size={22} />
-        <Text size={14} style={{ flex: 1 }}>{tt('Мекемеде кассадағы QR-ды сканерлеңіз — 1 {0} азаяды', [offer?.unitWord ?? t('бірлік')])}</Text>
-      </View>
       <Button title={t('Пакетке өту')} onPress={() => router.replace({ pathname: '/pack/[id]', params: { id: paid.pack.id } })} testID="pay-to-pack" style={{ height: 52, borderRadius: 14 }} />
       {paid.receipt ? <Button title={t('Чекті жүктеу')} variant="secondary" onPress={() => void receipt()} testID="pay-receipt" style={{ height: 52, borderRadius: 14 }} /> : null}
     </View>
@@ -100,5 +95,4 @@ const s = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: 24, gap: 16 },
   badge: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 8 },
   card: { borderRadius: 14, padding: 16, gap: 10 },
-  tip: { borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

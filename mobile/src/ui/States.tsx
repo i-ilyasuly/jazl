@@ -12,9 +12,11 @@ import { Text } from './Text';
 export function HomeSkeleton() {
   return (
     <View style={{ gap: 18 }} accessibilityLabel="…" accessibilityState={{ busy: true }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{[0, 1, 2].map((k) => <Skeleton key={k} width="31%" height={125} radius={24} />)}</View>
-      <Skeleton height={208} radius={28} />
-      <Skeleton height={156} radius={28} />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flex: 152 }}><Skeleton height={244} radius={22} /></View>
+        <View style={{ flex: 216, gap: 12 }}><Skeleton height={116} radius={22} /><Skeleton height={116} radius={22} /></View>
+      </View>
+      <Skeleton height={120} radius={24} />
       <Skeleton height={156} radius={28} />
     </View>
   );

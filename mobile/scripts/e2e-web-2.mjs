@@ -49,7 +49,7 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('week-offer')), `[${tag}] қонақ: «Апта ұсынысы»`);
   ok(!(await page.locator('[data-testid^="ring-"]').count()), `[${tag}] қонақ: пакет сақиналары жоқ`);
   ok(!(await page.getByTestId('how-it-works').count()) && !(await page.getByText(T('Дүкенде', 'В магазине')).count()), `[${tag}] «Қалай жұмыс істейді» мен «Дүкенде» жоқ`);
-  ok(await vis(page.getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам санатында ${nFood} ұсыныс (каталогпен бірдей)`);
+  ok(((await page.getByTestId('cat-food').locator('visible=true').first().getAttribute('aria-label')) ?? '').includes(String(nFood)), `[${tag}] Тағам санатында ${nFood} ұсыныс (каталогпен бірдей)`);
   await shot('02-1-home-guest');
   // басты беттегі барлық ұсыныстар (төмен жылжыған сайын жүктеледі)
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 3000); await page.waitForTimeout(250); }
@@ -144,12 +144,17 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('offer-terms')), `[${tag}] «Пакет шарттары» блогы`);
   await page.getByTestId('offer-pay').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('buy-sheet')), `[${tag}] төлем парағы ашылды`);
-  ok(await vis(page.getByText(T('Сынақ режимі · ақша алынбайды', 'Тестовый режим · деньги не списываются'))), `[${tag}] сынақ режимі белгісі көрінеді`);
+  ok(!(await page.getByText(T('Сынақ режимі · ақша алынбайды', 'Тестовый режим · деньги не списываются')).count()), `[${tag}] сынақ/ескерту жазуы жоқ`);
+  ok(await vis(page.getByText(T('Medeo бонусы · осы мекемеде', 'Бонус Medeo · здесь'))), `[${tag}] Medeo бонусы жолы әрқашан көрінеді`);
+  ok(await vis(page.getByTestId('pay-bonus')), `[${tag}] бонус қосқышы`);
+  await page.waitForTimeout(500);
+  await shot('08-pay-sheet');
   const buyResp = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
   await page.getByTestId('pay-submit').locator('visible=true').first().click();
   const bj = await (await buyResp).json();
   ok(bj.status === 'paid', `[${tag}] сатып алу өтті (${bj.status})`);
   ok(await vis(page.getByTestId('pay-success')), `[${tag}] «Пакет сіздікі!» беті`);
+  ok(!(await page.getByTestId('pay-success').getByText(/QR/).count()), `[${tag}] «QR-ды сканерлеңіз» кеңесі жоқ`);
   await page.getByTestId('pay-to-pack').locator('visible=true').first().click();
   await page.waitForTimeout(400);
   // ── Мекеме беті және «Хабарла» (рұқсат парағы → жазылу серверде)
