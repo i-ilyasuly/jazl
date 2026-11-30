@@ -6,8 +6,8 @@
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,6 +33,11 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 const HERO = 400;
+// Пилотқа дейін (mini app ережесі, catalog.ts): Expo Go / әзірлеу нұсқасында мекеме әлі қоспаған көлем, бөліп төлеу және айлық шек үлгі
+// мәнмен көрінеді — дизайнды телефонда көру үшін. Шығарылым нұсқасында (__DEV__ = false) тек нақты дерек. Үлгі көлемді сатып алу
+// сервердің «bad_size» жауабына әкеледі — сондықтан тек әзірлеуде.
+const PREVIEW = __DEV__;
+const round100 = (n: number) => Math.round(n / 100) * 100;
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -52,11 +57,13 @@ export default function OfferScreen() {
   const mine = activePacks(packs.data).find((p) => p.offerSlug === slug);
   const favs = useFavorites();
   const toggleFav = useToggleFavorite();
-  const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<{ count: number; avg: number | null; reviews: { text: string | null }[] }>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug) });
+  const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<{ count: number; avg: number | null; reviews: { text: string | null }[] }>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
   const sizes = useMemo(() => {
     if (!raw) return [];
-    const list = raw.sizes && raw.sizes.length > 1 ? raw.sizes : [{ units: raw.units, price: raw.price }];
+    const list = raw.sizes && raw.sizes.length > 1 ? raw.sizes
+      : PREVIEW ? [{ units: raw.units, price: raw.price }, { units: raw.units * 2, price: round100(raw.price * 2 * 0.92) }, { units: raw.units * 3, price: round100(raw.price * 3 * 0.87) }]
+        : [{ units: raw.units, price: raw.price }];
     return list.map((x) => ({ units: x.units, price: x.price, old: raw.regularUnitPrice * x.units }));
   }, [raw]);
   const [sel, setSel] = useState(0);
@@ -65,6 +72,16 @@ export default function OfferScreen() {
   const [contact, setContact] = useState(false);
   const [buy, setBuy] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  // Жылдам ашылу (Патша видеосы, 2026-11-30: басқаннан ~2 с кейін ауысатын): алдымен тек көрінетін бөлік (галерея + басты карточка) салынады,
+  // төмендегі блоктар (мекеме, пікірлер, шарттар, ұқсастар) — өту анимациясы біткен соң. Анимация оқиғасы келмесе — 350 мс кейін.
+  const nav = useNavigation();
+  const [rest, setRest] = useState(false);
+  useEffect(() => {
+    const show = () => setRest(true);
+    const off = nav.addListener('transitionEnd' as never, show);
+    const tm = setTimeout(show, 350);
+    return () => { off(); clearTimeout(tm); };
+  }, [nav]);
 
   if (!raw || !vm) {
     return (
@@ -82,8 +99,10 @@ export default function OfferScreen() {
   const m = / · (\d+) (\S+)$/.exec(raw.title);
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
-  const soldOut = !ended && raw.limit?.monthly != null && (raw.limit.left ?? 0) <= 0;
-  const inst = raw.rules?.installment?.length ? Math.max(...raw.rules.installment) : null;
+  const limit = raw.limit?.monthly != null ? raw.limit : PREVIEW ? { monthly: 50, left: 18, perUser: null } : null;
+  const instList = raw.rules?.installment?.length ? raw.rules.installment : PREVIEW ? [3, 6] : null;
+  const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
+  const inst = instList ? Math.max(...instList) : null;
   const photos = raw.photos?.length ? raw.photos : [];
   const d = raw.details ?? {};
   const about = (lang === 'ru' && d.aboutRu && (typeof d.aboutRu !== 'string' || d.aboutRu.trim()) ? d.aboutRu : d.about) ?? null;
@@ -96,7 +115,7 @@ export default function OfferScreen() {
     ...(d.duration ? [[t('Ұзақтығы'), d.duration] as [string, string]] : []),
     ...(d.service ? [[t('Қызмет'), d.service] as [string, string]] : d.take ? [[t('Алу'), d.take] as [string, string]] : []),
     [t('Қолдану'), raw.rules?.planOnly ? t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз') : d.use || t('Кассада QR сканерлеп')],
-    ...(inst ? [[t('Бөліп төлеу'), tt('{0} айға, бірінші жарнасыз және үстемесіз', [raw.rules!.installment!.join(', ')])] as [string, string]] : []),
+    ...(inst ? [[t('Бөліп төлеу'), tt('{0} айға, бірінші жарнасыз және үстемесіз', [instList!.join(', ')])] as [string, string]] : []),
   ];
   const comp = (lang === 'ru' ? d.compositionRu || d.composition : d.composition) ?? null;
   const includes: Seg[] = comp ? [comp] : d.includes ?? [];
@@ -170,26 +189,26 @@ export default function OfferScreen() {
                     const dd = discountOf(x.price, x.old);
                     return (
                       <Pressable key={x.units} testID={`size-${x.units}`} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={ended || soldOut} scaleTo={0.97}
-                        onPress={() => setSel(i)} style={[s.size, on ? { backgroundColor: c.ink } : { backgroundColor: c.fillWeak, borderColor: c.line, borderWidth: 1 }]}>
+                        onPress={() => setSel(i)} style={[s.size, on ? { backgroundColor: c.ink, borderColor: c.ink } : { backgroundColor: c.fillWeak, borderColor: c.line }]}>
                         {sizes.length >= 3 && i === Math.floor(sizes.length / 2) ? (
                           <View style={[s.recommend, { backgroundColor: c.greenInk }]}><Text size={12} weight="bold" style={{ color: c.onAccent }}>{t('Ұсынамыз')}</Text></View>
                         ) : null}
                         <View style={s.sizeTop}>
-                          <Text size={18} weight="bold" numberOfLines={1} style={{ color: on ? c.bg : c.ink, flexShrink: 1 }}>{x.units}<Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }}>{` ${qtyWord}`}</Text></Text>
-                          {dd > 0 ? <View style={[s.sizeDisc, { backgroundColor: on ? 'rgba(48,209,88,0.28)' : c.greenSoft }]}><Text size={12} weight="bold" style={{ color: on ? c.bg : c.greenInk }}>{`−${dd}%`}</Text></View> : null}
+                          <Text size={18} weight="bold" numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.ink, flexShrink: 1 }}>{x.units}<Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }}>{` ${qtyWord}`}</Text></Text>
+                          {dd > 0 ? <View style={[s.sizeDisc, { backgroundColor: on ? 'rgba(48,209,88,0.28)' : c.greenSoft }]}><Text size={12} weight="bold" maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.greenInk }}>{`−${dd}%`}</Text></View> : null}
                         </View>
-                        <Text size={13} style={{ color: on ? c.bg : c.ink3 }}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
+                        <Text size={13} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ color: on ? c.bg : c.ink3 }}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
               ) : null}
-              {raw.limit?.monthly != null || inst ? (
+              {limit?.monthly != null || inst ? (
                 <View style={s.infoRow}>
-                  {raw.limit?.monthly != null ? (
+                  {limit?.monthly != null ? (
                     <View style={[s.info, { backgroundColor: c.orangeSoft }]} testID="offer-left">
                       <Text size={15} weight="medium">{soldOut ? t('Осы айға таусылды') : t('Қалды')}</Text>
-                      <Text size={20} weight="bold" style={{ color: '#D9480F' }}>{tt('{0} пакет', [raw.limit.left ?? 0])}<Text size={14} weight="medium" style={{ color: '#D9480F' }}>{` / ${raw.limit.monthly}`}</Text></Text>
+                      <Text size={20} weight="bold" style={{ color: '#D9480F' }}>{tt('{0} пакет', [limit.left ?? 0])}<Text size={14} weight="medium" style={{ color: '#D9480F' }}>{` / ${limit.monthly}`}</Text></Text>
                     </View>
                   ) : null}
                   {inst && !ended ? (
@@ -210,7 +229,7 @@ export default function OfferScreen() {
           )}
         </View>
 
-        <View style={s.blocks}>
+        {rest ? <View style={s.blocks}>
           {/* Мекеме блогы */}
           <View style={[s.venue, { backgroundColor: c.surface }]} testID="offer-venue">
             <Pressable accessibilityLabel={vm.venueName} scaleTo={0.99} onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: raw.venueSlug } })} style={s.venueRow}>
@@ -264,7 +283,7 @@ export default function OfferScreen() {
           </Block>
           <MiniRow title={t('Осы мекемеден тағы')} list={more} subOf={(o) => o.product} />
           <MiniRow title={t('Ұқсас ұсыныстар')} list={similar} subOf={(o) => [o.venueName, o.km != null ? fmtKm(o.km) : null].filter(Boolean).join(' · ')} />
-        </View>
+        </View> : <View style={{ height: 600 }} />}
       </ScrollView>
 
       <TopButtons onShare={shareIt} top={ins.top} />
@@ -293,6 +312,8 @@ export default function OfferScreen() {
         )}
       </View>
 
+      {/* Парақтар мен галерея — өту біткен соң ғана орнатылады (бірінші суретті жеңілдету) */}
+      {rest ? <>
       {/* Толық экран галерея: «1 / 4», жабу, төменде кіші қаралар */}
       <Modal visible={gallery !== null} animationType="fade" onRequestClose={() => setGallery(null)} statusBarTranslucent>
         <Gallery photos={photos} start={gallery ?? 0} onClose={() => setGallery(null)} />
@@ -312,6 +333,7 @@ export default function OfferScreen() {
       </Sheet>
 
       <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: raw.rules?.installment ?? null }} size={size} />
+      </> : null}
     </View>
   );
 }
@@ -363,7 +385,8 @@ const s = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   validRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   sizes: { flexDirection: 'row', gap: 6, marginTop: 22 },
-  size: { flex: 1, borderRadius: 12, paddingTop: 12, paddingBottom: 11, paddingLeft: 9, paddingRight: 7, gap: 3 },
+  // Figma 04 «Көлем: 4 дана»: 115×64 (таңдалғаны 117×66), шегініс 12/7/11/9 — биіктігі бекітулі, мәтін бір жолда (Android қаріп масштабы үлкейтпейді)
+  size: { flex: 1, height: 64, borderRadius: 12, borderWidth: 1, paddingTop: 11, paddingBottom: 10, paddingLeft: 8, paddingRight: 6, gap: 3, justifyContent: 'center' },
   sizeTop: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sizeDisc: { borderRadius: 6, paddingVertical: 2, paddingHorizontal: 4 },
   recommend: { position: 'absolute', top: -14, left: 10, borderRadius: 8, paddingVertical: 3, paddingHorizontal: 8 },

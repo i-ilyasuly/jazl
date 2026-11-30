@@ -56,6 +56,7 @@ export function payError(code: string | undefined, reason?: string): string {
   if (code === 'sold_out') return 'Осы айға таусылды';
   if (code === 'user_limit') return 'Бір адамға айлық шек толды';
   if (code === 'venue_cap') return 'Мекеме қазір жаңа пакет қабылдамайды';
+  if (code === 'bad_size') return 'Бұл көлем әзірге сатылмайды';
   if (code === 'offer_unavailable' || code === 'not_found') return 'Ұсыныс аяқталды';
   return 'Төлем өтпеді';
 }

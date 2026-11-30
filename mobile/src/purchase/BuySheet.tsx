@@ -1,6 +1,7 @@
 // Төлем парағы (Figma 08 «A — Сатып алу · Төлем парағы», «Қате · төлем өтпеді»): ұсыныс бетінің үстінен шығады.
 // Пакет → бөлек бағасы / үнем / Medeo бонусы (тек осы мекемеде, қосқыш) → төленеді → тәсіл (Өзгерту) → келісім (белгі) → төлем логотиптері
-// (Halyk ePay талабы) → «Төлеу · X ₸». Сынақ режимінде (сервер live=false) — «ақша алынбайды» белгісі.
+// (ресми белгілер, Halyk ePay талабы) → «Төлеу · X ₸». Сынақ/ескерту жазулары қойылмайды (Патша, 2026-11-30).
+// Medeo бонусы жолы әрқашан көрінеді (Figma 61:2): бонус жоқ болса — 0 ₸, қосқыш өшірулі.
 // Тәсілдер: Kaspi Pay (Патша шешімі: Figma-дағыдай; нақты режимде сервер қабылдамаса — түсінікті қате), банк картасы және бөліп төлеу
 // (Halyk ePay беті — браузерде), Homebank QR кейін. Банк бетінен оралғанда төлем күйін өзіміз сұраймыз.
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,11 +25,14 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, usePayConfig, type Method, type PayResult } from './api';
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
 type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string };
+
+const KASPI = require('../../assets/images/kaspi.png');
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -44,7 +48,7 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
     { id: 'kaspi', title: 'Kaspi Pay', sub: t('Kaspi.kz қосымшасында растайсыз') },
     ...(halyk ? [{ id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
     ...(halyk && offer.installment?.length ? [{ id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('{0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
-    ...(cfg.data && !cfg.data.live && !halyk ? [{ id: 'test' as const, title: t('Сынақ төлемі'), sub: t('Ақша алынбайды') }] : []),
+    ...(cfg.data && !cfg.data.live && !halyk ? [{ id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
   ];
   const [method, setMethod] = useState<Method>('kaspi');
   const [useBon, setUseBon] = useState(true);
@@ -133,16 +137,12 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
         ) : stage.k === 'test3ds' ? (
           <View style={{ gap: 12 }} testID="pay-3ds">
             <Text size={20} weight="bold" accessibilityRole="header">{t('Банк растауы')}</Text>
-            <Text size={14} color="ink2">{t('Сынақ режимі: нақты банкте мұнда SMS-код сұралады.')}</Text>
             <Button title={t('Растау')} onPress={() => void test3ds(true, stage.paymentId)} testID="pay-3ds-ok" />
             <Button title={t('Бас тарту')} variant="secondary" onPress={() => void test3ds(false, stage.paymentId)} testID="pay-3ds-no" />
           </View>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text size={20} weight="bold" accessibilityRole="header">{t('Төлем')}</Text>
-              {cfg.data && !cfg.data.live ? <View style={[s.testPill, { backgroundColor: c.yellowSoft }]}><Text size={12} weight="semibold" color="yellowInk">{t('Сынақ режимі · ақша алынбайды')}</Text></View> : null}
-            </View>
+            <Text size={20} weight="bold" accessibilityRole="header">{t('Төлем')}</Text>
             <View style={s.packRow}>
               <View style={[s.packPhoto, { backgroundColor: c[photoBg[offer.kind]] }]}>{offer.photo ? <Image source={{ uri: offer.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
               <View style={{ flex: 1, gap: 2 }}>
@@ -154,13 +154,11 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
             <View style={{ gap: 10 }}>
               <Row k={t('Бөлек бағасы')} v={<Text size={15} color="ink3" style={{ textDecorationLine: 'line-through' }}>{money(size.old)}</Text>} />
               {size.old > size.price ? <Row k={t('Үнем')} v={<Text size={15} weight="semibold" color="greenInk">{`−${money(size.old - size.price)}`}</Text>} /> : null}
-              {usable > 0 ? (
-                <Row k={t('Medeo бонусы · осы мекемеде')} v={
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text size={15} weight="semibold" color="greenInk">{`−${money(usable)}`}</Text>
-                    <Switch testID="pay-bonus" value={useBon} onValueChange={setUseBon} trackColor={{ true: c.green, false: c.track }} thumbColor="#FFFFFF" />
-                  </View>} />
-              ) : null}
+              <Row k={t('Medeo бонусы · осы мекемеде')} v={
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Text size={15} weight="semibold" color={usable > 0 ? 'greenInk' : 'ink3'}>{usable > 0 ? `−${money(usable)}` : money(0)}</Text>
+                  <Switch testID="pay-bonus" value={usable > 0 && useBon} disabled={usable <= 0} onValueChange={setUseBon} trackColor={{ true: c.green, false: c.track }} thumbColor="#FFFFFF" />
+                </View>} />
             </View>
             <View style={[s.line, { backgroundColor: c.line }]} />
             <Row k={<Text size={15} weight="semibold">{t('Төленеді')}</Text>} v={<Text size={22} weight="bold" testID="pay-total">{money(total)}</Text>} />
@@ -179,12 +177,12 @@ export function BuySheet({ open, onClose, offer, size }: { open: boolean; onClos
                 {t(' қабылдаймын')}
               </Text>
             </Pressable>
-            <View style={s.logos}>
-              {['VISA', 'Mastercard', 'Visa Secure', 'Mastercard ID Check', 'Halyk ePay'].map((x) => (
-                <View key={x} style={[s.logo, { borderColor: c.line, backgroundColor: c.surface }]}>
-                  <Text size={12} weight="bold" style={{ color: x === 'Halyk ePay' ? '#0A7A52' : x === 'VISA' || x === 'Visa Secure' ? '#1A1F71' : c.ink }}>{x}</Text>
-                </View>
-              ))}
+            <View style={s.logos} accessibilityLabel="Visa, Mastercard, Visa Secure, Mastercard ID Check, Halyk ePay">
+              <Chip><Visa h={11} /></Chip>
+              <Chip><Mastercard h={16} /></Chip>
+              <Chip><Visa h={8} /><Text size={12} weight="bold" style={{ color: '#1A1F71' }} maxFontSizeMultiplier={1.2}>Secure</Text></Chip>
+              <Chip><Mastercard h={12} /><Text size={12} weight="bold" maxFontSizeMultiplier={1.2}>ID Check</Text></Chip>
+              <Chip><HalykLogo h={15} /><Text size={12} weight="bold" style={{ color: '#00896B' }} maxFontSizeMultiplier={1.2}>ePay</Text></Chip>
             </View>
             <Text size={12} color="ink3">{t('Төлемді Halyk Bank (ePay) өңдейді. Карта деректерін Medeo көрмейді және сақтамайды.')}</Text>
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} disabled={!agree} onPress={() => void pay()} testID="pay-submit" style={{ height: 56, borderRadius: 20 }} />
@@ -204,14 +202,18 @@ function Row({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
   );
 }
 
-function MethodLogo({ id }: { id: Method }) {
+function Chip({ children }: { children: React.ReactNode }) {
   const { c } = useTheme();
-  if (id === 'kaspi') return <View style={[s.mLogo, { backgroundColor: '#F14635' }]}><Text size={13} weight="bold" style={{ color: '#FFFFFF' }}>K</Text></View>;
-  return <View style={[s.mLogo, { backgroundColor: id === 'test' ? c.yellowSoft : '#0A7A52' }]}><Icon name={id === 'test' ? 'spark' : 'coins'} size={20} color={id === 'test' ? 'yellowInk' : 'onAccent'} /></View>;
+  return <View style={[s.logo, { borderColor: c.line, backgroundColor: '#FFFFFF' }]} importantForAccessibility="no-hide-descendants">{children}</View>;
+}
+
+// Kaspi — ресми иконка; карта / бөліп төлеу — Halyk Bank белгісі
+function MethodLogo({ id }: { id: Method }) {
+  if (id === 'kaspi') return <Image source={KASPI} style={s.mLogo} contentFit="contain" accessibilityIgnoresInvertColors />;
+  return <View style={[s.mLogo, { backgroundColor: '#FFFFFF' }]}><HalykMark size={24} /></View>;
 }
 
 const s = StyleSheet.create({
-  testPill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
   packRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   packPhoto: { width: 48, height: 48, borderRadius: 12, overflow: 'hidden' },
   line: { height: 1 },
@@ -220,6 +222,6 @@ const s = StyleSheet.create({
   agree: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 44 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   logos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  logo: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5 },
+  logo: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, height: 28, flexDirection: 'row', alignItems: 'center', gap: 4 },
   errIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
 });

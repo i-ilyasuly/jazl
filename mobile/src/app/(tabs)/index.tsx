@@ -17,7 +17,7 @@ import { ChipRow, FilterChip } from '@/catalog/Filters';
 import { sortOffers, weekPick, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
-import { Banners, CategoryTiles, PackRings, SectionHead, WeekCard } from '@/home/parts';
+import { Banners, CategoryMosaic, PackRings, SectionHead, WeekCard } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -79,7 +79,7 @@ export default function Home() {
       </View>
       {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock onRetry={() => void refetch()} /> : (
         <>
-          <CategoryTiles counts={counts} onPick={(k) => router.push({ pathname: '/search', params: { kind: k } })} />
+          <CategoryMosaic counts={counts} onPick={(k) => router.push({ pathname: '/search', params: { kind: k } })} />
           {hasPacks ? <PackRings packs={mine} nameOf={nameOf} /> : demo.length ? <PackRings packs={demo} nameOf={nameOf} /> : null}
           <Banners />
           {week ? <SectionHead title={t('Апта ұсынысы')} /> : null}
