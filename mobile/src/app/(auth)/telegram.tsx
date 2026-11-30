@@ -4,13 +4,14 @@
 // redirect режимі) → Telegram-да растау → medeo://auth/telegram?id=…&hash=… → POST /v1/auth/telegram (сервер HMAC-пен тексереді).
 // Expo Go-да қайту сілтемесі exp://<IP>/--/auth/telegram (бет тек жергілікті IP-ге рұқсат береді).
 import * as Linking from 'expo-linking';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { goBack } from '@/lib/nav';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { otpError, telegramSignIn } from '@/auth/api';
@@ -88,7 +89,7 @@ export default function TelegramLogin() {
         <Pressable onPress={open} disabled={busy} testID="tg-reopen" accessibilityLabel={t('Telegram-ды қайта ашу')} style={[s.tg, { backgroundColor: c.telegram }]}>
           <Text size={19} weight="bold" style={{ color: palette.light.onAccent }}>{t('Telegram-ды қайта ашу')}</Text>
         </Pressable>
-        <Button title={t('Басқа тәсілмен кіру')} variant="secondary" onPress={() => router.back()} style={{ height: 53, borderRadius: 18, backgroundColor: c.surface }} />
+        <Button title={t('Басқа тәсілмен кіру')} variant="secondary" onPress={goBack} style={{ height: 53, borderRadius: 18, backgroundColor: c.surface }} />
       </View>
     </View>
   );

@@ -1,6 +1,6 @@
 // Сканер (4-кезең: камера, QR, растау). 0-кезеңде — орын ғана.
-import { router } from 'expo-router';
 import { View } from 'react-native';
+import { goBack } from '@/lib/nav';
 
 import { useT } from '@/i18n';
 import { Button } from '@/ui/Button';
@@ -12,7 +12,7 @@ export default function Scanner() {
     <View style={{ flex: 1 }}>
       <Placeholder title="Сканер" stage={4} />
       <View style={{ paddingHorizontal: 16, paddingBottom: 40 }}>
-        <Button title={t('Жабу')} variant="secondary" onPress={() => router.back()} />
+        <Button title={t('Жабу')} variant="secondary" onPress={goBack} />
       </View>
     </View>
   );

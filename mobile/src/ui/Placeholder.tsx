@@ -1,6 +1,6 @@
 // Әлі кодқа көшпеген экран: атауы және кезең нөмірі. back — стектегі бет болса «Артқа» батырмасы.
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { goBack } from '@/lib/nav';
 
 import { useT } from '@/i18n';
 import { IconButton, Screen } from './Surface';
@@ -10,7 +10,7 @@ export function Placeholder({ title, stage, back, note }: { title: string; stage
   const { t } = useT();
   return (
     <Screen>
-      {back ? <View style={{ paddingHorizontal: 16, paddingTop: 6 }}><IconButton icon="back" label={t('Артқа')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} /></View> : null}
+      {back ? <View style={{ paddingHorizontal: 16, paddingTop: 6 }}><IconButton icon="back" label={t('Артқа')} onPress={goBack} /></View> : null}
       <View style={s.box}>
         <Text size={28} weight="bold" accessibilityRole="header">{t(title)}</Text>
         {note ? <Text size={17} weight="semibold">{note}</Text> : null}

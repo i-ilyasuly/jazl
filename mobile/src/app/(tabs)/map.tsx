@@ -16,6 +16,7 @@ import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
 import { money, useT } from '@/i18n';
+import { goBack } from '@/lib/nav';
 import { useLocation } from '@/location/LocationProvider';
 import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
@@ -67,7 +68,7 @@ export default function MapScreen() {
     <View style={{ gap: 12, paddingHorizontal: 16 }}>
       <View style={s.bar}>
         {router.canGoBack() ? (
-          <Pressable testID="map-back" accessibilityLabel={t('Артқа')} onPress={() => router.back()} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={24} /></Pressable>
+          <Pressable testID="map-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={24} /></Pressable>
         ) : null}
         <View style={[s.search, { backgroundColor: c.surface }]}>
           <Icon name="search" size={20} color="ink3" />
