@@ -8,6 +8,7 @@
 // 3) Таңдаулылар — Figma 18-A: GET /v1/favorites → { count: { offers, venues }, items }; POST /v1/offers/:slug/favorite { on }
 // 4) Мекемеге жазылу — Figma 12 A1/A2: GET /v1/follows; POST /v1/venues/:slug/follow { on } (жаңа ұсыныс хабары — notify.tick)
 // 5) Қолдану тарихы — Figma 19-E: GET /v1/me/history?before=&limit= (QR + тапсырыс, үнем, чек нөмірі)
+// 6) Дербес деректерді жүктеу: GET /v1/me/export (JSON файл, құпиясыз)
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -161,6 +162,36 @@ export function meExtraRoutes(db: Db) {
         cancelled: x.cancelled, receiptNo: x.receipt_no ? `MD-${x.receipt_no}` : null })),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
     });
+  });
+
+  // 📦 Дербес деректерді жүктеу (ҚР «Дербес деректер және оларды қорғау туралы» заңы: субъектінің өз деректеріне қол жеткізу құқығы).
+  //    GET /v1/me/export → JSON файл. Құпиялар (токен, хэш, карта токені, IP) кірмейді. Шек: 10 минутта 3 рет (app.ts).
+  r.get("/me/export", async (c) => {
+    const u = c.get("user");
+    const q = <T>(s: ReturnType<typeof sql>) => rows<T>(s);
+    const [profile] = await q(sql`select first_name, last_name, username, phone, lang, city, notify, created_at, (pin_hash is not null) as has_pin from app.users where id = ${u.id}`);
+    const data = {
+      exportedAt: new Date().toISOString(), service: "Medeo",
+      profile,
+      signIn: await q(sql`select provider, case when provider = 'phone' then subject else null end as phone, created_at from app.user_identities where user_id = ${u.id}`),
+      devices: await q(sql`select platform, device, app_version, created_at, last_used_at, revoked_at from app.auth_sessions where user_id = ${u.id} order by created_at desc`),
+      packs: await q(sql`select f.title, v.name as venue, p.units_total, p.units_left, p.price_paid, p.status, p.source, p.valid_until, p.created_at
+        from app.packs p join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id where p.user_id = ${u.id} order by p.created_at desc`),
+      payments: await q(sql`select no, amount, method, status, paid_at, created_at from app.payments where user_id = ${u.id} order by created_at desc`),
+      cards: await q(sql`select brand, holder, exp_month, exp_year, created_at, removed_at from app.payment_cards where user_id = ${u.id}`),
+      uses: await q(sql`select r.created_at, r.units, r.amount, r.cancelled_at, f.title, v.name as venue, b.address from app.redemptions r join app.packs p on p.id = r.pack_id
+        join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.branches b on b.id = r.branch_id where p.user_id = ${u.id} order by r.created_at desc`),
+      orders: await q(sql`select o.no, o.type, o.status, o.scheduled_at, o.created_at, o.done_at, b.address from app.orders o join app.branches b on b.id = o.branch_id where o.user_id = ${u.id} order by o.created_at desc`),
+      gifts: await q(sql`select case when g.from_user_id = ${u.id} then 'sent' else 'received' end as direction, g.status, g.message, g.created_at, f.title
+        from app.gifts g join app.packs p on p.id = g.pack_id join app.offers f on f.id = p.offer_id where g.from_user_id = ${u.id} or g.to_user_id = ${u.id} order by g.created_at desc`),
+      reviews: await q(sql`select r.stars, r.text, r.tags, r.reply, r.created_at, v.name as venue from app.ratings r join app.venues v on v.id = r.venue_id where r.user_id = ${u.id} order by r.created_at desc`),
+      complaints: await q(sql`select c.reason, c.text, c.status, c.reply, c.created_at, v.name as venue from app.complaints c join app.venues v on v.id = c.venue_id where c.user_id = ${u.id} order by c.created_at desc`),
+      favorites: await q(sql`select f.title, v.name as venue, x.created_at from app.favorites x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id where x.user_id = ${u.id}`),
+      follows: await q(sql`select v.name as venue, x.created_at from app.venue_follows x join app.venues v on v.id = x.venue_id where x.user_id = ${u.id}`),
+      bonuses: await q(sql`select amount, "left", created_at from app.bonuses where user_id = ${u.id} order by created_at desc`).catch(() => []),
+      notifications: await q(sql`select text_kk, text_ru, read_at, created_at from app.user_inbox where user_id = ${u.id} order by created_at desc limit 1000`),
+    };
+    return c.body(JSON.stringify(data, null, 2), 200, { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="medeo-data.json"`, "Cache-Control": "no-store" });
   });
 
   return r;
