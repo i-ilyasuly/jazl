@@ -14,7 +14,7 @@ type Q = Db | Tx;
 const rows = async <T>(db: Q, q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
 
 /** Бос аккаунтта болуы мүмкін, біріктіргенде көшірілетін не өшірілетін кестелер (ақша/пакет емес) */
-const SOFT = new Set(["user_identities", "auth_sessions", "push_tokens", "favorites", "venue_follows", "offer_waits", "client_events", "feedback", "sticker_scans"]);
+const SOFT = new Set(["user_identities", "auth_sessions", "push_tokens", "favorites", "venue_follows", "offer_waits", "client_events", "feedback", "sticker_scans", "user_inbox"]);
 
 /** app.users(id)-ге сілтейтін барлық баған (жаңа кесте қосылса да автоматты ескеріледі) */
 async function userRefs(db: Q) {
@@ -55,7 +55,7 @@ export async function mergeEmptyInto(db: Db, fromId: string, toId: string) {
       await tx.execute(sql`delete from ${sql.identifier("app")}.${sql.identifier(t)} where user_id = ${fromId}`);
     }
     // Оқиғалар мен пікір-сауалнамалар (бар болса) — жаңа иесіне
-    for (const r of (await userRefs(tx)).filter((x) => ["client_events", "feedback", "sticker_scans"].includes(x.tbl))) {
+    for (const r of (await userRefs(tx)).filter((x) => ["client_events", "feedback", "sticker_scans", "user_inbox"].includes(x.tbl))) {
       await tx.execute(sql`update ${sql.identifier("app")}.${sql.identifier(r.tbl)} set ${sql.identifier(r.col)} = ${toId} where ${sql.identifier(r.col)} = ${fromId}`);
     }
     await tx.execute(sql`update app.auth_sessions set revoked_at = now(), revoke_reason = 'merged' where user_id = ${fromId} and revoked_at is null`);
@@ -90,7 +90,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeleteResul
     // Ашық тапсырыстар тоқтатылады
     await tx.execute(sql`update app.orders set status = 'cancelled' where user_id = ${userId} and status in ('sent', 'accepted', 'ready')`);
     // Кіру жолдары, сессиялар, құрылғылар, сақталған карталар, таңдаулылар — толық өшеді
-    for (const t of ["user_identities", "auth_sessions", "push_tokens", "payment_cards", "favorites", "venue_follows", "offer_waits"]) {
+    for (const t of ["user_identities", "auth_sessions", "push_tokens", "payment_cards", "favorites", "venue_follows", "offer_waits", "user_inbox"]) {
       await tx.execute(sql`delete from ${sql.identifier("app")}.${sql.identifier(t)} where user_id = ${userId}`);
     }
     await tx.execute(sql`delete from app.venue_staff where user_id = ${userId}`);
