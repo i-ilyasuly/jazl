@@ -25,7 +25,8 @@ export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS прова
 const Client = z.object({ platform: z.enum(["ios", "android", "web"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
 const Name = z.string().trim().max(60).optional();
 const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "telegram", "whatsapp", "sms"]).optional(), /** WhatsApp үлгісінің тілі (қосымша тілі) */ lang: z.enum(["kk", "ru"]).optional() }).strict();
-const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client }).strict();
+const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client,
+  /** Тек бар аккаунтқа кіру (веб-жою беті): нөмірге аккаунт болмаса — жаңасын ашпай, account_not_found */ existingOnly: z.boolean().optional() }).strict();
 const PhoneLink = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/) }).strict();
 const IdTok = z.object({ idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional(), firstName: Name, lastName: Name });
 const TgData = z.object({ id: z.coerce.number().int().positive(), first_name: z.string().max(128), last_name: z.string().max(128).optional(), username: z.string().max(64).optional(),
@@ -75,11 +76,13 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     const code = newCode();
     // Жаңа код ескілерін жарамсыз етеді
     await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)));
-    await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) });
+    const [row] = await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) }).returning({ id: otpCodes.id });
     let channel: "telegram" | "whatsapp" | "sms";
     try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", lang: b.data.lang, text: `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
     catch (e) {
-      // Сұралған арна бапталмаған — клиент қатесі (кодты жібермедік, бірақ жазба бар: қайта сұрағанда 60 с шегі ескеріледі)
+      // Код жетпеді — жазбаны өшіреміз: сәтсіз жіберу 60 с күтуге де, сағаттық/тәуліктік шекке де есептелмейді (шолу, 2026-11-30)
+      await db.delete(otpCodes).where(eq(otpCodes.id, row.id));
+      // Сұралған арна бапталмаған — клиент қатесі
       if ((e as { code?: string }).code === "channel_unavailable") return c.json({ ok: false, error: "channel_unavailable" }, 400);
       console.warn(`sms: ${(e as Error).message}`); return c.json({ ok: false, error: "sms_failed" }, 502);
     }
@@ -114,6 +117,8 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!sms && !isReview(phone)) return c.json({ ok: false, error: "phone_disabled" }, 503);
     const ch = await checkOtp(phone, b.data.code);
     if (!ch.ok) return c.json({ ok: false, error: ch.error, ...(ch.left !== undefined ? { left: ch.left } : {}) }, ch.status);
+    // Веб-жою беті: нөмірге аккаунт жоқ болса жаңасын ашпаймыз (бұрын бос аккаунт ашылып, «жойылды» деп көрсетілетін). Код тексерілгеннен кейін ғана айтамыз.
+    if (b.data.existingOnly && !(await ownerOf("phone", phone))) return c.json({ ok: false, error: "account_not_found" }, 404);
     return signedIn(c, "phone", phone, {}, b.data.client);
   });
 

@@ -154,6 +154,12 @@ d("Хабарламалар жәшігі және үнем", () => {
     r = await (await app.request("/v1/gifts/lookup", json({ phone: "+7 705 987 65 43" }, from))).json();
     expect(r).toMatchObject({ found: false });
     expect((await app.request("/v1/gifts/lookup", json({ phone: "123" }, from))).status).toBe(400);
+    // Тәулігіне 30 іздеу (0050): 2 болды, тағы 28 — өтеді, 31-і — 429 (басқа пайдаланушыға әсер етпейді)
+    for (let i = 0; i < 28; i++) expect((await app.request("/v1/gifts/lookup", json({ phone: `+7705000${String(1000 + i)}` }, from))).status).toBe(200);
+    const over = await app.request("/v1/gifts/lookup", json({ phone: "+77050009999" }, from));
+    expect(over.status).toBe(429);
+    expect((await over.json()).error).toBe("too_many_lookups");
+    expect((await app.request("/v1/gifts/lookup", json({ phone: "+77050009999" }, stranger))).status).toBe(200);
     // Сатып алу (сынақ төлемі)
     const buy = await app.request("/v1/purchases", json({ offerSlug: "doner", idempotencyKey: "gift-phone-0001", gift: { toPhone: "+7 701 123 45 12" } }, from));
     const b = await buy.json();

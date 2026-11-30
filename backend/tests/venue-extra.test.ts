@@ -62,6 +62,8 @@ d("Мекеме панелі: CSV, тоқтату, тор", () => {
   });
 
   it("CSV: иесіне — BOM, тақырып, жол; кассирге — 403", async () => {
+    // Клиент аты формуладан басталса — Excel орындамауы үшін алдына ' қойылады (CSV injection)
+    await dbh.pool.query("update app.users set first_name = '=HYPERLINK(1)' where telegram_id = 911");
     const r = await app.request(`/v1/venue/${venueId}/history.csv?days=7`, { headers: h(OWNER) });
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toContain("text/csv");
@@ -73,6 +75,8 @@ d("Мекеме панелі: CSV, тоқтату, тор", () => {
     expect(lines[0]).toContain("Уақыты / Время");
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines[1]).toContain("QR");
+    expect(t).toContain("'=HYPERLINK(1)");
+    expect(t).not.toMatch(/(^|;)"?=HYPERLINK/m);
     expect((await app.request(`/v1/venue/${venueId}/history.csv`, { headers: h(CASHIER) })).status).toBe(403);
   });
 

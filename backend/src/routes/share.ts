@@ -106,11 +106,11 @@ export function shareRoutes(cfg: Config, db: Db) {
 function show(i){["s1","s2","s3","s4","ok"].forEach(function(x){$(x).classList.toggle("hide",x!==i)});$("err").textContent=""}
 var M={bad_phone:"Нөмір қате · Неверный номер",too_soon:"Сәл күтіңіз · Подождите немного",too_many:"Тым көп әрекет · Слишком много попыток",bad_code:"Код қате · Неверный код",
 code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеме иесі/менеджері алдымен рөлін береді · Сначала передайте роль владельца/менеджера",
-admin:"Басқару аккаунты · Аккаунт администратора",pin_bad:"PIN қате · Неверный PIN"};
+admin:"Басқару аккаунты · Аккаунт администратора",account_not_found:"Бұл нөмірге Medeo аккаунты табылмады. Telegram арқылы кірген болсаңыз — боттағы Профиль арқылы жойыңыз · Аккаунт с этим номером не найден. Если входили через Telegram — удалите через Профиль в боте",pin_bad:"PIN қате · Неверный PIN"};
 function err(e){$("err").textContent=M[e]||("Қате · Ошибка: "+e)}
 function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}})})}
 $("b1").onclick=function(){ph=$("phone").value;api("/v1/auth/phone/start",{phone:ph,channel:"auto"}).then(function(j){j.ok?show("s2"):err(j.error)})};
-$("b2").onclick=function(){api("/v1/auth/phone/verify",{phone:ph,code:$("code").value,client:{platform:"web",device:"account-delete"}}).then(function(j){if(!j.ok)return err(j.error);S=j.session.accessToken;
+$("b2").onclick=function(){api("/v1/auth/phone/verify",{phone:ph,code:$("code").value,existingOnly:true,client:{platform:"web",device:"account-delete"}}).then(function(j){if(!j.ok)return err(j.error);S=j.session.accessToken;
   api("/v1/me",null,"GET").then(function(m){show(m.user&&m.user.hasPin?"s3":"s4")})})};
 $("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4")})};
 $("b4").onclick=function(){api("/v1/me",{confirm:"DELETE"},"DELETE",P?{"X-Pin-Token":P}:{}).then(function(j){if(j.ok){S=null;P=null;show("ok")}else if(j.error==="pin_required"){show("s3")}else err(j.error)})};

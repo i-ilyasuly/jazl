@@ -73,6 +73,28 @@ d("Бөлісу беттері және аккаунтты жою беті", () 
     expect(del.status).toBe(200);
   });
 
+  it("жою беті: нөмірге аккаунт жоқ болса — жаңасы ашылмайды, account_not_found (кодсыз — айтылмайды)", async () => {
+    const page = await (await app.request("/account/delete")).text();
+    expect(page).toContain("existingOnly:true");
+    expect(page).toContain("account_not_found");
+    const phone = "+77015550199";
+    const before = (await q("select count(*)::int as n from app.users")).rows[0].n;
+    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
+    // Қате код — аккаунт бар-жоғы ашылмайды
+    const wrong = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode === "000000" ? "111111" : "000000", existingOnly: true, client: { platform: "web" } }));
+    expect((await wrong.json()).error).toBe("bad_code");
+    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, existingOnly: true, client: { platform: "web", device: "account-delete" } }));
+    expect(v.status).toBe(404);
+    expect((await v.json()).error).toBe("account_not_found");
+    expect((await q("select count(*)::int as n from app.users")).rows[0].n).toBe(before);
+    // Бар аккаунт (телефоны users.phone-да) — кіреді
+    await q("insert into app.users (first_name, phone, source) values ('Бар', '+77015550198', 'app')");
+    const s2 = await (await app.request("/v1/auth/phone/start", json({ phone: "+77015550198" }))).json();
+    const v2 = await app.request("/v1/auth/phone/verify", json({ phone: "+77015550198", code: s2.devCode, existingOnly: true, client: { platform: "web" } }));
+    expect(v2.status).toBe(200);
+    expect((await v2.json()).isNew).toBe(false);
+  });
+
   it("push badge: оқылмаған хабарлар саны", async () => {
     await app.request("/v1/me", { headers: tma(9302) });
     const uid = (await q("select id from app.users where telegram_id = 9302")).rows[0].id as string;
