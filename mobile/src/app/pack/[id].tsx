@@ -7,7 +7,6 @@
 // К2 (толық пайдаланылды): жасыл белгі, «Жарайсыз!…», жұлдыздар, «Қайта алу · баға».
 // К3 (мерзімі өтті): сұр белгі, «26.11 аяқталды», сары ескерту (3 күн ішінде көшеді), «Қайта алу · баға».
 // К4 (бірде-бір бірлік жұмсалмаған, 14 күн ішінде): «Ақшаны қайтару» → растау парағы.
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
@@ -85,7 +84,7 @@ export default function PackScreen() {
   const doExtend = async () => {
     setBusy(true);
     try { await extendPack(pack.id, 7); setSheet(null); haptic.success(); toast(t('Мерзімі 7 күнге ұзартылды')); await refresh(); }
-    catch (e) { haptic.error(); toast(t(e instanceof ApiError && e.code === 'extend_limit' ? 'Ұзарту шегі толды' : 'Ұзартылмады. Қайталап көріңіз'), 'error'); }
+    catch (e) { haptic.error(); toast(t(e instanceof ApiError && (e.code === 'extend_limit' || e.code === 'free_used') ? 'Ұзарту шегі толды' : 'Ұзартылмады. Қайталап көріңіз'), 'error'); }
     finally { setBusy(false); }
   };
 

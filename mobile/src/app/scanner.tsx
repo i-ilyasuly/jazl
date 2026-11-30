@@ -60,7 +60,8 @@ export default function Scanner() {
   const lock = useRef(false);
 
   useEffect(() => { void LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)).then(setBio).catch(() => setBio(false)); }, []);
-  useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) void ask(); else if (perm && !perm.granted && !qrParam) setStage({ k: 'perm' }); }, [perm?.granted, perm?.canAskAgain]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) void ask(); }, [perm?.granted, perm?.canAskAgain]); // eslint-disable-line react-hooks/exhaustive-deps
+  const denied = Boolean(perm && !perm.granted && !perm.canAskAgain && !qrParam);
   // Сынақ/терең сілтеме: ?qr=… — сканерлегендей
   useEffect(() => { if (qrParam && packsQ.data) void onQr(qrParam); }, [qrParam, Boolean(packsQ.data)]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -174,7 +175,7 @@ export default function Scanner() {
         {stage.k === 'error' ? <Msg icon={stage.icon} tone={stage.icon === 'info' ? 'blue' : 'orange'} title={stage.title} text={stage.text} main={t('Қайта сканерлеу')} onMain={again} second={t('Код енгізу')} onSecond={() => setStage({ k: 'code' })} /> : null}
       </Sheet>
       {/* Камераға рұқсат жоқ */}
-      <Sheet open={stage.k === 'perm'} onClose={goBack}>
+      <Sheet open={stage.k === 'perm' || (denied && stage.k === 'scan')} onClose={goBack}>
         <Msg icon="cameraOff" tone="violet" title={t('Камераға рұқсат жоқ')} text={t('QR сканерлеу үшін Баптауларда Medeo-ға камера рұқсатын беріңіз. Немесе кассадағы кодты қолмен енгізіңіз.')}
           main={t('Баптауларды ашу')} onMain={() => void Linking.openSettings()} second={t('Код енгізу')} onSecond={() => setStage({ k: 'code' })} testID="perm-sheet" />
       </Sheet>

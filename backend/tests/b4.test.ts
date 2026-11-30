@@ -54,6 +54,18 @@ d("B4", () => {
     expect(rv.reviews[0].name).not.toMatch(/\S{2,}\s\S{2,}/); // тегі толық емес
     expect((await app.request("/v1/catalog/reviews?offer=../x")).status).toBe(400);
   });
+  it("пакет тарихы (нативті қосымша, Figma 11): сатып алу және қолдану оқиғалары; бөтен пакет — 404", async () => {
+    const p = (await buy({}, 721)).pack.id;
+    await post("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 721);
+    const ev = await get(`/v1/packs/${p}/events`, 721);
+    expect(ev.ok).toBe(true);
+    expect(ev.events.map((e: { type: string }) => e.type)).toEqual(["use", "purchase"]);
+    expect(ev.events[0]).toMatchObject({ units: -1 });
+    expect(ev.events[1].price).toBeGreaterThan(0);
+    expect(JSON.stringify(ev)).not.toMatch(/branchId|redemptionId|cashier/);
+    expect((await app.request(`/v1/packs/${p}/events`, { headers: h(722) })).status).toBe(404);
+    expect((await app.request(`/v1/packs/not-a-uuid/events`, { headers: h(721) })).status).toBe(404);
+  });
   it("сайт пікірлері: тек 4–5 жұлдыз және мәтіні барлары; жалпы баға — барлық бағаның орташасы", async () => {
     const rate = async (id: number, stars: number, text?: string) => {
       const p = (await buy({}, id)).pack.id;

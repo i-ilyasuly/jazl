@@ -14,7 +14,7 @@ import { prefs } from '@/lib/prefs';
 import { activePacks, ratePack, useBonusBalance, useHistory, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
 import { PackCard, RateCard } from '@/packs/parts';
 import { EmptyState, Header, HistoryTab, OrdersTab } from '@/packs/tabs';
-import { dayWord } from '@/packs/time';
+import { dayWord, useNow } from '@/packs/time';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVMs, type PackVM } from '@/packs/view';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -40,6 +40,7 @@ export default function PacksScreen() {
   const all = usePackVMs(packsQ.data);
   const active = useMemo(() => { const ids = new Set(activePacks(packsQ.data).map((p) => p.id)); return all.filter((x) => ids.has(x.pack.id)).sort((a, b) => Date.parse(a.pack.validUntil) - Date.parse(b.pack.validUntil)); }, [all, packsQ.data]);
   const { start, sheet } = useUse();
+  const now = useNow();
   const [tab, setTab] = useState<Tab>('active');
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hidden, setHidden] = useState<string[]>([]);
@@ -50,8 +51,8 @@ export default function PacksScreen() {
   const onPage = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (TABS[i] && TABS[i] !== tab) setTab(TABS[i]); };
 
   // «… қалай болды?» — соңғы 3 күнде қолданылған, бағаланбаған, жабылмаған пакет
-  const toRate = useMemo(() => all.filter((x) => x.pack.usedAt && x.pack.rated == null && !hidden.includes(x.pack.id) && Date.now() - Date.parse(x.pack.usedAt) < 3 * 86_400_000)
-    .sort((a, b) => Date.parse(b.pack.usedAt!) - Date.parse(a.pack.usedAt!))[0], [all, hidden]);
+  const toRate = useMemo(() => all.filter((x) => x.pack.usedAt && x.pack.rated == null && !hidden.includes(x.pack.id) && now - Date.parse(x.pack.usedAt) < 3 * 86_400_000)
+    .sort((a, b) => Date.parse(b.pack.usedAt!) - Date.parse(a.pack.usedAt!))[0], [all, hidden, now]);
   const hide = (id: string) => { const n = [...hidden, id].slice(-30); setHidden(n); void prefs.set('rateHidden', n.join(',')); };
   const rate = async (vm: PackVM, n: number) => {
     hide(vm.pack.id);
