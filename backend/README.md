@@ -143,8 +143,9 @@ gcloud run services update medeo-api --region europe-west3 --update-secrets APP_
 Сұраныс шегі — src/rateLimit.ts; клиент PIN-і серверде — src/routes/pin.ts (миграция 0027); админ PIN — 6 таңба.
 
 ### SMS провайдері (растау коды, `src/auth/sms.ts`, 2026-11-30)
-Код алдымен **Telegram Gateway** арқылы кетеді (клиенттің Telegram-ына, SMS-тен арзан), Telegram-ы жоқ не жетпесе — **SMS** (Mobizon не SMSC.kz).
-`POST /v1/auth/phone/start` жауабында `channel: "telegram" | "sms"`; қосымша Telegram-ға келмесе «SMS-пен алу» батырмасын көрсетеді → `{ phone, channel: "sms" }`.
+Арналар реті `OTP_CHANNELS` (әдепкі `telegram,whatsapp,sms`), кілті барлары ғана: **Telegram Gateway** → **WhatsApp** (Meta Cloud API) → **SMS** (Mobizon не SMSC.kz).
+`POST /v1/auth/phone/start {phone, channel?, lang?}` жауабында `channel: "telegram" | "whatsapp" | "sms"`. Қосымша «басқа жолмен алу» мәзірін
+`GET /v1/app/config` → `auth.otpChannels` бойынша құрады → `{ phone, channel: "whatsapp" | "sms" }`. Мессенджерсіз SMS ғана болмаса да жұмыс істейді: `SMS_PROVIDER=telegram`.
 Кілттер тек Secret Manager-де. `read -rs` — кілт экранда да, тарихта да қалмайды (Cloud Shell, бір рет):
 ```bash
 # A) Mobizon (кабинет → Баптаулар → API кілті)
@@ -160,4 +161,11 @@ read -rs K && printf '%s' "$K" | gcloud secrets create medeo-tg-gateway --data-f
 gcloud run services update medeo-api --region europe-west3 --update-secrets TG_GATEWAY_TOKEN=medeo-tg-gateway:latest
 ```
 Тексеру: `GET /v1/app/config` → `auth.phone: true`. Провайдер қатесі → `502 sms_failed` (журналда тек провайдер аты мен қате коды, кілт жоқ).
+**WhatsApp (Meta WhatsApp Cloud API):** Meta Business Manager → WhatsApp → бизнес нөмірі → «Message templates» → **Authentication** санаты,
+аты `medeo_code`, «Copy code» батырмасы, тілдері **kk** және **ru** (Meta бекітеді). Жүйелік пайдаланушыға `whatsapp_business_messaging` рұқсатымен тұрақты токен.
+```bash
+read -rs K && printf '%s' "$K" | gcloud secrets create medeo-wa-token --data-file=- ; unset K
+gcloud run services update medeo-api --region europe-west3 --update-secrets WA_TOKEN=medeo-wa-token:latest \
+  --update-env-vars WA_PHONE_NUMBER_ID=<нөмір ID>,WA_TEMPLATE=medeo_code     # тіл — клиенттің тілі (lang), әдепкі WA_TEMPLATE_LANG=kk
+```
 
