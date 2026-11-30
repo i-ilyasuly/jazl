@@ -15,6 +15,8 @@ Expo SDK 58 · React Native 0.88 · Expo Router · TypeScript strict · Reanimat
 | `scripts/web-shots.mjs` | Web-экспорт скриншоттары (393×852, жарық/қараңғы) — тек орналасуды тексеру |
 | `scripts/e2e-web.mjs` | 1-кезең e2e: сәлемдесу → кіру → код → профиль → шығу (жергілікті бэкенд, SMS_PROVIDER=test) |
 | `scripts/e2e-web-2.mjs` | 2-кезең e2e: басты бет (қонақ / пакеті бар), іздеу (санатпен), сұрыптау, ♥, карта (DATABASE_URL — пакет қосу үшін) |
+| `scripts/e2e-web-5.mjs` | 5–6-кезең e2e: Профиль және ішкі беттері, тіл/қала/тақырып, PIN, хабарландырулар, сыйлық (G1→G2→G3), чек, аккаунтты жою |
+| `eas.json` | EAS жинау профильдері (development / preview / production). `eas init` — Патшаның Expo аккаунтымен, projectId app.json-ға жазылады |
 
 ## Командалар
 

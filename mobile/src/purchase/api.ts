@@ -28,7 +28,7 @@ export function useBonus(slug: string) {
 export type PackOut = { id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string };
 export type Receipt = { id: string; no: string; total: number } | null;
 export type PayResult =
-  | { status: 'paid'; paymentId: string; pack: PackOut; receipt: Receipt }
+  | { status: 'paid'; paymentId: string; pack: PackOut; receipt: Receipt; gift?: { code: string } | null; gifts?: { code: string; expiresAt: string }[] }
   | { status: 'action_required'; paymentId: string; confirmUrl: string | null };
 
 export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -40,12 +40,13 @@ export function useCards() {
   return useQuery({ queryKey: ['cards'], queryFn: () => api.get<{ cards: SavedCard[] }>('/v1/cards').then((r) => r.cards), enabled: status === 'signedIn', staleTime: 60_000 });
 }
 
-export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean }) {
+export type GiftReq = { message?: string; anonymous: boolean; toPhone?: string; toUsername?: string; count?: number };
+export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean; gift?: GiftReq }) {
   const card = b.method === 'card' && b.cardId ? { id: b.cardId }
     : b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: Boolean(b.save) }
     : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true } : undefined;
   const method = b.method === 'installment' ? 'card' : b.method;
-  return api.post<PayResult>('/v1/purchases', { offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey, useBonus: b.useBonus || undefined, ...(card ? { card } : {}) });
+  return api.post<PayResult>('/v1/purchases', { offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey, useBonus: b.useBonus || undefined, ...(card ? { card } : {}), ...(b.gift ? { gift: b.gift } : {}) });
 }
 
 export const paymentStatus = (id: string) => api.get<PayResult>(`/v1/payments/${encodeURIComponent(id)}`);

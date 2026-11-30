@@ -26,6 +26,7 @@ import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsBlock, type ReviewsData } from '@/offer/Reviews';
 import { BuySheet } from '@/purchase/BuySheet';
+import { PREVIEW, sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
@@ -42,8 +43,6 @@ const HERO = 400;
 // Пилотқа дейін (mini app ережесі, catalog.ts): Expo Go / әзірлеу нұсқасында мекеме әлі қоспаған көлем, бөліп төлеу және айлық шек үлгі
 // мәнмен көрінеді — дизайнды телефонда көру үшін. Шығарылым нұсқасында (__DEV__ = false) тек нақты дерек. Үлгі көлемді сатып алу
 // сервердің «bad_size» жауабына әкеледі — сондықтан тек әзірлеуде.
-const PREVIEW = __DEV__;
-const round100 = (n: number) => Math.round(n / 100) * 100;
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -67,13 +66,7 @@ export default function OfferScreen() {
   const toggleFav = useToggleFavorite();
   const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<ReviewsData>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
-  const sizes = useMemo(() => {
-    if (!raw) return [];
-    const list = raw.sizes && raw.sizes.length > 1 ? raw.sizes
-      : PREVIEW ? [{ units: raw.units, price: raw.price }, { units: raw.units * 2, price: round100(raw.price * 2 * 0.92) }, { units: raw.units * 3, price: round100(raw.price * 3 * 0.87) }]
-        : [{ units: raw.units, price: raw.price }];
-    return list.map((x) => ({ units: x.units, price: x.price, old: raw.regularUnitPrice * x.units }));
-  }, [raw]);
+  const sizes = useMemo(() => sizesOf(raw), [raw]);
   const [sel, setSel] = useState(0);
   const [page, setPage] = useState(0);
   const [gallery, setGallery] = useState<number | null>(null);
@@ -297,7 +290,7 @@ export default function OfferScreen() {
           </Pressable>
         ) : (
           <>
-            <Pressable testID="offer-gift" onPress={() => { if (requireAuth()) router.push('/gift'); }} style={[s.btnSide, { backgroundColor: c.fill }]}>
+            <Pressable testID="offer-gift" onPress={() => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); }} style={[s.btnSide, { backgroundColor: c.fill }]}>
               <Icon name="gift" size={20} color="orange" />
               <Text size={16} weight="semibold">{t('Сыйлау')}</Text>
             </Pressable>

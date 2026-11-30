@@ -2,6 +2,7 @@
 // «Пакетке өту» және «Чекті жүктеу». Банк бетінен medeo://pay/<id> арқылы оралғанда да осы бет ашылады —
 // төлем әлі расталмаса, күйін бірнеше рет сұраймыз.
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, View } from 'react-native';
@@ -12,6 +13,7 @@ import { api, ApiError } from '@/api';
 import { useCatalogModel } from '@/catalog/api';
 import { MONTHS_KK, MONTHS_RU } from '@/catalog/dict';
 import { money, useT } from '@/i18n';
+import { askPush } from '@/lib/push';
 import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -34,6 +36,9 @@ export default function PayResultScreen() {
   });
   const r = q.data;
   const paid = r?.status === 'paid' ? r : null;
+  // Алғашқы сатып алудан кейін — хабарлама рұқсаты (мерзім ескертуі, тапсырыс дайын): жүйелік терезе бір рет қана шығады
+  const isPaid = Boolean(paid);
+  useEffect(() => { if (!isPaid) return; const id = setTimeout(() => void askPush(), 1200); return () => clearTimeout(id); }, [isPaid]);
   const offer = paid ? model?.offers.find((o) => o.slug === paid.pack.offerSlug) : undefined;
 
   if (q.error) {

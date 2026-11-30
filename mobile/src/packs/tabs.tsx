@@ -124,7 +124,7 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
   );
 }
 
-type Row = { key: string; at: number; vm?: PackVM; title: string; sub: string; right: 'rate' | 'again' | { stars: number } | null; kind?: string; slug?: string };
+type Row = { rc?: string | null; key: string; at: number; vm?: PackVM; title: string; sub: string; right: 'rate' | 'again' | { stars: number } | null; kind?: string; slug?: string };
 
 export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; items: HistoryItem[] | undefined; loading: boolean; onRate: (vm: PackVM, n: number) => void }) {
   const { c } = useTheme();
@@ -137,7 +137,7 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
     if (h.cancelled) continue;
     const off = cat.data?.offers.find((o) => o.title === h.title || o.titleRu === h.title);
     const vm = all.filter((x) => x.pack.offerSlug === off?.slug).sort((a, b) => Date.parse(b.pack.createdAt) - Date.parse(a.pack.createdAt))[0];
-    rows.push({ key: h.id, at: Date.parse(h.at), vm, kind: h.kind, slug: off?.slug, title: tt('{0} қолданылды', [h.title.split(' · ')[0]]),
+    rows.push({ key: h.id, rc: h.receiptNo, at: Date.parse(h.at), vm, kind: h.kind, slug: off?.slug, title: tt('{0} қолданылды', [h.title.split(' · ')[0]]),
       sub: [vm?.name, when(h.at, lang, t)].filter(Boolean).join(' · '), right: vm ? (vm.pack.rated != null ? { stars: vm.pack.rated } : 'rate') : null });
   }
   for (const vm of all) {
@@ -154,7 +154,7 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
     <View style={[s.list, { backgroundColor: c.surface }]}>
       {rows.map((r, i) => (
         <View key={r.key} style={i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null}>
-          <Pressable testID={`hist-${i}`} disabled={!r.vm} onPress={() => r.vm && router.push({ pathname: '/pack/[id]', params: { id: r.vm.pack.id } })} scaleTo={0.995} style={s.histRow}>
+          <Pressable testID={`hist-${i}`} disabled={!r.vm && !r.rc} onPress={() => (r.rc ? router.push({ pathname: '/receipt/[no]', params: { no: r.rc } }) : r.vm && router.push({ pathname: '/pack/[id]', params: { id: r.vm.pack.id } }))} scaleTo={0.995} style={s.histRow}>
             <OfferThumb kind={r.kind} slug={r.slug} size={40} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text size={15} weight="semibold" numberOfLines={1}>{r.title}</Text>

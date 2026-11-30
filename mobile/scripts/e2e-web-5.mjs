@@ -165,6 +165,63 @@ async function run(scheme) {
   ok(await vis(page.getByTestId('gifts-page')), `[${tag}] 20-G4: сыйлықтарым`);
   await shot('20-g4-gifts');
 
+  // ── 6-кезең: сыйлық (G1 → төлем → G2), алушы (G3) қабылдайды; чек (19-F)
+  const rp = `706${String(Date.now()).slice(-7)}`;
+  const rs = await api('/v1/auth/phone/start', { phone: `+7${rp}`, lang: 'kk' });
+  const rv = await api('/v1/auth/phone/verify', { phone: `+7${rp}`, code: rs.devCode, client: { platform: 'web' } });
+  sql(`update app.users set first_name = 'Әсем', last_name = 'Төлеуова' where id = '${rv.user.id}'`);
+  await nav('/gift?slug=doner&units=4');
+  ok(await vis(page.getByTestId('gift-page')), `[${tag}] G1: «Пакетті сыйлау» беті`);
+  await page.getByTestId('gift-phone').fill(rp);
+  ok(await vis(page.getByTestId('gift-found').getByText('Әсем Т.')), `[${tag}] G1-C: нөмір табылды — «Әсем Т.»`);
+  await page.getByTestId('gift-msg').fill('Туған күніңізбен!');
+  await shot('20-g1c-found');
+  await tid('gift-submit').click();
+  ok(await vis(page.getByTestId('buy-sheet')), `[${tag}] G1 → төлем парағы`);
+  await tid('pay-submit').click();
+  await page.getByTestId('kaspi-input').locator('visible=true').first().fill('7011234512');
+  const gb = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
+  await tid('kaspi-send').click();
+  const gj2 = await (await gb).json();
+  ok(gj2.status === 'paid' && Boolean(gj2.gift?.code), `[${tag}] сыйлық сатып алынды, код бар`);
+  ok(await vis(page.getByTestId('gift-sent')), `[${tag}] G2: «Сілтеме дайын»`);
+  await shot('20-g2-sent');
+  const gcode = gj2.gift.code;
+  ok(sql(`select to_phone from app.gifts where code = '${gcode}'`) === `+7${rp}`, `[${tag}] сыйлық нөмірге байланған`);
+  // Бөгде нөмір — табылмады
+  await nav('/gift?slug=doner&units=4');
+  await page.getByTestId('gift-phone').fill('7009998877');
+  ok(await vis(page.getByTestId('gift-none')), `[${tag}] G1-D: «Medeo-да табылмады»`);
+  await shot('20-g1d-none');
+  // Чек
+  const rcNo = sql(`select no from app.receipts where user_id = '${uid}' order by created_at desc limit 1`);
+  await nav(`/receipt/${rcNo}`);
+  ok(await vis(page.getByTestId('receipt-main')), `[${tag}] 19-F: чек беті (MD-${rcNo})`);
+  await shot('19-f-receipt');
+  // Алушы: жаңа контекст, кіреді, сыйлықты ашады
+  {
+    const ctx2 = await browser.newContext({ viewport: { width: 393, height: 852 }, colorScheme: scheme, reducedMotion: 'reduce' });
+    await ctx2.addInitScript(() => { localStorage.setItem('medeo.onboarded', '1'); localStorage.setItem('medeo.lang', 'kk'); localStorage.setItem('medeo.locAsked', '1'); });
+    const p2 = await ctx2.newPage();
+    sql(`update app.otp_codes set created_at = now() - interval '10 minutes' where phone = '+7${rp}'`);
+    await p2.goto(`http://localhost:8090/gift-open/${gcode}`, { waitUntil: 'networkidle' });
+    ok(await vis(p2.getByTestId('gift-login')), `[${tag}] G3: қонақ — «Кіру»`);
+    await p2.getByTestId('gift-login').locator('visible=true').first().click();
+    await p2.getByTestId('login-phone-field').locator('visible=true').first().click();
+    await p2.getByTestId('phone-input').fill(rp);
+    const s3 = p2.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));
+    await p2.getByTestId('phone-submit').click();
+    const j3 = await (await s3).json();
+    await p2.getByTestId('code-input').fill(j3.devCode);
+    await p2.waitForTimeout(1500);
+    ok(await vis(p2.getByTestId('gift-accept')) && await vis(p2.getByText('«Туған күніңізбен!»')), `[${tag}] G3: «Сізге сыйлық!», құттықтау, «Сыйлықты алу»`);
+    await p2.screenshot({ path: `${out}/20-g3-open-${tag}.png` });
+    await p2.getByTestId('gift-accept').locator('visible=true').first().click();
+    await p2.waitForTimeout(1500);
+    ok(sql(`select status from app.gifts where code = '${gcode}'`) === 'accepted', `[${tag}] G3: сыйлық қабылданды`);
+    await ctx2.close();
+  }
+
   // Шығу парағы (шықпаймыз), жою — PIN-мен
   await nav('/profile');
   await page.mouse.wheel(0, 1500); await page.waitForTimeout(300);

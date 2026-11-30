@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAuth, type Notify } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
+import { askPush } from '@/lib/push';
 import { Card, Note, Page } from '@/profile/ui';
 import { Toggle } from '@/profile/Toggle';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -28,7 +29,7 @@ export default function NotifySettings() {
   const toast = useToast();
   const { user, updateMe } = useAuth();
   const v = { ...DEF, ...(user?.notify ?? {}) };
-  const set = (k: keyof Notify, on: boolean) => { void updateMe({ notify: { [k]: on } }).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); };
+  const set = (k: keyof Notify, on: boolean) => { if (on) void askPush(); void updateMe({ notify: { [k]: on } }).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); };
   return (
     <Page title={t('Баптаулар')} testID="notify-settings">
       <Card style={{ paddingHorizontal: 16 }}>
