@@ -284,7 +284,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Жоспарлы жұмыс (Cloud Scheduler, 15 минут сайын): өтінім нәтижелері, 22:00 күндік қорытынды, 10:00 мерзім ескертуі */
     tick: async (now = new Date()) => {
-      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, giftPhone: 0, follow: 0 };
+      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, giftPhone: 0, follow: 0, pushDead: 0 };
       // 🎁 Күйген бірлік → клиентке Medeo бонусы (мекемеге үлес жоқ — Патша, 2026-11-17)
       for (const b of await creditBreakage(db, now).catch((e) => { console.error("creditBreakage", e); return []; })) {
         if (b.amount <= 0 || !(await once(`bonus:${b.packId}`))) continue;
@@ -481,6 +481,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
           }
         }
       }
+      // 📵 Expo push түбіртектері (0048): өшірілген қосымшаның токені тазаланады
+      await safe("pushReceipts", async () => { out.pushDead += (await opts.push?.checkReceipts?.(now)) ?? 0; });
       // 🎁 Нөмір бойынша сыйлық (0047): алушы Medeo-да бар болса — өзіне хабар (тәулік бойы, кешікпей)
       await safe("giftPhone", async () => {
         const list = await rows<{ id: string; code: string; tg: string | null; uid: string; title: string; title_ru: string | null; from_name: string; anonymous: boolean }>(sql`

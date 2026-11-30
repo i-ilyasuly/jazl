@@ -12,10 +12,15 @@ export interface Push {
   has(userId: string): Promise<boolean>;
   /** Барлық құрылғысына жіберу. Қайтарады: жіберілген құрылғы саны */
   send(userId: string, m: PushMsg): Promise<number>;
+  /** Түбіртектерді тексеру (notify.tick): өлі токендерді өшіреді. Қайтарады: өшірілген токен саны */
+  checkReceipts?(now?: Date): Promise<number>;
 }
-export type ExpoPost = (body: unknown) => Promise<{ data?: { status: "ok" | "error"; message?: string; details?: { error?: string } }[] }>;
+export type ExpoPost = (body: unknown) => Promise<{ data?: { status: "ok" | "error"; id?: string; message?: string; details?: { error?: string } }[] }>;
+/** getReceipts: { ids } → { data: { <ticket id>: { status, details: { error } } } } */
+export type ExpoReceipts = (ids: string[]) => Promise<{ data?: Record<string, { status: "ok" | "error"; message?: string; details?: { error?: string } }> }>;
 
 const EXPO_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 
 export function expoPost(cfg: Config): ExpoPost {
   return async (body) => {
@@ -29,7 +34,19 @@ export function expoPost(cfg: Config): ExpoPost {
   };
 }
 
-export function makePush(db: Db, post: ExpoPost): Push {
+export function expoReceipts(cfg: Config): ExpoReceipts {
+  return async (ids) => {
+    const r = await fetch(EXPO_RECEIPTS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...(cfg.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${cfg.EXPO_ACCESS_TOKEN}` } : {}) },
+      body: JSON.stringify({ ids }), signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error(`expo receipts ${r.status}`);
+    return (await r.json()) as Awaited<ReturnType<ExpoReceipts>>;
+  };
+}
+
+export function makePush(db: Db, post: ExpoPost, receipts?: ExpoReceipts): Push {
   const tokens = async (userId: string) => (await db.execute(sql`select token from app.push_tokens where user_id = ${userId} and kind = 'expo' order by last_seen_at desc limit 10`)).rows as { token: string }[];
   return {
     async has(userId) { return (await db.execute(sql`select 1 from app.push_tokens where user_id = ${userId} and kind = 'expo' limit 1`)).rows.length > 0; },
@@ -40,11 +57,28 @@ export function makePush(db: Db, post: ExpoPost): Push {
       const res = await post(msgs);
       let ok = 0;
       for (const [i, t] of (res.data ?? []).entries()) {
-        if (t.status === "ok") ok++;
+        if (t.status === "ok") { ok++; if (t.id && receipts) await db.execute(sql`insert into app.push_receipts (ticket_id, token) values (${t.id}, ${list[i]?.token ?? ""}) on conflict do nothing`); }
         else if (t.details?.error === "DeviceNotRegistered") await db.execute(sql`delete from app.push_tokens where token = ${list[i]?.token ?? ""}`);
         else console.warn(`push: ${t.details?.error ?? t.message ?? "error"}`);
       }
       return ok;
+    },
+    async checkReceipts(now = new Date()) {
+      if (!receipts) return 0;
+      // Expo: түбіртек ~15 минуттан кейін дайын, 24 сағат сақталады. Бір сұрауда 1000 ID-ге дейін.
+      await db.execute(sql`delete from app.push_receipts where created_at < ${new Date(now.getTime() - 86400_000)}`);
+      const due = (await db.execute(sql`select ticket_id, token from app.push_receipts where created_at < ${new Date(now.getTime() - 15 * 60_000)} order by created_at limit 1000`)).rows as { ticket_id: string; token: string }[];
+      if (!due.length) return 0;
+      const res = await receipts(due.map((x) => x.ticket_id));
+      let dead = 0;
+      for (const x of due) {
+        const rc = res.data?.[x.ticket_id];
+        if (!rc) continue; // әлі дайын емес — келесі жолы
+        if (rc.status === "error" && rc.details?.error === "DeviceNotRegistered") { await db.execute(sql`delete from app.push_tokens where token = ${x.token}`); dead++; }
+        else if (rc.status === "error") console.warn(`push receipt: ${rc.details?.error ?? rc.message ?? "error"}`);
+        await db.execute(sql`delete from app.push_receipts where ticket_id = ${x.ticket_id}`);
+      }
+      return dead;
     },
   };
 }
