@@ -1,0 +1,84 @@
+<!doctype html>
+<!--
+  Medeo нативті қосымшасының Telegram арқылы кіруі (Figma 10, E4). Бот доменіне (мини апп домені) тіркелген Login Widget
+  «redirect» режимінде (data-auth-url) — қалқымалы терезесіз, қосымша ішіндегі браузерде (ASWebAuthenticationSession / Custom Tabs) жұмыс істейді.
+  1) Қосымша ашады: /tg-app-login.html?r=<қайту сілтемесі>   2) Telegram растағаннан кейін осы бетке ?id=…&hash=… болып оралады
+  3) Бет тек рұқсат етілген қайту сілтемесіне (medeo://auth/telegram не әзірлеудегі exp://<жергілікті IP>/--/auth/telegram)
+     7 өрісті жібереді. Басқа сілтеме — қабылданбайды (ашық бұру арқылы кіру деректерін ұрлауға жол жоқ).
+  Деректерді тексеру — серверде (POST /v1/auth/telegram, бот токенінің HMAC-ы, 10 минут).
+-->
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Medeo — Telegram арқылы кіру</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f4f4f2; --card: #fff; --ink: #121211; --ink2: #606065; --green: #22c55e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0e0e0f; --card: #1c1c1e; --ink: #f2f2f2; --ink2: #b4b4b8; --green: #30d158; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink);
+         font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; }
+  main { width: 100%; max-width: 380px; background: var(--card); border-radius: 22px; padding: 28px 22px; text-align: center; }
+  .logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 22px; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--green); }
+  h1 { font-size: 22px; margin: 18px 0 6px; }
+  p { color: var(--ink2); margin: 0 0 20px; font-size: 15px; }
+  #widget { min-height: 48px; display: flex; justify-content: center; }
+  .err { color: #d70015; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><span class="dot"></span>medeo</div>
+  <h1 id="title">Telegram арқылы кіру</h1>
+  <p id="text">Төмендегі батырманы басып, Telegram-да растаңыз · Нажмите кнопку и подтвердите вход в Telegram</p>
+  <div id="widget"></div>
+</main>
+<script>
+(function () {
+  var BOT = "Mmedeo_bot";
+  var KEY = "medeo_tg_return";
+  var ALLOWED = [
+    /^medeo:\/\/auth\/telegram$/,
+    // Expo Go (тек әзірлеу): жергілікті желідегі компьютер — сырттан қол жетпейді
+    /^exp:\/\/(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d{2,5})?\/--\/auth\/telegram$/
+  ];
+  var FIELDS = ["id", "first_name", "last_name", "username", "photo_url", "auth_date", "hash"];
+  var q = new URLSearchParams(location.search);
+  function okReturn(r) { return typeof r === "string" && ALLOWED.some(function (re) { return re.test(r); }); }
+  function fail(msg) {
+    document.getElementById("title").textContent = "Кіру мүмкін болмады";
+    var t = document.getElementById("text"); t.textContent = msg; t.className = "err";
+  }
+
+  // 2) Telegram-нан оралдық: деректерді қосымшаға береміз
+  if (q.get("hash") && q.get("id")) {
+    var r = null; try { r = sessionStorage.getItem(KEY) || localStorage.getItem(KEY); } catch (e) { /* жеке режим */ }
+    if (!okReturn(r)) return fail("Қосымшаға қайту сілтемесі жоқ. Medeo қосымшасынан қайта бастаңыз.");
+    var out = new URLSearchParams();
+    FIELDS.forEach(function (f) { var v = q.get(f); if (v !== null && v !== "") out.set(f, v); });
+    try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch (e) { /* жоқ */ }
+    history.replaceState(null, "", location.pathname); // деректер мекенжай жолында қалмасын
+    location.replace(r + "?" + out.toString());
+    return;
+  }
+
+  // 1) Қосымшадан келдік: қайту сілтемесін тексеріп, сақтап, Telegram батырмасын шығарамыз
+  var ret = q.get("r");
+  if (!okReturn(ret)) return fail("Бұл бет тек Medeo қосымшасынан ашылады.");
+  try { sessionStorage.setItem(KEY, ret); localStorage.setItem(KEY, ret); } catch (e) { /* жеке режим */ }
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "https://telegram.org/js/telegram-widget.js?22";
+  s.setAttribute("data-telegram-login", BOT);
+  s.setAttribute("data-size", "large");
+  s.setAttribute("data-radius", "14");
+  s.setAttribute("data-request-access", "write");
+  s.setAttribute("data-auth-url", location.origin + location.pathname);
+  document.getElementById("widget").appendChild(s);
+})();
+</script>
+</body>
+</html>
