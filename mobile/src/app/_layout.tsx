@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -41,6 +42,9 @@ function Shell() {
   // Splash: тіл, сессия және «сәлемдесуді көрді ме» анықталғанша — бірінші экран бірден дұрыс ашылады
   const booted = ready && status !== 'loading' && onboarded !== null;
   useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
+  // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
+  useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
+  useEffect(() => (booted ? listenPushTaps() : undefined), [booted]);
   if (!booted) return null;
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
   return (
@@ -80,6 +84,9 @@ function Shell() {
         <Stack.Screen name="security" />
         <Stack.Screen name="help" />
         <Stack.Screen name="gifts" />
+        <Stack.Screen name="gift-sent" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="gift-open/[code]" />
+        <Stack.Screen name="receipt/[no]" />
         {/* Төлем нәтижесі: банк бетінен medeo://pay/<id> арқылы да ашылады */}
         <Stack.Screen name="pay/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
         {/* 4-кезең: тапсырыс (Figma 16 O1), жоспарлау күнтізбесі (P1), билет / жоспар (O3, O4, P2) */}

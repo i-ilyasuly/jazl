@@ -51,7 +51,8 @@ function action(x: InboxItem, t: (k: string) => string): { label: string; go: ()
   const s = x.start ?? '';
   if (s.startsWith('pk_')) return { label: t('Пакетті ашу'), go: () => router.push({ pathname: '/pack/[id]', params: { id: s.slice(3) } }) };
   if (s.startsWith('offer_')) return { label: t('Ұсынысты көру'), go: () => router.push({ pathname: '/offer/[slug]', params: { slug: s.slice(6) } }) };
-  if (s.startsWith('gift_')) return { label: t('Сыйлықты ашу'), go: () => router.push('/gifts') };
+  if (s.startsWith('gift_')) return { label: t('Сыйлықты ашу'), go: () => router.push({ pathname: '/gift-open/[code]', params: { code: s.slice(5) } }) };
+  if (s.startsWith('rc_')) return { label: t('Чек'), go: () => router.push({ pathname: '/receipt/[no]', params: { no: s.slice(3) } }) };
   if (s === 'p_bonus') return { label: t('Бонусты көру'), go: () => router.push('/bonus') };
   if (s === 'p_savings') return { label: t('Үнемді көру'), go: () => router.push('/savings') };
   if (s === 'p_packs') return { label: t('Пакеттерім'), go: () => router.navigate('/packs') };
