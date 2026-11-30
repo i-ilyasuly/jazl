@@ -86,10 +86,11 @@ function Heart({ o, big }: { o: OfferVM; big?: boolean }) {
 
 const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } });
 
-export function OfferCard({ o, variant = 'row' }: { o: OfferVM; variant?: 'row' | 'large' }) {
+// inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
+export function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
   const { c } = useTheme();
   const { t, tt } = useT();
-  const where = [o.venueName, o.km !== null ? fmtKm(o.km) : null, o.promo ? t('Жарнама') : null].filter(Boolean).join(' · ');
+  const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null, o.promo ? t('Жарнама') : null].filter(Boolean).join(' · ');
   const label = `${o.name}. ${o.product}. ${where}. ${money(o.price)}`;
   if (variant === 'large') {
     return (
