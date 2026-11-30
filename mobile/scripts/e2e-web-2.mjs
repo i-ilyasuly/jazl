@@ -106,6 +106,18 @@ async function run({ scheme, lang, full }) {
   const favs = await page.evaluate(async (tok) => (await (await fetch('http://localhost:8787/v1/favorites', { headers: { Authorization: `Bearer ${tok}` } })).json()).items.map((x) => x.slug), gj.session.accessToken);
   ok(favs.includes('doner'), `[${tag}] таңдаулыларда бар (GET /v1/favorites)`);
 
+  // «Бізге ұсыныңыз» (кірген соң): атауы іздеу оқиғасы ретінде сақталады (Басқару → «нені таппайды»)
+  await page.getByTestId('shop-search').locator('visible=true').first().click();
+  await page.getByTestId('search-input').fill('матча латте xyz');
+  await page.getByTestId('suggest-open').locator('visible=true').first().click();
+  const venueName = `E2E Кофейня ${Date.now() % 100000}`;
+  await page.getByTestId('suggest-input').locator('visible=true').first().fill(venueName);
+  const evResp = page.waitForResponse((r) => r.url().includes('/v1/events'));
+  await page.getByTestId('suggest-send').locator('visible=true').first().click();
+  ok((await evResp).ok() && sql(`select count(*) from app.client_events where kind = 'search' and ref = '${venueName}' and meta->>'via' = 'suggest'`) === '1', `[${tag}] «Бізге ұсыныңыз» — сақталды`);
+  await page.getByTestId('search-cancel').locator('visible=true').first().click();
+  await page.waitForTimeout(400);
+
   await page.getByTestId('shop-to-map').locator('visible=true').first().click();
   await page.waitForTimeout(500);
   await page.getByRole('tab', { name: T('Басты', 'Главная') }).click();
@@ -133,7 +145,33 @@ async function run({ scheme, lang, full }) {
   await ctx.close();
 }
 
+// Орналасу рұқсаты берілген күй (браузер геолокациясы): карточкада «км», «Жақын» реті, карта тізімі қашықтық бойынша
+async function runGeo() {
+  const here = { latitude: 49.8065, longitude: 73.0880 };
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce', locale: 'kk-KZ', geolocation: here, permissions: ['geolocation'] });
+  await ctx.addInitScript(() => { localStorage.setItem('medeo.onboarded', '1'); localStorage.setItem('medeo.lang', 'kk'); localStorage.setItem('medeo.locAsked', '1'); });
+  const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+  const dist = (b) => { const r = (d) => d * Math.PI / 180; const h = Math.sin(r(b.lat - here.latitude) / 2) ** 2 + Math.cos(r(here.latitude)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - here.longitude) / 2) ** 2; return 6371 * 2 * Math.asin(Math.sqrt(h)); };
+  const vKm = new Map(catalog.venues.map((v) => [v.slug, Math.min(...v.branches.filter((b) => b.lat != null).map(dist))]));
+  const nearest = [...active].sort((a, b) => vKm.get(a.venueSlug) - vKm.get(b.venueSlug))[0];
+  await page.goto('http://localhost:8090/shop', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  ok(await vis(page.getByText(/\d,\d км/)), '[geo] дүкен карточкасында қашықтық («… км»)');
+  const first = page.locator('[data-testid^="offer-"]').locator('visible=true').first();
+  ok((await first.getAttribute('data-testid')) === `offer-${nearest.slug}`, `[geo] «Жақын» — ең жақыны бірінші (${nearest.slug})`);
+  await page.screenshot({ path: `${out}/02-3-shop-geo.png` });
+  await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1000);
+  await page.getByTestId('map-to-list').locator('visible=true').first().click();
+  ok(await vis(page.getByText('Қашықтық бойынша')), '[geo] карта тізімі — қашықтық бойынша');
+  await page.screenshot({ path: `${out}/21-B-geo.png` });
+  if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; }
+  await ctx.close();
+}
+
 await run({ scheme: 'light', lang: 'kk', full: true });
+await runGeo();
 await run({ scheme: 'dark', lang: 'kk', full: false });
 await run({ scheme: 'light', lang: 'ru', full: true });
 await browser.close();

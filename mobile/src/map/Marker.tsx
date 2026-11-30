@@ -1,4 +1,4 @@
-// Мекеме белгісі (Figma 21-A «Белгі»): ақ капсула — санат суреті (26, дөңгелек) + ұсыныс саны; таңдалғаны — ink фон, атауы жазылады.
+// Мекеме белгісі (Figma 21-A «Белгі»): ақ капсула — мекеме суреті (26, дөңгелек; логотип жоқ — бірінші ұсыныс фотосы, ол да жоқ — санат суреті) + ұсыныс саны; таңдалғаны — ink фон, атауы жазылады.
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
@@ -13,7 +13,7 @@ export function PinView({ p, on }: { p: Pin; on: boolean }) {
   return (
     <View style={[s.pin, { backgroundColor: on ? c.ink : c.surface }]}>
       <View style={[s.art, { backgroundColor: c[photoBg[p.kind]] }]}>
-        <Image source={TILE_ART[p.kind]} style={{ width: 22, height: 22 }} contentFit="contain" />
+        {p.photo ? <Image source={{ uri: p.photo }} style={{ width: 26, height: 26 }} contentFit="cover" /> : <Image source={TILE_ART[p.kind]} style={{ width: 22, height: 22 }} contentFit="contain" />}
       </View>
       <Text size={13} weight="bold" style={{ color: on ? c.bg : c.ink }} numberOfLines={1}>{on ? p.name : String(p.offers)}</Text>
     </View>

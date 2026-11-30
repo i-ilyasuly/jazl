@@ -17,7 +17,7 @@ import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
 import { money, useT } from '@/i18n';
 import { useLocation } from '@/location/LocationProvider';
-import { MapCanvas } from '@/map/MapCanvas';
+import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type ColorName } from '@/theme/tokens';
@@ -37,7 +37,7 @@ export default function MapScreen() {
   const { model } = useCatalogModel();
   const { perm, asked, coords } = useLocation();
   const canvas = useRef<MapCanvasHandle>(null);
-  const [mode, setMode] = useState<'map' | 'list'>('map');
+  const [mode, setMode] = useState<'map' | 'list'>(mapAvailable ? 'map' : 'list');
   const [kind, setKind] = useState<Kind | 'all'>('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
@@ -83,7 +83,7 @@ export default function MapScreen() {
     </View>
   );
 
-  if (mode === 'list') {
+  if (mode === 'list' || !MapCanvas) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }} testID="map-list">
         {top}
@@ -100,7 +100,7 @@ export default function MapScreen() {
           renderItem={({ item: p }) => (
             <Pressable testID={`venue-${p.slug}`} accessibilityLabel={`${p.name}. ${t(KIND_LABEL[p.kind])}. ${tt('{0} ұсыныс', [p.offers])}${p.km != null ? '. ' + fmtKm(p.km) : ''}`}
               onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: p.slug } })} scaleTo={0.99} style={s.vRow}>
-              <View style={[s.vArt, { backgroundColor: c[photoBg[p.kind]] }]}><Image source={TILE_ART[p.kind]} style={{ width: 36, height: 36 }} contentFit="contain" /></View>
+              <View style={[s.vArt, { backgroundColor: c[photoBg[p.kind]] }]}>{p.photo ? <Image source={{ uri: p.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Image source={TILE_ART[p.kind]} style={{ width: 36, height: 36 }} contentFit="contain" />}</View>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text size={16} weight="semibold" numberOfLines={1}>{p.name}</Text>
                 <View style={s.meta}>
@@ -113,10 +113,10 @@ export default function MapScreen() {
             </Pressable>
           )}
         />
-        <Pressable testID="map-to-map" onPress={() => setMode('map')} style={[s.switch, { backgroundColor: c.ink, bottom: tabSpace }]}>
+        {mapAvailable ? <Pressable testID="map-to-map" onPress={() => setMode('map')} style={[s.switch, { backgroundColor: c.ink, bottom: tabSpace }]}>
           <Icon name="mapLine" size={18} color="bg" />
           <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Картада')}</Text>
-        </Pressable>
+        </Pressable> : null}
         <Sheet open={sortSheet} onClose={() => setSortSheet(false)}>
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {([[false, 'Қашықтық бойынша'], [true, 'А–Я бойынша']] as const).map(([v, label]) => (
@@ -137,7 +137,12 @@ export default function MapScreen() {
       <MapCanvas ref={canvas} pins={pins} selected={sel} onSelect={setSel} me={coords} dark={scheme === 'dark'} bottomInset={tabSpace + cardH} />
       <View style={{ paddingTop: ins.top + 6 }} pointerEvents="box-none">{top}</View>
       <View pointerEvents="box-none" style={[s.fabs, { bottom: tabSpace + cardH + (picked ? 12 : 0) }]}>
-        <Pressable testID="map-locate" accessibilityLabel={t('Менің орным')} onPress={() => { if (coords) canvas.current?.focus(coords, true); else router.push('/location'); }}
+        <Pressable testID="map-locate" accessibilityLabel={t('Менің орным')} onPress={() => {
+            if (coords) canvas.current?.focus(coords, true);
+            else if (perm === 'denied') void Linking.openSettings(); // жүйеде тыйым салынған — баптауда ғана қосылады
+            else if (perm !== 'granted') router.push('/location');
+            // рұқсат бар, координата әлі келмеді — ештеңе (келгенде көк нүкте шығады)
+          }}
           style={[s.locate, { backgroundColor: c.surface }]}><Icon name="locate" size={22} color="blue" /></Pressable>
         {!picked ? (
           <Pressable testID="map-to-list" onPress={() => setMode('list')} style={[s.switchInline, { backgroundColor: c.ink }]}>
@@ -150,7 +155,7 @@ export default function MapScreen() {
         <Animated.View key={picked.slug} entering={reduce ? undefined : FadeInDown.duration(200)} exiting={reduce ? undefined : FadeOutDown.duration(150)}
           style={[s.card, { backgroundColor: c.surface, bottom: tabSpace }]} testID="map-card">
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <View style={[s.cArt, { backgroundColor: c[photoBg[picked.kind]] }]}><Image source={TILE_ART[picked.kind]} style={{ width: 48, height: 48 }} contentFit="contain" /></View>
+            <View style={[s.cArt, { backgroundColor: c[photoBg[picked.kind]] }]}>{picked.photo ? <Image source={{ uri: picked.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Image source={TILE_ART[picked.kind]} style={{ width: 48, height: 48 }} contentFit="contain" />}</View>
             <View style={{ flex: 1, gap: 3 }}>
               <Text size={18} weight="semibold" numberOfLines={1}>{picked.name}</Text>
               <View style={s.meta}>
@@ -187,13 +192,13 @@ const s = StyleSheet.create({
   switchInline: { height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
   switch: { position: 'absolute', right: 16, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
   card: { position: 'absolute', left: 12, right: 12, borderRadius: 24, padding: 14, gap: 14, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
-  cArt: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  cArt: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   btn: { flex: 1, height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   dot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
   sortRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
   listCard: { flex: 1, marginHorizontal: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   vRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  vArt: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  vArt: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   sortOpt: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
 });

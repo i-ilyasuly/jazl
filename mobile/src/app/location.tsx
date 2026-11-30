@@ -1,7 +1,7 @@
 // Орналасу рұқсаты (Figma 21-C): алдымен өз түсіндірмеміз (мини апп мәтіні), сосын жүйе сұрауы.
 // Бас тартса — жабылады, карта бәрібір ашылады, тек қашықтық көрсетілмейді. Бір рет қана көрсетіледі.
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,7 +18,7 @@ export default function LocationAsk() {
   const { t } = useT();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const { request, markAsked } = useLocation();
+  const { request, markAsked, perm } = useLocation();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <Animated.View entering={FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, justifyContent: 'flex-end' }]}>
@@ -29,7 +29,11 @@ export default function LocationAsk() {
         <View style={[s.icon, { backgroundColor: c.blueSoft }]}><Icon name="locate" size={30} color="blue" /></View>
         <Text size={22} weight="bold" align="center" accessibilityRole="header">{t('Орналасу рұқсаты')}</Text>
         <Text size={15} color="ink2" align="center" style={{ marginTop: -4 }}>{t('Medeo жақын маңдағы мекемелерді көрсету үшін орналасқан жеріңізді білгісі келеді.')}</Text>
-        <Button title={t('Рұқсат ету')} testID="location-allow" onPress={async () => { await request(); close(); }} style={{ height: 53, borderRadius: 18, marginTop: 6 }} />
+        <Button title={t('Рұқсат ету')} testID="location-allow" onPress={async () => {
+          // Жүйеде бұрын тыйым салынған болса, сұрау терезесі шықпайды — баптауларды ашамыз
+          if (perm === 'denied') { markAsked(); void Linking.openSettings(); close(); return; }
+          await request(); close();
+        }} style={{ height: 53, borderRadius: 18, marginTop: 6 }} />
         <Pressable testID="location-deny" onPress={() => { markAsked(); close(); }} style={[s.deny, { backgroundColor: c.surface }]}>
           <Text size={17} weight="semibold">{t('Бас тарту')}</Text>
         </Pressable>
