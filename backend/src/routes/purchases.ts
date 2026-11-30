@@ -165,6 +165,18 @@ export function purchaseRoutes(cfg: Config, db: Db) {
       return { ...packDto(p, o.slug, rcs.find((x) => x.packId === p.id)), extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null }; }) });
   });
 
+  // Пакет беті (нативті қосымша, Figma 11 «Пайдалану тарихы»): пакеттің оқиғалары — сатып алу, қолдану, тапсырыс, жоспар, бас тарту, ұзарту.
+  // Тек өз пакеті; ішкі мәліметтер (кассир, IP, сессия) берілмейді.
+  r.get("/packs/:id/events", async (c) => {
+    const id = c.req.param("id");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ ok: false, error: "not_found" }, 404);
+    const [p] = await db.select({ id: packs.id }).from(packs).where(and(eq(packs.id, id), eq(packs.userId, c.get("user").id))).limit(1);
+    if (!p) return c.json({ ok: false, error: "not_found" }, 404);
+    const ev = await db.select().from(packEvents).where(eq(packEvents.packId, id)).orderBy(desc(packEvents.createdAt)).limit(60);
+    const pick = (m: unknown) => { const x = (m ?? {}) as Record<string, unknown>; return { price: typeof x.price === "number" ? x.price : null, days: typeof x.days === "number" ? x.days : null, orderNo: typeof x.orderNo === "number" ? x.orderNo : null, scheduledAt: typeof x.scheduledAt === "string" ? x.scheduledAt : null, via: typeof x.via === "string" ? x.via : null }; };
+    return c.json({ ok: true, events: ev.map((e) => ({ id: e.id, type: e.type, units: e.unitsDelta, at: e.createdAt, ...pick(e.meta) })) });
+  });
+
   r.get("/receipts/no/:no", async (c) => {
     const no = Number(c.req.param("no").replace(/^(JZ|MD)-/i, ""));
     if (!Number.isInteger(no)) return c.json({ ok: false, error: "not_found" }, 404);
