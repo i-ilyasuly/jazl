@@ -5,6 +5,7 @@
 // (пакеті бар: «Тағы алу» + «Қолдану · QR»). Айлық лимит бітсе / аяқталса — «Ашылғанда хабарлау».
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
+import { NumberFlow } from 'number-flow-react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,6 +31,7 @@ import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
 import { setWait } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -183,7 +185,11 @@ export default function OfferScreen() {
           ) : (
             <>
               <View style={[s.priceRow, { marginTop: 14, opacity: ended || soldOut ? 0.45 : 1 }]}>
-                <Text size={28} weight="bold" testID="offer-price">{money(size.price)}</Text>
+                {/* Көлем ауысқанда баға санағыштай айналады (дайын кітапхана: number-flow-react-native — NumberFlow-ның RN нұсқасы) */}
+                <View testID="offer-price" accessibilityLabel={money(size.price)}>
+                  <NumberFlow value={size.price} locales="ru-RU" format={{ maximumFractionDigits: 0 }} suffix=" ₸"
+                    style={{ fontFamily: fonts.bold, fontSize: 28, color: c.ink }} />
+                </View>
                 {size.old > size.price ? <Text size={15} color="ink3" style={{ textDecorationLine: 'line-through' }}>{money(size.old)}</Text> : null}
               </View>
               <View style={s.validRow}>
@@ -322,7 +328,7 @@ export default function OfferScreen() {
         </View>
       </Sheet>
 
-      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: raw.rules?.installment ?? null }} size={size} />
+      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: instList }} size={size} />
       </> : null}
       {useSheet}
     </View>

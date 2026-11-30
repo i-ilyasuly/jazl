@@ -156,8 +156,13 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('pay-bonus')), `[${tag}] бонус қосқышы`);
   await page.waitForTimeout(500);
   await shot('08-pay-sheet');
-  const buyResp = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
+  // Kaspi: нөмір → «Шот жіберу» → шот күтілуде (3 қадам) → «Пакет сіздікі!»
   await page.getByTestId('pay-submit').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('kaspi-phone')), `[${tag}] Kaspi: шот жіберілетін нөмір беті`);
+  await page.getByTestId('kaspi-input').locator('visible=true').first().fill('7011234512');
+  const buyResp = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
+  await page.getByTestId('kaspi-send').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('kaspi-wait')), `[${tag}] Kaspi: «Kaspi.kz қосымшасын ашыңыз» (3 қадам)`);
   const bj = await (await buyResp).json();
   ok(bj.status === 'paid', `[${tag}] сатып алу өтті (${bj.status})`);
   ok(await vis(page.getByTestId('pay-success')), `[${tag}] «Пакет сіздікі!» беті`);

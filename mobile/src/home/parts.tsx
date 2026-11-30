@@ -140,21 +140,32 @@ export function Banners() {
     { key: 'gift', bg: 'teal', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') },
     { key: 'map', bg: 'promoBlue', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
   ];
-  // 8 с сайын келесі слайд (Figma 02-1). Қолмен сырғытса — таймер қайта басталады (i өзгереді).
+  // Шексіз айналым (Патша, 2026-11-30): соңғысынан кейін — біріншінің көшірмесі; оған жеткенде көрінбей басына ауысамыз,
+  // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын; қолмен сырғытса — таймер қайта басталады.
+  const N = slides.length, STEP = SLIDE_W + GAP;
+  const data = [...slides, { ...slides[0], key: 'loop' }];
   useEffect(() => {
     if (reduce) return;
-    const id = setTimeout(() => { const n = (i + 1) % 3; list.current?.scrollToOffset({ offset: n * (SLIDE_W + GAP), animated: true }); setI(n); }, 8000);
+    const id = setTimeout(() => {
+      const n = i + 1;
+      list.current?.scrollToOffset({ offset: n * STEP, animated: true });
+      if (n === N) setTimeout(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); }, 450);
+      else setI(n);
+    }, 8000);
     return () => clearTimeout(id);
-  }, [i, reduce]);
-  const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => setI(Math.round(e.nativeEvent.contentOffset.x / (SLIDE_W + GAP)));
+  }, [i, reduce, N, STEP]);
+  const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const n = Math.round(e.nativeEvent.contentOffset.x / STEP);
+    if (n >= N) { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); } else setI(n);
+  };
   return (
     <View style={{ marginHorizontal: -16 }}>
       <FlatList
-        ref={list} data={slides} horizontal keyExtractor={(x) => x.key} showsHorizontalScrollIndicator={false}
+        ref={list} data={data} horizontal keyExtractor={(x) => x.key} showsHorizontalScrollIndicator={false}
         snapToInterval={SLIDE_W + GAP} decelerationRate="fast" onMomentumScrollEnd={onEnd}
         contentContainerStyle={{ paddingLeft: 16, paddingRight: Math.max(16, width - SLIDE_W - 16), gap: GAP }}
         renderItem={({ item }) => (
-          <Pressable testID={`banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98} style={[s.slide, { backgroundColor: c[item.bg] }]}>
+          <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98} style={[s.slide, { backgroundColor: c[item.bg] }]}>
             <Dots />
             <Image source={item.art} style={s.slideArt} contentFit="contain" />
             <Text size={17} weight="bold" lineHeight={21} numberOfLines={2} style={[s.slideTitle, { color: c.onAccent }]}>{item.title}</Text>
@@ -165,7 +176,7 @@ export function Banners() {
         )}
       />
       <View style={s.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {slides.map((x, k) => <View key={x.key} style={[s.dot, { width: k === i ? 18 : 6, backgroundColor: k === i ? c.ink : c.ink3 }]} />)}
+        {slides.map((x, k) => <View key={x.key} style={[s.dot, { width: k === i % N ? 18 : 6, backgroundColor: k === i % N ? c.ink : c.ink3 }]} />)}
       </View>
     </View>
   );
