@@ -5,7 +5,7 @@
 // • E5 тізімі /v1/app/config → auth.otpChannels-тан құрылады; бір ғана арна болса сілтеме көрінбейді.
 //   Бэкенд кез келген арнаға 60 с шегін қояды — таймер біткенше басқа арна да сұралмайды (парақта айтылады).
 // • 6 цифр толғанда бірден тексеріледі (батырмасыз). devCode тек әзірлеу режимінде (__DEV__) толтырылады.
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable as RNPressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -18,7 +18,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { otpError, startOtp, useAppConfig, verifyOtp, type OtpChannel } from '@/auth/api';
 import { TelegramLogo } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
-import { displayPhone, toE164 } from '@/auth/phone';
+import { displayPhone, isComplete, toE164 } from '@/auth/phone';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { BackButton } from '@/onboarding/parts';
@@ -79,7 +79,14 @@ function ChannelIcon({ ch }: { ch: OtpChannel }) {
   );
 }
 
+// Нөмірсіз ашылса (мыс. құрылғы соңғы бетті қалпына келтіргенде) — код бетінде тұрып қалмай, телефон бетіне ауысамыз
 export default function Code() {
+  const { phone } = useLocalSearchParams<{ phone?: string }>();
+  if (!isComplete(String(phone ?? ''))) return <Redirect href="/phone" />;
+  return <CodeScreen />;
+}
+
+function CodeScreen() {
   const { t, tt, lang } = useT();
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
