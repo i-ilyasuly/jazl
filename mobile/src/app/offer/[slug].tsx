@@ -23,9 +23,11 @@ import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@/offer/parts';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
+import { demoReviews, ReviewsBlock, type ReviewsData } from '@/offer/Reviews';
 import { BuySheet } from '@/purchase/BuySheet';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
+import { useNow } from '@/packs/time';
 import { setWait } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Skeleton, useToast } from '@/ui/Feedback';
@@ -61,7 +63,7 @@ export default function OfferScreen() {
   const { start, sheet: useSheet } = useUse();
   const favs = useFavorites();
   const toggleFav = useToggleFavorite();
-  const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<{ count: number; avg: number | null; reviews: { text: string | null }[] }>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
+  const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<ReviewsData>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
   const sizes = useMemo(() => {
     if (!raw) return [];
@@ -78,6 +80,7 @@ export default function OfferScreen() {
   const [waiting, setWaiting] = useState(false);
   // Жылдам ашылу (Патша видеосы, 2026-11-30: басқаннан ~2 с кейін ауысатын): алдымен тек көрінетін бөлік (галерея + басты карточка) салынады,
   // төмендегі блоктар (мекеме, пікірлер, шарттар, ұқсастар) — өту анимациясы біткен соң. Анимация оқиғасы келмесе — 350 мс кейін.
+  const now = useNow();
   const nav = useNavigation();
   const [rest, setRest] = useState(false);
   useEffect(() => {
@@ -99,7 +102,6 @@ export default function OfferScreen() {
   }
 
   const size = sizes[Math.min(sel, sizes.length - 1)];
-  const disc = discountOf(size.price, size.old);
   const m = / · (\d+) (\S+)$/.exec(raw.title);
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
@@ -148,7 +150,7 @@ export default function OfferScreen() {
         {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула */}
         <View style={{ height: HERO, backgroundColor: c[photoBg[raw.kind]] }}>
           {photos.length ? (
-            <FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i}
+            <FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i} initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
               onMomentumScrollEnd={(e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
               renderItem={({ item, index }) => (
                 <Pressable accessibilityLabel={tt('Фото {0} / {1}', [index + 1, photos.length])} feedback="none" scaleTo={1} onPress={() => setGallery(index)}>
@@ -167,7 +169,6 @@ export default function OfferScreen() {
         <View style={[s.main, { backgroundColor: c.surface }]}>
           <View style={s.titleRow}>
             <Text size={30} weight="bold" style={{ flexShrink: 1, opacity: ended ? 0.5 : 1 }} accessibilityRole="header">{vm.name}</Text>
-            {!mine && disc > 0 ? <View style={[s.disc, { backgroundColor: c.greenSoft }]}><Text size={13} weight="bold" color="greenInk">{`▼ ${disc}%`}</Text></View> : null}
             <View style={{ flex: 1 }} />
             <Pressable testID="offer-fav" accessibilityLabel={fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} accessibilityState={{ selected: fav }}
               onPress={() => toggleFav(slug, !fav)} style={[s.round44, { backgroundColor: c.fill }]}>
@@ -256,28 +257,14 @@ export default function OfferScreen() {
             </View>
           </View>
 
-          {/* Пікірлер */}
-          <Block pad={false} testID="offer-reviews">
-            <View style={s.revRow}>
-              <View style={{ gap: 4, flex: 1 }}>
-                <Text size={14} weight="medium" color="ink2">{t('Пікірлер')}</Text>
-                {reviews.data && reviews.data.count > 0 && reviews.data.avg != null ? (
-                  <>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                      <View style={{ alignSelf: 'center' }}><Icon name="star" size={22} /></View>
-                      <Text size={32} weight="bold">{String(reviews.data.avg).replace('.', ',')}</Text>
-                      <Text size={15} color="ink3">/5</Text>
-                    </View>
-                    <Text size={13} color="ink3" lineHeight={18}>{`${tt('{0} бағалау', [reviews.data.count])}\n${tt('{0} пікір', [reviews.data.reviews.filter((r) => r.text?.trim()).length])}`}</Text>
-                  </>
-                ) : <Text size={15} color="ink3">{t('Әлі пікір жоқ — бірінші болып бағалаңыз')}</Text>}
-              </View>
-            </View>
-          </Block>
+          {/* Сипаттама — мекеме блогынан кейін бірден (Патша, 2026-11-30: «не алатынымды» бірінші оқимын), сосын пікірлер */}
+          {about && (typeof about !== 'string' || about.trim()) ? <Block title={t('Сипаттама')}><About about={about} /></Block> : null}
+
+          {/* Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі пікірлер, суреттері — ұсыныстың өз фотолары */}
+          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : PREVIEW && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now} />
 
           <Block title={t('Қалай қолданамын?')}><HowTo /></Block>
           <Block title={t('Пакет шарттары')} testID="offer-terms"><Terms includes={includes} rows={rows} /></Block>
-          {about && (typeof about !== 'string' || about.trim()) ? <Block title={t('Сипаттама')}><About about={about} /></Block> : null}
           <Block title={t('Medeo кепілдігі')}>
             <View style={{ gap: 14 }}>
               <GuaranteeRow icon="coins" title={t('Ақшаңыз күймейді')} text={t('Қолданылмаған бірлік бонус болып қайтады — осы мекемеде, 3 ай')} onPress={() => openLegal(lang, 'refund')} />

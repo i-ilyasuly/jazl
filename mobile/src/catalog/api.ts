@@ -37,16 +37,25 @@ export function useCatalog() {
   });
 }
 
+type Model = { offers: ReturnType<typeof buildOffers>; venues: ReturnType<typeof buildVenues> };
+let last: { data: Catalog; lang: string; coords: unknown; model: Model } | null = null;
+function modelOf(data: Catalog | undefined, lang: string, coords: Parameters<typeof buildOffers>[2]): Model | null {
+  if (!data) return null;
+  if (last && last.data === data && last.lang === lang && last.coords === coords) return last.model;
+  const offers = buildOffers(data, lang as Parameters<typeof buildOffers>[1], coords);
+  const model = { offers, venues: buildVenues(data, offers, coords) };
+  last = { data, lang, coords, model };
+  return model;
+}
+
 /** Тіл мен орналасуға сай дайын ұсыныстар және мекемелер */
 export function useCatalogModel() {
   const q = useCatalog();
   const { lang } = useT();
   const { coords } = useLocation();
-  const model = useMemo(() => {
-    if (!q.data) return null;
-    const offers = buildOffers(q.data, lang, coords);
-    return { offers, venues: buildVenues(q.data, offers, coords) };
-  }, [q.data, lang, coords]);
+  // Жылдамдық (Патша, 2026-11-30): модель бүкіл қосымшаға бір рет есептеледі. Бұрын әр бет (ұсыныс, пакет, санат) ашылғанда
+  // каталогтағы барлық ұсынысты қайта құратын — басқаннан кейінгі «қысқа пауза» осыдан. Енді дерек/тіл/орын өзгермесе — дайыны.
+  const model = useMemo(() => modelOf(q.data, lang, coords), [q.data, lang, coords]);
   return { ...q, model };
 }
 
