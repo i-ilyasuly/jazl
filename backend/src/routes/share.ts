@@ -1,0 +1,122 @@
+// Бөлісу беттері және аккаунтты жою беті (Патша, 2026-11-30: «Apple әзірлеуші аккаунты керек болмайтын тұстар»).
+//
+// 1) /o/<ұсыныс>, /v/<мекеме>, /gift/<код> — қосымша орнатылса Universal Links / App Links арқылы бірден қосымшада ашылады (applinks.ts APP_PATHS),
+//    орнатылмаса — осы веб-бет: WhatsApp/Telegram алдын ала көрінісі (og:title, og:description, og:image) + «Medeo-да ашу» (Telegram мини апп)
+//    және дүкен батырмалары (APP_STORE_URL / PLAY_STORE_URL берілсе). Сыйлық бетінде хабарламасы мен алушысы көрсетілмейді.
+// 2) /account/delete — Google Play «Data safety» талабы: аккаунтты қосымшасыз, веб арқылы жою. Телефон + растау коды → (PIN болса — PIN) → жою.
+//    Логика — бар API: /v1/auth/phone/start|verify (platform: web), /v1/me/pin/verify, DELETE /v1/me. Telegram арқылы ғана кірген клиентке — бот нұсқауы.
+import { Hono, type Context } from "hono";
+import { sql } from "drizzle-orm";
+import type { Config } from "../config.js";
+import type { Db } from "../db/client.js";
+
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+const money = (n: number) => n.toLocaleString("ru-RU").replace(/[\s,]/g, " ") + " ₸";
+const SLUG = /^[a-z0-9-]{1,80}$/;
+const CODE = /^[A-Za-z0-9]{6,32}$/;
+
+function page(o: { title: string; desc: string; image?: string | null; url: string; body: string; noindex?: boolean }) {
+  return `<!doctype html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Medeo"><meta property="og:title" content="${esc(o.title)}">
+<meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(o.url)}">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="summary_large_image">` : ""}
+${o.noindex ? '<meta name="robots" content="noindex">' : ""}
+<style>:root{color-scheme:light dark;--bg:#f4f4f2;--card:#fff;--ink:#0b0b0c;--ink3:#6b6b70;--accent:#dcf36e;--line:#e6e6e3}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--card:#17171a;--ink:#f4f4f2;--ink3:#a0a0a6;--line:#2a2a2e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:24px 16px 40px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.ph{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--line)}.in{padding:18px}h1{font-size:22px;margin:0 0 6px}.m{color:var(--ink3);font-size:14px;margin:0}
+.p{font-size:26px;font-weight:700;margin:14px 0 2px}.btn{display:block;text-align:center;text-decoration:none;font-weight:600;border-radius:14px;padding:14px;margin-top:10px;border:0;width:100%;font-size:16px;cursor:pointer}
+.pri{background:var(--accent);color:#0b0b0c}.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}.logo{font-weight:800;font-size:18px;margin-bottom:16px}
+input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;margin-top:8px}.err{color:#d93025;font-size:14px;min-height:20px;margin-top:8px}.hide{display:none}</style>
+</head><body><main><div class="logo">● medeo</div>${o.body}</main></body></html>`;
+}
+
+export function shareRoutes(cfg: Config, db: Db) {
+  const r = new Hono();
+  const base = (u: string) => (cfg.PUBLIC_URL ?? new URL(u).origin).replace(/\/$/, "");
+  const abs = (b: string, p: string | null | undefined) => (!p ? null : /^https?:\/\//.test(p) ? p : `${b}${p.startsWith("/") ? "" : "/"}${p}`);
+  const tg = (start: string) => `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=${encodeURIComponent(start)}`;
+  const stores = () => [cfg.APP_STORE_URL ? `<a class="btn sec" href="${esc(cfg.APP_STORE_URL)}">App Store</a>` : "", cfg.PLAY_STORE_URL ? `<a class="btn sec" href="${esc(cfg.PLAY_STORE_URL)}">Google Play</a>` : ""].join("");
+  const html = (c: Context, h: string, status: 200 | 404 = 200) => { c.header("Cache-Control", status === 200 ? "public, max-age=300" : "no-store"); return c.html(h, status); };
+  const notFound = (url: string) => page({ title: "Medeo", desc: "Бет табылмады · Страница не найдена", url, noindex: true,
+    body: `<div class="card"><div class="in"><h1>Бет табылмады</h1><p class="m">Страница не найдена</p><a class="btn pri" href="${tg("home")}">Medeo-ны ашу</a></div></div>` });
+
+  r.get("/o/:slug", async (c) => {
+    const slug = c.req.param("slug"); const url = c.req.url;
+    if (!SLUG.test(slug)) return html(c, notFound(url), 404);
+    const [o] = (await db.execute(sql`select f.slug, f.title, f.title_ru, f.price, f.units, f.unit_name, f.regular_unit_price, f.photos[1] as photo, f.status, v.name as venue
+      from app.offers f join app.venues v on v.id = f.venue_id where f.slug = ${slug} and f.status in ('active', 'ended') and v.status = 'active' limit 1`)).rows as { slug: string; title: string; title_ru: string | null; price: number; units: number; unit_name: string; regular_unit_price: number; photo: string | null; status: string; venue: string }[];
+    if (!o) return html(c, notFound(url), 404);
+    const regular = o.regular_unit_price * o.units, pct = regular > 0 ? Math.max(0, Math.round((1 - o.price / regular) * 100)) : 0;
+    const desc = `${o.venue} · ${money(o.price)}${pct ? ` (−${pct}%)` : ""} · ${o.units} ${o.unit_name}`;
+    const img = abs(base(url), o.photo);
+    return html(c, page({ title: `${o.title} — ${o.venue}`, desc, image: img, url, body: `<div class="card">${img ? `<img class="ph" src="${esc(img)}" alt="">` : ""}<div class="in">
+      <h1>${esc(o.title)}</h1><p class="m">${esc(o.venue)}${o.title_ru ? ` · ${esc(o.title_ru)}` : ""}</p>
+      <div class="p">${esc(money(o.price))}</div><p class="m">${pct ? `−${pct}% · ` : ""}${o.units} ${esc(o.unit_name)} · ${o.status === "ended" ? "Сатылым аяқталды · Продажи завершены" : "Medeo-да алдын ала сатылады"}</p>
+      <a class="btn pri" href="${tg(`offer_${o.slug}`)}">Medeo-да ашу · Открыть в Medeo</a>${stores()}</div></div>` }));
+  });
+
+  r.get("/v/:slug", async (c) => {
+    const slug = c.req.param("slug"); const url = c.req.url;
+    if (!SLUG.test(slug)) return html(c, notFound(url), 404);
+    const [v] = (await db.execute(sql`select v.slug, v.name, v.kind, v.rating, v.reviews_count, v.cover_url, v.city,
+        (select count(*) from app.offers f where f.venue_id = v.id and f.status = 'active')::int as offers,
+        (select min(f.price) from app.offers f where f.venue_id = v.id and f.status = 'active')::int as from_price
+      from app.venues v where v.slug = ${slug} and v.status = 'active' limit 1`)).rows as { slug: string; name: string; kind: string; rating: number | null; reviews_count: number; cover_url: string | null; city: string | null; offers: number; from_price: number | null }[];
+    if (!v) return html(c, notFound(url), 404);
+    const star = v.rating && v.rating >= 4.6 ? `★ ${String(v.rating).replace(".", ",")} · ${v.reviews_count} пікір · ` : "";
+    const desc = `${star}${v.offers} ұсыныс${v.from_price ? ` · ${money(v.from_price)}-ден` : ""}${v.city ? ` · ${v.city}` : ""}`;
+    const img = abs(base(url), v.cover_url);
+    return html(c, page({ title: `${v.name} — Medeo`, desc, image: img, url, body: `<div class="card">${img ? `<img class="ph" src="${esc(img)}" alt="">` : ""}<div class="in">
+      <h1>${esc(v.name)}</h1><p class="m">${esc(desc)}</p><a class="btn pri" href="${tg(`venue_${v.slug}`)}">Medeo-да ашу · Открыть в Medeo</a>${stores()}</div></div>` }));
+  });
+
+  r.get("/gift/:code", async (c) => {
+    const code = c.req.param("code"); const url = c.req.url;
+    if (!CODE.test(code)) return html(c, notFound(url), 404);
+    const [g] = (await db.execute(sql`select g.status, g.expires_at, f.title, f.photos[1] as photo, v.name as venue from app.gifts g join app.packs p on p.id = g.pack_id
+      join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id where g.code = ${code} limit 1`)).rows as { status: string; expires_at: Date; title: string; photo: string | null; venue: string }[];
+    if (!g) return html(c, notFound(url), 404);
+    const open = g.status === "sent" && new Date(g.expires_at).getTime() > Date.now();
+    const img = abs(base(url), g.photo);
+    c.header("X-Robots-Tag", "noindex");
+    return html(c, page({ title: "🎁 Сізге сыйлық · Вам подарок", desc: `${g.title} — ${g.venue}`, image: img, url, noindex: true, body: `<div class="card">${img ? `<img class="ph" src="${esc(img)}" alt="">` : ""}<div class="in">
+      <h1>🎁 Сізге сыйлық</h1><p class="m">Вам подарок · ${esc(g.title)} — ${esc(g.venue)}</p>
+      ${open ? `<a class="btn pri" href="${tg(`gift_${code}`)}">Сыйлықты ашу · Открыть подарок</a>${stores()}` : `<p class="m" style="margin-top:12px">Сыйлық бұрын қабылданған не мерзімі өткен · Подарок уже принят или истёк</p>`}</div></div>` }));
+  });
+
+  // Аккаунтты жою (Google Play). Бет статикалық; барлық тексеріс — серверде (API арқылы). Кілттер/токендер бетте сақталмайды (тек жадта).
+  r.get("/account/delete", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.html(page({ title: "Medeo аккаунтын жою · Удаление аккаунта", desc: "Medeo аккаунтын және барлық деректерін жою", url: c.req.url, noindex: true, body: `
+<div class="card"><div class="in">
+<h1>Аккаунтты жою</h1><p class="m">Удаление аккаунта Medeo</p>
+<p class="m" style="margin-top:12px">Жойылғанда: пакеттер, бонустар, таңдаулылар, кіру жолдары өшеді, ақша қайтарылмайды. Чек жазбалары заң бойынша аты-жөнсіз сақталады.<br>
+При удалении: пакеты, бонусы, избранное и способы входа удаляются, деньги не возвращаются. Чеки по закону хранятся обезличенно.</p>
+<p class="m" style="margin-top:8px">Тек Telegram арқылы кірген болсаңыз — @${esc(cfg.MINIAPP_BOT_USERNAME)} ботындағы Профиль → «Аккаунтты жою».<br>Если вы входили только через Telegram — Профиль → «Удалить аккаунт» в боте @${esc(cfg.MINIAPP_BOT_USERNAME)}.</p>
+<div id="s1"><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><button class="btn pri" id="b1">Код алу · Получить код</button></div>
+<div id="s2" class="hide"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"><button class="btn pri" id="b2">Растау · Подтвердить</button></div>
+<div id="s3" class="hide"><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn pri" id="b3">PIN растау · Подтвердить PIN</button></div>
+<div id="s4" class="hide"><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button></div>
+<div id="ok" class="hide"><h1 style="margin-top:12px">Аккаунт жойылды</h1><p class="m">Аккаунт удалён</p></div>
+<div class="err" id="err"></div></div></div>
+<script>
+(function(){var S=null,P=null,ph="";var $=function(i){return document.getElementById(i)};
+function show(i){["s1","s2","s3","s4","ok"].forEach(function(x){$(x).classList.toggle("hide",x!==i)});$("err").textContent=""}
+var M={bad_phone:"Нөмір қате · Неверный номер",too_soon:"Сәл күтіңіз · Подождите немного",too_many:"Тым көп әрекет · Слишком много попыток",bad_code:"Код қате · Неверный код",
+code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеме иесі/менеджері алдымен рөлін береді · Сначала передайте роль владельца/менеджера",
+admin:"Басқару аккаунты · Аккаунт администратора",pin_bad:"PIN қате · Неверный PIN"};
+function err(e){$("err").textContent=M[e]||("Қате · Ошибка: "+e)}
+function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}})})}
+$("b1").onclick=function(){ph=$("phone").value;api("/v1/auth/phone/start",{phone:ph,channel:"auto"}).then(function(j){j.ok?show("s2"):err(j.error)})};
+$("b2").onclick=function(){api("/v1/auth/phone/verify",{phone:ph,code:$("code").value,client:{platform:"web",device:"account-delete"}}).then(function(j){if(!j.ok)return err(j.error);S=j.session.accessToken;
+  api("/v1/me",null,"GET").then(function(m){show(m.user&&m.user.hasPin?"s3":"s4")})})};
+$("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4")})};
+$("b4").onclick=function(){api("/v1/me",{confirm:"DELETE"},"DELETE",P?{"X-Pin-Token":P}:{}).then(function(j){if(j.ok){S=null;P=null;show("ok")}else if(j.error==="pin_required"){show("s3")}else err(j.error)})};
+})();
+</script>` }));
+  });
+
+  return r;
+}

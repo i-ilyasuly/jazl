@@ -22,7 +22,7 @@ import {
 import { makeCodeSender, type CodeSender } from "../auth/sms.js";
 export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS провайдерінің HTTP шақыруы (тесттерге) */ fetch?: typeof fetch };
 
-const Client = z.object({ platform: z.enum(["ios", "android"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
+const Client = z.object({ platform: z.enum(["ios", "android", "web"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
 const Name = z.string().trim().max(60).optional();
 const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "telegram", "whatsapp", "sms"]).optional(), /** WhatsApp үлгісінің тілі (қосымша тілі) */ lang: z.enum(["kk", "ru"]).optional() }).strict();
 const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client }).strict();

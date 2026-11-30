@@ -12,7 +12,7 @@ import { safeEqual, signKey, verifyKeys } from "../secret.js";
 
 export type User = typeof users.$inferSelect;
 export type Provider = "phone" | "apple" | "google" | "telegram";
-export type ClientInfo = { platform: "ios" | "android"; device?: string; appVersion?: string };
+export type ClientInfo = { platform: "ios" | "android" | "web"; device?: string; appVersion?: string };
 
 export const publicUser = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, username: u.username, photoUrl: u.photoUrl, lang: u.lang, city: u.city, hasPin: Boolean(u.pinHash) });
 
