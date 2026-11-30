@@ -44,6 +44,8 @@ const prune = async (c) => {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const u = new URL(e.request.url);
+  // Нативті қосымшаның Telegram кіру беті (tg-app-login.html) — кэшке тимейді: әйтпесе басты беттің офлайн көшірмесін алмастырып жібереді
+  if (u.pathname.startsWith("/tg-app-login")) return;
   if (e.request.mode === "navigate" && u.origin === self.location.origin) { e.respondWith(shell(e.request)); return; }
   if (isMap(u)) e.respondWith(fromCache(MAP, e.request));
   else if (isAsset(u) || isEmoji(u)) e.respondWith(fromCache(APP, e.request, prune));
