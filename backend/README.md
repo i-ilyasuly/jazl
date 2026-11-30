@@ -42,7 +42,7 @@
 `client = { platform: "ios" | "android", device?, appVersion? }`. Жауап: `{ ok, isNew, user, session: { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt } }`.
 Access — 1 сағат (`AUTH_ACCESS_TTL`), refresh — 60 күн (`AUTH_REFRESH_DAYS`), дерекқорда тек хэші. Bearer-мен Басқаруға (`/v1/admin`) кіруге болмайды.
 
-Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS`, `SMS_PROVIDER` (`off` | `test`; нақты провайдер — шешімнен кейін),
+Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS`, `SMS_PROVIDER` (`off` | `test` | `mobizon` | `smsc` | `telegram` — төмендегі «SMS провайдері» бөлімі),
 `AUTH_REVIEW_PHONE` + `AUTH_REVIEW_CODE` (App Store / Google Play тексерушісіне демо-кіру, Secret Manager). Сессия қолтаңбасы — `APP_SECRET`.
 **Push (N2, `src/push.ts`):** клиенттің push токені болса — хабар Expo арқылы push болып барады (Telegram-ға қайталанбайды), болмаса — Telegram ботымен.
 Таңдау батырмалы сұрақтар (пилот) — тек ботта. Expo «DeviceNotRegistered» қайтарса, токен өшеді. `EXPO_ACCESS_TOKEN` — қосымша (Enhanced security).
@@ -141,3 +141,23 @@ gcloud run services update medeo-api --region europe-west3 --update-secrets APP_
   --update-env-vars LEGACY_SIG_UNTIL=$(date -u -d '+48 hours' +%Y-%m-%dT%H:%M:%SZ)
 ```
 Сұраныс шегі — src/rateLimit.ts; клиент PIN-і серверде — src/routes/pin.ts (миграция 0027); админ PIN — 6 таңба.
+
+### SMS провайдері (растау коды, `src/auth/sms.ts`, 2026-11-30)
+Код алдымен **Telegram Gateway** арқылы кетеді (клиенттің Telegram-ына, SMS-тен арзан), Telegram-ы жоқ не жетпесе — **SMS** (Mobizon не SMSC.kz).
+`POST /v1/auth/phone/start` жауабында `channel: "telegram" | "sms"`; қосымша Telegram-ға келмесе «SMS-пен алу» батырмасын көрсетеді → `{ phone, channel: "sms" }`.
+Кілттер тек Secret Manager-де. `read -rs` — кілт экранда да, тарихта да қалмайды (Cloud Shell, бір рет):
+```bash
+# A) Mobizon (кабинет → Баптаулар → API кілті)
+read -rs K && printf '%s' "$K" | gcloud secrets create medeo-mobizon-key --data-file=- ; unset K
+gcloud run services update medeo-api --region europe-west3 --update-secrets MOBIZON_API_KEY=medeo-mobizon-key:latest \
+  --update-env-vars SMS_PROVIDER=mobizon,SMS_SENDER=Medeo      # SMS_SENDER — тіркелген альфа-атау (әзірге жоқ болса — бұл айнымалыны алып тастаңыз)
+# B) не SMSC.kz
+read -rs K && printf '%s' "$K" | gcloud secrets create medeo-smsc-password --data-file=- ; unset K
+gcloud run services update medeo-api --region europe-west3 --update-secrets SMSC_PASSWORD=medeo-smsc-password:latest \
+  --update-env-vars SMS_PROVIDER=smsc,SMSC_LOGIN=<логин>,SMS_SENDER=Medeo
+# C) Telegram Gateway (gateway.telegram.org → API токені) — A не B-ға қосымша
+read -rs K && printf '%s' "$K" | gcloud secrets create medeo-tg-gateway --data-file=- ; unset K
+gcloud run services update medeo-api --region europe-west3 --update-secrets TG_GATEWAY_TOKEN=medeo-tg-gateway:latest
+```
+Тексеру: `GET /v1/app/config` → `auth.phone: true`. Провайдер қатесі → `502 sms_failed` (журналда тек провайдер аты мен қате коды, кілт жоқ).
+

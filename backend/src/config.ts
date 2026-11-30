@@ -78,9 +78,19 @@ const Env = z.object({
   APPLE_CLIENT_IDS: z.string().default(""),
   /** Google арқылы кіру: OAuth клиент ID-лері (iOS, Android, Web), үтірмен. Бос болса — Google кіруі өшірулі. */
   GOOGLE_CLIENT_IDS: z.string().default(""),
-  /** SMS-код провайдері: off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында жауапта қайтады).
-   *  Нақты провайдер (Mobizon, SMSC.kz т.б.) — Патша таңдағаннан кейін қосылады. */
-  SMS_PROVIDER: z.enum(["off", "test"]).default("off"),
+  /** Растау коды провайдері (src/auth/sms.ts): off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында
+   *  жауапта қайтады); mobizon | smsc — нақты SMS (Қазақстан); telegram — тек Telegram Gateway (SMS-сіз).
+   *  TG_GATEWAY_TOKEN берілсе, mobizon/smsc режимінде де код алдымен Telegram-ға кетеді (арзан), жетпесе — SMS. */
+  SMS_PROVIDER: z.enum(["off", "test", "mobizon", "smsc", "telegram"]).default("off"),
+  /** Mobizon API кілті (Secret Manager) — кабинеттегі «API» баптауында */
+  MOBIZON_API_KEY: z.string().min(10).optional(),
+  /** SMSC.kz логин мен құпиясөз (Secret Manager) */
+  SMSC_LOGIN: z.string().min(1).optional(),
+  SMSC_PASSWORD: z.string().min(1).optional(),
+  /** Тіркелген жіберуші аты (альфа-атау), мысалы «Medeo». Бос — провайдердің ортақ атауы. */
+  SMS_SENDER: z.string().regex(/^[A-Za-z0-9 ._-]{2,11}$/).optional(),
+  /** Telegram Gateway токені (gateway.telegram.org, Secret Manager): растау кодын Telegram арқылы жіберу */
+  TG_GATEWAY_TOKEN: z.string().min(20).optional(),
   /** App Store / Google Play тексерушілеріне арналған демо-кіру: тек осы нөмір мен осы код (SMS-сіз). Екеуі де Secret Manager-де. */
   AUTH_REVIEW_PHONE: z.string().regex(/^\+77\d{9}$/).optional(),
   AUTH_REVIEW_CODE: z.string().regex(/^\d{6}$/).optional(),
