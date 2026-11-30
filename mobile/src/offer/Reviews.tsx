@@ -1,0 +1,111 @@
+// Пікірлер (Figma 04 «Пікірлер рейтингі (Kaspi үлгісі)» + «толық пікірлер блогы»): «Пікірлер», ★ 4,8 /5, «23 бағалау · 19 пікір»,
+// оң жақта пікір фотолары (72, бұрыш 12, қабаттасып) + «+N»; басқанда — толық тізім парағы (аты, жұлдыз, уақыт, белгілер, мәтін, мекеме жауабы).
+// Әзірге (Патша, 2026-11-30): нақты пікір жоқ ұсыныста үлгі пікірлер көрінеді (әзірлеу нұсқасында, пилотқа дейін) — суреттері ұсыныстың
+// өз фотолары. Нақты пікір пайда болғанда — тек нақтылары.
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { DEMO_REVIEWS } from '@/catalog/dict';
+import { useT } from '@/i18n';
+import { useTheme } from '@/theme/ThemeProvider';
+import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/Pressable';
+import { Sheet } from '@/ui/Sheet';
+import { Text } from '@/ui/Text';
+
+export type Review = { name: string; stars: number; tags: string[]; text: string | null; reply: string | null; at: string };
+export type ReviewsData = { count: number; avg: number | null; reviews: Review[] };
+
+const DAY = 86_400_000;
+// Үлгі пікірлер (тек әзірлеу нұсқасында, нақты пікір жоқ болса)
+export function demoReviews(now: number): ReviewsData {
+  const list: Review[] = DEMO_REVIEWS.map((r) => ({ ...r, at: new Date(now - r.daysAgo * DAY).toISOString() }));
+  return { count: 23, avg: 4.8, reviews: list };
+}
+
+function Stars({ n, size = 12 }: { n: number; size?: number }) {
+  return <View style={{ flexDirection: 'row', gap: 1 }}>{[1, 2, 3, 4, 5].map((k) => <Icon key={k} name={k <= n ? 'starFill' : 'starLine'} size={size} color={k <= n ? 'yellow' : 'track'} />)}</View>;
+}
+
+export function ReviewsBlock({ data, photos, now }: { data: ReviewsData | undefined; photos: string[]; now: number }) {
+  const { c } = useTheme();
+  const { t, tt } = useT();
+  const [open, setOpen] = useState(false);
+  const has = Boolean(data && data.count > 0 && data.avg != null);
+  const texts = data?.reviews.filter((r) => r.text?.trim()).length ?? 0;
+  const pics = photos.slice(0, 3);
+  const more = Math.max(0, (data?.count ?? 0) - pics.length - 8);
+  return (
+    <>
+      <Pressable testID="offer-reviews" disabled={!has} onPress={() => setOpen(true)} scaleTo={0.99} style={[s.card, { backgroundColor: c.surface }]}>
+        <View style={{ gap: 4, flex: 1 }}>
+          <Text size={14} weight="medium" color="ink2">{t('Пікірлер')}</Text>
+          {has ? (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                <View style={{ alignSelf: 'center' }}><Icon name="star" size={22} /></View>
+                <Text size={32} weight="bold">{String(data!.avg).replace('.', ',')}</Text>
+                <Text size={15} color="ink3">/5</Text>
+              </View>
+              <Text size={13} color="ink3" lineHeight={18}>{`${tt('{0} бағалау', [data!.count])}\n${tt('{0} пікір', [texts])}`}</Text>
+            </>
+          ) : <Text size={15} color="ink3">{t('Әлі пікір жоқ — бірінші болып бағалаңыз')}</Text>}
+        </View>
+        {has && pics.length ? (
+          <View style={s.pics}>
+            {pics.map((u, i) => <Image key={u + i} source={{ uri: u }} style={[s.pic, { marginLeft: i ? -26 : 0, borderColor: c.surface }]} contentFit="cover" />)}
+            {more > 0 ? <View style={[s.pic, s.more, { marginLeft: -26, borderColor: c.surface }]}><Text size={17} weight="bold" style={{ color: '#FFFFFF' }}>{`+${more}`}</Text></View> : null}
+          </View>
+        ) : null}
+      </Pressable>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        {data ? (
+          <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 8 }} testID="reviews-sheet">
+            <Text size={22} weight="bold">{t('Пікірлер')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Text size={48} weight="bold" lineHeight={56}>{String(data.avg ?? '').replace('.', ',')}</Text>
+              <View style={{ gap: 4 }}><Stars n={Math.round(data.avg ?? 0)} size={18} /><Text size={13} color="ink2">{tt('{0} бағалау', [data.count])}</Text></View>
+            </View>
+            {data.reviews.map((r, i) => (
+              <View key={i} style={[s.rev, { borderTopColor: c.line }]}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={[s.ava, { backgroundColor: c.violetSoft }]}><Text size={16} weight="bold" color="violet">{r.name.charAt(0)}</Text></View>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Text size={15} weight="semibold">{r.name}</Text>
+                      <Stars n={r.stars} />
+                      <Text size={12} color="ink3">{ago(r.at, now, tt, t)}</Text>
+                    </View>
+                    {r.tags.length ? <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>{r.tags.map((x) => <View key={x} style={[s.tag, { backgroundColor: c.fill }]}><Text size={12} weight="medium">{x}</Text></View>)}</View> : null}
+                    {r.text ? <Text size={15}>{r.text}</Text> : null}
+                    {r.reply ? <View style={[s.reply, { backgroundColor: c.fill }]}><Text size={12} weight="semibold" color="ink2">{t('Мекеме жауабы')}</Text><Text size={14} color="ink2">{r.reply}</Text></View> : null}
+                  </View>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
+      </Sheet>
+    </>
+  );
+}
+
+function ago(at: string, now: number, tt: (k: string, v: unknown[]) => string, t: (k: string) => string) {
+  const d = Math.max(0, Math.floor((now - Date.parse(at)) / DAY));
+  if (d === 0) return t('бүгін');
+  if (d < 7) return tt('{0} күн бұрын', [d]);
+  if (d < 30) return tt('{0} апта бұрын', [Math.floor(d / 7)]);
+  return tt('{0} ай бұрын', [Math.floor(d / 30)]);
+}
+
+const s = StyleSheet.create({
+  card: { borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
+  pics: { flexDirection: 'row' },
+  pic: { width: 72, height: 72, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
+  more: { backgroundColor: '#121211', alignItems: 'center', justifyContent: 'center' },
+  rev: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
+  ava: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  tag: { borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
+  reply: { borderRadius: 12, padding: 10, gap: 4 },
+});

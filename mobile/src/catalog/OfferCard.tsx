@@ -6,8 +6,6 @@
 // Фон: қалыпты — surface, «Ыстық» — hotCard (сары), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-
-import { warm } from '@/lib/nav';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { money, useT } from '@/i18n';
@@ -86,9 +84,7 @@ function Heart({ o, big }: { o: OfferVM; big?: boolean }) {
   );
 }
 
-const href = (o: OfferVM) => ({ pathname: '/offer/[slug]' as const, params: { slug: o.slug } });
-const open = (o: OfferVM) => router.push(href(o));
-const warmUp = (o: OfferVM) => warm(href(o));
+const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } });
 
 // inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
 export function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
@@ -98,7 +94,7 @@ export function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant
   const label = `${o.name}. ${o.product}. ${where}. ${money(o.price)}`;
   if (variant === 'large') {
     return (
-      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPressIn={() => warmUp(o)} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
+      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
         <Photo o={o} style={s.largePhoto}>
             <View style={s.heartPos}><Heart o={o} big /></View>
           <View style={s.peopleL}><People n={o.active} /></View>
@@ -121,7 +117,7 @@ export function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant
     );
   }
   return (
-    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPressIn={() => warmUp(o)} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
+    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
       <Photo o={o} style={s.rowPhoto}>
         <View style={s.peopleR}><People n={o.active} /></View>
       </Photo>
