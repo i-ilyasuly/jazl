@@ -10,7 +10,7 @@ export const kindTint: Record<OfferKind, string> = { food: "#ffb454", coffee: "#
 export const venues: Venue[] = [
   { id: "damdi", name: "Dämdi Doner", kind: "food", km: 1.2, rating: 4.8, reviews: 23, address: "Нұркен Әбдіров, 24", hours: "09:00–22:00", x: 90, y: 236, offers: [["Тауық донері · 4 дана", 6000, "doner"], ["Донер + сусын · 4 дана", 9200, "doner-drink"], ["Донер комбо · 6 дана", 9600]] },
   { id: "brew", status: "247", name: "Brew Point", kind: "coffee", km: 0.9, rating: 4.7, reviews: 15, address: "Ерубаев 21", hours: "08:00–22:00", x: 205, y: 300, offers: [["Латте · 15 стақан", 27000]] },
-  { id: "qala-barber", name: "Qala Barber", kind: "hair", km: 1.5, rating: 4.9, reviews: 18, address: "Нұркен Әбдіров 24", hours: "10:00–21:00", x: 300, y: 214, offers: [["Шаш қию · 4 рет", 12000, "haircut"]] },
+  { id: "qala-barber", name: "Qala Barber", kind: "hair", km: 1.5, rating: 4.9, reviews: 18, address: "Нұркен Әбдіров 24", hours: "10:00–21:00", x: 300, y: 214, offers: [["Шаш қию · 2 рет", 4000, "haircut"]] },
   { id: "coffee-lab", name: "Coffee Lab", kind: "coffee", km: 1.6, rating: 4.6, reviews: 14, address: "Ерубаев 33", hours: "08:00–22:00", x: 330, y: 360, offers: [["Латте · 12 стакан", 10800, "latte"], ["Кофе · 10 стақан", 18000]] },
   { id: "bahandi", status: "nopay", name: "Bahandi", kind: "food", km: 1.2, rating: 4.7, reviews: 31, address: "Бұқар жырау 59", hours: "10:00–23:00", x: 140, y: 440, offers: [["Бургер комбо · 4 дана", 10800, "burger-combo"], ["Бургер · 6 дана", 9000]] },
   { id: "kebab", status: "closed", opensAt: "10:00", name: "Kebab House", kind: "food", km: 1.8, rating: 4.7, reviews: 19, address: "Гоголь 40", hours: "10:00–23:00", x: 268, y: 470, offers: [["Қой етінен донер · 4 дана", 7600, "lamb-doner"]] },

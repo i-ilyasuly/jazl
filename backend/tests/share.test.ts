@@ -1,0 +1,108 @@
+// Бөлісу беттері (OG алдын ала көрінісі), аккаунтты жою беті (Google Play), веб-сессия, push badge (2026-11-30). TEST_DATABASE_URL.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { createApp } from "../src/app.js";
+import { createDb } from "../src/db/client.js";
+import { runMigrations } from "../src/db/migrate.js";
+import { seedCatalog } from "../src/db/seed.js";
+import { signInitData } from "../src/auth/telegram.js";
+import { loadConfig } from "../src/config.js";
+import { testSms } from "../src/auth/native.js";
+import { makeNotifier } from "../src/notify.js";
+import { makePush } from "../src/push.js";
+
+const URL = process.env.TEST_DATABASE_URL;
+const TOKEN = "123456:TEST-token-not-real";
+const d = URL ? describe : describe.skip;
+const json = (body: unknown, headers: Record<string, string> = {}, method = "POST") => ({ method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+d("Бөлісу беттері және аккаунтты жою беті", () => {
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test", PUBLIC_URL: "https://api.medeo.test", PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=kz.medeo.app" });
+  let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>;
+  const sms = testSms();
+  const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p);
+  const tma = (id: number) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" }) }, TOKEN) });
+
+  beforeAll(async () => {
+    const c = new pg.Client({ connectionString: URL }); await c.connect();
+    await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); app = createApp(cfg, dbh.db, { auth: { sms: sms.send } });
+  });
+  afterAll(async () => { await dbh?.pool.end(); });
+
+  it("ұсыныс беті: OG тегтері, баға, Telegram және Google Play батырмасы; кірусіз ашылады; жоқ — 404", async () => {
+    const o = (await q("select f.slug, f.title, v.name from app.offers f join app.venues v on v.id = f.venue_id where f.status = 'active' limit 1")).rows[0];
+    const r = await app.request(`/o/${o.slug}`);
+    expect(r.status).toBe(200);
+    const h = await r.text();
+    expect(h).toContain(`<meta property="og:title" content="${o.title.replace(/&/g, "&amp;")} — ${o.name.replace(/&/g, "&amp;")}"`);
+    expect(h).toContain("og:description");
+    expect(h).toContain(`startapp=offer_${o.slug}`);
+    expect(h).toContain("play.google.com");
+    expect(r.headers.get("cache-control")).toContain("max-age=300");
+    expect((await app.request("/o/none-such")).status).toBe(404);
+    expect((await app.request("/o/<script>")).status).toBe(404);
+  });
+
+  it("мекеме беті және сыйлық беті (хабарламасыз, noindex)", async () => {
+    const v = (await q("select slug, name from app.venues where status = 'active' limit 1")).rows[0];
+    const vh = await (await app.request(`/v/${v.slug}`)).text();
+    expect(vh).toContain(`startapp=venue_${v.slug}`);
+    const from = tma(9301);
+    const b = await (await app.request("/v1/purchases", json({ offerSlug: "doner", idempotencyKey: "share-gift-0001", gift: { message: "ҚҰПИЯ ХАБАР" } }, from))).json();
+    const g = await app.request(`/gift/${b.gift.code}`);
+    const gh = await g.text();
+    expect(g.status).toBe(200);
+    expect(gh).toContain("Сізге сыйлық");
+    expect(gh).toContain(`startapp=gift_${b.gift.code}`);
+    expect(gh).not.toContain("ҚҰПИЯ ХАБАР");
+    expect(gh).toContain('name="robots" content="noindex"');
+  });
+
+  it("жою беті ашылады; веб-платформамен телефон арқылы кіріп, аккаунт жойылады", async () => {
+    const page = await (await app.request("/account/delete")).text();
+    expect(page).toContain("Аккаунтты жою");
+    expect(page).toContain('platform:"web"');
+    const phone = "+77015550101";
+    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
+    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, client: { platform: "web", device: "account-delete" } }));
+    expect(v.status).toBe(200);
+    const tok = (await v.json()).session.accessToken as string;
+    expect((await q("select platform from app.auth_sessions order by created_at desc limit 1")).rows[0].platform).toBe("web");
+    const del = await app.request("/v1/me", json({ confirm: "DELETE" }, { Authorization: "Bearer " + tok }, "DELETE"));
+    expect(del.status).toBe(200);
+  });
+
+  it("жою беті: нөмірге аккаунт жоқ болса — жаңасы ашылмайды, account_not_found (кодсыз — айтылмайды)", async () => {
+    const page = await (await app.request("/account/delete")).text();
+    expect(page).toContain("existingOnly:true");
+    expect(page).toContain("account_not_found");
+    const phone = "+77015550199";
+    const before = (await q("select count(*)::int as n from app.users")).rows[0].n;
+    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
+    // Қате код — аккаунт бар-жоғы ашылмайды
+    const wrong = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode === "000000" ? "111111" : "000000", existingOnly: true, client: { platform: "web" } }));
+    expect((await wrong.json()).error).toBe("bad_code");
+    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, existingOnly: true, client: { platform: "web", device: "account-delete" } }));
+    expect(v.status).toBe(404);
+    expect((await v.json()).error).toBe("account_not_found");
+    expect((await q("select count(*)::int as n from app.users")).rows[0].n).toBe(before);
+    // Бар аккаунт (телефоны users.phone-да) — кіреді
+    await q("insert into app.users (first_name, phone, source) values ('Бар', '+77015550198', 'app')");
+    const s2 = await (await app.request("/v1/auth/phone/start", json({ phone: "+77015550198" }))).json();
+    const v2 = await app.request("/v1/auth/phone/verify", json({ phone: "+77015550198", code: s2.devCode, existingOnly: true, client: { platform: "web" } }));
+    expect(v2.status).toBe(200);
+    expect((await v2.json()).isNew).toBe(false);
+  });
+
+  it("push badge: оқылмаған хабарлар саны", async () => {
+    await app.request("/v1/me", { headers: tma(9302) });
+    const uid = (await q("select id from app.users where telegram_id = 9302")).rows[0].id as string;
+    await q("insert into app.push_tokens (token, user_id, platform) values ('ExponentPushToken[badge]', $1, 'ios')", [uid]);
+    const sent: { badge?: number }[][] = [];
+    const push = makePush(dbh.db, async (msgs) => { sent.push(msgs as { badge?: number }[]); return { data: (msgs as unknown[]).map(() => ({ status: "ok" as const })) }; });
+    const n = makeNotifier(dbh.db, async () => {}, { push });
+    await n.toUser(uid, "бір"); await n.toUser(uid, "екі");
+    expect(sent.map((x) => x[0].badge)).toEqual([1, 2]);
+  });
+});

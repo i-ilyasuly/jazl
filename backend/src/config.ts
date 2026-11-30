@@ -69,6 +69,56 @@ const Env = z.object({
   REKASSA_NUMBER: z.string().min(3).optional(),
   /** Кассаның интеграция паролі (Secret Manager: medeo-rekassa-test-password) */
   REKASSA_PASSWORD: z.string().min(3).optional(),
+  // ── Нативті қосымша (iOS/Android, Expo) кіруі (0044, src/auth/native.ts). Мини апптың «tma» кіруіне әсер етпейді. ──
+  /** Access токенінің мерзімі (секунд). Қысқа: ұрланса да тез жарамсыз болады. */
+  AUTH_ACCESS_TTL: z.coerce.number().int().min(60).max(86400).default(3600),
+  /** Refresh токенінің мерзімі (күн): әр жаңартуда ұзарады, 60 күн қолданбаса — қайта кіру */
+  AUTH_REFRESH_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+  /** Apple арқылы кіру: рұқсат етілген aud мәндері (iOS bundle ID, Service ID), үтірмен. Бос болса — Apple кіруі өшірулі. */
+  APPLE_CLIENT_IDS: z.string().default(""),
+  /** Google арқылы кіру: OAuth клиент ID-лері (iOS, Android, Web), үтірмен. Бос болса — Google кіруі өшірулі. */
+  GOOGLE_CLIENT_IDS: z.string().default(""),
+  /** Растау коды провайдері (src/auth/sms.ts): off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында
+   *  жауапта қайтады); mobizon | smsc — нақты SMS (Қазақстан); telegram — SMS-сіз, тек мессенджерлер (Telegram, WhatsApp).
+   *  TG_GATEWAY_TOKEN / WA_TOKEN берілсе, код алдымен мессенджерге кетеді (OTP_CHANNELS реті), жетпесе — SMS. */
+  SMS_PROVIDER: z.enum(["off", "test", "mobizon", "smsc", "telegram"]).default("off"),
+  /** Mobizon API кілті (Secret Manager) — кабинеттегі «API» баптауында */
+  MOBIZON_API_KEY: z.string().min(10).optional(),
+  /** SMSC.kz логин мен құпиясөз (Secret Manager) */
+  SMSC_LOGIN: z.string().min(1).optional(),
+  SMSC_PASSWORD: z.string().min(1).optional(),
+  /** Тіркелген жіберуші аты (альфа-атау), мысалы «Medeo». Бос — провайдердің ортақ атауы. */
+  SMS_SENDER: z.string().regex(/^[A-Za-z0-9 ._-]{2,11}$/).optional(),
+  /** Telegram Gateway токені (gateway.telegram.org, Secret Manager): растау кодын Telegram арқылы жіберу */
+  TG_GATEWAY_TOKEN: z.string().min(20).optional(),
+  /** WhatsApp Cloud API (Meta): жүйелік пайдаланушы токені (Secret Manager), WhatsApp Business нөмірінің ID-сі,
+   *  бекітілген «authentication» үлгісінің аты мен тілі (kk / ru), Graph API нұсқасы */
+  WA_TOKEN: z.string().min(20).optional(),
+  WA_PHONE_NUMBER_ID: z.string().regex(/^\d{6,20}$/).optional(),
+  WA_TEMPLATE: z.string().regex(/^[a-z0-9_]{1,512}$/).default("medeo_code"),
+  WA_TEMPLATE_LANG: z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/).default("kk"),
+  WA_GRAPH_VERSION: z.string().regex(/^v\d{2,3}\.\d$/).default("v23.0"),
+  /** Растау коды арналарының реті (бар кілттерімен ғана): telegram, whatsapp, sms */
+  OTP_CHANNELS: z.string().default("telegram,whatsapp,sms"),
+  /** App Store / Google Play тексерушілеріне арналған демо-кіру: тек осы нөмір мен осы код (SMS-сіз). Екеуі де Secret Manager-де. */
+  AUTH_REVIEW_PHONE: z.string().regex(/^\+77\d{9}$/).optional(),
+  AUTH_REVIEW_CODE: z.string().regex(/^\d{6}$/).optional(),
+  /** Expo push (src/push.ts): «Enhanced push security» қосылса — Expo access token (Secret Manager). Жоқ болса да жұмыс істейді. */
+  EXPO_ACCESS_TOKEN: z.string().min(20).optional(),
+  // ── Нативті қосымша сілтемелері мен нұсқасы (N3, src/applinks.ts) ──
+  /** Қосымшаның URL схемасы: төлемнен кейін medeo://pay/<id> */
+  APP_SCHEME: z.string().regex(/^[a-z][a-z0-9+.-]{1,30}$/).default("medeo"),
+  /** Ең төменгі рұқсат етілген нұсқа (мысалы 1.2.0): одан ескісі 426 «update_required» алады. Бос — тексеру жоқ. */
+  APP_MIN_VERSION_IOS: z.string().regex(/^\d+(\.\d+){0,3}$/).optional(),
+  APP_MIN_VERSION_ANDROID: z.string().regex(/^\d+(\.\d+){0,3}$/).optional(),
+  APP_STORE_URL: z.string().url().optional(),
+  PLAY_STORE_URL: z.string().url().optional(),
+  /** Universal Links (iOS): Apple Team ID (10 таңба) және bundle ID */
+  APPLE_TEAM_ID: z.string().regex(/^[A-Z0-9]{10}$/).optional(),
+  APPLE_BUNDLE_ID: z.string().regex(/^[A-Za-z0-9.-]{3,155}$/).optional(),
+  /** App Links (Android): пакет атауы және қолтаңба сертификатының SHA-256 (үтірмен бірнешеу) */
+  ANDROID_PACKAGE: z.string().regex(/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/).optional(),
+  ANDROID_CERT_SHA256: z.string().optional(),
 });
 
 export type Config = z.infer<typeof Env>;
@@ -77,5 +127,5 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => Env.
 
 /** Сынақ құралдары (өзіңді мекеме иесі ету, өтінімді өзің мақұлдау): тек сынақ режимінде және тек басқару иелеріне (ADMIN_IDS).
  *  Автосынақтарда (NODE_ENV=test) — барлығына. Қауіпсіздік тексерісі, 2026-11-19: бұрын кез келген Telegram пайдаланушысына ашық болатын. */
-export const devToolsFor = (cfg: Config, telegramId: number | string) =>
-  cfg.PAYMENTS_MODE === "test" && (cfg.NODE_ENV === "test" || cfg.ADMIN_IDS.split(",").map((x) => x.trim()).filter(Boolean).includes(String(telegramId)));
+export const devToolsFor = (cfg: Config, telegramId: number | string | null) =>
+  cfg.PAYMENTS_MODE === "test" && (cfg.NODE_ENV === "test" || cfg.ADMIN_IDS.split(",").map((x) => x.trim()).filter(Boolean).includes(String(telegramId ?? "")));

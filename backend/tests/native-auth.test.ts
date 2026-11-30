@@ -1,0 +1,293 @@
+// Нативті қосымшаның кіру жолдары (0044): телефон (SMS-код), Apple, Google, Telegram Login, сессия (refresh ауысуы), кіру жолдарын байлау.
+// Жергілікті PostgreSQL-ға қарсы: TEST_DATABASE_URL.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { createSign, generateKeyPairSync } from "node:crypto";
+import { createApp } from "../src/app.js";
+import { createDb } from "../src/db/client.js";
+import { runMigrations } from "../src/db/migrate.js";
+import { signInitData, signLoginWidget } from "../src/auth/telegram.js";
+import { loadConfig } from "../src/config.js";
+import { normalizePhone, testSms } from "../src/auth/native.js";
+import type { Jwk } from "../src/auth/oidc.js";
+
+const URL = process.env.TEST_DATABASE_URL;
+const TOKEN = "123456:TEST-token-not-real";
+const d = URL ? describe : describe.skip;
+
+// Жасанды Apple/Google кілттері: тест өз JWKS-ін береді, желіге шықпайды
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...(publicKey.export({ format: "jwk" }) as Jwk), kid: "k1", alg: "RS256", use: "sig" };
+const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+function idToken(claims: Record<string, unknown>, kid = "k1") {
+  const head = b64u({ alg: "RS256", kid, typ: "JWT" }), body = b64u(claims);
+  const sig = createSign("RSA-SHA256").update(`${head}.${body}`).sign(privateKey).toString("base64url");
+  return `${head}.${body}.${sig}`;
+}
+const now = () => Math.floor(Date.now() / 1000);
+const client = { platform: "ios", device: "iPhone 15", appVersion: "1.0.0" } as const;
+const json = (body: unknown, headers: Record<string, string> = {}) => ({ method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+
+d("Нативті кіру", () => {
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test",
+    APPLE_CLIENT_IDS: "kz.medeo.app", GOOGLE_CLIENT_IDS: "google-ios.apps.googleusercontent.com,google-android.apps.googleusercontent.com",
+    AUTH_REVIEW_PHONE: "+77000000001", AUTH_REVIEW_CODE: "246810" });
+  let dbh: ReturnType<typeof createDb>;
+  let app: ReturnType<typeof createApp>;
+  const sms = testSms();
+  const jwksCalls: string[] = [];
+  const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p);
+
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: URL });
+    await admin.connect();
+    await admin.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade");
+    await admin.end();
+    await runMigrations(URL!, "disable");
+    dbh = createDb(cfg);
+    app = createApp(cfg, dbh.db, { auth: { sms: sms.send, jwks: async (u) => { jwksCalls.push(u); return { keys: [jwk] }; } } });
+  });
+  afterAll(async () => { await dbh?.pool.end(); });
+
+  const startPhone = async (phone: string) => app.request("/v1/auth/phone/start", json({ phone }));
+  const verifyPhone = async (phone: string, code: string) => app.request("/v1/auth/phone/verify", json({ phone, code, client }));
+  const bearer = (t: string) => ({ Authorization: "Bearer " + t });
+  async function phoneLogin(phone: string) {
+    const s = await (await startPhone(phone)).json();
+    const v = await verifyPhone(phone, s.devCode);
+    expect(v.status).toBe(200);
+    return v.json();
+  }
+
+  it("нөмірді қалыпқа келтіру: тек Қазақстан ұялы нөмірі", () => {
+    expect(normalizePhone("+7 701 234 45 12")).toBe("+77012344512");
+    expect(normalizePhone("87012344512")).toBe("+77012344512");
+    expect(normalizePhone("7012344512")).toBe("+77012344512");
+    expect(normalizePhone("+7 912 345 67 89")).toBeNull(); // Ресей
+    expect(normalizePhone("+1 202 555 0100")).toBeNull();
+  });
+
+  it("SMS өшірулі болса — 503 phone_disabled", async () => {
+    const cfgOff = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" });
+    const res = await createApp(cfgOff, dbh.db).request("/v1/auth/phone/start", json({ phone: "+77010000000" }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("phone_disabled");
+  });
+
+  it("телефон: код → қате код (әрекет саны) → дұрыс код → сессия → /v1/me", async () => {
+    const phone = "+77011112233";
+    const s = await (await startPhone("8 701 111 22 33")).json();
+    expect(s.ok).toBe(true);
+    expect(s.devCode).toMatch(/^\d{6}$/);
+    expect(s.phone).toBe("+7 701 ••• •• 33");
+    expect(sms.sent.at(-1)?.phone).toBe(phone);
+    expect(sms.sent.at(-1)?.text).toContain(s.devCode);
+    // Дерекқорда кодтың өзі жоқ
+    const raw = (await q("select code_hash from app.otp_codes where phone = $1", [phone])).rows[0].code_hash as string;
+    expect(raw).not.toContain(s.devCode);
+    const wrong = s.devCode === "000000" ? "111111" : "000000";
+    const bad = await verifyPhone(phone, wrong);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ error: "bad_code", left: 4 });
+    const ok = await (await verifyPhone(phone, s.devCode)).json();
+    expect(ok.isNew).toBe(true);
+    expect(ok.session.accessToken).toMatch(/^m1\./);
+    const me = await app.request("/v1/me", { headers: bearer(ok.session.accessToken) });
+    expect(me.status).toBe(200);
+    expect((await me.json()).user.id).toBe(ok.user.id);
+    // Код бір рет қана
+    expect((await verifyPhone(phone, s.devCode)).status).toBe(400);
+    // Қайта кіру — сол аккаунт
+    await q("update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = $1", [phone]);
+    const again = await phoneLogin(phone);
+    expect(again.isNew).toBe(false);
+    expect(again.user.id).toBe(ok.user.id);
+    const u = (await q("select telegram_id, phone, first_platform from app.users where id = $1", [ok.user.id])).rows[0];
+    expect(u).toMatchObject({ telegram_id: null, phone, first_platform: "ios" });
+  });
+
+  it("телефон: 60 с ішінде қайта сұрау — too_soon; 5 қате әрекеттен кейін код жабылады", async () => {
+    const phone = "+77019998877";
+    const s = await (await startPhone(phone)).json();
+    const again = await startPhone(phone);
+    expect(again.status).toBe(429);
+    expect((await again.json()).error).toBe("too_soon");
+    const wrong = s.devCode === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 4; i++) expect((await verifyPhone(phone, wrong)).status).toBe(400);
+    expect((await verifyPhone(phone, wrong)).status).toBe(429);
+    expect((await verifyPhone(phone, s.devCode)).status).toBe(429); // дұрыс код та енді өтпейді
+  });
+
+  it("сағатына 5 кодтан артық жіберілмейді", async () => {
+    const phone = "+77015554433";
+    for (let i = 0; i < 5; i++) {
+      expect((await startPhone(phone)).status).toBe(200);
+      await q("update app.otp_codes set created_at = created_at - interval '61 seconds' where phone = $1", [phone]);
+    }
+    const r = await startPhone(phone);
+    expect(r.status).toBe(429);
+    expect((await r.json()).error).toBe("too_many");
+  });
+
+  it("production ортасында код жауапта қайтпайды", async () => {
+    const cfgProd = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "production", SMS_PROVIDER: "test" });
+    const box = testSms();
+    const res = await (await createApp(cfgProd, dbh.db, { auth: { sms: box.send } }).request("/v1/auth/phone/start", json({ phone: "+77017770011" }))).json();
+    expect(res.ok).toBe(true);
+    expect(res.devCode).toBeUndefined();
+    expect(box.sent).toHaveLength(1);
+  });
+
+  it("дүкен тексерушісінің демо-нөмірі: SMS-сіз, тек белгіленген кодпен", async () => {
+    const before = sms.sent.length;
+    expect((await startPhone("+77000000001")).status).toBe(200);
+    expect(sms.sent.length).toBe(before);
+    expect((await verifyPhone("+77000000001", "111111")).status).toBe(400);
+    expect((await verifyPhone("+77000000001", "246810")).status).toBe(200);
+  });
+
+  it("refresh: жаңа жұп, ескісі қайта келсе — сессия жабылады; logout", async () => {
+    const l = await phoneLogin("+77012223344");
+    const r1 = await app.request("/v1/auth/refresh", json({ refreshToken: l.session.refreshToken }));
+    expect(r1.status).toBe(200);
+    const s1 = (await r1.json()).session;
+    expect(s1.refreshToken).not.toBe(l.session.refreshToken);
+    expect((await app.request("/v1/me", { headers: bearer(s1.accessToken) })).status).toBe(200);
+    // Бірден қайта келсе — бәсекелес сұрау деп есептеледі (жабылмайды)
+    expect((await app.request("/v1/auth/refresh", json({ refreshToken: l.session.refreshToken }))).status).toBe(409);
+    // 30 с өткен соң ескі refresh — ұрлық: сессия жабылады, жаңа access та жарамсыз
+    await q("update app.auth_sessions set last_used_at = now() - interval '1 minute' where user_id = $1", [l.user.id]);
+    const reuse = await app.request("/v1/auth/refresh", json({ refreshToken: l.session.refreshToken }));
+    expect(reuse.status).toBe(401);
+    expect((await reuse.json()).error).toBe("refresh_reused");
+    expect((await app.request("/v1/me", { headers: bearer(s1.accessToken) })).status).toBe(401);
+    // logout
+    const l2 = await phoneLogin("+77013334455");
+    expect((await app.request("/v1/auth/logout", json({ refreshToken: l2.session.refreshToken }))).status).toBe(200);
+    expect((await app.request("/v1/me", { headers: bearer(l2.session.accessToken) })).status).toBe(401);
+    expect((await app.request("/v1/auth/refresh", json({ refreshToken: l2.session.refreshToken }))).status).toBe(401);
+  });
+
+  it("қолдан жасалған / мерзімі өткен access токені өтпейді; Bearer-мен Басқаруға кіруге болмайды", async () => {
+    const l = await phoneLogin("+77014445566");
+    const [v, sid, exp] = l.session.accessToken.split(".");
+    expect((await app.request("/v1/me", { headers: bearer(`${v}.${sid}.${Number(exp) + 3600}.AAAA`) })).status).toBe(401);
+    expect((await app.request("/v1/me", { headers: bearer(`m1.${sid}.${now() - 10}.x`) })).status).toBe(401);
+    expect((await app.request("/v1/admin/me", { headers: bearer(l.session.accessToken) })).status).toBe(401);
+  });
+
+  it("Apple: дұрыс токен → сессия; басқа aud / мерзімі өткен / қате nonce / бөтен кілт — 401", async () => {
+    const base = { iss: "https://appleid.apple.com", aud: "kz.medeo.app", sub: "001234.apple.user", iat: now(), exp: now() + 600, email: "x@privaterelay.appleid.com", email_verified: "true" };
+    const ok = await app.request("/v1/auth/apple", json({ idToken: idToken({ ...base, nonce: "abcdefgh12345678" }), nonce: "abcdefgh12345678", firstName: "Айгерім", client }));
+    expect(ok.status).toBe(200);
+    const j = await ok.json();
+    expect(j.user.firstName).toBe("Айгерім");
+    expect(jwksCalls[0]).toBe("https://appleid.apple.com/auth/keys");
+    // Екінші кіру: аты берілмесе де аккаунт сол
+    const again = await (await app.request("/v1/auth/apple", json({ idToken: idToken(base), client }))).json();
+    expect(again.user.id).toBe(j.user.id);
+    expect(again.isNew).toBe(false);
+    const cases: [Record<string, unknown>, string, string?][] = [
+      [{ ...base, aud: "com.other.app" }, "audience"],
+      [{ ...base, exp: now() - 3600 }, "expired"],
+      [{ ...base, iss: "https://evil.example" }, "issuer"],
+      [{ ...base, nonce: "zzzzzzzzzzzzzzzz" }, "nonce", "abcdefgh12345678"],
+    ];
+    for (const [cl, reason, nonce] of cases) {
+      const r = await app.request("/v1/auth/apple", json({ idToken: idToken(cl), ...(nonce ? { nonce } : {}), client }));
+      expect(r.status).toBe(401);
+      expect((await r.json()).reason).toBe(reason);
+    }
+    const other = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+    const head = b64u({ alg: "RS256", kid: "k1" }), body = b64u(base);
+    const forged = `${head}.${body}.${createSign("RSA-SHA256").update(`${head}.${body}`).sign(other).toString("base64url")}`;
+    expect((await (await app.request("/v1/auth/apple", json({ idToken: forged, client }))).json()).reason).toBe("signature");
+    const noneAlg = `${b64u({ alg: "none", kid: "k1" })}.${body}.x`;
+    expect((await (await app.request("/v1/auth/apple", json({ idToken: noneAlg, client }))).json()).reason).toBe("alg");
+  });
+
+  it("Google: Android клиент ID-сімен кіру, Apple баптаусыз болса — 503", async () => {
+    const t = idToken({ iss: "https://accounts.google.com", aud: "google-android.apps.googleusercontent.com", sub: "1098765", iat: now(), exp: now() + 600, email: "a@gmail.com", email_verified: true, given_name: "Ерлан" });
+    const r = await (await app.request("/v1/auth/google", json({ idToken: t, client: { platform: "android" } }))).json();
+    expect(r.ok).toBe(true);
+    expect(r.user.firstName).toBe("Ерлан");
+    const cfgNo = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" });
+    expect((await createApp(cfgNo, dbh.db).request("/v1/auth/apple", json({ idToken: t, client }))).status).toBe(503);
+  });
+
+  it("Telegram Login: бұрынғы мини апп клиенті нативті қосымшада сол аккаунтына кіреді", async () => {
+    const tma = { Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id: 5550001, first_name: "Дана" }) }, TOKEN) };
+    const mini = await (await app.request("/v1/me", { headers: tma })).json();
+    const data = signLoginWidget({ id: 5550001, first_name: "Дана", auth_date: now() }, TOKEN);
+    const r = await (await app.request("/v1/auth/telegram", json({ data, client }))).json();
+    expect(r.ok).toBe(true);
+    expect(r.isNew).toBe(false);
+    expect(r.user.id).toBe(mini.user.id);
+    // Мини апп бұрынғыдай жұмыс істейді
+    expect((await app.request("/v1/me", { headers: tma })).status).toBe(200);
+    const bad = { ...data, first_name: "Басқа" };
+    expect((await app.request("/v1/auth/telegram", json({ data: bad, client }))).status).toBe(401);
+  });
+
+  it("кіру жолдарын байлау: Apple қосу, бөтен Telegram — 409, тізім, соңғы жол алынбайды", async () => {
+    const l = await phoneLogin("+77016667788");
+    const h = { ...bearer(l.session.accessToken) };
+    const t = idToken({ iss: "https://appleid.apple.com", aud: "kz.medeo.app", sub: "apple-link-1", iat: now(), exp: now() + 600 });
+    expect((await app.request("/v1/me/identities/apple", json({ idToken: t }, h))).status).toBe(200);
+    // Сол Apple-мен кіру → сол аккаунт
+    expect((await (await app.request("/v1/auth/apple", json({ idToken: t, client }))).json()).user.id).toBe(l.user.id);
+    // Басқа адамның (мини апп) Telegram-ы — 409
+    const data = signLoginWidget({ id: 5550001, first_name: "Дана", auth_date: now() }, TOKEN);
+    const busy = await app.request("/v1/me/identities/telegram", json({ data }, h));
+    expect(busy.status).toBe(409);
+    expect((await busy.json()).error).toBe("identity_in_use");
+    // Өз Telegram-ын байлау — telegram_id жазылады, мини апп арқылы кірсе де сол аккаунт
+    const mine = signLoginWidget({ id: 5550002, first_name: "Әсем", username: "asem_t", auth_date: now() }, TOKEN);
+    expect((await app.request("/v1/me/identities/telegram", json({ data: mine }, h))).status).toBe(200);
+    const tma = { Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id: 5550002, first_name: "Әсем" }) }, TOKEN) };
+    expect((await (await app.request("/v1/me", { headers: tma })).json()).user.id).toBe(l.user.id);
+    const list = (await (await app.request("/v1/me/identities", { headers: h })).json()).identities.map((x: { provider: string }) => x.provider);
+    expect(list.sort()).toEqual(["apple", "phone", "telegram"]);
+    expect((await app.request("/v1/me/identities/telegram", { method: "DELETE", headers: h })).status).toBe(400);
+    expect((await app.request("/v1/me/identities/apple", { method: "DELETE", headers: h })).status).toBe(200);
+    // Тек телефон қалған аккаунт: соңғы жол алынбайды
+    const solo = await phoneLogin("+77018889900");
+    const del = await app.request("/v1/me/identities/phone", { method: "DELETE", headers: bearer(solo.session.accessToken) });
+    expect(del.status).toBe(409);
+    expect((await del.json()).error).toBe("last_method");
+  });
+
+  it("сессиялар тізімі, басқа құрылғыны шығару; push токені; атын өзгерту", async () => {
+    const a = await phoneLogin("+77019990011");
+    await q("update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = '+77019990011'");
+    const b = await phoneLogin("+77019990011");
+    const ha = bearer(a.session.accessToken);
+    const list = (await (await app.request("/v1/me/sessions", { headers: ha })).json()).sessions;
+    expect(list).toHaveLength(2);
+    expect(list.filter((s: { current: boolean }) => s.current)).toHaveLength(1);
+    const other = list.find((s: { current: boolean }) => !s.current).id;
+    expect((await app.request("/v1/me/push-token", json({ token: "ExponentPushToken[abcdefghij]", platform: "ios" }, bearer(b.session.accessToken)))).status).toBe(200);
+    expect((await q("select count(*)::int as n from app.push_tokens where user_id = $1", [a.user.id])).rows[0].n).toBe(1);
+    expect((await app.request(`/v1/me/sessions/${other}`, { method: "DELETE", headers: ha })).status).toBe(200);
+    expect((await app.request("/v1/me", { headers: bearer(b.session.accessToken) })).status).toBe(401);
+    expect((await q("select count(*)::int as n from app.push_tokens where user_id = $1", [a.user.id])).rows[0].n).toBe(0);
+    const p = await (await app.request("/v1/me", { method: "PATCH", headers: { ...ha, "Content-Type": "application/json" }, body: JSON.stringify({ firstName: "Айгерім", lastName: "Нұрланова" }) })).json();
+    expect(p.user).toMatchObject({ firstName: "Айгерім", lastName: "Нұрланова" });
+  });
+
+  it("Telegram ID-сі жоқ клиент: каталог пен пакеттер жұмыс істейді, Telegram хабары жіберілмейді", async () => {
+    const l = await phoneLogin("+77011230000");
+    const h = bearer(l.session.accessToken);
+    expect((await app.request("/v1/packs", { headers: h })).status).toBe(200);
+    const sent: number[] = [];
+    // Басқарудан клиентке хат (toUser): Telegram ID жоқ болса — ештеңе жіберілмейді, қате де жоқ
+    const { makeNotifier } = await import("../src/notify.js");
+    const n = makeNotifier(dbh.db, async (m) => { sent.push(m.chatId); });
+    await n.toUser(l.user.id, "сынақ");
+    expect(sent).toHaveLength(0);
+    // Telegram ID бар клиентке — жіберіледі (салыстыру)
+    const tg = (await q("select id from app.users where telegram_id = 5550001")).rows[0].id as string;
+    await n.toUser(tg, "сынақ");
+    expect(sent).toEqual([5550001]);
+  });
+});

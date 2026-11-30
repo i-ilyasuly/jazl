@@ -21,7 +21,8 @@ export const staffRole = app.enum("staff_role", ["owner", "manager", "cashier"])
 /** Клиент (Telegram пайдаланушысы). Дербес дерек — 2-кезеңде Қазақстандағы дерекқорға көшеді. */
 export const users = app.table("users", {
   id: id(),
-  telegramId: bigint("telegram_id", { mode: "number" }).notNull(),
+  /** Telegram ID. Нативті қосымшада (телефон/Apple/Google арқылы) кірген пайдаланушыда бос болуы мүмкін (0044) */
+  telegramId: bigint("telegram_id", { mode: "number" }),
   firstName: text("first_name").notNull(),
   lastName: text("last_name"),
   username: text("username"),
@@ -42,7 +43,61 @@ export const users = app.table("users", {
   firstPlatform: text("first_platform"),
   createdAt: created(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Аккаунт жойылды (0045): жеке деректер өшірілген, жол тек төлем/чек жазбалары үшін қалады */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("users_telegram_id").on(t.telegramId), index("users_created").on(t.createdAt)]);
+
+/** Кіру жолдары (0044): бір пайдаланушыға бірнеше — телефон, Apple, Google, Telegram. subject — провайдердегі тұрақты ID. */
+export const userIdentities = app.table("user_identities", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").$type<"phone" | "apple" | "google" | "telegram">().notNull(),
+  subject: text("subject").notNull(),
+  email: text("email"),
+  createdAt: created(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("user_identities_subject").on(t.provider, t.subject), index("user_identities_user").on(t.userId)]);
+
+/** Нативті қосымша сессиялары (0044): refresh токенінің тек хэші сақталады, әр жаңартуда ауысады */
+export const authSessions = app.table("auth_sessions", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  refreshHash: text("refresh_hash").notNull(),
+  prevHash: text("prev_hash"),
+  platform: text("platform"),
+  device: text("device"),
+  appVersion: text("app_version"),
+  ip: text("ip"),
+  createdAt: created(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokeReason: text("revoke_reason"),
+}, (t) => [index("auth_sessions_user").on(t.userId)]);
+
+/** SMS-кодтар (0044): кодтың өзі емес, HMAC-ы сақталады */
+export const otpCodes = app.table("otp_codes", {
+  id: id(),
+  phone: text("phone").notNull(),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  ip: text("ip"),
+  createdAt: created(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+}, (t) => [index("otp_codes_phone").on(t.phone, t.createdAt)]);
+
+/** Push-хабарлама токендері (0044): Expo / APNs / FCM */
+export const pushTokens = app.table("push_tokens", {
+  token: text("token").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  platform: text("platform").$type<"ios" | "android">().notNull(),
+  kind: text("kind").$type<"expo" | "apns" | "fcm">().notNull().default("expo"),
+  sessionId: uuid("session_id").references(() => authSessions.id, { onDelete: "set null" }),
+  createdAt: created(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("push_tokens_user").on(t.userId)]);
 
 export const venues = app.table("venues", {
   id: id(),
@@ -71,8 +126,23 @@ export const venues = app.table("venues", {
   reliabilityN: integer("reliability_n").notNull().default(0),
   /** Жапсырма QR-ымен (тұрақты, кассирсіз) бірлік жұмсауға рұқсат (0029, Патша 2026-11-22: пилот) */
   stickerEnabled: boolean("sticker_enabled").notNull().default(false),
+  /** Айлық орташа табыс, ₸ (өтінімнен; Басқару түзете алады) — міндеттеме шегін есептеу үшін (0043) */
+  monthlyRevenue: integer("monthly_revenue"),
+  /** Басқару қолмен қойған шек, ₸: жұмсалмаған бірліктердің жалпы құны осыдан аспайды (бос — айлық табыстың settings.venueLiabilityPct %-ы) */
+  liabilityCap: integer("liability_cap"),
   createdAt: created(),
 }, (t) => [uniqueIndex("venues_slug").on(t.slug)]);
+
+/** Ай сайынғы сұрау (0043): Medeo арқылы келген жаңа клиент кейін пакетсіз де қайта келе ме — n жоқ, s кейде, r жиі, u білмеймін */
+export const venueFeedback = app.table("venue_feedback", {
+  id: id(),
+  venueId: uuid("venue_id").notNull().references(() => venues.id),
+  userId: uuid("user_id").references(() => users.id),
+  month: text("month").notNull(),
+  answer: text("answer"),
+  askedAt: timestamp("asked_at", { withTimezone: true }).notNull().defaultNow(),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("venue_feedback_month").on(t.venueId, t.month)]);
 
 export const branches = app.table("branches", {
   id: id(),
@@ -168,6 +238,8 @@ export const packs = app.table("packs", {
   source: text("source").notNull().default("purchase"),
   /** Мекеменің бір реттік тегін ұзартуы пайдаланылды ма (B4) */
   freeExtendUsed: boolean("free_extend_used").notNull().default(false),
+  /** Күйген бірлік бонусы қайда жұмсалады (0042, Патша 2026-11-28): venue — тек сол мекемеде (жаңа пакеттер), any — кез келген (бұрынғылар) */
+  bonusScope: text("bonus_scope").notNull().default("venue"),
   /** Пакеттің толық құны (₸) = төленген баға + қайта алғанда көшірілген бірліктердің құны. Әр бірліктің құны осыдан бөлінеді,
    *  қалдық тиын соңғы бірлікке түседі (value.ts). Бос болса — дерекқор триггері price_paid-ті қояды. */
   valueTotal: integer("value_total"),
@@ -184,6 +256,9 @@ export const packs = app.table("packs", {
   /** Пакет картасы — клиенттің жеке чатындағы виджет (0024): хабарлама ID (-1 — жіберу мүмкін болмады) және соңғы күйі */
   widgetMsgId: integer("widget_msg_id"),
   widgetState: text("widget_state"),
+  /** Пилот өлшеуі (0041): клиент бұл мекемеге Medeo-ға дейін барды ма — n (алғаш рет) | s (кейде) | r (жиі); сұрақ бір мекемедегі бірінші пакетке ғана */
+  priorVisit: text("prior_visit"),
+  priorAskedAt: timestamp("prior_asked_at", { withTimezone: true }),
   createdAt: created(),
 }, (t) => [index("packs_user").on(t.userId)]);
 
@@ -277,6 +352,8 @@ export const bonuses = app.table("bonuses", {
   left: integer("left").notNull(),
   packId: uuid("pack_id").references(() => packs.id),
   units: smallint("units").notNull().default(0),
+  /** Бос — кез келген мекемеде; толы — тек осы мекемеде (0042) */
+  venueId: uuid("venue_id").references(() => venues.id),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: created(),
 }, (t) => [index("bonuses_user").on(t.userId, t.expiresAt), uniqueIndex("bonuses_pack").on(t.packId)]);
@@ -324,6 +401,8 @@ export const gifts = app.table("gifts", {
   toUserId: uuid("to_user_id").references(() => users.id),
   /** Жіберуші алушыны көрсетсе (@username) — тек сол адам қабылдай алады */
   toUsername: text("to_username"),
+  /** Нөмір бойынша сыйлау (0047): +77…; тек осы нөмірлі клиент қабылдайды */
+  toPhone: text("to_phone"),
   code: text("code").notNull(),
   message: text("message"),
   anonymous: boolean("anonymous").notNull().default(false),
@@ -429,6 +508,18 @@ export const complaints = app.table("complaints", {
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   createdAt: created(),
 }, (t) => [index("complaints_venue").on(t.venueId, t.status)]);
+
+/** Клиенттің хабарламалар жәшігі (0046, Figma 19-B): клиентке кеткен әр хабар екі тілде; read_at — оқылған сәт. */
+export const userInbox = app.table("user_inbox", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  textKk: text("text_kk").notNull(),
+  textRu: text("text_ru").notNull(),
+  start: text("start"),
+  url: text("url"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: created(),
+}, (t) => [index("user_inbox_user_time").on(t.userId, t.createdAt)]);
 
 /** Бот хабарламаларының журналы (notify.ts): кілт бойынша бір рет жіберу — күндік қорытынды, мерзім ескертуі, өтінім нәтижесі қайталанбайды. */
 export const notifyLog = app.table("notify_log", {

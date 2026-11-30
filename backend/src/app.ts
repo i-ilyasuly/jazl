@@ -36,19 +36,29 @@ import { autoRenewTick } from "./autoRenew.js";
 import { snapshot } from "./metrics.js";
 import { localMediaRoutes } from "./media.js";
 import { makeNotifier, noopSender, telegramSender, type Sender } from "./notify.js";
+import { expoPost, expoReceipts, makePush, type Push } from "./push.js";
+import { appLinkRoutes, versionGate } from "./applinks.js";
+import { authRoutes, type AuthDeps } from "./routes/auth.js";
+import { meExtraRoutes } from "./routes/me-extra.js";
+import { shareRoutes } from "./routes/share.js";
+import { searchRoutes } from "./routes/search.js";
+import { authenticate, publicUser } from "./auth/native.js";
 
 type User = typeof users.$inferSelect;
-export type Env = { Variables: { user: User; auth: { authDate: number; startParam?: string } } };
+/** sessionId — тек нативті қосымша сессиясымен (Bearer) кіргенде */
+export type Env = { Variables: { user: User; auth: { authDate: number; startParam?: string }; sessionId?: string } };
 
-export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: TgCall } = {}) {
+export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: TgCall; auth?: AuthDeps; push?: Push } = {}) {
   const app = new Hono<Env>();
   // Пакет картасы (Bot API 10.4 виджеті): тестте — тек тест өз жасанды Bot API-ін берсе
   const cards = opts.botCall ? packCards(cfg, db, opts.botCall) : cfg.NODE_ENV === "test" ? null : packCards(cfg, db, tgApi(cfg));
   setPackCards(cards);
   // Бот хабарламалары: тестте — ештеңе жібермейді (не тест өз жинағышын береді)
-  const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_WEB_URL, feePct: cfg.MEDEO_FEE_PCT });
+  const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_WEB_URL, feePct: cfg.MEDEO_FEE_PCT,
+    // Push: тестте — тек тест өз жинағышын берсе
+    push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg), expoReceipts(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
+  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
 
   // Сұраныс шегі (аудит, 2026-11-21): автосынақтарда өшірулі (RATE_LIMIT=1 болса қосулы)
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
@@ -57,6 +67,15 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/admin-web/*", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
+  // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек
+  app.use("/v1/auth/*", lim([{ name: "auth", max: 60, windowSec: 60, by: "ip" }]));
+  app.use("/v1/catalog/search", lim([{ name: "search", max: 120, windowSec: 60, by: "ip" }])); // ашық іздеу — теру кезінде жиі сұралады
+  app.use("/v1/catalog/map", lim([{ name: "map", max: 120, windowSec: 60, by: "ip" }]));
+  app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау
+  app.use("/v1/auth/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
+  app.use("/v1/auth/phone/verify", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
+  app.use("/v1/me/identities/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
+  app.use("/v1/me/identities/phone", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
 
   app.get("/health", async (c) => {
     await db.execute(sql`select 1`);
@@ -111,11 +130,14 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     return c.json({ ok: true, xff: c.req.header("x-forwarded-for") ?? null, realIp: c.req.header("x-real-ip") ?? null, chosen: clientIp(c), hops: Number(process.env.IP_HOPS) || 0 });
   });
   app.route("/dev", devQrRoutes(cfg, db)); // тек PAYMENTS_MODE=test
+  app.route("/", appLinkRoutes(cfg)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
   app.route("/v1/catalog", catalogRoutes(db, { installment: cfg.HALYK_INSTALLMENT === "on", reviewAi: aiEnabled(cfg) }));
+  app.route("/v1/catalog", searchRoutes(db)); // іздеу (қашықтық, сұрыптау) және карта аймағы (Figma 14, 21)
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));
   app.route("/v1/site", siteRoutes(db, notify));
   app.route("/", stickerRoutes(cfg, db)); // мекеме жапсырмасы: /b/<код> → Mini App (кейін қосымша)
+  app.route("/", shareRoutes(cfg, db)); // бөлісу беттері /o, /v, /gift (Universal Links fallback + OG) және /account/delete (Google Play)
   app.route("/v1/emoji", emojiRoutes(cfg)); // Telegram анимациялық эмодзилері (ашық, кіру талап етілмейді)
 
   // Клиент қайдан келді (0030, метрикалар): тек БІРІНШІ кіргенде жазылады. ad_<код> — жарнама сілтемесі, ref_<код> — шақыру.
@@ -134,9 +156,18 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     }
     await next();
   });
+  app.use("/v1/*", versionGate(cfg)); // нативті қосымшаның ескі нұсқасы — 426 (мини апп X-App-Platform жібермейді)
   app.use("/v1/*", async (c, next) => {
-    if (c.req.method === "OPTIONS" || c.req.path.startsWith("/v1/catalog") || c.req.path.startsWith("/v1/emoji/")) return next();
+    if (c.req.method === "OPTIONS" || c.req.path.startsWith("/v1/app/") || c.req.path.startsWith("/v1/catalog") || c.req.path.startsWith("/v1/emoji/") || c.req.path.startsWith("/v1/auth/")) return next();
     const h = c.req.header("Authorization") ?? "";
+    // Нативті қосымша (iOS/Android): «Bearer m1.<сессия>.<мерзім>.<қолтаңба>» (src/auth/native.ts). Басқару (/v1/admin) — тек Telegram арқылы.
+    if (h.startsWith("Bearer ")) {
+      if (c.req.path.startsWith("/v1/admin")) return c.json({ ok: false, error: "unauthorized", reason: "admin_telegram_only" }, 401);
+      const a = await authenticate(db, cfg, h.slice(7).trim());
+      if (!a) return c.json({ ok: false, error: "unauthorized", reason: "session" }, 401);
+      c.set("user", a.user); c.set("auth", { authDate: a.exp - cfg.AUTH_ACCESS_TTL }); c.set("sessionId", a.sid);
+      return next();
+    }
     // Басқарудың веб-сеансы: «adm <userId>.<exp>.<sig>» — тек /v1/admin/* үшін
     if (h.startsWith("adm ") && c.req.path.startsWith("/v1/admin")) {
       const [uid, e, sig] = h.slice(4).split(".");
@@ -175,6 +206,8 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/purchases", lim([{ name: "buy", max: 15, windowSec: 60, by: "user" }]));
   app.use("/v1/venue/join", lim([{ name: "join", max: 6, windowSec: 60, by: "user" }]));
   app.use("/v1/gifts/*", lim([{ name: "gift", max: 20, windowSec: 60, by: "user" }]));
+  // Нөмір бойынша алушыны іздеу аты мен тегінің әрпін ашады: минутына 5 (тәуліктік 30 шегі — базада, b4.ts) (шолу, 2026-11-30)
+  app.use("/v1/gifts/lookup", lim([{ name: "giftlookup", max: 5, windowSec: 60, by: "user" }]));
   app.use("/v1/admin/pin", lim([{ name: "apin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin", lim([{ name: "upin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin/*", lim([{ name: "upinv", max: 15, windowSec: 60, by: "user" }]));
@@ -188,13 +221,16 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/orders", guard);
   app.use("/v1/packs/:id/refund", guard);
   app.route("/v1", pinRoutes(cfg, db));
+  app.route("/v1", authRoutes(cfg, db, opts.auth)); // нативті қосымша: /v1/auth/* (ашық), /v1/me/identities|sessions|push-token
+  app.route("/v1", meExtraRoutes(db)); // хабарламалар жәшігі, айлық үнем (Figma 19-B, 17-B)
 
-  const publicUser = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, username: u.username, photoUrl: u.photoUrl, lang: u.lang, city: u.city, hasPin: Boolean(u.pinHash) });
 
   app.get("/v1/me", (c) => c.json({ ok: true, user: publicUser(c.get("user")) }));
 
   // notify — клиенттің бот хабарландыру баптаулары (Figma «Хабарландырулар»): мерзім ескертуі т.б.
+  // firstName/lastName — нативті қосымша үшін (телефонмен кірген клиенттің аты Telegram-нан келмейді)
   const Patch = z.object({ lang: z.enum(["kk", "ru"]).optional(), city: z.string().min(2).max(40).optional(),
+    firstName: z.string().trim().min(1).max(60).optional(), lastName: z.string().trim().max(60).nullable().optional(),
     notify: z.object({ expiry: z.boolean(), rating: z.boolean(), offers: z.boolean(), promo: z.boolean() }).partial().strict().optional() }).strict();
   app.patch("/v1/me", async (c) => {
     const body = Patch.safeParse(await c.req.json().catch(() => null));

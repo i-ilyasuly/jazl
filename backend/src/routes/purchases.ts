@@ -1,6 +1,7 @@
 // B2 · Сатып алу, пакеттер, чектер.
 // Ереже: баға тек серверде есептеледі (клиент жіберген бағаға сенбейміз); бір сатып алу кілті — бір төлем (идемпотенттік);
 // бәрі бір транзакцияда: төлем → пакет → тарих → чек. Қазір төлем сынақ режимінде (ақша жүрмейді).
+import { payReturnUrl } from "../applinks.js";
 import { fiscalForReceipt, kickFiscal } from "../fiscal/index.js";
 import { ipFrom } from "../rateLimit.js";
 import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
@@ -13,6 +14,7 @@ import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { normalizePhone } from "../auth/native.js";
 import { branches, feedback, gifts, offerWaits, offers, packEvents, packs, paymentCards, payments, receipts, users, venues } from "../db/schema.js";
 import { hostedProviders, paymentProvider, providerByName, type CardInfo, type PaymentProvider } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
@@ -20,7 +22,7 @@ import { leftValue } from "../value.js";
 import { onPackChanged } from "../bot/packCard.js";
 import { getSettings } from "../settings.js";
 import { offPeakPrice, type OffPeakT } from "../offpeak.js";
-import { checkLimits } from "../limits.js";
+import { checkLimits, checkVenueCap } from "../limits.js";
 
 /** Карта: сақталған (id), жаңа картаның криптограммасы (сынақ провайдері) не банктің қорғалған беті (hosted — Halyk т.б.). save — картаны сақтау */
 export const CardBody = z.object({ id: z.string().uuid().optional(), cryptogram: z.string().min(8).max(4000).optional(), save: z.boolean().optional(),
@@ -68,6 +70,8 @@ const Buy = z.object({
   fromPackId: z.string().uuid().optional(),
   /** B4 · сыйлыққа алу: пакет алушы қабылдағанша «gifted» күйінде тұрады */
   gift: z.object({ message: z.string().max(120).optional(), anonymous: z.boolean().default(false), toUsername: z.string().regex(/^@?[A-Za-z0-9_]{4,32}$/).optional(),
+    /** Нөмір бойынша сыйлау (Figma 20 G1-C): +7 7xx… — тек осы нөмірлі клиент қабылдайды */
+    toPhone: z.string().max(24).optional(),
     /** Корпоративтік сыйлық (Патша, 2026-11-18): бір төлеммен 2–50 адамға — әрқайсысына жеке сыйлық сілтемесі */
     count: z.number().int().min(1).max(50).optional() }).optional(),
   /** Бос сағат жеңілдігі: пакет арзанырақ, бірақ келу уақыты тек мекеменің бос терезесінде (offpeak.ts) */
@@ -108,7 +112,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const ip = ipFrom(c.req.header("x-forwarded-for")) ?? "";
     const client = { platform: c.req.header("x-tg-platform") ?? null, tgVersion: c.req.header("x-tg-version") ?? null, appVersion: c.req.header("x-app-version") ?? null, userAgent: c.req.header("user-agent") ?? null,
       ipHash: ip ? createHash("sha256").update(ip).digest("hex").slice(0, 16) : null, authDate: c.get("auth").authDate, startParam: c.get("auth").startParam ?? null };
-    const r = await startPurchase(db, cfg, user, parsed.data, client);
+    const r = await startPurchase(db, cfg, user, parsed.data, client, { native: c.get("sessionId") ? { base: new URL(c.req.url).origin } : null });
     if (r.type === "repeated") return c.json(...(await paymentReply(db, user.id, r.pay, true)));
     if (r.type === "error") return c.json({ ok: false, error: r.code, ...(r.extra ?? {}) }, r.status);
     if (r.type === "failed") return c.json({ ok: false, error: "payment_failed", reason: r.reason, paymentId: r.paymentId }, 402);
@@ -142,7 +146,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true });
   });
 
-  r.get("/bonus", async (c) => c.json({ ok: true, ...(await bonusOf(db, c.get("user").id)) }));
+  r.get("/bonus", async (c) => c.json({ ok: true, ...(await bonusOf(db, c.get("user").id, c.req.query("offer") || undefined)) })); // ?offer=<slug> — осы ұсыныста жұмсалатын бөлігі (usable)
 
   r.get("/packs", async (c) => {
     const user = c.get("user");
@@ -220,7 +224,7 @@ export function receiptFileRoutes(cfg: Config, db: Db) {
 }
 
 type BuyBody = z.infer<typeof Buy>;
-type BuyUser = { id: string; telegramId: number; username: string | null };
+type BuyUser = { id: string; telegramId: number | null; username: string | null; phone?: string | null };
 export type StartResult =
   | { type: "repeated"; pay: typeof payments.$inferSelect }
   | { type: "error"; code: string; status: 400 | 404 | 409; extra?: Record<string, unknown> }
@@ -232,7 +236,7 @@ export type StartResult =
  *  (2) төлем расталғанда (бірден, 3-D Secure-ден кейін не вебхукпен) finalizePurchase пакетті белсендіріп, чек жазады.
  *  Мини апп пен автожаңарту (autoRenew.ts) осы бір жолды пайдаланады. background — автожаңарту: банк растауы (3-D Secure)
  *  сұралса, клиент жоқ — төлем тоқтатылады (ақша алынбайды), клиентке хабар барады. */
-export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: BuyBody, client: Record<string, unknown>, opts: { background?: boolean } = {}): Promise<StartResult> {
+export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: BuyBody, client: Record<string, unknown>, opts: { background?: boolean; native?: { base: string } | null } = {}): Promise<StartResult> {
   // Қайталанған сұрау: бұрын сол кілтпен жасалған төлемнің күйі (екінші рет ақша алынбайды)
   const [prev] = await db.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, body.idempotencyKey))).limit(1);
   if (prev) return { type: "repeated", pay: prev };
@@ -256,7 +260,11 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   }
   // Ақша алынбай тұрып тексерілетін қателер (төленген соң пакет берілмей қалмауы үшін)
   const count = body.gift?.count ?? 1;
-  if (count > 1 && (body.gift?.toUsername || body.fromPackId)) return err("bad_request", 400);
+  if (count > 1 && (body.gift?.toUsername || body.gift?.toPhone || body.fromPackId)) return err("bad_request", 400);
+  if (body.gift?.toUsername && body.gift?.toPhone) return err("bad_request", 400);
+  const toPhone = body.gift?.toPhone ? normalizePhone(body.gift.toPhone) : null;
+  if (body.gift?.toPhone && !toPhone) return err("bad_phone");
+  if (toPhone && user.phone && toPhone === user.phone) return err("gift_to_self");
   const toUsername = body.gift?.toUsername?.replace(/^@/, "").toLowerCase() ?? null;
   if (toUsername && user.username && toUsername === user.username.toLowerCase()) return err("gift_to_self");
   if (body.fromPackId) {
@@ -286,8 +294,12 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
     await tx.execute(sql`select id from app.offers where id = ${o.id} for update`);
     const lim = await checkLimits(tx, o, user.id, count);
     if (lim) return { limit: lim } as const;
+    // Бір мекемедегі міндеттеме шегі (мекеме жолы құлыпталады — екі сатылым бірге шектен асып кетпеуі үшін)
+    await tx.execute(sql`select id from app.venues where id = ${row.v.id} for update`);
+    const cap = await checkVenueCap(tx, row.v, price * count, await getSettings(db));
+    if (cap) return { limit: cap } as const;
     // Бонус бірден ұсталады (екі рет жұмсалмауы үшін); төлем өтпесе releaseBonus қайтарады
-    const bonus = body.useBonus ? await holdBonus(tx, user.id, total) : { used: 0, from: [] };
+    const bonus = body.useBonus ? await holdBonus(tx, user.id, total, o.venueId) : { used: 0, from: [] };
     const cash = total - bonus.used;
     const viaProvider = Boolean(card) && cash > 0;
     if (cfg.PAYMENTS_MODE === "live" && !viaProvider && cash > 0) throw new PurchaseError("payment_method_unavailable");
@@ -316,7 +328,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   try {
     res = await provider.charge({ paymentId: created.id, orderNo: created.no, amount: created.amount, description: `Medeo · ${o.title}${count > 1 ? ` × ${count}` : ""}`.slice(0, 60), user: { id: user.id, telegramId: user.telegramId },
       card: { token: card!.token, cryptogram: card!.cryptogram, save: card!.save, hosted: card!.hosted, qr: card!.qr },
-      ...(cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=pay_${created.id}` });
+      ...(cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.native ?? null) });
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
   if (res.status === "action_required" && opts.background) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
   if (res.status === "failed") {
@@ -433,7 +445,8 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
         // Корпоративтік сыйлыққа 30 күн (көп адамға тарату уақыт алады), жеке сыйлыққа — 7 күн
         const code = giftCode(); const expiresAt = new Date(Date.now() + (bulk ? BULK_GIFT_DAYS : GIFT_DAYS) * 86400_000);
         const toUsername = body.gift.toUsername?.replace(/^@/, "").toLowerCase() ?? null;
-        await tx.insert(gifts).values({ packId: pack.id, fromUserId: user.id, toUsername, code, message: body.gift.message ?? null, anonymous: body.gift.anonymous, status: "sent", expiresAt });
+        const toPhone = body.gift.toPhone ? normalizePhone(body.gift.toPhone) : null;
+        await tx.insert(gifts).values({ packId: pack.id, fromUserId: user.id, toUsername, toPhone, code, message: body.gift.message ?? null, anonymous: body.gift.anonymous, status: "sent", expiresAt });
         gifts_.push({ code, link: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=gift_${code}`, expiresAt });
       }
       const share = bulk ? Math.round(pay.amount / ids.length) : pay.amount; // бұл пакетке картадан келген үлес
