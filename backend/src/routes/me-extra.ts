@@ -5,6 +5,8 @@
 // 2) Үнем — Figma 17-B «Айлар бағаны»: әр ай бағаны санат түсіне бөлінген (Тағам / Кофе / Шаштараз) + санат блоктары.
 //    GET  /v1/me/savings?months=6 → { months: [{ month, total, byKind }], current: { month, total, byKind, units, activePacks, avgPerUnit, deltaPrev } }
 //    Үнем = (бөлек баға × бірлік) − пакеттен жұмсалған құн. QR қолдану (болдырылмаған) + берілген тапсырыстар есептеледі.
+// 3) Таңдаулылар — Figma 18-A: GET /v1/favorites → { count: { offers, venues }, items }; POST /v1/offers/:slug/favorite { on }
+// 4) Мекемеге жазылу — Figma 12 A1/A2: GET /v1/follows; POST /v1/venues/:slug/follow { on } (жаңа ұсыныс хабары — notify.tick)
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -83,6 +85,49 @@ export function meExtraRoutes(db: Db) {
       months: out.map(({ month, total, byKind }) => ({ month, total, byKind })),
       current: { ...cur, activePacks: n, avgPerUnit: cur.units ? Math.round(cur.total / cur.units) : 0, deltaPrev: prev ? cur.total - prev.total : null },
     });
+  });
+
+  // ♥ Таңдаулылар (Figma 18-A «Көлденең», профильдегі «5 ұсыныс · 2 мекеме»)
+  r.get("/favorites", async (c) => {
+    const u = c.get("user");
+    const list = await rows<{ slug: string; title: string; title_ru: string | null; status: string; price: number; units: number; unit_name: string; regular_unit_price: number; photo: string | null; venue: string; venue_slug: string; kind: string; created_at: Date }>(sql`
+      select f.slug, f.title, f.title_ru, f.status, f.price, f.units, f.unit_name, f.regular_unit_price, f.photos[1] as photo, v.name as venue, v.slug as venue_slug, v.kind, x.created_at
+      from app.favorites x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
+      where x.user_id = ${u.id} order by x.created_at desc limit 200`);
+    return c.json({
+      ok: true, count: { offers: list.length, venues: new Set(list.map((x) => x.venue_slug)).size },
+      items: list.map((x) => ({ slug: x.slug, title: u.lang === "ru" && x.title_ru ? x.title_ru : x.title, status: x.status, price: x.price, units: x.units, unitName: x.unit_name,
+        discountPct: x.regular_unit_price * x.units > 0 ? Math.max(0, Math.round((1 - x.price / (x.regular_unit_price * x.units)) * 100)) : 0,
+        photo: x.photo, venue: { name: x.venue, slug: x.venue_slug, kind: x.kind }, addedAt: new Date(x.created_at).toISOString() })),
+    });
+  });
+  const On = z.object({ on: z.boolean() }).strict();
+  r.post("/offers/:slug/favorite", async (c) => {
+    const b = On.safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const [o] = await rows<{ id: string }>(sql`select id from app.offers where slug = ${c.req.param("slug")} and status in ('active', 'ended') limit 1`);
+    if (!o) return c.json({ ok: false, error: "not_found" }, 404);
+    const uid = c.get("user").id;
+    if (b.data.on) await db.execute(sql`insert into app.favorites (user_id, offer_id) values (${uid}, ${o.id}) on conflict do nothing`);
+    else await db.execute(sql`delete from app.favorites where user_id = ${uid} and offer_id = ${o.id}`);
+    return c.json({ ok: true, on: b.data.on });
+  });
+
+  // 🔔 Мекемеге жазылу (Figma 12 A1/A2 «Хабарлама: рұқсат сұрау / қосулы»): жаңа ұсыныс шыққанда хабар келеді (notify.tick)
+  r.get("/follows", async (c) => {
+    const list = await rows<{ slug: string; name: string; kind: string }>(sql`select v.slug, v.name, v.kind from app.venue_follows x join app.venues v on v.id = x.venue_id
+      where x.user_id = ${c.get("user").id} order by x.created_at desc limit 200`);
+    return c.json({ ok: true, items: list });
+  });
+  r.post("/venues/:slug/follow", async (c) => {
+    const b = On.safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const [v] = await rows<{ id: string }>(sql`select id from app.venues where slug = ${c.req.param("slug")} and status = 'active' limit 1`);
+    if (!v) return c.json({ ok: false, error: "not_found" }, 404);
+    const uid = c.get("user").id;
+    if (b.data.on) await db.execute(sql`insert into app.venue_follows (user_id, venue_id) values (${uid}, ${v.id}) on conflict do nothing`);
+    else await db.execute(sql`delete from app.venue_follows where user_id = ${uid} and venue_id = ${v.id}`);
+    return c.json({ ok: true, on: b.data.on });
   });
 
   return r;
