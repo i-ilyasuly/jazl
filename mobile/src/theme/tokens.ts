@@ -26,6 +26,10 @@ export const palette = {
     dangerText: '#D70015',
     promoBlue: '#2F6BEB', // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
     teal: '#0F766E', // профиль «Қауіпсіздік» белгішесінің фоны
+    radio: '#D4D4D0', // таңдалмаған радио/белгі жиегі (Figma 09 «Тіл таңдау»)
+    telegram: '#0088CC', // Telegram батырмасы (Figma 09/10 ережесі: #2AABEE → #0088CC, 3,9:1)
+    googleBorder: '#747775', // Google батырмасының жиегі (Google брендбук; қараңғыда — line)
+    telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
     chev: '#9A9A9F', // тізімдегі › белгісі
     photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
@@ -52,6 +56,10 @@ export const palette = {
     dangerText: '#FF5A5A',
     promoBlue: '#2F6BEB',
     teal: '#0F766E',
+    radio: '#48484A',
+    telegram: '#0088CC',
+    googleBorder: '#2C2C2E',
+    telegramBrand: '#2AABEE',
     chev: '#636366',
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
     scrim: 'rgba(0,0,0,0.60)',
@@ -74,7 +82,7 @@ export const fonts = {
 export type Weight = keyof typeof fonts;
 
 /** Figma-да қолданылатын өлшемдер (санағы бойынша): 10–32 */
-export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34] as const;
+export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34] as const;
 export type FontSize = (typeof fontSizes)[number];
 /** Figma Inter «auto» жол биіктігі */
 export const lineHeightFor = (size: number) => Math.round(size * 1.21);
