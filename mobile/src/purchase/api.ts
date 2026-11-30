@@ -1,0 +1,61 @@
+// Сатып алу (backend/src/routes/purchases.ts, payments.ts). Екі кезең: POST /v1/purchases → «paid» не «action_required» (банк беті),
+// содан соң GET /v1/payments/:id (банктен оралғанда не қосымша қайта ашылғанда сұраймыз — medeo:// қайтуына сенбейміз).
+// Сынақ провайдерінің 3-D Secure-і («app:/pay/3ds/<id>») — қосымшаның ішінде: POST /v1/payments/:id/test-3ds.
+// Бір әрекетке бір idempotencyKey; тек «өтпеді» жауабынан кейін жаңасы.
+import { useQuery } from '@tanstack/react-query';
+
+import { api } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
+
+export type PayConfig = { live: boolean; hosted: { id: string; test: boolean; qr: boolean }[] };
+export type Method = 'kaspi' | 'card' | 'installment' | 'test';
+
+export function usePayConfig() {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['pay-config'], queryFn: () => api.get<PayConfig>('/v1/payments/config'), enabled: status === 'signedIn', staleTime: 5 * 60_000 });
+}
+
+export function useBonus(slug: string) {
+  const { status } = useAuth();
+  return useQuery({
+    queryKey: ['bonus', slug],
+    queryFn: () => api.get<{ balance: number; usable?: number }>(`/v1/bonus?offer=${encodeURIComponent(slug)}`),
+    enabled: status === 'signedIn',
+    staleTime: 30_000,
+  });
+}
+
+export type PackOut = { id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string };
+export type Receipt = { id: string; no: string; total: number } | null;
+export type PayResult =
+  | { status: 'paid'; paymentId: string; pack: PackOut; receipt: Receipt }
+  | { status: 'action_required'; paymentId: string; confirmUrl: string | null };
+
+export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean }) {
+  const card = b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: false }
+    : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true } : undefined;
+  const method = b.method === 'installment' ? 'card' : b.method;
+  return api.post<PayResult>('/v1/purchases', { offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey, useBonus: b.useBonus || undefined, ...(card ? { card } : {}) });
+}
+
+export const paymentStatus = (id: string) => api.get<PayResult>(`/v1/payments/${encodeURIComponent(id)}`);
+export const testConfirm = (id: string, approve: boolean) => api.post<PayResult>(`/v1/payments/${encodeURIComponent(id)}/test-3ds`, { approve });
+export const setWait = (slug: string, on: boolean) => api.post(`/v1/offers/${encodeURIComponent(slug)}/wait`, { on });
+
+/** Төлем қатесінің мәтіні (сервер кодтары) */
+export function payError(code: string | undefined, reason?: string): string {
+  if (code === 'payment_failed') {
+    if (reason === 'insufficient_funds') return 'Картада қаражат жеткіліксіз';
+    if (reason === 'expired_card') return 'Картаның мерзімі өткен';
+    if (reason === 'declined' || reason === '3ds_failed') return 'Банк төлемді қабылдамады';
+    return 'Төлем өтпеді';
+  }
+  if (code === 'payment_method_unavailable' || code === 'provider_unavailable') return 'Бұл тәсіл әзірге қолжетімсіз. Басқа тәсілді таңдаңыз';
+  if (code === 'sold_out') return 'Осы айға таусылды';
+  if (code === 'user_limit') return 'Бір адамға айлық шек толды';
+  if (code === 'venue_cap') return 'Мекеме қазір жаңа пакет қабылдамайды';
+  if (code === 'offer_unavailable' || code === 'not_found') return 'Ұсыныс аяқталды';
+  return 'Төлем өтпеді';
+}
