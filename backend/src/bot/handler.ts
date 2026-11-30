@@ -1,7 +1,7 @@
 // Medeo боты (@Mmedeo_bot): /start, командалар, кез келген мәтінге жауап. Вебхук — POST /bot/webhook (құпия тақырыпшамен).
 // Ережелер (кеңесшінің ескертуі бойынша): кәдімгі sendMessage + HTML (ескі Telegram клиенттері де көреді), атаулар экрандалады,
 // батырмалар t.me/<бот>?startapp=<кілт> (телефонда тексерілген жол), вебхук әрқашан 200 қайтарады (әйтпесе Telegram қайта жібереді).
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
@@ -12,8 +12,8 @@ import { B, TXT, tgTime, type BotLang } from "./texts.js";
 type Btn = { text: string; url?: string; callback_data?: string; style?: "primary" | "success" | "danger" };
 type Update = {
   update_id: number;
-  message?: { message_id: number; chat: { id: number; type: string }; from?: { id: number; first_name?: string; language_code?: string; is_bot?: boolean }; text?: string };
-  callback_query?: { id: string; from: { id: number; first_name?: string; language_code?: string }; message?: { message_id?: number; chat: { id: number } }; data?: string };
+  message?: { message_id: number; chat: { id: number; type: string }; from?: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean }; text?: string };
+  callback_query?: { id: string; from: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }; message?: { message_id?: number; chat: { id: number } }; data?: string };
 };
 const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"] };
 const dayText = (d: Date, l: BotLang) => { const x = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Almaty" })); return `${x.getDate()} ${MON[l][x.getMonth()]}`; };
@@ -62,10 +62,29 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     return send(chatId, [TXT.packsHead[lang], "", ...lines].join("\n"), [[{ text: B.openPacks[lang], url: app("p_packs"), style: "primary" }]]);
   }
 
+  // ── Нативті қосымшаға кіру (auth.ts: /auth/telegram/link): /start login_<кілт> → «Иә, кіремін» / «Бұл мен емес»
+  async function loginAsk(chatId: number, token: string, lang: BotLang) {
+    const h = createHash("sha256").update(token).digest("hex");
+    const row = (await db.execute(sql`select id from app.tg_logins where token_hash = ${h} and expires_at > now() and confirmed_at is null and consumed_at is null limit 1`)).rows[0] as { id: string } | undefined;
+    if (!row) return send(chatId, TXT.loginExpired[lang]);
+    return send(chatId, TXT.loginAsk[lang], [[{ text: B.loginOk[lang], callback_data: `tl:${row.id}`, style: "success" }], [{ text: B.loginNo[lang], callback_data: `tx:${row.id}` }]]);
+  }
+
   /** Бір жаңартуды өңдеу (тесттер мен вебхук үшін) */
   async function handle(u: Update) {
     if (u.callback_query) {
       const q = u.callback_query; const chatId = q.message?.chat.id ?? q.from.id;
+      const tl = /^(tl|tx):([0-9a-f-]{36})$/.exec(q.data ?? "");
+      if (tl) {
+        const { lang } = await userOf(q.from.id, q.from.language_code);
+        const who = { id: q.from.id, first_name: q.from.first_name ?? "", last_name: q.from.last_name ?? null, username: q.from.username ?? null };
+        const ok = tl[1] === "tl"
+          ? (await db.execute(sql`update app.tg_logins set tg_user = ${JSON.stringify(who)}::jsonb, confirmed_at = now() where id = ${tl[2]} and expires_at > now() and confirmed_at is null and consumed_at is null returning id`)).rows.length > 0
+          : (await db.execute(sql`update app.tg_logins set expires_at = now() where id = ${tl[2]} and confirmed_at is null returning id`)).rows.length > 0;
+        void call("answerCallbackQuery", { callback_query_id: q.id });
+        if (q.message?.message_id) await call("editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: (tl[1] === "tx" ? TXT.loginDenied : ok ? TXT.loginDone : TXT.loginExpired)[lang] });
+        return;
+      }
       // 📋 Пилот сұрағы (0041): «pv:<пакет>:n|s|r» — тек пакет иесінің жауабы, бір рет жазылады
       const pv = /^pv:([0-9a-f-]{36}):([nsr])$/.exec(q.data ?? "");
       if (pv) {
@@ -98,7 +117,7 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     const cmd = /^\/([a-z_]+)(?:@\w+)?(?:\s+(.*))?$/i.exec(text);
     const { lang } = await userOf(m.from.id, m.from.language_code);
     switch (cmd?.[1]?.toLowerCase()) {
-      case "start": return void (await start(m.chat.id, m.from));
+      case "start": { const lg = /^login_([A-Za-z0-9_-]{20,60})$/.exec(cmd?.[2]?.trim() ?? ""); return void (lg ? await loginAsk(m.chat.id, lg[1], lang) : await start(m.chat.id, m.from)); }
       case "packs": return void (await packsCmd(m.chat.id, m.from));
       case "help": return void (await help(m.chat.id, lang));
       case "support": return void (await send(m.chat.id, cfg.SUPPORT_USERNAME ? TXT.support[lang] : TXT.supportForm[lang], [supportRow(lang)]));

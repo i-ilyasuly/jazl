@@ -46,7 +46,7 @@ async function run({ scheme, lang, full }) {
   // ── Басты бет: қонақ — бір ғана нұсқа (Figma 02 «1»), сақиналарсыз; «Қалай жұмыс істейді» мен Дүкен жоқ
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   ok(await vis(page.getByTestId('banner-save')), `[${tag}] қонақ: ауыспалы жарнама`);
-  ok(await vis(page.getByTestId('week-offer')), `[${tag}] қонақ: «Апта ұсынысы»`);
+  ok(!(await page.getByTestId('week-offer').count()), `[${tag}] қонақ: «Апта ұсынысы» жоқ (Патша, 2026-11-30)`);
   ok(!(await page.locator('[data-testid^="ring-"]').count()), `[${tag}] қонақ: пакет сақиналары жоқ`);
   ok(!(await page.getByTestId('how-it-works').count()) && !(await page.getByText(T('Дүкенде', 'В магазине')).count()), `[${tag}] «Қалай жұмыс істейді» мен «Дүкенде» жоқ`);
   ok(((await page.getByTestId('cat-food').locator('visible=true').first().getAttribute('aria-label')) ?? '').includes(String(nFood)), `[${tag}] Тағам санатында ${nFood} ұсыныс (каталогпен бірдей)`);
@@ -63,7 +63,14 @@ async function run({ scheme, lang, full }) {
   // санат → іздеу (Тағам сүзгісімен)
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.getByTestId('cat-food').locator('visible=true').first().click();
-  ok(await vis(page.getByTestId('search-count').getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] Тағам → іздеу, ${nFood} ұсыныс`);
+  ok(await vis(page.getByTestId('category')) && (await page.getByTestId('category').locator('[data-testid^="offer-"][role="button"]').count()) >= Math.min(nFood, 5), `[${tag}] Тағам ұяшығы → санат беті (mini app логикасы), ұсыныстар`);
+  await page.getByTestId('sub-донер').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('category').getByTestId('offer-doner')), `[${tag}] санат: «Донер» ішкі санаты сүзеді`);
+  await page.getByTestId('cat-filter').locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('cat-filter-sheet')), `[${tag}] санат: «Сүзгі» парағы`);
+  await shot('cat-food');
+  await page.goto('http://localhost:8090/search?kind=food', { waitUntil: 'networkidle' });
+  ok(await vis(page.getByTestId('search-count').getByText(T(`${nFood} ұсыныс`, `${nFood} предложени`), { exact: false })), `[${tag}] іздеу Тағам сүзгісімен, ${nFood} ұсыныс`);
   await shot('14-kind-food');
   if (!full) { if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; } await ctx.close(); return; }
   await page.getByTestId('search-sort-cheap').locator('visible=true').first().click();
@@ -136,10 +143,10 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.locator('[data-testid^="ring-"]')), `[${tag}] пакеті бар: сақиналар`);
   ok(await vis(page.getByText(T('2 күн қалды!', 'Осталось 2 дня!'))), `[${tag}] мерзімі жақын пакет — «2 күн қалды!»`);
   ok(await vis(page.getByTestId('banner-save')), `[${tag}] ауыспалы жарнама`);
-  ok(await vis(page.getByTestId('week-offer')), `[${tag}] «Апта ұсынысы»`);
+
   await shot('02-1-home-packs');
   // ── 3-кезең: ұсыныс беті → төлем парағы → «Пакет сіздікі!»
-  await page.getByTestId('week-offer').locator('visible=true').first().click();
+  await page.locator('[data-testid^="offer-"]').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('offer-pay')), `[${tag}] ұсыныс беті ашылды («Төлеу» батырмасы)`);
   ok(await vis(page.getByTestId('offer-terms')), `[${tag}] «Пакет шарттары» блогы`);
   await page.getByTestId('offer-pay').locator('visible=true').first().click();
@@ -202,6 +209,7 @@ async function run({ scheme, lang, full }) {
   await page.getByTestId('paid-done').locator('visible=true').first().click();
   // Тапсырыс (қазір) → билет
   await nav(`/order/${donerId}`);
+  await page.waitForTimeout(500);
   ok(await vis(page.getByTestId('order-now')), `[${tag}] тапсырыс беті (O1)`);
   const orResp = page.waitForResponse((r) => r.url().includes('/v1/orders') && r.request().method() === 'POST');
   await page.getByTestId('order-submit').locator('visible=true').first().click();

@@ -45,6 +45,10 @@ export function verifyOtp(phone: string, code: string) {
 
 /** Telegram Login деректері (backend TgData — 7 өріс, strict) */
 export type TgLogin = { id: number; first_name: string; last_name?: string; username?: string; photo_url?: string; auth_date: number; hash: string };
+/** Telegram арқылы кіру — бот арқылы: кілт + t.me сілтемесі; растауды poll арқылы күтеміз (202 — әлі растамады, 410 — мерзімі өтті) */
+export const telegramLinkStart = () => api.post<{ token: string; url: string; app: string; expiresIn: number }>('/v1/auth/telegram/link', {}, { auth: false });
+export const telegramLinkPoll = (token: string) => api.post<SignedIn | { ok: false; error: 'pending' }>('/v1/auth/telegram/link/poll', { token, client: clientInfo() }, { auth: false });
+
 export function telegramSignIn(data: TgLogin) {
   return api.post<SignedIn>('/v1/auth/telegram', { data, client: clientInfo() }, { auth: false });
 }

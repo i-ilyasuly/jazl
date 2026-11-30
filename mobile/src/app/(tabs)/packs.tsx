@@ -45,7 +45,7 @@ export default function PacksScreen() {
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   useEffect(() => { void prefs.get('rateHidden').then((v) => { if (v) setHidden(v.split(',')); }); }, []);
-  useFocusEffect(useCallback(() => { if (status === 'signedIn') void refresh(); }, [status])); // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refresh(), 400); return () => clearTimeout(id); }, [status])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTab = (k: Tab) => { setTab(k); pager.current?.scrollTo({ x: TABS.indexOf(k) * width, animated: true }); };
   const onPage = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (TABS[i] && TABS[i] !== tab) setTab(TABS[i]); };

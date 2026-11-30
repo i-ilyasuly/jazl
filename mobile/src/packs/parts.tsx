@@ -17,7 +17,7 @@ import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
-import { goBack } from '@/lib/nav';
+import { goBack, warm } from '@/lib/nav';
 import { daysLeft, packState, type PackState } from './api';
 import type { PackVM } from './view';
 
@@ -70,7 +70,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
   const sub = [vm.product, vm.venueName].filter(Boolean).join(' · ');
   return (
     <Pressable testID={`pack-${p.id}`} accessibilityLabel={`${vm.name}. ${tt('{0} / {1} қалды', [p.unitsLeft, p.unitsTotal])}`} scaleTo={0.985}
-      onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })} style={[u.card, { backgroundColor: c.surface }]}>
+      onPressIn={() => warm({ pathname: '/pack/[id]', params: { id: p.id } })} onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })} style={[u.card, { backgroundColor: c.surface }]}>
       <View style={u.head}>
         <Thumb vm={vm} />
         <View style={{ flex: 1, gap: 2 }}>

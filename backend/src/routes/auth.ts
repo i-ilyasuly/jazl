@@ -10,7 +10,7 @@ import type { Env } from "../app.js";
 import { clientIp } from "../rateLimit.js";
 import { safeEqual, signKey } from "../secret.js";
 import { validateLoginWidget } from "../auth/telegram.js";
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { deleteAccount, isEmptyAccount, mergeEmptyInto } from "../account.js";
 import { pinTokenOk } from "./pin.js";
 import { APPLE, GOOGLE, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
@@ -159,6 +159,30 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
     const u = v.user;
     return signedIn(c, "telegram", String(u.id), { firstName: u.first_name, lastName: u.last_name ?? null, telegram: { id: u.id, username: u.username, photoUrl: u.photo_url } }, b.data.client);
+  });
+
+  // ── Telegram арқылы кіру — бот арқылы (Login Widget құрылғыда «Telegram-да растаңыз» бетінде тұрып қалатын):
+  // 1) POST /auth/telegram/link → кілт + t.me/<бот>?start=login_<кілт>  2) клиент ботта «Иә, кіремін» басады (bot/handler.ts)
+  // 3) қосымша POST /auth/telegram/link/poll {token} → расталса — сессия (бір рет). Кілт базада тек sha256 түрінде, 5 минут.
+  const tlHash = (t: string) => createHash("sha256").update(t).digest("hex");
+  r.post("/auth/telegram/link", async (c) => {
+    const token = randomBytes(24).toString("base64url");
+    await db.execute(sql`insert into app.tg_logins (token_hash, expires_at) values (${tlHash(token)}, now() + interval '5 minutes')`);
+    await db.execute(sql`delete from app.tg_logins where created_at < now() - interval '1 day'`);
+    return c.json({ ok: true, token, url: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?start=login_${token}`, app: `tg://resolve?domain=${cfg.MINIAPP_BOT_USERNAME}&start=login_${token}`, expiresIn: 300 });
+  });
+  r.post("/auth/telegram/link/poll", async (c) => {
+    const b = await body(c, z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,60}$/), client: Client }).strict());
+    if (!b.success) return bad(c);
+    const h = tlHash(b.data.token);
+    const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as { id: string; tg_user: { id: number; first_name: string; last_name: string | null; username: string | null } | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() < Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
+    // Расталған соң 5 минут ішінде ғана алынады, бір рет
+    const took = (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null and confirmed_at > now() - interval '5 minutes' returning id`)).rows.length > 0;
+    if (!took) return c.json({ ok: false, error: "expired" }, 410);
+    const u = row.tg_user;
+    return signedIn(c, "telegram", String(u.id), { firstName: u.first_name, lastName: u.last_name ?? null, telegram: { id: u.id, username: u.username ?? undefined } }, b.data.client);
   });
 
   // ── Сессия ──

@@ -7,14 +7,15 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
 
+import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { otpError, telegramSignIn } from '@/auth/api';
+import { otpError, telegramLinkPoll, telegramLinkStart, telegramSignIn } from '@/auth/api';
 import { parseTgReturn, TG_LOGIN_PAGE } from '@/auth/telegram';
 import { TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
@@ -55,8 +56,32 @@ export default function TelegramLogin() {
   const [busy, setBusy] = useState(false);
   const opened = useRef(false);
 
+  const tok = useRef<{ token: string; until: number } | null>(null);
+  const done = useRef(false);
+  const finish = useCallback(async (r: { session: Parameters<typeof signIn>[0]; user: Parameters<typeof signIn>[1] }) => {
+    if (done.current) return;
+    done.current = true;
+    haptic.success();
+    await signIn(r.session, r.user);
+    afterSignIn(next);
+  }, [next, signIn]);
+
+  // Негізгі жол (2026-11-30): бот арқылы — Telegram қосымшасында @Mmedeo_bot ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll).
+  // Сервер ескі болса (404) — бұрынғы Login Widget беті (браузерде).
   const open = useCallback(async () => {
     setErr(null);
+    try {
+      if (!tok.current || tok.current.until < Date.now() + 30_000) {
+        const st = await telegramLinkStart();
+        tok.current = { token: st.token, until: Date.now() + st.expiresIn * 1000 };
+        linkUrl.current = { app: st.app, web: st.url };
+      }
+      const u = linkUrl.current!;
+      await Linking.openURL(u.app).catch(() => Linking.openURL(u.web));
+      return;
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) { const m = otpError(e); setErr(m.vals ? tt(m.key, m.vals) : t(m.key)); haptic.error(); return; }
+    }
     const back = Linking.createURL('auth/telegram');
     const url = `${TG_LOGIN_PAGE}?r=${encodeURIComponent(back)}`;
     const res = await WebBrowser.openAuthSessionAsync(url, back, { preferEphemeralSession: false }).catch(() => null);
@@ -64,15 +89,29 @@ export default function TelegramLogin() {
     const data = parseTgReturn(res.url);
     if (!data) { setErr(t('Растау өтпеді. Қайта көріңіз')); haptic.error(); return; }
     setBusy(true);
-    try {
-      const r = await telegramSignIn(data);
-      haptic.success();
-      await signIn(r.session, r.user);
-      afterSignIn(next);
-    } catch (e) {
+    try { await finish(await telegramSignIn(data)); } catch (e) {
       const m = otpError(e); setErr(m.vals ? tt(m.key, m.vals) : t(m.key)); haptic.error();
     } finally { setBusy(false); }
-  }, [next, signIn, t, tt]);
+  }, [finish, t, tt]);
+  const linkUrl = useRef<{ app: string; web: string } | null>(null);
+
+  // Растауды күту: 1,5 с сайын және қосымшаға оралған сәтте
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      const k = tok.current;
+      if (!k || done.current) return;
+      try {
+        const r = await telegramLinkPoll(k.token);
+        if (alive && 'session' in r) await finish(r);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'expired') { tok.current = null; if (alive) setErr(t('Растау уақыты өтті. «Telegram-ды қайта ашу» басыңыз')); }
+      }
+    };
+    const id = setInterval(() => void check(), 1500);
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void check(); });
+    return () => { alive = false; clearInterval(id); sub.remove(); };
+  }, [finish, t]);
 
   useEffect(() => { if (!opened.current) { opened.current = true; void open(); } }, [open]);
 
@@ -82,7 +121,7 @@ export default function TelegramLogin() {
       <View style={s.center}>
         <Ring />
         <Text size={26} weight="bold" align="center" style={{ marginTop: 40 }} accessibilityRole="header">{t('Telegram-да растаңыз')}</Text>
-        <Text size={15} color="ink2" align="center" style={{ marginTop: 12, paddingHorizontal: 36 }}>{t('Telegram ашылды. «Растау» батырмасын басып, осы қосымшаға қайта оралыңыз')}</Text>
+        <Text size={15} color="ink2" align="center" style={{ marginTop: 12, paddingHorizontal: 36 }}>{t('Telegram-да Medeo боты ашылды. «Иә, кіремін» батырмасын басыңыз — қосымша өзі кіреді')}</Text>
         {err ? <Text size={15} weight="medium" color="dangerText" align="center" style={{ marginTop: 12 }} accessibilityLiveRegion="polite">{err}</Text> : null}
       </View>
       <View style={s.pad}>

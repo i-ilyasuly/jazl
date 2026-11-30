@@ -1,4 +1,5 @@
 // Түбір: қаріп (Inter), тақырып, тіл, деректер (TanStack Query), қимылдар, хабарлама, «жаңарту керек» экраны.
+import { Platform } from 'react-native';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
@@ -45,8 +46,10 @@ function Shell() {
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {/* Беттер арасындағы өту — iOS-тағыдай (оңнан сырғу, алдыңғысы сәл артқа ығысады), Android-та да; iOS-та экранның кез келген жерінен артқа сырғыту */}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'ios_from_right', fullScreenGestureEnabled: true }}>
+      {/* Беттер арасындағы өту: iOS — жүйенің өзінікі (оңнан сырғу, кез келген жерінен артқа сырғыту);
+          Android — slide_from_right (кіргенде оңнан, шыққанда оңға — кері бағытта). Бұрынғы ios_from_right Android 10-да
+          шығарда анимациясыз «секіретін» (Патша, 2026-11-30). Ұзақтығы 280 мс — жылдам әрі көзге тегіс. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: Platform.OS === 'android' ? 'slide_from_right' : 'default', animationDuration: 280, fullScreenGestureEnabled: true }}>
         {/* Табтар: сәлемдесуді көрмеген клиентті (tabs)/_layout өзі /welcome-ға бұрады (анық бағыт) */}
         <Stack.Screen name="(tabs)" />
         {/* Сәлемдесу (Figma 09) — аяқталған соң қайта ашылмайды */}
@@ -68,6 +71,7 @@ function Shell() {
         {/* Төлем нәтижесі: банк бетінен medeo://pay/<id> арқылы да ашылады */}
         <Stack.Screen name="pay/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
         {/* 4-кезең: тапсырыс (Figma 16 O1), жоспарлау күнтізбесі (P1), билет / жоспар (O3, O4, P2) */}
+        <Stack.Screen name="category/[kind]" />
         <Stack.Screen name="order/[pack]" />
         <Stack.Screen name="plan/[pack]" />
         <Stack.Screen name="ticket/[id]" options={{ animation: 'fade' }} />
