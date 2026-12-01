@@ -7,9 +7,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { NumberFlow } from 'number-flow-react-native';
 import { Image } from 'expo-image';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, Modal, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Linking, Modal, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, API_BASE } from '@/api';
@@ -69,7 +70,8 @@ export default function OfferScreen() {
 
   const sizes = useMemo(() => sizesOf(raw), [raw]);
   const [sel, setSel] = useState(0);
-  const [page, setPage] = useState(0);
+  const galleryX = useSharedValue(0);
+  const onGallery = useAnimatedScrollHandler((e) => { galleryX.set(e.contentOffset.x); });
   const [gallery, setGallery] = useState<number | null>(null);
   const [contact, setContact] = useState(false);
   const [buy, setBuy] = useState(false);
@@ -82,7 +84,7 @@ export default function OfferScreen() {
   useEffect(() => {
     const show = () => setRest(true);
     const off = nav.addListener('transitionEnd' as never, show);
-    const tm = setTimeout(show, 350);
+    const tm = setTimeout(show, 240); // өту 220 мс — оқиға келмесе де сол сәтте
     return () => { off(); clearTimeout(tm); };
   }, [nav]);
 
@@ -148,8 +150,8 @@ export default function OfferScreen() {
         {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула */}
         <View style={{ height: HERO, backgroundColor: c[photoBg[raw.kind]] }}>
           {photos.length ? (
-            <FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i} initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
-              onMomentumScrollEnd={(e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+            <Animated.FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i} initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
+              onScroll={onGallery} scrollEventThrottle={16}
               renderItem={({ item, index }) => (
                 <Pressable accessibilityLabel={tt('Фото {0} / {1}', [index + 1, photos.length])} feedback="none" scaleTo={1} onPress={() => setGallery(index)}>
                   <Image source={{ uri: item }} style={{ width, height: HERO }} contentFit="cover" transition={150} />
@@ -158,7 +160,8 @@ export default function OfferScreen() {
           ) : null}
           {photos.length > 1 ? (
             <View style={[s.dots, { backgroundColor: c.ink }]} pointerEvents="none">
-              {photos.map((_, i) => <View key={i} style={{ width: i === page ? 14 : 5, height: 5, borderRadius: 3, backgroundColor: '#FFFFFF', opacity: i === page ? 1 : 0.6 }} />)}
+              {/* Нүктелер саусақпен бірге сырғиды (Патша, 2026-12-01: «анимациясыз ауысып жатыр») */}
+              {photos.map((_, i) => <Dot key={i} i={i} x={galleryX} width={width} />)}
             </View>
           ) : null}
         </View>
@@ -294,13 +297,8 @@ export default function OfferScreen() {
           </Pressable>
         ) : (
           <>
-            <Pressable testID="offer-gift" onPress={() => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); }} style={[s.btnSide, { backgroundColor: c.fill }]}>
-              <Icon name="gift" size={20} color="orange" />
-              <Text size={16} weight="semibold">{t('Сыйлау')}</Text>
-            </Pressable>
-            <Pressable testID="offer-pay" onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
-              <Text size={17} weight="semibold" style={{ color: c.bg }}>{tt('Төлеу · {0}', [money(size.price)])}</Text>
-            </Pressable>
+            <PayBar payText={tt('Төлеу · {0}', [money(size.price)])} giftText={t('Сыйлау')} onBuy={onBuy}
+              onGift={() => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); }} />
           </>
         )}
       </View>
@@ -370,6 +368,47 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
   );
 }
 
+/** Төлеу + Сыйлау (Патша, 2026-12-01): «Төлеу · сома» жазуы сыймаса, «Сыйлау» батырмасы анимациямен тек белгішеге (56) кішірейіп,
+ *  төлеу батырмасы созылады; көлем ауысқанда (баға ұзарып/қысқарғанда) екеуі де жұмсақ өзгереді. Ені — жасырын мәтіндерді өлшеп. */
+function PayBar({ payText, giftText, onBuy, onGift }: { payText: string; giftText: string; onBuy: () => void; onGift: () => void }) {
+  const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const [payW, setPayW] = useState(0);
+  const [giftW, setGiftW] = useState(0);
+  const full = giftW + 40 + 28; // мәтін + шегіністер (20 × 2) + белгіше мен аралық
+  const compact = payW > 0 && giftW > 0 && payW + 48 > width - 32 - 10 - full;
+  const gw = useSharedValue(0);
+  useEffect(() => { if (giftW > 0) gw.set(withTiming(compact ? 56 : full, { duration: 240 })); }, [compact, full, giftW, gw]);
+  const giftStyle = useAnimatedStyle(() => (gw.get() > 0 ? { width: gw.get() } : {}));
+  const labelStyle = useAnimatedStyle(() => ({ opacity: gw.get() > 0 ? Math.max(0, Math.min(1, (gw.get() - 70) / Math.max(1, full - 70))) : 1 }));
+  return (
+    <>
+      <View style={s.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text size={17} weight="semibold" onLayout={(e) => setPayW(e.nativeEvent.layout.width)}>{payText}</Text>
+        <Text size={16} weight="semibold" onLayout={(e) => setGiftW(e.nativeEvent.layout.width)}>{giftText}</Text>
+      </View>
+      <Animated.View style={[{ overflow: 'hidden', borderRadius: 20 }, giftStyle]}>
+        <Pressable testID="offer-gift" accessibilityLabel={giftText} onPress={onGift} style={[s.btnSide, { backgroundColor: c.fill, paddingHorizontal: 0 }]}>
+          <Icon name="gift" size={20} color="orange" />
+          {compact ? null : <Animated.View style={labelStyle}><Text size={16} weight="semibold" numberOfLines={1}>{giftText}</Text></Animated.View>}
+        </Pressable>
+      </Animated.View>
+      <Pressable testID="offer-pay" onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
+        <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
+      </Pressable>
+    </>
+  );
+}
+
+/** Галерея нүктесі: ені 5 → 14, мөлдірлігі 0,6 → 1 — сырғыту үлесіне қарай (UI ағынында, Reanimated) */
+function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number }) {
+  const a = useAnimatedStyle(() => {
+    const d = Math.min(1, Math.abs(x.get() / Math.max(1, width) - i));
+    return { width: 14 - 9 * d, opacity: 1 - 0.4 * d };
+  });
+  return <Animated.View style={[{ height: 5, borderRadius: 3, backgroundColor: '#FFFFFF' }, a]} />;
+}
+
 const s = StyleSheet.create({
   dots: { position: 'absolute', bottom: 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 10 },
   main: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
@@ -399,6 +438,7 @@ const s = StyleSheet.create({
   topBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
+  measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
   btnSide: { height: 56, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   btnMain: { flex: 1, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   contactRow: { borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },

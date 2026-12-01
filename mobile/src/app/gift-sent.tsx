@@ -9,6 +9,7 @@ import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useT } from '@/i18n';
 import { Card, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Confetti } from '@/ui/Confetti';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -62,6 +63,7 @@ export default function GiftSent() {
           <Text size={16} weight="semibold" color={scheme === 'dark' ? 'bg' : 'onAccent'}>{t('Сілтемені жіберу')}</Text>
         </Pressable>
       </View>
+      <Confetti />
     </View>
   );
 }

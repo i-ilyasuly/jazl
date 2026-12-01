@@ -17,6 +17,7 @@ import { askPush } from '@/lib/push';
 import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
+import { Confetti } from '@/ui/Confetti';
 import { useToast } from '@/ui/Feedback';
 import { Text } from '@/ui/Text';
 
@@ -83,6 +84,7 @@ export default function PayResultScreen() {
       </View>
       <Button title={t('Пакетке өту')} onPress={() => router.replace({ pathname: '/pack/[id]', params: { id: paid.pack.id } })} testID="pay-to-pack" style={{ height: 52, borderRadius: 14 }} />
       {paid.receipt ? <Button title={t('Чекті жүктеу')} variant="secondary" onPress={() => void receipt()} testID="pay-receipt" style={{ height: 52, borderRadius: 14 }} /> : null}
+      <Confetti />
     </View>
   );
 }

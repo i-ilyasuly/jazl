@@ -4,7 +4,9 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { StyleSheet, View, useWindowDimensions, type View as RNView } from 'react-native';
 import type { ComponentRef, RefObject } from 'react';
-import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
+import { useEffect } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -35,15 +37,43 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
   const reduce = useReducedMotion();
   const routes = state.routes.filter((r) => TABS[r.name]);
   const active = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
-  const pill = useAnimatedStyle(() => {
-    const x = CAP_PAD + Math.max(0, active) * TAB_W;
-    return { opacity: active < 0 ? 0 : 1, transform: [{ translateX: reduce ? withTiming(x, { duration: 150 }) : withSpring(x, { damping: 26, stiffness: 300 }) }] };
-  }, [active, reduce, TAB_W]);
+  // Индикатор (Патша, 2026-12-01: «басумен бірге барсын», «саусақпен сырғытқанда әдемі сырғысын» — iOS 26 таб-барындағыдай):
+  // • басқан сәтте (pressIn) — навигацияны күтпей бірден жылжиды; • капсула бойымен сырғытса — саусаққа ілесіп, сәл үлкейеді (линза),
+  //   жібергенде ең жақын табқа серіппемен отырады және сол таб ашылады.
+  const SNAP = { damping: 22, stiffness: 380, mass: 0.7 };
+  const xOf = (i: number) => CAP_PAD + Math.max(0, i) * TAB_W;
+  const px = useSharedValue(xOf(active));
+  const drag = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const moveTo = (i: number) => { px.set(reduce ? withTiming(xOf(i), { duration: 120 }) : withSpring(xOf(i), SNAP)); };
+  useEffect(() => { if (drag.get() === 0) moveTo(active); }, [active, TAB_W]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goTo = (i: number) => {
+    const r = routes[i];
+    if (!r || i === active) return;
+    const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
+    if (!e.defaultPrevented) navigateToTab(r.key);
+  };
+  const pan = Gesture.Pan().activeOffsetX([-10, 10]).failOffsetY([-14, 14])
+    .onBegin(() => { startX.set(px.get()); })
+    .onStart(() => { drag.set(withTiming(1, { duration: 120 })); })
+    .onUpdate((e) => { px.set(Math.min(xOf(routes.length - 1), Math.max(CAP_PAD, startX.get() + e.translationX))); })
+    .onEnd(() => {
+      const i = Math.round((px.get() - CAP_PAD) / TAB_W);
+      px.set(withSpring(CAP_PAD + i * TAB_W, SNAP));
+      drag.set(withTiming(0, { duration: 160 }));
+      runOnJS(goTo)(i);
+    })
+    .onFinalize(() => { if (drag.get() > 0) drag.set(withTiming(0, { duration: 160 })); });
+  const pill = useAnimatedStyle(() => ({
+    opacity: active < 0 ? 0 : 1,
+    transform: [{ translateX: px.get() }, { scaleX: 1 + drag.get() * 0.08 }, { scaleY: 1 + drag.get() * 0.12 }],
+  }));
 
   return (
     <View pointerEvents="box-none" style={[s.wrap, { paddingBottom: Math.max(ins.bottom, 12) }]}>
       <View style={s.row}>
         <View style={[s.shadowCap, { shadowColor: c.shadow }]}>
+          <GestureDetector gesture={pan}>
           <Glass radius={31} blurTarget={blurTarget} style={[s.capsule, { width: capW, borderColor: c.line }]}>
             <Animated.View style={[s.pill, { width: TAB_W, backgroundColor: c.fill }, pill]} />
             {routes.map((r, i) => {
@@ -57,9 +87,11 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
                   accessibilityLabel={t(meta.label)}
                   feedback="selection"
                   scaleTo={0.94}
+                  onPressIn={() => moveTo(i)}
                   onPress={() => {
                     const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
                     if (!on && !e.defaultPrevented) navigateToTab(r.key);
+                    else if (on) moveTo(i);
                   }}
                   style={[s.tab, { width: TAB_W }]}
                 >
@@ -70,6 +102,7 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
               );
             })}
           </Glass>
+          </GestureDetector>
         </View>
         <Pressable accessibilityLabel={t('Сканер')} feedback="medium" onPress={onScan} style={[s.fab, { backgroundColor: c.ink, shadowColor: c.shadow }]}>
           <Icon name="qr" size={28} color="bg" />
