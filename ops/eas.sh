@@ -18,7 +18,7 @@ case "${1:-}" in
     echo; echo "== Тұранға жіберіңіз (құпия емес) =="
     node -e "const j=require('./app.json').expo; console.log('owner:', j.owner, ' projectId:', j.extra?.eas?.projectId)"
     ;;
-  android) $EAS build --platform android --profile preview ;;
+  android) $EAS build --platform android --profile preview --non-interactive ;;  # кілт қоймасы Expo-да бар — сұрақсыз; эмулятор сұрағы да шықпайды
   ios) $EAS build --platform ios --profile preview ;;
   status) $EAS build:list --limit 5 ;;
   *) echo "Қолданылуы: bash ops/eas.sh init | android | ios | status"; exit 2 ;;
