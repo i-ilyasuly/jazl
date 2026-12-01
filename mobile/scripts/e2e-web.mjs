@@ -98,8 +98,11 @@ async function run({ scheme, lang, full }) {
   await shot('profile-signed');
   const patched = await page.evaluate(async (tok) => (await (await fetch('http://localhost:8787/v1/me', { headers: { Authorization: `Bearer ${tok}` } })).json()).user, gj.session.accessToken);
   ok(patched.lang === lang && patched.city === 'karaganda', `[${tag}] тіл (${patched.lang}) мен қала (${patched.city}) аккаунтқа жазылды`);
-  await page.getByTestId('profile-logout').locator('visible=true').first().click();
-  await page.waitForTimeout(600);
+  // 5-кезеңнен бері: «Шығу» жолы → «Шығасыз ба?» парағы (Figma 23 P11) → «Шығу»
+  await page.mouse.wheel(0, 2000); await page.waitForTimeout(300);
+  await page.getByTestId('row-logout').locator('visible=true').first().click();
+  await page.getByTestId('logout-confirm').locator('visible=true').first().click();
+  await page.waitForTimeout(800);
   ok(await vis(page.getByTestId('profile-login')), `[${tag}] шығу — қонақ күйіне оралды`);
   if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; }
   await ctx.close();
