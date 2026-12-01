@@ -25,6 +25,7 @@ import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 
+// Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
   food: require('../../assets/tiles/food.webp'),
   coffee: require('../../assets/tiles/coffee.webp'),

@@ -168,7 +168,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
 
   return (
     <Sheet open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
-      <View style={{ paddingHorizontal: 20, gap: 14 }} testID="buy-sheet">
+      <View style={{ paddingHorizontal: 2, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">
             <View style={[s.errIcon, { backgroundColor: c.redSoft }]}><Text size={28} weight="bold" color="red">!</Text></View>

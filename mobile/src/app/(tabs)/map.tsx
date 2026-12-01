@@ -22,6 +22,7 @@ import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type ColorName } from '@/theme/tokens';
+import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -38,6 +39,7 @@ export default function MapScreen() {
   const { model } = useCatalogModel();
   const { perm, asked, coords } = useLocation();
   const canvas = useRef<MapCanvasHandle>(null);
+  const toast = useToast();
   const [mode, setMode] = useState<'map' | 'list'>(mapAvailable ? 'map' : 'list');
   const [kind, setKind] = useState<Kind | 'all'>('all');
   const [q, setQ] = useState('');
@@ -114,10 +116,11 @@ export default function MapScreen() {
             </Pressable>
           )}
         />
-        {mapAvailable ? <Pressable testID="map-to-map" onPress={() => setMode('map')} style={[s.switch, { backgroundColor: c.ink, bottom: tabSpace }]}>
+        {/* «Картада» батырмасы әрқашан көрінеді (Патша, 2026-12-01). Карта кілті жинаққа енбесе — қысқа хабар (кілт: bash ops/eas.sh maps) */}
+        <Pressable testID="map-to-map" onPress={() => (mapAvailable ? setMode('map') : toast(t('Карта келесі жаңартуда қосылады'), 'info'))} style={[s.switch, { backgroundColor: c.ink, bottom: tabSpace }]}>
           <Icon name="mapLine" size={18} color="bg" />
           <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Картада')}</Text>
-        </Pressable> : null}
+        </Pressable>
         <Sheet open={sortSheet} onClose={() => setSortSheet(false)}>
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             {([[false, 'Қашықтық бойынша'], [true, 'А–Я бойынша']] as const).map(([v, label]) => (

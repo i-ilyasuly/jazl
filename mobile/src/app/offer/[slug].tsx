@@ -5,7 +5,6 @@
 // (пакеті бар: «Тағы алу» + «Қолдану · QR»). Айлық лимит бітсе / аяқталса — «Ашылғанда хабарлау».
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
-import { NumberFlow } from 'number-flow-react-native';
 import { Image } from 'expo-image';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -24,6 +23,7 @@ import { money, useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { track } from '@/lib/track';
 import { HeartPop } from '@/ui/HeartPop';
+import { FlowMoney } from '@/ui/FlowMoney';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@/offer/parts';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
@@ -41,7 +41,6 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
-import { Strike } from '@/ui/Strike';
 
 const HERO = 400;
 // Пилотқа дейін (mini app ережесі, catalog.ts): Expo Go / әзірлеу нұсқасында мекеме әлі қоспаған көлем, бөліп төлеу және айлық шек үлгі
@@ -195,11 +194,8 @@ export default function OfferScreen() {
             <>
               <View style={[s.priceRow, { marginTop: 14, opacity: ended || soldOut ? 0.45 : 1 }]}>
                 {/* Көлем ауысқанда баға санағыштай айналады (дайын кітапхана: number-flow-react-native — NumberFlow-ның RN нұсқасы) */}
-                <View testID="offer-price" accessibilityLabel={money(size.price)}>
-                  <NumberFlow value={size.price} locales="ru-RU" format={{ maximumFractionDigits: 0 }} suffix=" ₸"
-                    style={{ fontFamily: fonts.bold, fontSize: 28, color: c.ink }} containerStyle={{ alignSelf: 'flex-start' }} />
-                </View>
-                {size.old > size.price ? <View style={{ paddingBottom: 5 }}><Strike size={15}>{money(size.old)}</Strike></View> : null}
+                <FlowMoney testID="offer-price" value={size.price} values={sizes.map((x) => x.price)} textStyle={{ fontFamily: fonts.bold, fontSize: 28, color: c.ink }} />
+                {size.old > size.price ? <View style={{ paddingBottom: 5 }}><FlowMoney value={size.old} values={sizes.map((x) => x.old)} textStyle={{ fontFamily: fonts.regular, fontSize: 15, color: c.ink3 }} strike={c.ink3} /></View> : null}
               </View>
               <View style={s.validRow}>
                 <Icon name="clock" size={16} color="ink2" />
@@ -235,7 +231,7 @@ export default function OfferScreen() {
                       <View style={{ flex: 1, gap: 6 }}>
                         <Text size={15} weight="medium">{t('Бөліп төлеу')}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                          <View style={[s.instChip, { backgroundColor: c.yellow }]}><Text size={17} weight="bold" style={{ color: '#121211' }}>{money(Math.round(size.price / inst))}</Text></View>
+                          <View style={[s.instChip, { backgroundColor: c.yellow }]}><FlowMoney value={Math.round(size.price / inst)} values={sizes.map((x) => Math.round(x.price / inst))} textStyle={{ fontFamily: fonts.bold, fontSize: 17, color: '#121211' }} /></View>
                           <Text size={15} color="ink2">{`× ${inst}`}</Text>
                         </View>
                       </View>
@@ -307,7 +303,7 @@ export default function OfferScreen() {
           </Pressable>
         ) : (
           <>
-            <PayBar payText={tt('Төлеу · {0}', [money(size.price)])} giftText={t('Сыйлау')} onBuy={onBuy}
+            <PayBar payTpl={tt('Төлеу · {0}', ['\u0000'])} amount={size.price} amounts={sizes.map((x) => x.price)} giftText={t('Сыйлау')} onBuy={onBuy}
               onGift={() => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); }} />
           </>
         )}
@@ -380,8 +376,11 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
 
 /** Төлеу + Сыйлау (Патша, 2026-12-01): «Төлеу · сома» жазуы сыймаса, «Сыйлау» батырмасы анимациямен тек белгішеге (48) кішірейіп,
  *  төлеу батырмасы созылады; көлем ауысқанда (баға ұзарып/қысқарғанда) екеуі де жұмсақ өзгереді. Ені — жасырын мәтіндерді өлшеп. */
-function PayBar({ payText, giftText, onBuy, onGift }: { payText: string; giftText: string; onBuy: () => void; onGift: () => void }) {
+function PayBar({ payTpl, amount, amounts, giftText, onBuy, onGift }: { payTpl: string; amount: number; amounts: number[]; giftText: string; onBuy: () => void; onGift: () => void }) {
   const { c } = useTheme();
+  // «Төлеу · 12 000 ₸»: сома санағыштай ауысады (FlowMoney), сыйғызу есебі — ең үлкен сомамен (батырма секірмесін)
+  const [pre, post = ''] = payTpl.split('\u0000');
+  const payText = `${pre}${money(Math.max(amount, ...amounts))}${post}`;
   const { width } = useWindowDimensions();
   const [payW, setPayW] = useState(0);
   const [giftW, setGiftW] = useState(0);
@@ -404,7 +403,11 @@ function PayBar({ payText, giftText, onBuy, onGift }: { payText: string; giftTex
         </Pressable>
       </Animated.View>
       <Pressable testID="offer-pay" onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
-        <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }} accessibilityLabel={`${pre}${money(amount)}${post}`}>
+          {pre ? <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{pre}</Text> : null}
+          <FlowMoney value={amount} values={amounts} align="center" textStyle={{ fontFamily: fonts.semibold, fontSize: 17, color: c.bg }} />
+          {post ? <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{post}</Text> : null}
+        </View>
       </Pressable>
     </>
   );

@@ -20,6 +20,7 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { actionError, activePacks, daysLeft, newKey, qrByCode, redeem, resolveQr, usePacks, useRefreshPacks, type QrInfo, type RedeemOut } from '@/packs/api';
+import { LiveShow } from '@/packs/LiveShow';
 import { Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { hhmm } from '@/packs/time';
@@ -326,6 +327,8 @@ function Paid({ stage }: { stage: Extract<Stage, { k: 'done' }> }) {
   const ins = useSafeAreaInsets();
   const { vm, out, info } = stage;
   const left = out.left;
+  const [at] = useState(() => new Date().toISOString());
+  const [show, setShow] = useState(true); // Патша, 2026-12-01: төлегеннен кейін бірден кассирге көрсету экраны ашылады
   return (
     <View style={[s.paid, { paddingTop: ins.top + 120, paddingBottom: ins.bottom + 24 }]} testID="scan-paid" accessibilityLiveRegion="assertive">
       <View style={s.paidIc}><Svg width={46} height={46} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#15803D" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg></View>
@@ -337,7 +340,12 @@ function Paid({ stage }: { stage: Extract<Stage, { k: 'done' }> }) {
         <PaidRow k={t('Қалды')} v={`${left} ${vm.unitWord(left)} · ${tt('{0} күн', [daysLeft(vm.pack.validUntil)])}`} />
         {out.receipt ? <PaidRow k={t('Түбіртек №')} v={out.receipt.no} /> : null}
       </View>
-      <Pressable testID="paid-done" onPress={() => router.back()} style={s.paidBtn}><Text size={17} weight="semibold" style={{ color: '#15803D' }}>{t('Дайын')}</Text></Pressable>
+      <Pressable testID="paid-show" onPress={() => setShow(true)} style={s.paidBtn}><Text size={17} weight="semibold" style={{ color: '#15803D' }}>{t('Кассирге көрсету')}</Text></Pressable>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {out.receipt ? <Pressable testID="paid-receipt" onPress={() => router.push({ pathname: '/receipt/[no]', params: { no: out.receipt!.no } })} style={[s.paidBtn2, { flex: 1 }]}><Text size={16} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Чекті көру')}</Text></Pressable> : null}
+        <Pressable testID="paid-done" onPress={() => router.back()} style={[s.paidBtn2, { flex: 1 }]}><Text size={16} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Дайын')}</Text></Pressable>
+      </View>
+      <LiveShow open={show} at={at} units={out.units} title={vm.name} venue={info.venue.name} left={left} total={vm.pack.unitsTotal} word={vm.unitWord(vm.pack.unitsTotal)} onClose={() => setShow(false)} />
     </View>
   );
 }
@@ -366,5 +374,6 @@ const s = StyleSheet.create({
   paid: { flex: 1, backgroundColor: '#15803D', paddingHorizontal: 24, gap: 14, alignItems: 'stretch' },
   paidIc: { width: 92, height: 92, borderRadius: 46, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 6 },
   paidBox: { borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.14)', paddingHorizontal: 16, paddingVertical: 10, marginTop: 6 },
+  paidBtn2: { height: 48, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.16)', alignItems: 'center', justifyContent: 'center' },
   paidBtn: { height: 52, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
 });

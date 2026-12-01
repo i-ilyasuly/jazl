@@ -14,7 +14,7 @@ import { radius, type ColorName } from '@/theme/tokens';
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
 /** bg — парақ фоны: әдепкі surface; Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
-export function Sheet({ open, onClose, children, bg = 'surface' }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName }) {
+export function Sheet({ open, onClose, children, bg = 'surface', grabber = true }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -71,7 +71,7 @@ export function Sheet({ open, onClose, children, bg = 'surface' }: { open: boole
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, sheetStyle]}>
-            <View style={[s.grabber, { backgroundColor: c.track }]} />
+            {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
             {children}
           </Animated.View>
         </GestureDetector>

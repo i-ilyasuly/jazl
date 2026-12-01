@@ -101,7 +101,8 @@ export default function Home() {
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
           <Animated.View entering={reduce || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
-            <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
+            {/* Сынақ (Патша, 2026-12-01): әр 3-карточка 1В нұсқасында — салыстыру үшін */}
+            <OfferCard o={item} variant={index % 3 === 0 ? 'large' : index % 3 === 2 ? 'rowB' : 'row'} />
           </Animated.View>
         )}
         ItemSeparatorComponent={Sep}

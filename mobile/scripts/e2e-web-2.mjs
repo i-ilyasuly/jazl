@@ -211,6 +211,8 @@ async function run({ scheme, lang, full }) {
   ok((await rdResp).ok() && await vis(page.getByTestId('scan-paid')), `[${tag}] «Төленді!» экраны`);
   await shot('07-paid');
   ok(sql(`select units_left from app.packs where id = '${latteId}'`) === '7', `[${tag}] серверде бірлік шегерілді (8 → 7)`);
+  ok(await vis(page.getByTestId('live-show')) && await vis(page.getByTestId('live-clock')), `[${tag}] «Кассирге көрсету» тірі экраны ашылды`);
+  await page.getByTestId('live-close').locator('visible=true').first().click();
   await page.getByTestId('paid-done').locator('visible=true').first().click();
   // Тапсырыс (қазір) → билет
   await nav(`/order/${donerId}`);
