@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable as RNPressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -44,7 +44,10 @@ export function Sheet({ open, onClose, children, bg = 'surface' }: { open: boole
       else y.set(withSpring(0, SPRING));
     });
 
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }], opacity: reduce ? fade.get() : 1 }));
+  // Пернетақта ашылса — парақ сонша жоғары көтеріледі (Патша, 2026-12-01: «Код енгізу» өрісін пернетақта жауып қалған).
+  // Modal ішінде Android adjustResize жұмыс істемейді — сондықтан Reanimated-тің пернетақта биіктігін тікелей қолданамыз.
+  const kb = useAnimatedKeyboard();
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() - kb.height.get() }], opacity: reduce ? fade.get() : 1 }));
   const scrimStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
   if (!mounted) return null;

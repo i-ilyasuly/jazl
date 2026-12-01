@@ -178,8 +178,12 @@ export default function Scanner() {
       </Sheet>
       {/* Камераға рұқсат жоқ */}
       <Sheet open={stage.k === 'perm' || (denied && stage.k === 'scan')} onClose={goBack}>
-        <Msg icon="cameraOff" tone="violet" title={t('Камераға рұқсат жоқ')} text={t('QR сканерлеу үшін Баптауларда Medeo-ға камера рұқсатын беріңіз. Немесе кассадағы кодты қолмен енгізіңіз.')}
-          main={t('Баптауларды ашу')} onMain={() => void Linking.openSettings()} second={t('Код енгізу')} onSecond={() => setStage({ k: 'code' })} testID="perm-sheet" />
+        {/* Патша, 2026-12-01: рұқсатты осы жерден береді — жүйелік терезе; тек «қайта сұрамау» белгіленсе ғана Баптаулар */}
+        <Msg icon="cameraOff" tone="violet" title={t('Камераға рұқсат жоқ')}
+          text={perm?.canAskAgain !== false ? t('QR сканерлеу үшін Medeo-ға камераны пайдалануға рұқсат беріңіз. Немесе кассадағы кодты қолмен енгізіңіз.') : t('QR сканерлеу үшін Баптауларда Medeo-ға камера рұқсатын беріңіз. Немесе кассадағы кодты қолмен енгізіңіз.')}
+          main={perm?.canAskAgain !== false ? t('Рұқсат беру') : t('Баптауларды ашу')}
+          onMain={() => { if (perm?.canAskAgain !== false) void ask().then((r) => { if (r.granted) setStage({ k: 'scan' }); }); else void Linking.openSettings(); }}
+          second={t('Код енгізу')} onSecond={() => setStage({ k: 'code' })} testID="perm-sheet" />
       </Sheet>
       {/* 4 таңбалы код */}
       <Sheet open={stage.k === 'code'} onClose={again}>

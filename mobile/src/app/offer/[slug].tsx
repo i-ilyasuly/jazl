@@ -26,7 +26,7 @@ import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsBlock, type ReviewsData } from '@/offer/Reviews';
 import { BuySheet } from '@/purchase/BuySheet';
-import { PREVIEW, sizesOf } from '@/offer/sizes';
+import { DEMO, sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
@@ -38,6 +38,7 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { Strike } from '@/ui/Strike';
 
 const HERO = 400;
 // Пилотқа дейін (mini app ережесі, catalog.ts): Expo Go / әзірлеу нұсқасында мекеме әлі қоспаған көлем, бөліп төлеу және айлық шек үлгі
@@ -100,8 +101,10 @@ export default function OfferScreen() {
   const m = / · (\d+) (\S+)$/.exec(raw.title);
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
-  const limit = raw.limit?.monthly != null ? raw.limit : PREVIEW ? { monthly: 50, left: 18, perUser: null } : null;
-  const instList = raw.rules?.installment?.length ? raw.rules.installment : PREVIEW ? [3, 6] : null;
+  const limit = raw.limit?.monthly != null ? raw.limit : DEMO ? { monthly: 50, left: 18, perUser: null } : null;
+  const realInst = raw.rules?.installment?.length ? raw.rules.installment : null;
+  // Үлгі бөліп төлеу — тек көрініс; төлем парағына тек нақтысы (сервер ережесіз ұсынысқа бөліп төлеуді қабылдамайды)
+  const instList = realInst ?? (DEMO ? [3, 6] : null);
   const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
   const inst = instList ? Math.max(...instList) : null;
   // «Қалды» түсі қалған үлеске қарай (Патша, 2026-11-30): көп (> 50%) — жасыл, орташа (20–50%) — сары (бөліп төлеудегідей), аз — қызғылт сары
@@ -183,7 +186,7 @@ export default function OfferScreen() {
                   <NumberFlow value={size.price} locales="ru-RU" format={{ maximumFractionDigits: 0 }} suffix=" ₸"
                     style={{ fontFamily: fonts.bold, fontSize: 28, color: c.ink }} />
                 </View>
-                {size.old > size.price ? <Text size={15} color="ink3" style={{ textDecorationLine: 'line-through' }}>{money(size.old)}</Text> : null}
+                {size.old > size.price ? <Strike size={15}>{money(size.old)}</Strike> : null}
               </View>
               <View style={s.validRow}>
                 <Icon name="clock" size={16} color="ink2" />
@@ -260,7 +263,8 @@ export default function OfferScreen() {
           {about && (typeof about !== 'string' || about.trim()) ? <Block title={t('Сипаттама')}><About about={about} /></Block> : null}
 
           {/* Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі пікірлер, суреттері — ұсыныстың өз фотолары */}
-          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : PREVIEW && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now} />
+          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : DEMO && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now}
+            rateFrom={(packs.data ?? []).find((p) => p.offerSlug === slug && p.usedAt && p.rated == null)?.id ?? null} />
 
           <Block title={t('Қалай қолданамын?')}><HowTo /></Block>
           <Block title={t('Пакет шарттары')} testID="offer-terms"><Terms includes={includes} rows={rows} /></Block>
@@ -321,7 +325,7 @@ export default function OfferScreen() {
         </View>
       </Sheet>
 
-      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: instList }} size={size} />
+      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: __DEV__ ? instList : realInst }} size={size} />
       </> : null}
       {useSheet}
     </View>

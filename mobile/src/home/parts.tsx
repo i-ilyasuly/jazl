@@ -23,6 +23,7 @@ import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
+import { Strike } from '@/ui/Strike';
 
 export const TILE_ART: Record<Kind, number> = {
   food: require('../../assets/tiles/food.webp'),
@@ -215,7 +216,7 @@ export function WeekCard({ o }: { o: OfferVM }) {
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2 }}>
           <Text size={17} weight="semibold">{money(o.price)}</Text>
-          {o.oldPrice > o.price ? <Text size={12} color="ink3" style={{ textDecorationLine: 'line-through' }}>{money(o.oldPrice)}</Text> : null}
+          {o.oldPrice > o.price ? <Strike size={12}>{money(o.oldPrice)}</Strike> : null}
         </View>
       </View>
     </Pressable>

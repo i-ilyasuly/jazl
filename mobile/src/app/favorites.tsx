@@ -48,7 +48,6 @@ export default function Favorites() {
       <View style={s.head}>
         <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
         <Text size={30} weight="bold" accessibilityRole="header">{t('Таңдаулы')}</Text>
-        {total ? <Text size={15} weight="semibold" color="ink3" style={{ marginTop: 6 }}>{String(total)}</Text> : null}
         <View style={{ flex: 1 }} />
         <Pressable accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} style={[s.round, { backgroundColor: c.surface }]}><Icon name="search" size={22} /></Pressable>
       </View>

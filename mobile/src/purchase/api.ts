@@ -8,7 +8,8 @@ import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 
 export type PayConfig = { live: boolean; hosted: { id: string; test: boolean; qr: boolean }[] };
-export type Method = 'kaspi' | 'card' | 'installment' | 'test';
+/** homebank — «Halyk арқылы төлеу»: Homebank қосымшасында растау (сервер HALYK_QR=on болса, payments/config hosted[].qr) */
+export type Method = 'kaspi' | 'card' | 'installment' | 'homebank' | 'test';
 
 export function usePayConfig() {
   const { status } = useAuth();
@@ -44,8 +45,9 @@ export type GiftReq = { message?: string; anonymous: boolean; toPhone?: string; 
 export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean; gift?: GiftReq; fromPackId?: string }) {
   const card = b.method === 'card' && b.cardId ? { id: b.cardId }
     : b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: Boolean(b.save) }
-    : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true } : undefined;
-  const method = b.method === 'installment' ? 'card' : b.method;
+    : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true }
+    : b.method === 'homebank' ? { hosted: true, provider: 'halyk' as const, qr: true } : undefined;
+  const method = b.method === 'installment' || b.method === 'homebank' ? 'card' : b.method;
   return api.post<PayResult>('/v1/purchases', { offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey, useBonus: b.useBonus || undefined, ...(card ? { card } : {}), ...(b.gift ? { gift: b.gift } : {}), ...(b.fromPackId ? { fromPackId: b.fromPackId } : {}) });
 }
 

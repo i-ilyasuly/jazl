@@ -21,6 +21,7 @@ import { Skeleton, useToast } from '@/ui/Feedback';
 import { Pressable } from '@/ui/Pressable';
 import { Empty, ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
+import { Strike } from '@/ui/Strike';
 
 type Tab = 'buy' | 'use';
 
@@ -93,7 +94,7 @@ function Row({ x, last }: { x: Purchase; last: boolean }) {
         {refunded ? <StatusTag tone="grey" icon="gReturn" text={t('Қайтарылды')} /> : <StatusTag tone="green" icon={x.auto ? 'gRenew' : 'checkBold'} text={t('Төленді')} />}
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Text size={15} weight="bold" color={refunded ? 'ink3' : 'ink'} style={refunded ? { textDecorationLine: 'line-through' } : null}>{money(x.total)}</Text>
+        {refunded ? <Strike size={15} weight="bold">{money(x.total)}</Strike> : <Text size={15} weight="bold">{money(x.total)}</Text>}
         {x.bonus > 0 && !refunded ? <Text size={12} weight="semibold" color="greenInk">{`−${money(x.bonus)} ${t('бонус')}`}</Text> : null}
       </View>
     </Pressable>

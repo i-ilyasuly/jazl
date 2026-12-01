@@ -37,3 +37,16 @@ EXPO_PUBLIC_API_URL=http://<компьютер-IP>:8787 npx expo start          
 - Анимация экранмен бірге жазылады: `motion` токендері, Reduce Motion — тек мөлдірлік. Reanimated мәндері `.get()` / `.set()` арқылы (React Compiler).
 - Құпиялар (refresh токен) тек SecureStore-да. Кілттер, токендер репоға жазылмайды.
 - Web-скриншот — тек орналасу. Шыны, діріл, серіппе, камера, SecureStore — нақты құрылғыда тексеріледі.
+
+## Нативті жинау — ескертпелер (қайталанбасын)
+
+- **2026-12-01 · Android APK ашылған бойда жабылды.** `adb logcat -b crash`: `androidx.startup.InitializationProvider` → WorkManager →
+  `Failed to create an instance of androidx.work.impl.WorkDatabase`. Себебі — release-те R8 кодты кішірейтіп, Room дерекқор сыныбының атауын өзгерткен
+  (WorkManager-ді expo-notifications әкеледі). Түзету: `app.json` → `expo-build-properties`: `enableMinifyInReleaseBuilds: false` + Room/WorkManager keep ережелері.
+  **Ереже:** R8-ді қайта қосу — тек бөлек жинаумен және құрылғыда `adb logcat -b crash` тексерісімен.
+- **2026-12-01 · Камераға рұқсат сұралмады.** `expo-image-picker` плагиніндегі `cameraPermission: false` манифесттен `CAMERA`-ны алып тастаған
+  (`tools:node="remove"`). Плагиндердің рұқсат баптауларын өзгерткенде `npx expo prebuild -p android --no-install` → `AndroidManifest.xml` тексеріледі.
+- **2026-12-01 · Карта ашылғанда Android құлады.** react-native-maps Android-та Google Maps API кілтінсіз құлайды. Кілт — `GOOGLE_MAPS_API_KEY`
+  (Secret Manager → EAS env, `bash ops/eas.sh maps`), `app.config.js` арқылы жинаққа енеді; кілтсіз жинақта карта беті тізім түрінде (`src/map/SafeMap.ts`).
+- **Әр жаңа нативті жинақтан кейін:** телефонға орнатып, бірінші ашылуда `adb logcat -c` → қосымшаны ашу → `adb logcat -d -b crash`.
+  Expo Go-да жұмыс істеуі — жеке жинақтың да жұмыс істейтінінің дәлелі емес (Expo Go-да R8 жоқ, модульдер мен рұқсаттар өзгеше).
