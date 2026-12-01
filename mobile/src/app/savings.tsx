@@ -5,7 +5,9 @@
 // 17-E1 — бос: теңге суреті, «Әзірге үнем жоқ», «Ұсыныстарды көру».
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
@@ -17,6 +19,7 @@ import type { ColorName } from '@/theme/tokens';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { ErrorBlock } from '@/ui/States';
+import { useTicker } from '@/ui/motionHooks';
 import { Text } from '@/ui/Text';
 
 const COIN = require('../../assets/tiles/b_coins.webp');
@@ -58,6 +61,7 @@ function Body({ d }: { d: Savings }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const cur = d.current;
+  const shownTotal = useTicker(cur.total);
   const m = Number(cur.month.slice(5, 7)) - 1;
   const max = Math.max(1, ...d.months.map((x) => x.total));
   const kinds = (Object.keys(KIND) as Kind[]).filter((k) => cur.byKind[k] > 0);
@@ -66,7 +70,7 @@ function Body({ d }: { d: Savings }) {
       <Card style={{ padding: 16, gap: 12 }}>
         <Text size={14} weight="medium" color="ink2">{tt('{0} айында үнемдедіңіз', [monthName(m, lang)])}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text size={40} weight="bold" testID="savings-total">{money(cur.total)}</Text>
+          <Text size={40} weight="bold" testID="savings-total">{money(shownTotal)}</Text>
           {cur.deltaPrev ? (
             <View style={[s.delta, { backgroundColor: cur.deltaPrev > 0 ? c.greenSoft : c.fill }]}>
               <Icon name="trend" size={14} color={cur.deltaPrev > 0 ? 'greenInk' : 'ink2'} />
@@ -82,11 +86,11 @@ function Body({ d }: { d: Savings }) {
             return (
               <View key={x.month} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
                 {last && x.total ? <Text size={12} weight="semibold">{money(x.total).replace(' ₸', '')}</Text> : null}
-                <View style={{ width: '100%', height: Math.max(h, x.total ? 6 : 2), gap: 2, justifyContent: 'flex-end' }}>
+                <GrowBar h={Math.max(h, x.total ? 6 : 2)} i={i}>
                   {x.total ? ORDER.filter((k) => x.byKind[k] > 0).map((k, j) => (
                     <View key={k} style={{ flex: x.byKind[k], minHeight: 2, borderRadius: j ? 2 : 0, borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: c[KIND[k].color], opacity: last ? 1 : 0.45 }} />
                   )) : <View style={{ height: 2, borderRadius: 1, backgroundColor: c.track }} />}
-                </View>
+                </GrowBar>
                 <Text size={12} weight={last ? 'bold' : 'medium'} color={last ? 'ink' : 'ink3'}>{cap(monthShort(mi, lang).toLowerCase())}</Text>
               </View>
             );
@@ -153,3 +157,12 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   pic: { width: 44, height: 44, borderRadius: 12, overflow: 'hidden' },
 });
+
+// Баған (анимация №9, Патша 2026-12-01): ашылғанда төменнен кезекпен өседі (0 → биіктігі, 70 мс аралықпен), UI-ағында.
+function GrowBar({ h, i, children }: { h: number; i: number; children: React.ReactNode }) {
+  const reduce = useReducedMotion();
+  const v = useSharedValue(reduce ? h : 0);
+  useEffect(() => { v.set(reduce ? h : withDelay(120 + i * 70, withTiming(h, { duration: 600, easing: Easing.out(Easing.cubic) }))); }, [h, i, reduce, v]);
+  const a = useAnimatedStyle(() => ({ height: v.get() }));
+  return <Animated.View style={[{ width: '100%', gap: 2, justifyContent: 'flex-end', overflow: 'hidden' }, a]}>{children}</Animated.View>;
+}

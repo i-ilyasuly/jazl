@@ -11,6 +11,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -133,7 +134,7 @@ export default function PackScreen() {
             </View>
             {st === 'active' ? <View style={{ height: 1, backgroundColor: c.line }} /> : null}
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Text size={40} weight="bold" lineHeight={48} testID="pack-left">{`${pack.unitsLeft} / ${pack.unitsTotal}`}</Text>
+              <Animated.View key={pack.unitsLeft} entering={FadeInDown.duration(320)}><Text size={40} weight="bold" lineHeight={48} testID="pack-left">{`${pack.unitsLeft} / ${pack.unitsTotal}`}</Text></Animated.View>
               <Text size={16} weight="medium" color="ink2">{tt('{0} қалды', [vm.unitWord(pack.unitsLeft)])}</Text>
             </View>
             <Units left={pack.unitsLeft} total={pack.unitsTotal} tone={st === 'expired' ? 'green' : tone} />

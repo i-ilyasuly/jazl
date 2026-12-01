@@ -23,6 +23,7 @@ import type { Seg } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { track } from '@/lib/track';
+import { HeartPop } from '@/ui/HeartPop';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@/offer/parts';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
@@ -175,7 +176,7 @@ export default function OfferScreen() {
             <View style={{ flex: 1 }} />
             <Pressable testID="offer-fav" accessibilityLabel={fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} accessibilityState={{ selected: fav }}
               onPress={() => toggleFav(slug, !fav)} style={[s.round44, { backgroundColor: c.fill }]}>
-              <Icon name={fav ? 'heartFill' : 'heart'} size={24} color={fav ? 'red' : 'ink'} />
+              <HeartPop on={fav} size={24} />
             </Pressable>
           </View>
           <Text size={16} weight="medium" color="ink2" lineHeight={22} style={{ marginTop: 4 }}>{productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0]}</Text>
