@@ -1,9 +1,9 @@
 // «Кассирге көрсету» — тірі растау экраны (mini app Success.tsx LiveUse порты, Патша 2026-12-01: «Көрсету маңызды, ол кассирге көрсетіледі»).
 // Скриншоттан айыру үшін: секундпен жүріп тұрған сағат, жыпылықтаған нүкте, ақырын тербелген белгі, кері санақ жолағы;
 // 5 минуттан кейін экран сұр болады («Ескірді»). Жарықтық — экран ашық тұрғанда сөнбейді (expo-keep-awake).
-import { useKeepAwake } from 'expo-keep-awake';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
+import { Modal, Platform, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -17,7 +17,12 @@ export const LIVE_MS = 5 * 60_000;
 const hms = (d: Date) => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Almaty' });
 
 function Body({ at, units, title, venue, left, total, word, onClose }: { at: string; units: number; title: string; venue: string; left: number; total: number; word: string; onClose: () => void }) {
-  useKeepAwake();
+  // Экран сөнбесін (тек телефонда; вебте Wake Lock қатесі болмасын)
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void activateKeepAwakeAsync('live-show').catch(() => undefined);
+    return () => { void Promise.resolve(deactivateKeepAwake('live-show')).catch(() => undefined); };
+  }, []);
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
