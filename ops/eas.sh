@@ -9,7 +9,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../mobile"
 EXPO_TOKEN=$(gcloud secrets versions access latest --secret medeo-expo-token 2>/dev/null) || { echo "medeo-expo-token құпиясы табылмады. Алдымен оны Secret Manager-ге қосыңыз."; exit 1; }
 export EXPO_TOKEN
-[ -d node_modules ] || npm ci --no-audit --no-fund
+# Тәуелділіктер package-lock.json өзгерсе қайта орнатылады (әйтпесе жаңа модуль — мыс. expo-build-properties — табылмай, «expo config» құлайды)
+LOCK=$(sha1sum package-lock.json | cut -c1-40)
+if [ ! -d node_modules ] || [ "$(cat node_modules/.medeo-lock 2>/dev/null)" != "$LOCK" ]; then
+  npm ci --no-audit --no-fund && echo "$LOCK" > node_modules/.medeo-lock
+fi
 EAS="npx --yes eas-cli@latest"
 case "${1:-}" in
   init)
