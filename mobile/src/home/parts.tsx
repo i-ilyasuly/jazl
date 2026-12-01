@@ -10,8 +10,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
-import { NumberFlow } from 'number-flow-react-native';
-import Animated, { cancelAnimation, Easing, FadeInDown, withSpring, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { photoBg } from '@/catalog/OfferCard';
@@ -19,8 +18,6 @@ import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { daysLeft, SOON_DAYS, type Pack } from '@/packs/api';
-import { fonts } from '@/theme/tokens';
-import { useCountUp } from '@/ui/motionHooks';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
@@ -59,81 +56,48 @@ const MOSAIC: Record<Kind, { light: [string, string]; dark: [string, string]; ar
 };
 const MOSAIC_H = 244, MOSAIC_GAP = 12;
 
-// Санат плиткалары (анимация №10, Патша 2026-12-01): басты бет ашылғанда толқынмен кезекпен шығады (төменнен, 80 мс аралық);
-// басқанда саусақ тұрған жаққа қарай 3D еңкейеді (перспектива), суреті сәл жоғары «секіреді». Барлығы UI-ағында.
-function MosaicTile({ k, count, onPick, style, i }: { k: Kind; count: number; onPick: (k: Kind) => void; style: StyleProp<ViewStyle>; i: number }) {
-  const reduce = useReducedMotion();
-  const rx = useSharedValue(0), ry = useSharedValue(0), lift = useSharedValue(0);
-  const size = useRef({ w: 1, h: 1 });
-  const tilt = useAnimatedStyle(() => ({ transform: [{ perspective: 700 }, { rotateX: `${rx.get()}deg` }, { rotateY: `${ry.get()}deg` }, { scale: 1 - lift.get() * 0.03 }] }));
-  const art = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.get() * 6 }, { scale: 1 + lift.get() * 0.06 }] }));
-  const press = (x: number, y: number) => {
-    if (reduce) return;
-    const nx = x / size.current.w - 0.5, ny = y / size.current.h - 0.5;
-    rx.set(withSpring(-ny * 10, { damping: 14, stiffness: 260 })); ry.set(withSpring(nx * 10, { damping: 14, stiffness: 260 })); lift.set(withSpring(1, { damping: 14, stiffness: 260 }));
-  };
-  const release = () => { rx.set(withSpring(0, { damping: 12, stiffness: 200 })); ry.set(withSpring(0, { damping: 12, stiffness: 200 })); lift.set(withSpring(0, { damping: 12, stiffness: 200 })); };
+function MosaicTile({ k, count, onPick, style }: { k: Kind; count: number; onPick: (k: Kind) => void; style: StyleProp<ViewStyle> }) {
   const { scheme } = useTheme();
   const { t, tt } = useT();
   const m = MOSAIC[k];
   const [a, b] = scheme === 'dark' ? m.dark : m.light;
   return (
-    <Animated.View entering={reduce ? undefined : FadeInDown.delay(i * 80).springify().damping(16)} style={[style, tilt]} onLayout={(e) => { size.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; }}>
-    <Pressable testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(k)} onPressIn={(e) => press(e.nativeEvent.locationX, e.nativeEvent.locationY)} onPressOut={release} scaleTo={1} style={[s.mTile, { flex: 1 }]}>
+    <Pressable testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(k)} scaleTo={0.97} style={[s.mTile, style]}>
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
         <Defs><LinearGradient id={`g-${k}`} x1="0.37" y1="0" x2="0.63" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs>
         <Rect width="100%" height="100%" fill={`url(#g-${k})`} />
       </Svg>
-      <Animated.View style={[s.mArt, { width: m.art.width, height: m.art.height, right: m.art.right, bottom: m.art.bottom }, art]}>
-        <Image source={TILE_ART[k]} style={[{ width: '100%', height: '100%' }, m.art.rotate ? { transform: [{ rotate: m.art.rotate }] } : null]} contentFit="contain" />
-      </Animated.View>
+      <Image source={TILE_ART[k]} style={[s.mArt, { width: m.art.width, height: m.art.height, right: m.art.right, bottom: m.art.bottom }, m.art.rotate ? { transform: [{ rotate: m.art.rotate }] } : null]} contentFit="contain" />
       <Text size={20} weight="semibold" lineHeight={25} numberOfLines={1} style={s.mTitle}>{t(KIND_LABEL[k])}</Text>
     </Pressable>
-    </Animated.View>
   );
 }
 
 export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
   return (
     <View style={s.mosaic}>
-      <MosaicTile i={0} k="food" count={counts.food} onPick={onPick} style={{ flex: 152, height: MOSAIC_H }} />
+      <MosaicTile k="food" count={counts.food} onPick={onPick} style={{ flex: 152, height: MOSAIC_H }} />
       <View style={{ flex: 216, gap: MOSAIC_GAP }}>
-        <MosaicTile i={1} k="coffee" count={counts.coffee} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
-        <MosaicTile i={2} k="hair" count={counts.hair} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
+        <MosaicTile k="coffee" count={counts.coffee} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
+        <MosaicTile k="hair" count={counts.hair} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
       </View>
     </View>
   );
 }
 
-// Сақина (анимация №3/5/10): ашылғанда 0-ден толады, сан жүгіріп өседі; бірлік жұмсалса — сақина бір бөлікке кемиді, сан төмен аунайды;
-// мерзімі жақын болса — әр 3 секундта бір рет «тыныс алып» жыпылықтайды. Барлығы UI-ағында (Reanimated + SVG animatedProps).
-const ACircle = Animated.createAnimatedComponent(Circle);
+// Сақина — тыныш (Патша, 2026-12-01: басты беттегі блоктың анимациясы алынды)
 function Ring({ left, total, soon }: { left: number; total: number; soon: boolean }) {
   const { c } = useTheme();
-  const reduce = useReducedMotion();
   const r = 18, len = 2 * Math.PI * r, p = total > 0 ? left / total : 0;
-  const prog = useSharedValue(reduce ? p : 0);
-  const pulse = useSharedValue(0);
-  useEffect(() => { prog.set(reduce ? p : withTiming(p, { duration: 800, easing: Easing.out(Easing.cubic) })); }, [p, reduce, prog]);
-  useEffect(() => {
-    if (!soon || reduce) { cancelAnimation(pulse); pulse.set(0); return; }
-    pulse.set(withRepeat(withSequence(withDelay(2400, withTiming(1, { duration: 300 })), withTiming(0, { duration: 500 })), -1));
-    return () => cancelAnimation(pulse);
-  }, [soon, reduce, pulse]);
-  const arc = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - prog.get()) }));
-  const glow = useAnimatedStyle(() => ({ opacity: pulse.get() * 0.5, transform: [{ scale: 1 + pulse.get() * 0.18 }] }));
-  const body = useAnimatedStyle(() => ({ transform: [{ scale: 1 + pulse.get() * 0.06 }] }));
-  const shown = useCountUp(left);
   return (
-    <Animated.View style={[s.ring, body]}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: c.red }, glow]} />
+    <View style={s.ring}>
       <Svg width={40} height={40} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
         <Circle cx={20} cy={20} r={r} stroke={soon ? c.redSoft : c.greenSoft} strokeWidth={4} fill="none" />
-        <ACircle cx={20} cy={20} r={r} stroke={soon ? c.red : c.green} strokeWidth={4} fill="none" strokeLinecap="round"
-          strokeDasharray={`${len} ${len}`} animatedProps={arc} transform="rotate(-90 20 20)" />
+        <Circle cx={20} cy={20} r={r} stroke={soon ? c.red : c.green} strokeWidth={4} fill="none" strokeLinecap="round"
+          strokeDasharray={`${len * p} ${len}`} transform="rotate(-90 20 20)" />
       </Svg>
-      <NumberFlow value={shown} style={{ fontFamily: fonts.bold, fontSize: 15, color: c.ink }} />
-    </Animated.View>
+      <Text size={15} weight="bold">{left}</Text>
+    </View>
   );
 }
 

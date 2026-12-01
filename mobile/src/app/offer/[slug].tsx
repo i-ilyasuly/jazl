@@ -46,7 +46,7 @@ import { Strike } from '@/ui/Strike';
 const HERO = 400;
 // Пилотқа дейін (mini app ережесі, catalog.ts): Expo Go / әзірлеу нұсқасында мекеме әлі қоспаған көлем, бөліп төлеу және айлық шек үлгі
 // мәнмен көрінеді — дизайнды телефонда көру үшін. Шығарылым нұсқасында (__DEV__ = false) тек нақты дерек. Үлгі көлемді сатып алу
-// сервердің «bad_size» жауабына әкеледі — сондықтан тек әзірлеуде.
+// сервердің «bad_size» жауабына әкеледі (клиентке «Бұл көлем әзірге сатылмайды»). Сынақ APK-да да көрінеді (DEMO).
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -378,7 +378,7 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
   );
 }
 
-/** Төлеу + Сыйлау (Патша, 2026-12-01): «Төлеу · сома» жазуы сыймаса, «Сыйлау» батырмасы анимациямен тек белгішеге (56) кішірейіп,
+/** Төлеу + Сыйлау (Патша, 2026-12-01): «Төлеу · сома» жазуы сыймаса, «Сыйлау» батырмасы анимациямен тек белгішеге (48) кішірейіп,
  *  төлеу батырмасы созылады; көлем ауысқанда (баға ұзарып/қысқарғанда) екеуі де жұмсақ өзгереді. Ені — жасырын мәтіндерді өлшеп. */
 function PayBar({ payText, giftText, onBuy, onGift }: { payText: string; giftText: string; onBuy: () => void; onGift: () => void }) {
   const { c } = useTheme();
@@ -388,7 +388,7 @@ function PayBar({ payText, giftText, onBuy, onGift }: { payText: string; giftTex
   const full = giftW + 40 + 28; // мәтін + шегіністер (20 × 2) + белгіше мен аралық
   const compact = payW > 0 && giftW > 0 && payW + 48 > width - 32 - 10 - full;
   const gw = useSharedValue(0);
-  useEffect(() => { if (giftW > 0) gw.set(withTiming(compact ? 56 : full, { duration: 240 })); }, [compact, full, giftW, gw]);
+  useEffect(() => { if (giftW > 0) gw.set(withTiming(compact ? 48 : full, { duration: 240 })); }, [compact, full, giftW, gw]);
   const giftStyle = useAnimatedStyle(() => (gw.get() > 0 ? { width: gw.get() } : {}));
   const labelStyle = useAnimatedStyle(() => ({ opacity: gw.get() > 0 ? Math.max(0, Math.min(1, (gw.get() - 70) / Math.max(1, full - 70))) : 1 }));
   return (
@@ -397,7 +397,7 @@ function PayBar({ payText, giftText, onBuy, onGift }: { payText: string; giftTex
         <Text size={17} weight="semibold" onLayout={(e) => setPayW(e.nativeEvent.layout.width)}>{payText}</Text>
         <Text size={16} weight="semibold" onLayout={(e) => setGiftW(e.nativeEvent.layout.width)}>{giftText}</Text>
       </View>
-      <Animated.View style={[{ overflow: 'hidden', borderRadius: 20 }, giftStyle]}>
+      <Animated.View style={[{ overflow: 'hidden', borderRadius: 14 }, giftStyle]}>
         <Pressable testID="offer-gift" accessibilityLabel={giftText} onPress={onGift} style={[s.btnSide, { backgroundColor: c.fill, paddingHorizontal: 0 }]}>
           <Icon name="gift" size={20} color="orange" />
           {compact ? null : <Animated.View style={labelStyle}><Text size={16} weight="semibold" numberOfLines={1}>{giftText}</Text></Animated.View>}
@@ -449,8 +449,8 @@ const s = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
-  btnSide: { height: 56, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
-  btnMain: { flex: 1, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  btnSide: { height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  btnMain: { flex: 1, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   contactRow: { borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
 });
 const g = StyleSheet.create({
