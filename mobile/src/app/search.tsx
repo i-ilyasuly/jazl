@@ -4,7 +4,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -41,6 +42,7 @@ export default function Search() {
   const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { model } = useCatalogModel();
   const { perm, asked } = useLocation();
@@ -78,10 +80,16 @@ export default function Search() {
     setSort(k);
   };
 
+  // Басты беттегі іздеу жолағынан «өсіп» ашылу (анимация №13, Патша 2026-12-01): өріс басты беттегідей дөңгелек (26) күйден
+  // 16 радиусқа ауысады, оң жақта «Болдырмау» ені 0-ден ашылады (басты беттегі қоңырау орны), төмендегі мазмұн жоғары қарай шығады.
+  const morph = useSharedValue(reduceMotion ? 1 : 0);
+  useEffect(() => { if (!reduceMotion) morph.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) })); }, [morph, reduceMotion]);
+  const fieldSt = useAnimatedStyle(() => ({ borderRadius: 26 - morph.get() * 10 }));
+  const cancelSt = useAnimatedStyle(() => ({ maxWidth: 44 + morph.get() * 100, opacity: morph.get() }));
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }}>
       <View style={s.bar}>
-        <View style={[s.field, { backgroundColor: c.surface, borderColor: focus ? c.ink : 'transparent' }]}>
+        <Animated.View style={[s.field, { backgroundColor: c.surface, borderColor: focus ? c.ink : 'transparent' }, fieldSt]}>
           <Icon name="search" size={20} color="ink3" />
           <TextInput
             ref={input} testID="search-input" autoFocus value={q} onChangeText={setQ}
@@ -95,13 +103,15 @@ export default function Search() {
               <Icon name="clear" size={20} color="ink3" on="onAccent" />
             </Pressable>
           ) : null}
-        </View>
-        <Pressable testID="search-cancel" onPress={goBack} hitSlop={8} scaleTo={0.96}>
-          <Text size={15} weight="semibold" color="ink2">{t('Болдырмау')}</Text>
-        </Pressable>
+        </Animated.View>
+        <Animated.View style={[{ overflow: 'hidden', alignItems: 'flex-end' }, cancelSt]}>
+          <Pressable testID="search-cancel" onPress={goBack} hitSlop={8} scaleTo={0.96}>
+            <Text size={15} weight="semibold" color="ink2" numberOfLines={1}>{t('Болдырмау')}</Text>
+          </Pressable>
+        </Animated.View>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 32, gap: 16, paddingTop: 18 }}>
+      <Animated.ScrollView entering={reduceMotion ? undefined : FadeInDown.duration(260).delay(60)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 32, gap: 16, paddingTop: 18 }}>
         {!query && !browse ? (
           <>
             {recent.length ? (
@@ -171,7 +181,7 @@ export default function Search() {
             )}
           </>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
       <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} onApply={pickSort} countFor={() => results.length} />
       <SuggestSheet open={suggest} onClose={() => setSuggest(false)} initial={query} />
     </View>

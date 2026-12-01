@@ -7,8 +7,9 @@
 // • RateCard — «… қалай болды?» (15 SemiBold), мекеме · уақыт (12), ✕, 5 жұлдыз (30).
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { useT } from '@/i18n';
@@ -23,20 +24,34 @@ import type { PackVM } from './view';
 
 export const SOON_INK = '#D9480F';
 
+// Шкала (анимация №3/5): ашылғанда сегменттер солдан оңға кезекпен толады; бірлік жұмсалғанда соңғы толы сегмент оңнан солға қарай «ағып» кетеді.
+function Seg({ on, i, color, track, reduce }: { on: boolean; i: number; color: string; track: string; reduce: boolean }) {
+  const f = useSharedValue(reduce ? (on ? 1 : 0) : 0);
+  useEffect(() => {
+    f.set(reduce ? (on ? 1 : 0) : on ? withDelay(80 + i * 55, withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) })) : withTiming(0, { duration: 420, easing: Easing.inOut(Easing.quad) }));
+  }, [on, i, reduce, f]);
+  const a = useAnimatedStyle(() => ({ width: `${f.get() * 100}%` }));
+  return <View style={[u.seg, { backgroundColor: track, overflow: 'hidden' }]}><Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: color }, a]} /></View>;
+}
+
 export function Units({ left, total, tone }: { left: number; total: number; tone: ColorName }) {
   const { c } = useTheme();
-  const used = Math.max(0, total - left);
+  const reduce = useReducedMotion();
+  const p = Math.max(0, Math.min(1, left / Math.max(1, total)));
+  const w = useSharedValue(reduce ? p : 0);
+  useEffect(() => { w.set(reduce ? p : withTiming(p, { duration: 800, easing: Easing.out(Easing.cubic) })); }, [p, reduce, w]);
+  const bar = useAnimatedStyle(() => ({ width: `${w.get() * 100}%` }));
   if (total > 12) {
     return (
       <View style={[u.bar, { backgroundColor: c.track }]} accessibilityElementsHidden>
-        <View style={{ width: `${Math.round((left / Math.max(1, total)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: c[tone] }} />
+        <Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: c[tone] }, bar]} />
       </View>
     );
   }
   // Сол жақтан — қалған бірліктер (Figma: 3 / 4 — алғашқы үшеуі түсті)
   return (
     <View style={u.row} accessibilityElementsHidden>
-      {Array.from({ length: total }, (_, i) => <View key={i} style={[u.seg, { backgroundColor: i < total - used ? c[tone] : c.track }]} />)}
+      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} on={i < left} color={c[tone]} track={c.track} reduce={reduce} />)}
     </View>
   );
 }

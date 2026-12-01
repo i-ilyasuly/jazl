@@ -4,9 +4,9 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { StyleSheet, View, useWindowDimensions, type View as RNView } from 'react-native';
 import type { ComponentRef, RefObject } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -96,7 +96,7 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
                   style={[s.tab, { width: TAB_W }]}
                 >
                   {/* Figma: таңдалмаған белгіше мөлдірлігі 55% */}
-                  <View style={{ opacity: on ? 1 : 0.55 }}><Icon name={on ? meta.iconOn : meta.icon} size={24} color="ink" on="fill" /></View>
+                  <TabIcon on={on} icon={meta.icon} iconOn={meta.iconOn} />
                   <Text size={12} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(meta.label)}</Text>
                 </Pressable>
               );
@@ -121,3 +121,27 @@ const s = StyleSheet.create({
   tab: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
   fab: { width: FAB, height: FAB, borderRadius: FAB / 2, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
 });
+
+// Таб белгішесі (анимация №7, Патша 2026-12-01): таңдалғанда сызықтық белгіше ішінен толып (толы нұсқа масштабпен өседі),
+// сәл серпіліп (0.82 → 1.12 → 1, аздап бұрылып) орнына түседі; таңдау алынса — мөлдірлігі 55%-ға ақырын түседі. UI-ағында.
+function TabIcon({ on, icon, iconOn }: { on: boolean; icon: IconName; iconOn: IconName }) {
+  const reduce = useReducedMotion();
+  const fill = useSharedValue(on ? 1 : 0);
+  const pop = useSharedValue(1);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (reduce) { fill.set(on ? 1 : 0); return; }
+    fill.set(withTiming(on ? 1 : 0, { duration: on ? 240 : 180, easing: Easing.out(Easing.cubic) }));
+    if (on) pop.set(withSequence(withTiming(0.82, { duration: 80 }), withSpring(1, { damping: 8, stiffness: 340, mass: 0.6 })));
+  }, [on, reduce, fill, pop]);
+  const wrap = useAnimatedStyle(() => ({ opacity: 0.55 + fill.get() * 0.45, transform: [{ scale: pop.get() }, { rotate: `${(1 - pop.get()) * -40}deg` }] }));
+  const full = useAnimatedStyle(() => ({ opacity: fill.get(), transform: [{ scale: 0.5 + fill.get() * 0.5 }] }));
+  const line = useAnimatedStyle(() => ({ opacity: 1 - fill.get() }));
+  return (
+    <Animated.View style={[{ width: 24, height: 24 }, wrap]}>
+      <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={24} color="ink" on="fill" /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, full]}><Icon name={iconOn} size={24} color="ink" on="fill" /></Animated.View>
+    </Animated.View>
+  );
+}

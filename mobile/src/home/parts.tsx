@@ -10,7 +10,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { NumberFlow } from 'number-flow-react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { photoBg } from '@/catalog/OfferCard';
@@ -18,6 +19,8 @@ import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { daysLeft, SOON_DAYS, type Pack } from '@/packs/api';
+import { fonts } from '@/theme/tokens';
+import { useCountUp } from '@/ui/motionHooks';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
@@ -85,18 +88,35 @@ export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number
   );
 }
 
+// Сақина (анимация №3/5/10): ашылғанда 0-ден толады, сан жүгіріп өседі; бірлік жұмсалса — сақина бір бөлікке кемиді, сан төмен аунайды;
+// мерзімі жақын болса — әр 3 секундта бір рет «тыныс алып» жыпылықтайды. Барлығы UI-ағында (Reanimated + SVG animatedProps).
+const ACircle = Animated.createAnimatedComponent(Circle);
 function Ring({ left, total, soon }: { left: number; total: number; soon: boolean }) {
   const { c } = useTheme();
+  const reduce = useReducedMotion();
   const r = 18, len = 2 * Math.PI * r, p = total > 0 ? left / total : 0;
+  const prog = useSharedValue(reduce ? p : 0);
+  const pulse = useSharedValue(0);
+  useEffect(() => { prog.set(reduce ? p : withTiming(p, { duration: 800, easing: Easing.out(Easing.cubic) })); }, [p, reduce, prog]);
+  useEffect(() => {
+    if (!soon || reduce) { cancelAnimation(pulse); pulse.set(0); return; }
+    pulse.set(withRepeat(withSequence(withDelay(2400, withTiming(1, { duration: 300 })), withTiming(0, { duration: 500 })), -1));
+    return () => cancelAnimation(pulse);
+  }, [soon, reduce, pulse]);
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - prog.get()) }));
+  const glow = useAnimatedStyle(() => ({ opacity: pulse.get() * 0.5, transform: [{ scale: 1 + pulse.get() * 0.18 }] }));
+  const body = useAnimatedStyle(() => ({ transform: [{ scale: 1 + pulse.get() * 0.06 }] }));
+  const shown = useCountUp(left);
   return (
-    <View style={s.ring}>
+    <Animated.View style={[s.ring, body]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: c.red }, glow]} />
       <Svg width={40} height={40} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
         <Circle cx={20} cy={20} r={r} stroke={soon ? c.redSoft : c.greenSoft} strokeWidth={4} fill="none" />
-        <Circle cx={20} cy={20} r={r} stroke={soon ? c.red : c.green} strokeWidth={4} fill="none" strokeLinecap="round"
-          strokeDasharray={`${len * p} ${len}`} transform="rotate(-90 20 20)" />
+        <ACircle cx={20} cy={20} r={r} stroke={soon ? c.red : c.green} strokeWidth={4} fill="none" strokeLinecap="round"
+          strokeDasharray={`${len} ${len}`} animatedProps={arc} transform="rotate(-90 20 20)" />
       </Svg>
-      <Text size={15} weight="bold">{left}</Text>
-    </View>
+      <NumberFlow value={shown} style={{ fontFamily: fonts.bold, fontSize: 15, color: c.ink }} />
+    </Animated.View>
   );
 }
 

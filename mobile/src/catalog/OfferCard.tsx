@@ -17,6 +17,8 @@ import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 import { useFavorites, useToggleFavorite } from './favorites';
+import { HeartPop } from '@/ui/HeartPop';
+import { Shine } from '@/ui/Shine';
 import { fmtKm, type OfferVM } from './model';
 import { DEMO } from '@/offer/sizes';
 import type { Kind } from './types';
@@ -40,9 +42,9 @@ export function DiscountPill({ pct, arrow = true, radius = 10 }: { pct: number; 
   const { c } = useTheme();
   if (pct <= 0) return null;
   return (
-    <View style={[s.pill, { backgroundColor: c.greenSoft, borderRadius: radius }]}>
+    <Shine style={[s.pill, { backgroundColor: c.greenSoft, borderRadius: radius }]}>
       <Text size={12} weight={arrow ? 'bold' : 'semibold'} color="greenInk">{arrow ? `▼ ${pct}%` : `−${pct}%`}</Text>
-    </View>
+    </Shine>
   );
 }
 
@@ -74,7 +76,7 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
-  const icon = <Icon name={on ? 'heartFill' : 'heart'} size={small ? 16 : big ? 20 : 22} color={on ? 'red' : big ? 'ink' : 'ink2'} />;
+  const icon = <HeartPop on={on} size={small ? 16 : big ? 20 : 22} offColor={big ? 'ink' : 'ink2'} />;
   return (
     <Pressable
       testID={`fav-${o.slug}`}

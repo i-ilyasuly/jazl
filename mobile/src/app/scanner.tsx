@@ -11,7 +11,7 @@ import { prefs } from '@/lib/prefs';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -137,7 +137,7 @@ export default function Scanner() {
         <View style={{ height: top, backgroundColor: 'rgba(0,0,0,0.55)' }} />
         <View style={{ flexDirection: 'row', height: FRAME }}>
           <View style={{ width: left, backgroundColor: 'rgba(0,0,0,0.55)' }} />
-          <View style={{ width: FRAME }}><Corners /><ScanLine run={stage.k === 'scan' && !reduce} /></View>
+          <View style={{ width: FRAME }}><Corners found={stage.k === 'busy' || stage.k === 'confirm'} /><ScanLine run={stage.k === 'scan' && !reduce} /></View>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
         </View>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
@@ -198,15 +198,35 @@ export default function Scanner() {
   );
 }
 
-function Corners() {
-  const d = 'M2 40V22C2 11 11 2 22 2H40';
+// Рамка бұрыштары (анимация №14, Патша 2026-12-01): күтуде ақырын «тыныс алады» (±3 px); код табылғанда бұрыштар
+// ортаға қарай серпіліп жиырылады (кодты «ұстап алғандай») және жасылға боялады; сканерге оралғанда — орнына қайтады. UI-ағында.
+const ACorner = Animated.createAnimatedComponent(Path);
+function Corner({ i, r, hit, idle, inset }: { i: number; r: number; hit: SharedValue<number>; idle: SharedValue<number>; inset: number }) {
+  const sx = i === 0 || i === 2 ? 1 : -1, sy = i < 2 ? 1 : -1;
+  const a = useAnimatedStyle(() => {
+    const d = idle.get() * 3 + hit.get() * inset;
+    return { transform: [{ translateX: sx * d }, { translateY: sy * d }, { rotate: `${r}deg` }, { scale: 1 - hit.get() * 0.12 }] };
+  });
+  const p = useAnimatedProps(() => ({ stroke: interpolateColor(hit.get(), [0, 1], ['#FFFFFF', '#30D158']) }));
+  return (
+    <Animated.View style={[s.corner, i === 0 ? { left: 0, top: 0 } : i === 1 ? { right: 0, top: 0 } : i === 2 ? { left: 0, bottom: 0 } : { right: 0, bottom: 0 }, a]}>
+      <Svg width={42} height={42} viewBox="0 0 42 42"><ACorner d="M2 40V22C2 11 11 2 22 2H40" strokeWidth={5} strokeLinecap="round" fill="none" animatedProps={p} /></Svg>
+    </Animated.View>
+  );
+}
+
+function Corners({ found }: { found: boolean }) {
+  const reduce = useReducedMotion();
+  const hit = useSharedValue(0), idle = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) { idle.set(0); return; }
+    idle.set(withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }), -1, true));
+    return () => cancelAnimation(idle);
+  }, [reduce, idle]);
+  useEffect(() => { hit.set(reduce ? (found ? 1 : 0) : found ? withSpring(1, { damping: 11, stiffness: 260 }) : withTiming(0, { duration: 220 })); }, [found, reduce, hit]);
   return (
     <View style={StyleSheet.absoluteFill}>
-      {[0, 90, 270, 180].map((r, i) => (
-        <Svg key={i} width={42} height={42} viewBox="0 0 42 42" style={[s.corner, i === 0 ? { left: 0, top: 0 } : i === 1 ? { right: 0, top: 0 } : i === 2 ? { left: 0, bottom: 0 } : { right: 0, bottom: 0 }, { transform: [{ rotate: `${r}deg` }] }]}>
-          <Path d={d} stroke="#FFFFFF" strokeWidth={5} strokeLinecap="round" fill="none" />
-        </Svg>
-      ))}
+      {[0, 90, 270, 180].map((r, i) => <Corner key={i} i={i} r={r} hit={hit} idle={idle} inset={FRAME * 0.14} />)}
     </View>
   );
 }

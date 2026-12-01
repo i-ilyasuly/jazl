@@ -8,6 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -20,6 +21,7 @@ import { cap, dayWord, hhmm, useNow } from '@/packs/time';
 import { useTheme } from '@/theme/ThemeProvider';
 import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { Breath } from '@/ui/Breath';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -31,6 +33,7 @@ export default function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const reduce = useReducedMotion();
   const ins = useSafeAreaInsets();
   const toast = useToast();
   const ordersQ = useOrders();
@@ -133,13 +136,15 @@ export default function TicketScreen() {
           <View style={[s.card, { backgroundColor: c.surface }]}><Text size={15}>{t('Бірлік пакетке бірден қайтарылды — ештеңе жоғалтпадыңыз. Жоспарлап көріңіз не мекемеге барып, QR-ды сканерлеңіз.')}</Text></View>
         ) : (
           <>
-            <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98} style={[s.dark, { backgroundColor: '#121211' }]}>
-              <Text size={14} weight="semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Кассирге айтатын код')}</Text>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                {o.code.split('').map((d, i) => <View key={i} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></View>)}
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="copy" size={16} color="onAccent" /><Text size={13} weight="medium" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Басып көшіру')}</Text></View>
-            </Pressable>
+            <Breath on={!ready}>
+              <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98} style={[s.dark, { backgroundColor: '#121211' }]}>
+                <Text size={14} weight="semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Кассирге айтатын код')}</Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {o.code.split('').map((d, i) => <Animated.View key={i} entering={reduce ? undefined : ZoomIn.delay(120 + i * 70).springify().damping(14)} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></Animated.View>)}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="copy" size={16} color="onAccent" /><Text size={13} weight="medium" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Басып көшіру')}</Text></View>
+              </Pressable>
+            </Breath>
             <View style={[s.card, { backgroundColor: c.surface, gap: 8 }]} accessibilityLabel={ready ? t('Дайын') : step === 2 ? t('Қабылданды') : t('Жіберілді')}>
               <View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3].map((k) => <View key={k} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k <= step ? c.green : c.track }} />)}</View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

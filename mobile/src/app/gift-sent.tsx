@@ -2,7 +2,6 @@
 // «Мәртебе — Күтілуде · 7 күн» (сары), төменде «Жабу» (ақ) және «Сілтемені жіберу» (қара, бөлісу парағы).
 // Нөмір бойынша сыйлықта алушыға хабар да кетеді, сілтеме — қосымша жол. Бірнеше адамға — әр сілтеме жеке жолда.
 import * as Clipboard from 'expo-clipboard';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Share, StyleSheet, View } from 'react-native';
 
@@ -10,6 +9,7 @@ import { useT } from '@/i18n';
 import { Card, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Confetti } from '@/ui/Confetti';
+import { GiftFly } from '@/ui/GiftFly';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -33,7 +33,7 @@ export default function GiftSent() {
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 40 }} testID="gift-sent">
       <ScrollView contentContainerStyle={{ paddingHorizontal: 8, gap: 10, paddingBottom: 20 }}>
         <View style={{ alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 6 }}>
-          <Image source={GIFT} style={{ width: 160, height: 160 }} contentFit="contain" />
+          <GiftFly source={GIFT} />
           <Text size={26} weight="bold" align="center">{t('Сілтеме дайын')}</Text>
           <Text size={15} color="ink2" align="center">{to === 'phone' ? t('Алушыға хабар жіберілді. Сілтемені өзіңіз де жібере аласыз — ол 7 күн ішінде қабылдай алады.')
             : many ? tt('{0} сілтеме дайын. Әрқайсысы 30 күн ішінде қабылданады.', [list.length]) : t('Сілтемені досыңызға жіберіңіз. Ол 7 күн ішінде қабылдай алады.')}</Text>
