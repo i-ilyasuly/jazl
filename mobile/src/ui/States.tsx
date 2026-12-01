@@ -5,6 +5,7 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from './Button';
 import { Skeleton } from './Feedback';
+import { Sway } from '@/ui/Sway';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
 import { Text } from './Text';
@@ -42,7 +43,7 @@ export function Empty({ icon = 'searchX', title, text, children }: { icon?: Icon
   const { c } = useTheme();
   return (
     <View style={s.empty} accessibilityLiveRegion="polite">
-      <View style={[s.circle, { backgroundColor: c.surface }]}><Icon name={icon} size={88} color="ink3" /></View>
+      <Sway style={[s.circle, { backgroundColor: c.surface }]}><Icon name={icon} size={88} color="ink3" /></Sway>
       <Text size={22} weight="bold" align="center" accessibilityRole="header">{title}</Text>
       {text ? <Text size={15} color="ink2" align="center" style={{ maxWidth: 300 }}>{text}</Text> : null}
       {children}

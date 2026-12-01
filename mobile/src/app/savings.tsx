@@ -16,6 +16,7 @@ import { useSavings, type Savings } from '@/profile/api';
 import { BigButton, Card, Note, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { Sway } from '@/ui/Sway';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { ErrorBlock } from '@/ui/States';
@@ -50,7 +51,7 @@ function EmptySavings() {
   const { t } = useT();
   return (
     <View style={{ alignItems: 'center', gap: 10, paddingTop: 110, paddingHorizontal: 24 }} testID="savings-empty">
-      <Image source={COIN} style={{ width: 150, height: 150 }} contentFit="contain" />
+      <Sway><Image source={COIN} style={{ width: 150, height: 150 }} contentFit="contain" /></Sway>
       <Text size={22} weight="bold" style={{ textAlign: 'center' }}>{t('Әзірге үнем жоқ')}</Text>
       <Text size={15} color="ink2" style={{ textAlign: 'center' }} lineHeight={21}>{t('Алғашқы пакетті сатып алып, пайдаланыңыз — үнем осында көрінеді.')}</Text>
     </View>

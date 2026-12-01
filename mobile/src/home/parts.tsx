@@ -11,7 +11,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { NumberFlow } from 'number-flow-react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeInDown, withSpring, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { photoBg } from '@/catalog/OfferCard';
@@ -59,30 +59,47 @@ const MOSAIC: Record<Kind, { light: [string, string]; dark: [string, string]; ar
 };
 const MOSAIC_H = 244, MOSAIC_GAP = 12;
 
-function MosaicTile({ k, count, onPick, style }: { k: Kind; count: number; onPick: (k: Kind) => void; style: StyleProp<ViewStyle> }) {
+// Санат плиткалары (анимация №10, Патша 2026-12-01): басты бет ашылғанда толқынмен кезекпен шығады (төменнен, 80 мс аралық);
+// басқанда саусақ тұрған жаққа қарай 3D еңкейеді (перспектива), суреті сәл жоғары «секіреді». Барлығы UI-ағында.
+function MosaicTile({ k, count, onPick, style, i }: { k: Kind; count: number; onPick: (k: Kind) => void; style: StyleProp<ViewStyle>; i: number }) {
+  const reduce = useReducedMotion();
+  const rx = useSharedValue(0), ry = useSharedValue(0), lift = useSharedValue(0);
+  const size = useRef({ w: 1, h: 1 });
+  const tilt = useAnimatedStyle(() => ({ transform: [{ perspective: 700 }, { rotateX: `${rx.get()}deg` }, { rotateY: `${ry.get()}deg` }, { scale: 1 - lift.get() * 0.03 }] }));
+  const art = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.get() * 6 }, { scale: 1 + lift.get() * 0.06 }] }));
+  const press = (x: number, y: number) => {
+    if (reduce) return;
+    const nx = x / size.current.w - 0.5, ny = y / size.current.h - 0.5;
+    rx.set(withSpring(-ny * 10, { damping: 14, stiffness: 260 })); ry.set(withSpring(nx * 10, { damping: 14, stiffness: 260 })); lift.set(withSpring(1, { damping: 14, stiffness: 260 }));
+  };
+  const release = () => { rx.set(withSpring(0, { damping: 12, stiffness: 200 })); ry.set(withSpring(0, { damping: 12, stiffness: 200 })); lift.set(withSpring(0, { damping: 12, stiffness: 200 })); };
   const { scheme } = useTheme();
   const { t, tt } = useT();
   const m = MOSAIC[k];
   const [a, b] = scheme === 'dark' ? m.dark : m.light;
   return (
-    <Pressable testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(k)} scaleTo={0.97} style={[s.mTile, style]}>
+    <Animated.View entering={reduce ? undefined : FadeInDown.delay(i * 80).springify().damping(16)} style={[style, tilt]} onLayout={(e) => { size.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; }}>
+    <Pressable testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(k)} onPressIn={(e) => press(e.nativeEvent.locationX, e.nativeEvent.locationY)} onPressOut={release} scaleTo={1} style={[s.mTile, { flex: 1 }]}>
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
         <Defs><LinearGradient id={`g-${k}`} x1="0.37" y1="0" x2="0.63" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs>
         <Rect width="100%" height="100%" fill={`url(#g-${k})`} />
       </Svg>
-      <Image source={TILE_ART[k]} style={[s.mArt, { width: m.art.width, height: m.art.height, right: m.art.right, bottom: m.art.bottom }, m.art.rotate ? { transform: [{ rotate: m.art.rotate }] } : null]} contentFit="contain" />
+      <Animated.View style={[s.mArt, { width: m.art.width, height: m.art.height, right: m.art.right, bottom: m.art.bottom }, art]}>
+        <Image source={TILE_ART[k]} style={[{ width: '100%', height: '100%' }, m.art.rotate ? { transform: [{ rotate: m.art.rotate }] } : null]} contentFit="contain" />
+      </Animated.View>
       <Text size={20} weight="semibold" lineHeight={25} numberOfLines={1} style={s.mTitle}>{t(KIND_LABEL[k])}</Text>
     </Pressable>
+    </Animated.View>
   );
 }
 
 export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
   return (
     <View style={s.mosaic}>
-      <MosaicTile k="food" count={counts.food} onPick={onPick} style={{ flex: 152, height: MOSAIC_H }} />
+      <MosaicTile i={0} k="food" count={counts.food} onPick={onPick} style={{ flex: 152, height: MOSAIC_H }} />
       <View style={{ flex: 216, gap: MOSAIC_GAP }}>
-        <MosaicTile k="coffee" count={counts.coffee} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
-        <MosaicTile k="hair" count={counts.hair} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
+        <MosaicTile i={1} k="coffee" count={counts.coffee} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
+        <MosaicTile i={2} k="hair" count={counts.hair} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
       </View>
     </View>
   );

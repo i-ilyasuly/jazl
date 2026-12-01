@@ -22,6 +22,8 @@ import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { DEMO } from '@/offer/sizes';
+import { useUnread } from '@/profile/api';
+import { BellBadge } from '@/ui/BellBadge';
 import { Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -50,6 +52,7 @@ export default function Home() {
   // «Жақын»: орналасу әлі сұралмаған болса — алдымен түсіндірме (Figma 21-C)
   const pickSort = (k: SortKey) => { if (k === 'near' && perm !== 'granted' && !asked) router.push('/location'); setChip(k); startTransition(() => { setSort(k); setCount(PAGE); }); };
   const [count, setCount] = useState(PAGE);
+  const unread = useUnread();
   // Басты бетке оралғанда (сатып алудан, пакет бетінен) пакеттер жаңарады
   const refetchPacks = packsQ.refetch;
   // Бетке оралғанда — өту анимациясы біткен соң ғана (артқа сырғу кезінде қайта салу кадр тастамасын)
@@ -122,8 +125,8 @@ export default function Home() {
             </Pressable>
           </Glass>
           <Glass radius={22} style={[s.bell, { borderColor: c.line }]}>
-            <Pressable testID="home-bell" accessibilityLabel={t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={s.bellIn}>
-              <Icon name="bell" size={22} />
+            <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={s.bellIn}>
+              <BellBadge count={unread} />
             </Pressable>
           </Glass>
         </View>

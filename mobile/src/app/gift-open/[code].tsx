@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/api';
@@ -15,6 +16,7 @@ import { goBack } from '@/lib/nav';
 import { haptic } from '@/lib/haptics';
 import { StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { GiftBox } from '@/ui/GiftBox';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -22,7 +24,6 @@ import { Text } from '@/ui/Text';
 import { useNow } from '@/packs/time';
 import { useCatalogModel } from '@/catalog/api';
 
-const GIFT = require('../../../assets/tiles/b_gift.webp');
 type G = { code: string; status: string; title: string; offerSlug: string; venue: string; units: number; validDays: number; from: string | null; message: string | null; expiresAt: string; mine: boolean; forMe: boolean };
 const ERR: Record<string, string> = { own_gift: 'Бұл — өзіңіз жіберген сыйлық', not_for_you: 'Бұл сыйлық басқа адамға арналған', gift_accepted: 'Сыйлық бұрын қабылданған', gift_expired: 'Сыйлықтың мерзімі өтті', gift_returned: 'Сыйлықтың мерзімі өтті', gift_cancelled: 'Жіберуші сыйлықты болдырмады' };
 
@@ -30,6 +31,7 @@ export default function GiftOpen() {
   const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const toast = useToast();
   const qc = useQueryClient();
   const now = useNow();
@@ -63,7 +65,7 @@ export default function GiftOpen() {
       {DOTS.map(([x, y, r], i) => <View key={i} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: r, height: r, borderRadius: r / 2, backgroundColor: 'rgba(255,255,255,0.55)' }} />)}
       <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.back, { top: ins.top + 6 }]}><Icon name="back" size={22} color="onAccent" /></Pressable>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: ins.top }}>
-        <Image source={GIFT} style={{ width: 220, height: 220 }} contentFit="contain" />
+        <GiftBox open={Boolean(g)} />
       </View>
       <View style={[s.panel, { backgroundColor: c.bg, paddingBottom: Math.max(ins.bottom, 16) + 10 }]}>
         {status !== 'signedIn' ? (
@@ -84,14 +86,14 @@ export default function GiftOpen() {
             <Text size={28} weight="bold">{t('Сізге сыйлық!')}</Text>
             <Text size={14} color="ink2">{t('Жіберуші:')} <Text size={14} weight="semibold">{g.from ?? t('Аноним')}</Text></Text>
             {g.message ? <View style={[s.msg, { backgroundColor: c.surface }]}><Text size={15}>{`«${g.message}»`}</Text></View> : null}
-            <View style={[s.card, { backgroundColor: c.surface }]}>
+            <Animated.View entering={reduceMotion ? undefined : FadeInUp.delay(550).springify().damping(15)} style={[s.card, { backgroundColor: c.surface }]}>
               <View style={[s.pic, { backgroundColor: c.fill }]}>{vm?.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text size={16} weight="semibold" numberOfLines={1}>{g.title.split(' · ')[0]}</Text>
                 <Text size={13} color="ink2" numberOfLines={2}>{`${g.venue} · ${tt('{0} күн, қабылдаған соң', [g.validDays])}`}</Text>
               </View>
               {vm ? <Text size={16} weight="bold">{money(vm.price)}</Text> : null}
-            </View>
+            </Animated.View>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text size={14} color="ink2" style={{ flex: 1 }}>{t('Қабылдау мерзімі')}</Text>
               {blocked ? null : <StatusTag tone="yellow" icon="gClock" text={tt('{0} күн қалды', [days])} />}

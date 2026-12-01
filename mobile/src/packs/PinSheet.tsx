@@ -2,12 +2,14 @@
 // «pin_required» қайтарады. Сонда 4 таңбалы PIN сұраймыз (/v1/me/pin/verify → 10 минуттық токен) және әрекетті қайталаймыз.
 import { useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { ApiError } from '@/api';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { useShake } from '@/ui/motionHooks';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { verifyPin } from './api';
@@ -29,11 +31,12 @@ function PinSheet({ open, onClose, onOk }: { open: boolean; onClose: () => void;
   const { t, tt } = useT();
   const [pin, setPin] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const shake = useShake();
   const [busy, setBusy] = useState(false);
   const submit = async (v: string) => {
     setBusy(true); setErr(null);
     try { await verifyPin(v); setPin(''); haptic.success(); onOk(); } catch (e) {
-      haptic.error(); setPin('');
+      haptic.error(); shake.run(); setPin('');
       const left = e instanceof ApiError ? (e.data as { left?: number } | undefined)?.left : undefined;
       setErr(e instanceof ApiError && e.code === 'locked' ? t('Тым көп қате. Біраз уақыттан кейін қайталаңыз') : left != null ? tt('PIN қате. Қалған әрекет: {0}', [left]) : t('PIN қате'));
     } finally { setBusy(false); }
@@ -43,7 +46,7 @@ function PinSheet({ open, onClose, onOk }: { open: boolean; onClose: () => void;
       <View style={{ paddingHorizontal: 20, gap: 14, alignItems: 'center' }} testID="pin-sheet">
         <Text size={22} weight="bold" align="center">{t('PIN-кодты енгізіңіз')}</Text>
         <Text size={14} color="ink2" align="center">{t('Бірлікті жұмсауды Medeo PIN-кодымен растаңыз')}</Text>
-        <View style={s.dots}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, { backgroundColor: i < pin.length ? c.ink : c.track }]} />)}</View>
+        <Animated.View style={[s.dots, shake.style]}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, { backgroundColor: i < pin.length ? c.ink : c.track }]} />)}</Animated.View>
         <TextInput testID="pin-input" autoFocus value={pin} editable={!busy} keyboardType="number-pad" maxLength={4} secureTextEntry caretHidden
           onChangeText={(v) => { const d = v.replace(/\D/g, '').slice(0, 4); setPin(d); if (d.length === 4) void submit(d); }}
           style={[s.hidden, { fontFamily: fonts.regular }]} accessibilityLabel={t('PIN-код')} />
