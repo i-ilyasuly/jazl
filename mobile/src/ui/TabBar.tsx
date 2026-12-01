@@ -53,13 +53,16 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
     const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
     if (!e.defaultPrevented) navigateToTab(r.key);
   };
+  // Сырғыту (Патша, 2026-12-01: «сырғытқанда қосымшадан шығарып жібереді»): гест UI-ағында (worklet) орындалады,
+  // сондықтан ішінде JS функциясы (xOf) шақырылмайды — тек сандар. JS-ке тек навигация runOnJS арқылы.
+  const minX = CAP_PAD, maxX = CAP_PAD + Math.max(0, routes.length - 1) * TAB_W, tabW = TAB_W;
   const pan = Gesture.Pan().activeOffsetX([-10, 10]).failOffsetY([-14, 14])
     .onBegin(() => { startX.set(px.get()); })
     .onStart(() => { drag.set(withTiming(1, { duration: 120 })); })
-    .onUpdate((e) => { px.set(Math.min(xOf(routes.length - 1), Math.max(CAP_PAD, startX.get() + e.translationX))); })
+    .onUpdate((e) => { px.set(Math.min(maxX, Math.max(minX, startX.get() + e.translationX))); })
     .onEnd(() => {
-      const i = Math.round((px.get() - CAP_PAD) / TAB_W);
-      px.set(withSpring(CAP_PAD + i * TAB_W, SNAP));
+      const i = Math.round((px.get() - minX) / tabW);
+      px.set(withSpring(minX + i * tabW, SNAP));
       drag.set(withTiming(0, { duration: 160 }));
       runOnJS(goTo)(i);
     })

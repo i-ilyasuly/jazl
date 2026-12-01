@@ -34,7 +34,7 @@ import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, 
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
-type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string }
+type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string; bank?: { url: string } } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string }
   | { k: 'kaspiPhone' } | { k: 'kaspiWait'; step: number };
 type PayWay = { key: string; id: Method; cardId?: string; title: string; sub: string };
 const digits = (v: string) => { const d = v.replace(/\D/g, ''); return (d.length === 10 ? '7' + d : d.replace(/^8/, '7').replace(/^(?!7)/, '7')).slice(0, 11); };
@@ -110,12 +110,19 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
     setStage({ k: 'error', text: t(payError(code, reason)) });
   };
   /** Банк бетінен оралғанда: күйді бірнеше рет сұраймыз (хабар кешігуі мүмкін) */
-  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…')) => {
-    setStage({ k: 'busy', text });
+  // Банкте күту кезінде клиент бас тарта алады (Патша, 2026-12-01: «Halyk-ке лақтырғаннан кейін төленбейінше артқа қайтпай жатыр»):
+  // «Бас тарту» не парақты жабу — сұрау тоқтайды, келесі әрекет жаңа төлем болады (төленбеген төлем серверде өз мерзімімен жабылады).
+  const run = useRef(0);
+  const cancelWait = () => { run.current++; key.current = newKey(); setStage({ k: 'form' }); onClose(); };
+  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }) => {
+    const me = ++run.current;
+    setStage({ k: 'busy', text, bank });
     for (let i = 0; i < tries; i++) {
-      try { const r = await paymentStatus(id); if (finish(r)) return; } catch (e) { if (e instanceof ApiError && e.code === 'payment_failed') return fail(e); }
+      if (me !== run.current) return;
+      try { const r = await paymentStatus(id); if (me !== run.current) return; if (finish(r)) return; } catch (e) { if (e instanceof ApiError && e.code === 'payment_failed') return fail(e); }
       await sleep(i < 4 ? 1000 : 2000);
     }
+    if (me !== run.current) return;
     setStage({ k: 'error', text: t('Төлем әлі расталмады. «Пакеттерім»-де тексеріңіз — ақша алынса, пакет сонда пайда болады') });
   };
   // Kaspi (mini app ағыны, Figma 08 «Kaspi · шот күтілуде»): нөмір (бір рет, сақталады) → шот жіберіледі → 3 қадам → пакет қосылады
@@ -146,11 +153,11 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
         if (cur.id === 'homebank' && url) {
           // Homebank қосымшасы (homebankLink): ашылмаса — банк беті браузерде; оралғанда күйді ұзағырақ күтеміз (клиент қосымшада растайды)
           await Linking.openURL(url).catch(() => WebBrowser.openBrowserAsync(url));
-          await poll(r.paymentId, 60, t('Homebank-те растаңыз…'));
+          await poll(r.paymentId, 60, t('Homebank-те растаңыз…'), { url });
           return;
         }
         if (url) await WebBrowser.openAuthSessionAsync(url, Linking.createURL('pay'));
-        await poll(r.paymentId);
+        await poll(r.paymentId, 12, t('Төлем тексерілуде…'), url ? { url: '' } : undefined);
       }
     } catch (e) { fail(e); }
   };
@@ -160,7 +167,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   };
 
   return (
-    <Sheet open={open} onClose={() => { if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+    <Sheet open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 20, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">
@@ -281,6 +288,12 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
             </View>
             <Text size={12} color="ink3">{t('Төлемді Halyk Bank (ePay) өңдейді. Карта деректерін Medeo көрмейді және сақтамайды.')}</Text>
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} disabled={!agree} onPress={() => void pay()} testID="pay-submit" style={{ height: 56, borderRadius: 20 }} />
+            {stage.k === 'busy' && stage.bank ? (
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {stage.bank.url ? <Button title={t('Homebank-ті қайта ашу')} variant="secondary" onPress={() => void Linking.openURL(stage.bank!.url).catch(() => undefined)} testID="pay-reopen" style={{ flex: 1, height: 46, borderRadius: 14 }} /> : null}
+                <Button title={t('Бас тарту')} variant="secondary" onPress={cancelWait} testID="pay-cancel" style={{ flex: 1, height: 46, borderRadius: 14 }} />
+              </View>
+            ) : null}
           </>
         )}
       </View>
