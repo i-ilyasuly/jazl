@@ -3,6 +3,7 @@
 // Әзірге (Патша, 2026-11-30): нақты пікір жоқ ұсыныста үлгі пікірлер көрінеді (әзірлеу нұсқасында, пилотқа дейін) — суреттері ұсыныстың
 // өз фотолары. Нақты пікір пайда болғанда — тек нақтылары.
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -28,7 +29,9 @@ function Stars({ n, size = 12 }: { n: number; size?: number }) {
   return <View style={{ flexDirection: 'row', gap: 1 }}>{[1, 2, 3, 4, 5].map((k) => <Icon key={k} name={k <= n ? 'starFill' : 'starLine'} size={size} color={k <= n ? 'yellow' : 'track'} />)}</View>;
 }
 
-export function ReviewsBlock({ data, photos, now }: { data: ReviewsData | undefined; photos: string[]; now: number }) {
+/** rateFrom — клиенттің осы ұсыныс бойынша пайдаланған, әлі бағаланбаған пакеті: «Бірінші болып бағалау» сол пакет бетінің бағалауын ашады.
+ *  Пікірді тек пайдаланған клиент қалдырады (бір пакетке бір рет — сервер ережесі). */
+export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsData | undefined; photos: string[]; now: number; rateFrom?: string | null }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const [open, setOpen] = useState(false);
@@ -50,7 +53,17 @@ export function ReviewsBlock({ data, photos, now }: { data: ReviewsData | undefi
               </View>
               <Text size={13} color="ink3" lineHeight={18}>{`${tt('{0} бағалау', [data!.count])}\n${tt('{0} пікір', [texts])}`}</Text>
             </>
-          ) : <Text size={15} color="ink3">{t('Әлі пікір жоқ — бірінші болып бағалаңыз')}</Text>}
+          ) : (
+            <View style={{ gap: 8 }}>
+              <Text size={15} color="ink3">{rateFrom ? t('Әлі пікір жоқ — бірінші болып бағалаңыз') : t('Әлі пікір жоқ. Пакетті пайдаланған соң бірінші болып бағалай аласыз')}</Text>
+              {rateFrom ? (
+                <Pressable testID="reviews-first" onPress={() => router.push({ pathname: '/pack/[id]', params: { id: rateFrom, rate: '1' } })} style={[s.first, { backgroundColor: c.ink }]} accessibilityRole="button">
+                  <Icon name="starFill" size={16} color="yellow" />
+                  <Text size={14} weight="semibold" color="bg">{t('Бағалау')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          )}
         </View>
         {has && pics.length ? (
           <View style={s.pics}>
@@ -108,4 +121,5 @@ const s = StyleSheet.create({
   ava: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   tag: { borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
   reply: { borderRadius: 12, padding: 10, gap: 4 },
+  first: { alignSelf: 'flex-start', height: 36, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

@@ -5,6 +5,7 @@
 #   bash ops/eas.sh android   — Android сынақ нұсқасы (APK, телефонға тікелей орнатылады)
 #   bash ops/eas.sh ios       — iOS (TestFlight үшін Apple Developer аккаунты керек)
 #   bash ops/eas.sh status    — соңғы жинаулар және жүктеу сілтемелері
+#   bash ops/eas.sh maps      — Google Maps кілтін (Secret Manager: medeo-google-maps-key) EAS ортасына жазу (Android картасы)
 set -euo pipefail
 cd "$(dirname "$0")/../mobile"
 EXPO_TOKEN=$(gcloud secrets versions access latest --secret medeo-expo-token 2>/dev/null) || { echo "medeo-expo-token құпиясы табылмады. Алдымен оны Secret Manager-ге қосыңыз."; exit 1; }
@@ -25,5 +26,11 @@ case "${1:-}" in
   android) $EAS build --platform android --profile preview --non-interactive ;;  # кілт қоймасы Expo-да бар — сұрақсыз; эмулятор сұрағы да шықпайды
   ios) $EAS build --platform ios --profile preview ;;
   status) $EAS build:list --limit 5 ;;
-  *) echo "Қолданылуы: bash ops/eas.sh init | android | ios | status"; exit 2 ;;
+  maps)
+    K=$(gcloud secrets versions access latest --secret medeo-google-maps-key 2>/dev/null) || { echo "medeo-google-maps-key құпиясы табылмады."; exit 1; }
+    for E in preview production development; do
+      $EAS env:create --name GOOGLE_MAPS_API_KEY --value "$K" --environment "$E" --visibility secret --scope project --force --non-interactive >/dev/null && echo "✓ $E"
+    done
+    unset K ;;
+  *) echo "Қолданылуы: bash ops/eas.sh init | android | ios | status | maps"; exit 2 ;;
 esac

@@ -14,6 +14,7 @@ import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
+import { Strike } from '@/ui/Strike';
 import { useFavorites, useToggleFavorite } from './favorites';
 import { fmtKm, type OfferVM } from './model';
 import type { Kind } from './types';
@@ -108,7 +109,7 @@ export function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant
           <View style={[s.rowBetween, { alignItems: 'flex-end', paddingTop: 4 }]}>
             <View style={s.priceRow}>
               <Text size={20} weight="bold">{money(o.price)}</Text>
-              {o.oldPrice > o.price ? <Text size={13} color="ink3" style={s.strike}>{money(o.oldPrice)}</Text> : null}
+              {o.oldPrice > o.price ? <Strike size={13}>{money(o.oldPrice)}</Strike> : null}
             </View>
             <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
           </View>
@@ -132,7 +133,7 @@ export function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant
         </View>
         <View style={[s.rowBetween, { alignItems: 'flex-end' }]}>
           <View>
-            {o.oldPrice > o.price ? <Text size={12} color="ink3" style={s.strike}>{money(o.oldPrice)}</Text> : null}
+            {o.oldPrice > o.price ? <Strike size={12}>{money(o.oldPrice)}</Strike> : null}
             <Text size={20} weight="bold">{money(o.price)}</Text>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -154,7 +155,6 @@ const s = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  strike: { textDecorationLine: 'line-through' },
   tag: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   pill: { paddingHorizontal: 8, paddingVertical: 3 },
   people: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingLeft: 7, paddingRight: 8, paddingVertical: 4 },

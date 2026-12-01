@@ -27,6 +27,7 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { Strike } from '@/ui/Strike';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
 
@@ -61,6 +62,8 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   const ways: PayWay[] = [
     { key: 'kaspi', id: 'kaspi', title: 'Kaspi Pay', sub: kaspiPhone ? tt('Шот {0} нөміріне', [mask(kaspiPhone)]) : t('Kaspi.kz қосымшасында растайсыз') },
     ...(cards.data ?? []).map((x) => ({ key: `saved:${x.id}`, id: 'card' as const, cardId: x.id, title: `${x.brand} •• ${x.last4}`, sub: t('Сақталған карта') })),
+    // «Halyk арқылы төлеу» (mini app-тағыдай, 2026-11-24): Homebank қосымшасы ашылады, клиент сонда растайды — карта енгізілмейді
+    ...(cfg.data?.hosted.some((h) => h.id === 'halyk' && h.qr) ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
     ...(halyk ? [{ key: 'card', id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
     ...(halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
     ...(cfg.data && !cfg.data.live && !halyk ? [{ key: 'test', id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
@@ -105,9 +108,9 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
     setStage({ k: 'error', text: t(payError(code, reason)) });
   };
   /** Банк бетінен оралғанда: күйді бірнеше рет сұраймыз (хабар кешігуі мүмкін) */
-  const poll = async (id: string) => {
-    setStage({ k: 'busy', text: t('Төлем тексерілуде…') });
-    for (let i = 0; i < 12; i++) {
+  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…')) => {
+    setStage({ k: 'busy', text });
+    for (let i = 0; i < tries; i++) {
       try { const r = await paymentStatus(id); if (finish(r)) return; } catch (e) { if (e instanceof ApiError && e.code === 'payment_failed') return fail(e); }
       await sleep(i < 4 ? 1000 : 2000);
     }
@@ -138,6 +141,12 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
       if (r.status === 'action_required') {
         const url = r.confirmUrl ?? '';
         if (url.startsWith('app:/pay/3ds/')) { setStage({ k: 'test3ds', paymentId: r.paymentId }); return; }
+        if (cur.id === 'homebank' && url) {
+          // Homebank қосымшасы (homebankLink): ашылмаса — банк беті браузерде; оралғанда күйді ұзағырақ күтеміз (клиент қосымшада растайды)
+          await Linking.openURL(url).catch(() => WebBrowser.openBrowserAsync(url));
+          await poll(r.paymentId, 60, t('Homebank-те растаңыз…'));
+          return;
+        }
         if (url) await WebBrowser.openAuthSessionAsync(url, Linking.createURL('pay'));
         await poll(r.paymentId);
       }
@@ -230,7 +239,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
             </View>
             <View style={[s.line, { backgroundColor: c.line }]} />
             <View style={{ gap: 10 }}>
-              <Row k={t('Бөлек бағасы')} v={<Text size={15} color="ink3" style={{ textDecorationLine: 'line-through' }}>{money(size.old)}</Text>} />
+              <Row k={t('Бөлек бағасы')} v={<Strike size={15}>{money(size.old)}</Strike>} />
               {size.old > size.price ? <Row k={t('Үнем')} v={<Text size={15} weight="semibold" color="greenInk">{`−${money(size.old - size.price)}`}</Text>} /> : null}
               <Row k={t('Medeo бонусы · осы мекемеде')} v={
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

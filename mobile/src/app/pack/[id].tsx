@@ -35,7 +35,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 export default function PackScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, rate: rateParam } = useLocalSearchParams<{ id: string; rate?: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
@@ -46,7 +46,8 @@ export default function PackScreen() {
   const events = usePackEvents(id);
   const refresh = useRefreshPacks();
   const { gate, sheet: pinSheet } = usePinGate();
-  const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain'>(null);
+  // rate=1 — ұсыныс бетіндегі «Бірінші болып бағалау»: бағалау парағы бірден ашылады
+  const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain'>(rateParam === '1' ? 'more' : null);
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -162,7 +163,7 @@ export default function PackScreen() {
         {st === 'soon' && extendable ? (
           <Row testID="pack-extend" title={t('Мерзімін ұзарту')} sub={t('Бір рет тегін, кейін ақылы')} onPress={() => setSheet('extend')} />
         ) : null}
-        {refundable ? <Row testID="pack-refund" danger title={t('Ақшаны қайтару')} sub={t('Бірлік жұмсалмаған — 14 күн ішінде')} onPress={() => setSheet('refund')} /> : null}
+        {/* «Ақшаны қайтару» — тек ⋯ мәзірінде (Патша, 2026-12-01: көзге түспесін) */}
 
         {st === 'active' || st === 'soon' ? (
           <>
@@ -220,7 +221,7 @@ export default function PackScreen() {
           ) : null}
           {pack.receipt ? <Row title={`${t('Чек')} · ${pack.receipt.no}`} sub={t('PDF түрінде ашу')} onPress={() => { setSheet(null); void receipt(); }} /> : null}
           {vm.offerActive ? <Row title={t('Ұсыныс беті')} sub={vm.venueName} onPress={() => { setSheet(null); again(); }} /> : null}
-          {refundable ? <Row danger title={t('Ақшаны қайтару')} sub={t('Бірлік жұмсалмаған — 14 күн ішінде')} onPress={() => setSheet('refund')} /> : null}
+          {refundable ? <Row testID="pack-refund" danger title={t('Ақшаны қайтару')} sub={t('Бірлік жұмсалмаған — 14 күн ішінде')} onPress={() => setSheet('refund')} /> : null}
         </View>
       </Sheet>
 

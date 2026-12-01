@@ -68,7 +68,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Medeo галереядағы QR суретін оқу үшін фотоларға қол жеткізеді.",
-          "cameraPermission": false,
+          "cameraPermission": "Medeo кассадағы QR-ды сканерлеу үшін камераны пайдаланады.",
           "microphonePermission": false
         }
       ],
