@@ -184,9 +184,9 @@ export default function OfferScreen() {
                 {/* Көлем ауысқанда баға санағыштай айналады (дайын кітапхана: number-flow-react-native — NumberFlow-ның RN нұсқасы) */}
                 <View testID="offer-price" accessibilityLabel={money(size.price)}>
                   <NumberFlow value={size.price} locales="ru-RU" format={{ maximumFractionDigits: 0 }} suffix=" ₸"
-                    style={{ fontFamily: fonts.bold, fontSize: 28, color: c.ink }} />
+                    style={{ fontFamily: fonts.bold, fontSize: 28, color: c.ink }} containerStyle={{ alignSelf: 'flex-start' }} />
                 </View>
-                {size.old > size.price ? <Strike size={15}>{money(size.old)}</Strike> : null}
+                {size.old > size.price ? <View style={{ paddingBottom: 5 }}><Strike size={15}>{money(size.old)}</Strike></View> : null}
               </View>
               <View style={s.validRow}>
                 <Icon name="clock" size={16} color="ink2" />
@@ -376,7 +376,8 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   disc: { borderRadius: 10, paddingVertical: 5, paddingHorizontal: 10 },
   round44: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  // NumberFlow мәтін сызығын (baseline) бермейді — ескі баға төменгі жиекке тураланады (Figma 04: 28 Bold + 15 сызылған, бір сызықта)
+  priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   validRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   sizes: { flexDirection: 'row', gap: 6, marginTop: 20 },
   // Figma 04 «Көлем: 4 дана»: 115×64 (таңдалғаны 117×66), шегініс 12/7/11/9 — биіктігі бекітулі, мәтін бір жолда (Android қаріп масштабы үлкейтпейді)
