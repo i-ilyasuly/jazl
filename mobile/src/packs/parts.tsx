@@ -76,36 +76,52 @@ export function Thumb({ vm, size = 56, r = 12 }: { vm: PackVM; size?: number; r?
 
 export const toneOf = (st: PackState): ColorName => (st === 'soon' ? 'orange' : st === 'active' ? 'green' : 'green');
 
+// Пакет карточкасы (Патша, 2026-12-01; Figma 05 «Пакет · жаңа» 332:2530 — тапсырыс күйі стилінде):
+// [санат белгішесі] атауы … мерзімі; үлкен қалған сан «/ 12 кесе» + «Қолдану»; сипаттама; 3 кезең: Алынды → Қолдануда (жұмсалған үлесі) → мерзім соңы.
+const KIND_ICON = { food: 'burger', coffee: 'cup', hair: 'scissors' } as const;
+const ddmm = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
 export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUse: (vm: PackVM) => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const p = vm.pack;
   const st = packState(p);
   const d = daysLeft(p.validUntil);
+  const soon = st === 'soon';
   const sub = [vm.product, vm.venueName].filter(Boolean).join(' · ');
+  const used = p.unitsTotal > 0 ? (p.unitsTotal - p.unitsLeft) / p.unitsTotal : 0;
+  const late = soon ? tt('{0} күн қалды', [d]) : tt('{0} дейін', [ddmm(p.validUntil)]);
+  const stages: [string, number, string, boolean][] = [
+    [t('Алынды'), 1, c.green, false],
+    [t('Қолдануда'), used, c.green, true],
+    [late, soon ? 0.35 : 0, soon ? c.orange : c.green, false],
+  ];
   return (
     <Pressable testID={`pack-${p.id}`} accessibilityLabel={`${vm.name}. ${tt('{0} / {1} қалды', [p.unitsLeft, p.unitsTotal])}`} scaleTo={0.985}
       onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })} style={[u.card, { backgroundColor: c.surface }]}>
       <View style={u.head}>
-        <Thumb vm={vm} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text size={17} weight="semibold" numberOfLines={1}>{vm.name}</Text>
-          <Text size={13} color="ink2" numberOfLines={1}>{sub}</Text>
-        </View>
-        <DaysPill soon={st === 'soon'} text={st === 'soon' ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])} />
+        <Icon name={KIND_ICON[vm.kind]} size={20} color="green" />
+        <Text size={16} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{vm.name}</Text>
+        <Text size={15} style={{ color: soon ? SOON_INK : c.ink3 }}>{soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])}</Text>
       </View>
-      <Units left={p.unitsLeft} total={p.unitsTotal} tone={toneOf(st)} />
       <View style={u.foot}>
         <View style={u.count}>
-          <Text size={24} weight="bold">{p.unitsLeft}</Text>
-          <Text size={14} color="ink2" numberOfLines={1} style={{ flexShrink: 1 }}>{tt('/ {0} {1} қалды', [p.unitsTotal, vm.unitWord(p.unitsTotal)])}</Text>
+          <Text size={40} weight="bold" lineHeight={46}>{p.unitsLeft}</Text>
+          <Text size={20} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>{`/ ${p.unitsTotal} ${vm.unitWord(p.unitsTotal)}`}</Text>
         </View>
         <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану')} onPress={() => onUse(vm)} style={[u.use, { backgroundColor: c.ink }]}>
-          <Icon name="qr" size={18} color="bg" />
           <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Қолдану')}</Text>
         </Pressable>
       </View>
-      {st === 'soon' && vm.offerActive ? (
+      {sub ? <Text size={15} color="ink3" numberOfLines={1} style={{ marginTop: -4 }}>{sub}</Text> : null}
+      <View style={u.stages} accessibilityElementsHidden>
+        {stages.map(([label, fill, color, bold], i) => (
+          <View key={i} style={{ flex: 1, gap: 8 }}>
+            <View style={[u.stageBar, { backgroundColor: c.track }]}><View style={{ width: `${Math.round(Math.min(1, Math.max(0, fill)) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: color }} /></View>
+            <Text size={14} weight={bold ? 'bold' : 'regular'} numberOfLines={1} style={{ color: i === 2 ? (soon ? SOON_INK : c.ink3) : c.ink }}>{label}</Text>
+          </View>
+        ))}
+      </View>
+      {soon && vm.offerActive ? (
         <View style={[u.again, { backgroundColor: c.greenSoft }]}>
           <Text size={13} weight="medium" style={{ flex: 1 }}>{t('Қазір қайта алсаңыз, қалған бірлік жаңа пакетке қосылады')}</Text>
           <Pressable testID={`again-${p.id}`} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })} style={[u.againBtn, { backgroundColor: c.greenInk }]}>
@@ -167,11 +183,13 @@ const u = StyleSheet.create({
   row: { flexDirection: 'row', gap: 4 },
   seg: { flex: 1, height: 8, borderRadius: 4 },
   pill: { borderRadius: 10, paddingVertical: 4, paddingHorizontal: 9 },
-  card: { borderRadius: 16, padding: 14, gap: 12 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  card: { borderRadius: 24, padding: 18, gap: 14, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  count: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  use: { height: 40, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 16, paddingRight: 18 },
+  count: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  stages: { flexDirection: 'row', gap: 8 },
+  stageBar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  use: { height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
   again: { borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
   againBtn: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
   rate: { borderRadius: 16, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },

@@ -76,7 +76,7 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
-  const icon = <HeartPop on={on} size={small ? 16 : big ? 20 : 22} offColor={big ? 'ink' : 'ink2'} />;
+  const icon = <HeartPop on={on} size={small ? 20 : big ? 22 : 22} offColor={big ? 'ink' : 'ink2'} />;
   return (
     <Pressable
       testID={`fav-${o.slug}`}
@@ -87,12 +87,6 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
       <View style={big && !on ? { opacity: 0.6 } : null}>{icon}</View>
     </Pressable>
   );
-}
-
-/** «Жарнама» — фотоның оң жақ төменгі бұрышында (Патша, 2026-12-01) */
-function AdBadge() {
-  const { t } = useT();
-  return <View style={s.ad}><Text size={10} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Жарнама')}</Text></View>;
 }
 
 const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } });
@@ -142,7 +136,7 @@ function Head({ o, size }: { o: OfferVM; size: 17 | 18 }) {
 
 // inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
 // Патша, 2026-12-01: Figma 03 «1Б / 2Б · Атауы жоғарыда» — негізгі: атау, ТОП/Ыстық белгісі және жеңілдік фотоның үстінде; ♥ фото бұрышында.
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'rowB' | 'large'; inVenue?: boolean }) {
   const { c } = useTheme();
   const { tt } = useT();
   const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
@@ -153,7 +147,6 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
         <Head o={o} size={18} />
         <Photo o={o} style={s.largePhoto}>
           <View style={s.peopleL}><People n={o.active} /></View>
-          {o.promo ? <View style={s.adL}><AdBadge /></View> : null}
         </Photo>
         <View style={{ paddingHorizontal: 4, gap: 4 }}>
           <Text size={13} color="ink2" numberOfLines={2}>{`${o.product} · ${where}`}</Text>
@@ -170,13 +163,48 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
       </Pressable>
     );
   }
+  // СЫНАҚ · 1В (Figma 331:2282, Патша 2026-12-01): фото 132 (үстінде жазу жоқ), оң жағында: мекеме · қашықтық → [ТОП] атауы ♥ → өнім → белгілер;
+  // төменде баға (сол) және жеңілдік + бірлік бағасы (оң). Басты бетте салыстыру үшін әр 3-карточка.
+  if (variant === 'rowB') {
+    const top = inVenue ? where : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
+    return (
+      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.rowB, { backgroundColor: c[cardBg(o)] }]}>
+        <Photo o={o} style={s.rowBPhoto}>
+          <View style={s.peopleR}><People n={o.active} /></View>
+        </Photo>
+        <View style={{ flex: 1, justifyContent: 'space-between', gap: 6 }}>
+          <View style={{ gap: 3 }}>
+            <Text size={12} color="ink3" numberOfLines={1}>{top}</Text>
+            <View style={s.rowBetween}>
+              <View style={s.titleRow}>
+                <PromoTag promo={o.promo} />
+                <Text size={17} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{o.name}</Text>
+              </View>
+              <Heart o={o} big small />
+            </View>
+            <Text size={13} color="ink2" numberOfLines={1}>{o.product}</Text>
+            <Extras o={o} />
+          </View>
+          <View style={[s.rowBetween, { alignItems: 'flex-end' }]}>
+            <View>
+              {o.oldPrice > o.price ? <Strike size={12}>{money(o.oldPrice)}</Strike> : null}
+              <Text size={20} weight="bold">{money(o.price)}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              <DiscountPill pct={o.discount} />
+              <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
+            </View>
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
       <Head o={o} size={17} />
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <Photo o={o} style={s.rowPhoto}>
           <View style={s.peopleR}><People n={o.active} /></View>
-          {o.promo ? <View style={s.adR}><AdBadge /></View> : null}
         </Photo>
         <View style={{ flex: 1, justifyContent: 'space-between' }}>
           <View style={{ gap: 4 }}>
@@ -203,6 +231,8 @@ const s = StyleSheet.create({
   largePhoto: { height: 176, borderRadius: 14 },
   row: { padding: 12, gap: 10 },
   rowPhoto: { width: 116, height: 116, borderRadius: 14 },
+  rowB: { padding: 12, flexDirection: 'row', gap: 14 },
+  rowBPhoto: { width: 132, height: 132, borderRadius: 14 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
@@ -211,10 +241,7 @@ const s = StyleSheet.create({
   people: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingLeft: 7, paddingRight: 8, paddingVertical: 4 },
   heartBig: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  adL: { position: 'absolute', right: 10, bottom: 9 },
-  adR: { position: 'absolute', right: 6, bottom: 6 },
-  ad: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: 'rgba(0,0,0,0.45)' },
-  heartSm: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  heartSm: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   extras: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   xPill: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
   peopleL: { position: 'absolute', left: 10, bottom: 9 },

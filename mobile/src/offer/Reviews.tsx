@@ -72,32 +72,45 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
           </View>
         ) : null}
       </Pressable>
-      <Sheet open={open} onClose={() => setOpen(false)}>
+      {/* Пікірлер парағы (Патша, 2026-12-01: «тым әзіреленген, Instagram-дағыдай болсын», свайп индикаторы жоқ):
+          ортадағы шағын тақырып, жұқа бөлгіш, кіші аватар (32), аты + уақыты бір жолда, жұлдыздар кіші, мәтін 14, бөлгіштерсіз */}
+      <Sheet open={open} onClose={() => setOpen(false)} grabber={false}>
         {data ? (
-          <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 8 }} testID="reviews-sheet">
-            <Text size={22} weight="bold">{t('Пікірлер')}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Text size={48} weight="bold" lineHeight={56}>{String(data.avg ?? '').replace('.', ',')}</Text>
-              <View style={{ gap: 4 }}><Stars n={Math.round(data.avg ?? 0)} size={18} /><Text size={13} color="ink2">{tt('{0} бағалау', [data.count])}</Text></View>
+          <View testID="reviews-sheet">
+            <View style={[s.igHead, { borderBottomColor: c.line }]}>
+              <Text size={16} weight="bold" align="center">{t('Пікірлер')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <Stars n={Math.round(data.avg ?? 0)} size={13} />
+                <Text size={13} weight="semibold">{String(data.avg ?? '').replace('.', ',')}</Text>
+                <Text size={13} color="ink3">{`· ${tt('{0} бағалау', [data.count])}`}</Text>
+              </View>
             </View>
-            {data.reviews.map((r, i) => (
-              <View key={i} style={[s.rev, { borderTopColor: c.line }]}>
-                <View style={{ flexDirection: 'row', gap: 12 }}>
-                  <View style={[s.ava, { backgroundColor: c.violetSoft }]}><Text size={16} weight="bold" color="violet">{r.name.charAt(0)}</Text></View>
-                  <View style={{ flex: 1, gap: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <Text size={15} weight="semibold">{r.name}</Text>
-                      <Stars n={r.stars} />
+            <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 14, gap: 18, paddingBottom: 8 }}>
+              {data.reviews.map((r, i) => (
+                <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={[s.ava, { backgroundColor: c.violetSoft }]}><Text size={13} weight="bold" color="violet">{r.name.charAt(0)}</Text></View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text size={13} weight="semibold">{r.name}</Text>
                       <Text size={12} color="ink3">{ago(r.at, now, tt, t)}</Text>
                     </View>
-                    {r.tags.length ? <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>{r.tags.map((x) => <View key={x} style={[s.tag, { backgroundColor: c.fill }]}><Text size={12} weight="medium">{x}</Text></View>)}</View> : null}
-                    {r.text ? <Text size={15}>{r.text}</Text> : null}
-                    {r.reply ? <View style={[s.reply, { backgroundColor: c.fill }]}><Text size={12} weight="semibold" color="ink2">{t('Мекеме жауабы')}</Text><Text size={14} color="ink2">{r.reply}</Text></View> : null}
+                    <Stars n={r.stars} size={11} />
+                    {r.text ? <Text size={14} lineHeight={19}>{r.text}</Text> : null}
+                    {r.tags.length ? <Text size={12} color="ink3">{r.tags.join(' · ')}</Text> : null}
+                    {r.reply ? (
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                        <View style={[s.replyBar, { backgroundColor: c.line }]} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text size={12} weight="semibold">{t('Мекеме жауабы')}</Text>
+                          <Text size={13} color="ink2" lineHeight={18}>{r.reply}</Text>
+                        </View>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
-              </View>
-            ))}
-          </ScrollView>
+              ))}
+            </ScrollView>
+          </View>
         ) : null}
       </Sheet>
     </>
@@ -118,7 +131,9 @@ const s = StyleSheet.create({
   pic: { width: 72, height: 72, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
   more: { backgroundColor: '#121211', alignItems: 'center', justifyContent: 'center' },
   rev: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
-  ava: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  igHead: { paddingBottom: 10, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  replyBar: { width: 2, borderRadius: 1 },
+  ava: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   tag: { borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
   reply: { borderRadius: 12, padding: 10, gap: 4 },
   first: { alignSelf: 'flex-start', height: 36, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },

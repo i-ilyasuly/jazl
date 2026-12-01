@@ -27,6 +27,14 @@ case "${1:-}" in
   ios) $EAS build --platform ios --profile preview ;;
   status) $EAS build:list --limit 5 ;;
   maps)
+    # Кілт жоқ болса — Cloud Shell-де өзі жасайды (Patsha, 2026-12-01: «карта тізім ретінде көрінеді»): Maps SDK for Android қосылады,
+    # тек осы API-ға шектелген кілт жасалып, Secret Manager-ге (medeo-google-maps-key) салынады. Кілт мәні экранға шықпайды.
+    if ! gcloud secrets describe medeo-google-maps-key >/dev/null 2>&1; then
+      echo "Кілт жасалуда…"
+      gcloud services enable maps-android-backend.googleapis.com apikeys.googleapis.com >/dev/null || exit 1
+      KEYNAME=$(gcloud services api-keys create --display-name="medeo-android-maps" --api-target=service=maps-android-backend.googleapis.com --format='value(response.name)' 2>/dev/null) || { echo "Кілт жасалмады"; exit 1; }
+      gcloud services api-keys get-key-string "$KEYNAME" --format='value(keyString)' | tr -d '\n' | gcloud secrets create medeo-google-maps-key --data-file=- --replication-policy=automatic >/dev/null && echo "✓ кілт Secret Manager-де"
+    fi
     K=$(gcloud secrets versions access latest --secret medeo-google-maps-key 2>/dev/null) || { echo "medeo-google-maps-key құпиясы табылмады."; exit 1; }
     for E in preview production development; do
       $EAS env:create --name GOOGLE_MAPS_API_KEY --value "$K" --environment "$E" --visibility secret --scope project --force --non-interactive >/dev/null && echo "✓ $E"
