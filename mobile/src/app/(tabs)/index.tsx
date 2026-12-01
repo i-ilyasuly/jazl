@@ -21,6 +21,7 @@ import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
+import { DEMO } from '@/offer/sizes';
 import { Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -59,7 +60,12 @@ export default function Home() {
     for (const o of model?.offers ?? []) r[o.kind]++;
     return r;
   }, [model]);
-  const feed = useMemo(() => (model ? sortOffers(model.offers, sort) : []), [model, sort]);
+  const feed = useMemo(() => {
+    const list = model ? sortOffers(model.offers, sort) : [];
+    // Демо/сынақ нұсқасы (Патша №14): ленивті жүктеуді тексеру үшін лента ~1000 карточкаға дейін қайталанады. Өнімде — нақты тізім.
+    if (!DEMO || !list.length) return list;
+    return Array.from({ length: Math.ceil(1000 / list.length) }, () => list).flat().slice(0, 1000);
+  }, [model, sort]);
   // Әзірлеу нұсқасында пакет жоқ болса — блок көрінуі үшін үлгі сақиналар (өнімде көрсетілмейді)
   const demo: Pack[] = useMemo(() => (__DEV__ && model && !hasPacks ? model.offers.slice(0, 3).map((o, i) => ({
     id: `demo-${i}`, offerSlug: o.slug, unitsTotal: [4, 12, 4][i], unitsLeft: [1, 8, 3][i], pricePaid: o.price,
@@ -88,7 +94,7 @@ export default function Home() {
       <FlatList
         testID="home"
         data={model ? feed.slice(0, count) : []}
-        keyExtractor={(o) => o.slug}
+        keyExtractor={DEMO ? (o, i) => `${o.slug}-${i}` : (o) => o.slug}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
           <Animated.View entering={reduce || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>

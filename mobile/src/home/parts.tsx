@@ -100,12 +100,15 @@ function Ring({ left, total, soon }: { left: number; total: number; soon: boolea
   );
 }
 
+const RINGS_MAX = 4;
 export function PackRings({ packs, nameOf }: { packs: Pack[]; nameOf: (slug: string) => string }) {
   const { c } = useTheme();
-  const { tt } = useT();
+  const { t, tt } = useT();
+  // Басты бетте тек бірнешеуі (Патша, 2026-12-01 №14): мерзімі ең жақын 4 пакет, қалғаны — «Барлығы» → Пакеттерім
+  const shown = packs.length > RINGS_MAX ? [...packs].sort((a, b) => a.validUntil.localeCompare(b.validUntil)).slice(0, RINGS_MAX) : packs;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
-      {packs.map((p) => {
+      {shown.map((p) => {
         const d = daysLeft(p.validUntil), soon = d <= SOON_DAYS;
         const name = nameOf(p.offerSlug);
         const meta = soon ? tt('{0} күн қалды!', [d]) : tt('{0} күн қалды', [d]);
@@ -122,6 +125,15 @@ export function PackRings({ packs, nameOf }: { packs: Pack[]; nameOf: (slug: str
           </Pressable>
         );
       })}
+      {packs.length > shown.length ? (
+        <Pressable testID="rings-all" accessibilityRole="button" onPress={() => router.navigate('/packs')} style={[s.ringCard, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <View style={{ gap: 4 }}>
+            <Text size={14} weight="semibold">{t('Барлығы')}</Text>
+            <Text size={12} color="ink3">{tt('тағы {0}', [packs.length - shown.length])}</Text>
+          </View>
+          <Icon name="chev" size={16} color="chev" />
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }

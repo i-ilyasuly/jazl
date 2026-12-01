@@ -1,10 +1,17 @@
 // app.json + құрастыру кезіндегі құпиялар (репо ашық — кілт файлда сақталмайды).
 // GOOGLE_MAPS_API_KEY — Android картасы (react-native-maps → Google Maps SDK). EAS ортасында (eas env) не Secret Manager → ops/eas.sh арқылы.
 // Кілт болмаса — Android-та карта беті тізім түрінде ашылады (кілтсіз Google Maps қосымшаны құлатады; 2026-12-01).
+// Көлем (Патша, 2026-12-01 №20): әмбебап APK 4 архитектураның нативті кітапханаларын қатар салады (~150 МБ).
+// Сынақ APK (preview/development) — тек arm64-v8a (2017+ барлық телефон, P30 lite та); production — екі ARM (x86 тек эмуляторға керек).
+// Play Store AAB-ден әр телефонға өз архитектурасын ғана жібереді.
+const ARCHS = ['preview', 'development'].includes(process.env.EAS_BUILD_PROFILE ?? '') ? ['arm64-v8a'] : ['armeabi-v7a', 'arm64-v8a'];
+const withArchs = (plugins = []) => plugins.map((p) => (Array.isArray(p) && p[0] === 'expo-build-properties' ? [p[0], { ...p[1], android: { ...(p[1]?.android ?? {}), buildArchs: ARCHS } }] : p));
+
 module.exports = ({ config }) => {
   const key = process.env.GOOGLE_MAPS_API_KEY;
   return {
     ...config,
+    plugins: withArchs(config.plugins),
     android: { ...config.android, ...(key ? { config: { ...(config.android?.config ?? {}), googleMaps: { apiKey: key } } } : {}) },
     extra: { ...config.extra, androidMaps: Boolean(key), demo: process.env.EXPO_PUBLIC_DEMO === '1' },
   };

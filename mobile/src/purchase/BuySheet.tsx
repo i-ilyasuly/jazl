@@ -18,6 +18,7 @@ import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { track } from '@/lib/track';
 import { openLegal } from '@/lib/links';
 import { prefs } from '@/lib/prefs';
 import { fonts } from '@/theme/tokens';
@@ -76,6 +77,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   const key = useRef(newKey());
   const [shown, setShown] = useState(open);
   if (open !== shown) { setShown(open); if (open) setStage({ k: 'form' }); }
+  useEffect(() => { if (open) track(gift ? 'gift_start' : 'buy_start', offer.slug); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bonus = useBon ? usable : 0;
   const total = Math.max(0, size.price - bonus);

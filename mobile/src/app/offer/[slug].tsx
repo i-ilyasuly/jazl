@@ -22,6 +22,7 @@ import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
+import { track } from '@/lib/track';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@/offer/parts';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
@@ -48,6 +49,7 @@ const HERO = 400;
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  useEffect(() => { if (slug) track('view', slug); }, [slug]);
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();

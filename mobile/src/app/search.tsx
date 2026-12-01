@@ -13,6 +13,7 @@ import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip, SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { score, sortOffers, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
+import { track } from '@/lib/track';
 import type { Kind } from '@/catalog/types';
 import { CategoryTiles, KIND_LABEL } from '@/home/parts';
 import { useT } from '@/i18n';
@@ -62,6 +63,9 @@ export default function Search() {
   const matched = useMemo(() => (query ? base.filter((o) => score(o, query) > 0) : browse ? base : []), [base, query, browse]);
   const results = useMemo(() => sortOffers(matched, sort, query), [matched, sort, query]);
   const others = useMemo(() => (query && matched.length ? sortOffers(offers.filter((o) => !matched.includes(o)), 'near').slice(0, 4) : []), [offers, matched, query]);
+
+  // Іздеу сұранысы серверге (мини-қосымшадағыдай): 1,5 с тоқтағанда, табылған санымен — Басқарудағы «таппады» есебі үшін
+  useEffect(() => { if (query.length < 2) return; const id = setTimeout(() => track('search', query.slice(0, 40), { n: matched.length }), 1500); return () => clearTimeout(id); }, [query, matched.length]);
 
   const remember = (v: string) => {
     const x = v.trim(); if (!x) return;

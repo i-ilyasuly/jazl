@@ -50,3 +50,5 @@ EXPO_PUBLIC_API_URL=http://<компьютер-IP>:8787 npx expo start          
   (Secret Manager → EAS env, `bash ops/eas.sh maps`), `app.config.js` арқылы жинаққа енеді; кілтсіз жинақта карта беті тізім түрінде (`src/map/SafeMap.ts`).
 - **Әр жаңа нативті жинақтан кейін:** телефонға орнатып, бірінші ашылуда `adb logcat -c` → қосымшаны ашу → `adb logcat -d -b crash`.
   Expo Go-да жұмыс істеуі — жеке жинақтың да жұмыс істейтінінің дәлелі емес (Expo Go-да R8 жоқ, модульдер мен рұқсаттар өзгеше).
+
+- **Көлем (2026-12-01).** Әмбебап APK 4 архитектураны қатар салатын (~150 МБ). `app.config.js` `buildArchs` қояды: preview/development — тек `arm64-v8a`, production — `armeabi-v7a` + `arm64-v8a`. R8-ді (minify) қайта қоспаңыз — WorkManager құлауы (жоғарыдағы ескертпе).
