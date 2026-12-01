@@ -78,6 +78,16 @@
           "color": "#121211",
           "defaultChannel": "default"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "# WorkManager (expo-notifications арқылы келеді) дерекқорын атауы бойынша іздейді — R8 атауын өзгертпесін (2026-12-01, P30 lite құлауы)\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase { *; }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }"
+          }
+        }
       ]
     ],
     "experiments": {
