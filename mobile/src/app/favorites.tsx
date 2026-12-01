@@ -4,7 +4,8 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Animated, { Extrapolation, FadeOut, LinearTransition, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCatalogModel } from '@/catalog/api';
@@ -13,12 +14,15 @@ import type { OfferVM } from '@/catalog/model';
 import { money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useFavorites } from '@/profile/api';
+import { useToggleFavorite } from '@/catalog/favorites';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Sway } from '@/ui/Sway';
 import { Chip, Segmented } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Button } from '@/ui/Button';
+import { SwipeRow } from '@/ui/SwipeRow';
 import { Text } from '@/ui/Text';
 
 type Tab = 'on' | 'off';
@@ -29,6 +33,7 @@ export default function Favorites() {
   const { t } = useT();
   const ins = useSafeAreaInsets();
   const q = useFavorites();
+  const toggleFav = useToggleFavorite();
   const { model } = useCatalogModel();
   const [tab, setTab] = useState<Tab>('on');
   const [sort, setSort] = useState<Sort>('new');
@@ -42,26 +47,32 @@ export default function Favorites() {
   }, [items, model, sort]);
   const ended = items.filter((x) => !live.some((o) => o.slug === x.slug));
   const total = items.length;
+  // Үлкен тақырып (анимация №2, Патша 2026-12-01): айналдырғанда 30 → ~19 пт-ке кішірейеді (iOS large title), астында жұқа сызық шығады
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => { y.set(e.contentOffset.y); });
+  const titleSt = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(y.get(), [-60, 0, 48], [1.08, 1, 0.62], Extrapolation.CLAMP) }] }));
+  const edgeSt = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [24, 48], [0, 1], Extrapolation.CLAMP) }));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="favorites-page">
       <View style={s.head}>
         <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
-        <Text size={30} weight="bold" accessibilityRole="header">{t('Таңдаулы')}</Text>
+        <Animated.View style={[{ transformOrigin: 'left center' }, titleSt]}><Text size={30} weight="bold" accessibilityRole="header">{t('Таңдаулы')}</Text></Animated.View>
         <View style={{ flex: 1 }} />
         <Pressable accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} style={[s.round, { backgroundColor: c.surface }]}><Icon name="search" size={22} /></Pressable>
       </View>
+      <Animated.View pointerEvents="none" style={[{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edgeSt]} />
       {q.isLoading && !q.data ? (
         <View style={{ padding: 12, gap: 12 }}><Skeleton height={45} radius={14} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></View>
       ) : !total ? (
         <View style={s.empty} testID="favorites-empty">
-          <View style={[s.heart, { backgroundColor: c.redSoft }]}><Icon name="heartFill" size={34} color="red" /></View>
+          <Sway style={[s.heart, { backgroundColor: c.redSoft }]}><Icon name="heartFill" size={34} color="red" /></Sway>
           <Text size={22} weight="bold" style={{ textAlign: 'center' }}>{t('Әзірге таңдаулы жоқ')}</Text>
           <Text size={15} color="ink2" style={{ textAlign: 'center' }}>{t('Ұнаған ұсыныстың жүрегін басып, оны осында сақтаңыз')}</Text>
           <Button title={t('Ұсыныстарды көру')} width="auto" onPress={() => router.navigate('/')} style={{ marginTop: 4, paddingHorizontal: 22 }} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: ins.bottom + 30, gap: 12 }}>
+        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: ins.bottom + 30, gap: 12 }}>
           <Segmented<Tab> value={tab} onChange={setTab} items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />
           {tab === 'on' ? (
             <>
@@ -70,7 +81,11 @@ export default function Favorites() {
                 <Chip label={t('Арзан')} selected={sort === 'cheap'} onPress={() => setSort('cheap')} />
                 <Chip label={t('Жақын')} selected={sort === 'near'} onPress={() => setSort('near')} />
               </View>
-              {live.map((o) => <OfferCard key={o.slug} o={o} />)}
+              {live.map((o) => (
+                <Animated.View key={o.slug} exiting={FadeOut.duration(180)} layout={LinearTransition.duration(240)}>
+                  <SwipeRow label={t('Өшіру')} icon="gTrash" onAction={() => toggleFav(o.slug, false)}><OfferCard o={o} /></SwipeRow>
+                </Animated.View>
+              ))}
             </>
           ) : ended.map((x) => (
             <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[s.ended, { backgroundColor: c.surface }]}>
@@ -82,7 +97,7 @@ export default function Favorites() {
               <Text size={12} weight="semibold" color="ink3">{t('Аяқталды')}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </Animated.ScrollView>
       )}
     </View>
   );

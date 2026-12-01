@@ -9,6 +9,7 @@ import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Sway } from '@/ui/Sway';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -40,7 +41,7 @@ export function EmptyState({ title, text, cta, onPress }: { title: string; text:
   const { c } = useTheme();
   return (
     <View style={s.empty} testID="packs-empty">
-      <View style={[s.emptyArt, { backgroundColor: c.orangeSoft }]}><Image source={GIFT} style={{ width: 150, height: 150 }} contentFit="contain" /></View>
+      <View style={[s.emptyArt, { backgroundColor: c.orangeSoft }]}><Sway><Image source={GIFT} style={{ width: 150, height: 150 }} contentFit="contain" /></Sway></View>
       <Text size={22} weight="bold" align="center">{title}</Text>
       <Text size={14} color="ink2" align="center" style={{ maxWidth: 300 }}>{text}</Text>
       {cta ? (

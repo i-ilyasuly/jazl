@@ -19,6 +19,7 @@ import { useLocation } from '@/location/LocationProvider';
 import { Nav } from '@/packs/parts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { Sway } from '@/ui/Sway';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -124,7 +125,7 @@ export default function CategoryScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         ListEmptyComponent={model ? (
           <View style={{ alignItems: 'center', gap: 10, paddingTop: 40 }} testID="cat-empty">
-            <Icon name="searchX" size={88} color="ink3" />
+            <Sway><Icon name="searchX" size={88} color="ink3" /></Sway>
             <Text size={18} weight="semibold">{t('Ештеңе табылмады')}</Text>
             <Pressable onPress={reset} style={[s.reset, { backgroundColor: c.surface }]}><Text size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text></Pressable>
           </View>

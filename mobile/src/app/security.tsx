@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
@@ -17,6 +18,7 @@ import { Toggle } from '@/profile/Toggle';
 import { Card, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type ColorName } from '@/theme/tokens';
+import { useShake } from '@/ui/motionHooks';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
@@ -38,6 +40,7 @@ export default function Security() {
   const [pin, setP] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const shake = useShake();
   useEffect(() => {
     void prefs.get('bio').then((v) => setBio(v !== '0'));
     void LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)).then(setBioHw).catch(() => setBioHw(false));
@@ -49,7 +52,7 @@ export default function Security() {
     change: [t('Қазіргі PIN-кодты енгізіңіз'), t('Жаңа PIN-кодты ойлап табыңыз'), t('PIN-кодты қайталаңыз')],
   };
   const fail = (e: unknown) => {
-    haptic.error();
+    haptic.error(); shake.run();
     const left = e instanceof ApiError ? (e.data as { left?: number } | undefined)?.left : undefined;
     setErr(e instanceof ApiError && e.code === 'locked' ? t('Тым көп қате. Біраз уақыттан кейін қайталаңыз') : left != null ? tt('PIN қате. Қалған әрекет: {0}', [left]) : t('Сақталмады. Қайталап көріңіз'));
   };
@@ -71,7 +74,7 @@ export default function Security() {
     const total = steps[flow.kind].length;
     // Қайталау сәйкес келмесе — жаңасынан
     const newIdx = flow.kind === 'change' ? 1 : 0;
-    if (flow.kind !== 'off' && pins.length === total && pins[newIdx] !== pins[newIdx + 1]) { setErr(t('PIN-кодтар сәйкес емес')); haptic.error(); setFlow({ ...flow, step: newIdx, pins: pins.slice(0, newIdx) }); return; }
+    if (flow.kind !== 'off' && pins.length === total && pins[newIdx] !== pins[newIdx + 1]) { setErr(t('PIN-кодтар сәйкес емес')); haptic.error(); shake.run(); setFlow({ ...flow, step: newIdx, pins: pins.slice(0, newIdx) }); return; }
     setErr(null);
     if (pins.length === total) void finish(flow, pins);
     else setFlow({ ...flow, step: flow.step + 1, pins });
@@ -114,7 +117,7 @@ export default function Security() {
         {flow ? (
           <View style={{ paddingHorizontal: 20, gap: 14, alignItems: 'center' }} testID="pin-setup">
             <Text size={22} weight="bold" align="center">{steps[flow.kind][flow.step]}</Text>
-            <View style={s.dots}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, { backgroundColor: i < pin.length ? c.ink : c.track }]} />)}</View>
+            <Animated.View style={[s.dots, shake.style]}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, { backgroundColor: i < pin.length ? c.ink : c.track }]} />)}</Animated.View>
             <TextInput key={`${flow.kind}-${flow.step}-${flow.pins.length}`} testID="pin-setup-input" autoFocus value={pin} editable={!busy} keyboardType="number-pad" maxLength={4} secureTextEntry caretHidden
               onChangeText={(v) => { const d = v.replace(/\D/g, '').slice(0, 4); setP(d); if (d.length === 4) { setP(''); enter(d); } }}
               style={[s.hidden, { fontFamily: fonts.regular }]} accessibilityLabel={t('PIN-код')} />

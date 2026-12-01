@@ -10,7 +10,7 @@ import { Image } from 'expo-image';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, Modal, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, API_BASE } from '@/api';
@@ -75,6 +75,12 @@ export default function OfferScreen() {
   const [sel, setSel] = useState(0);
   const galleryX = useSharedValue(0);
   const onGallery = useAnimatedScrollHandler((e) => { galleryX.set(e.contentOffset.x); });
+  const pageY = useSharedValue(0);
+  const onPage = useAnimatedScrollHandler((e) => { pageY.set(e.contentOffset.y); });
+  const heroSt = useAnimatedStyle(() => {
+    const y = pageY.get();
+    return y < 0 ? { transform: [{ translateY: y / 2 }, { scale: 1 + -y / HERO }] } : { transform: [{ translateY: Math.min(y, HERO) * 0.45 }] };
+  });
   const [gallery, setGallery] = useState<number | null>(null);
   const [contact, setContact] = useState(false);
   const [buy, setBuy] = useState(false);
@@ -149,9 +155,10 @@ export default function OfferScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer">
-      <ScrollView contentContainerStyle={{ paddingBottom: 102 + ins.bottom + 30 }} showsVerticalScrollIndicator={false}>
-        {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула */}
-        <View style={{ height: HERO, backgroundColor: c[photoBg[raw.kind]] }}>
+      <Animated.ScrollView onScroll={onPage} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 102 + ins.bottom + 30 }} showsVerticalScrollIndicator={false}>
+        {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула. Параллакс (анимация №3): жоғары айналдырғанда фото баяу (0,45×) жылжиды,
+            iOS-та төмен тартқанда фото созылып үлкейеді. */}
+        <Animated.View style={[{ height: HERO, backgroundColor: c[photoBg[raw.kind]] }, heroSt]}>
           {photos.length ? (
             <Animated.FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i} initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
               onScroll={onGallery} scrollEventThrottle={16}
@@ -167,7 +174,7 @@ export default function OfferScreen() {
               {photos.map((_, i) => <Dot key={i} i={i} x={galleryX} width={width} />)}
             </View>
           ) : null}
-        </View>
+        </Animated.View>
 
         {/* Басты карточка: ақ, төменгі бұрыштары 20 */}
         <View style={[s.main, { backgroundColor: c.surface }]}>
@@ -283,7 +290,7 @@ export default function OfferScreen() {
           <MiniRow title={t('Осы мекемеден тағы')} list={more} subOf={(o) => o.product} />
           <MiniRow title={t('Ұқсас ұсыныстар')} list={similar} subOf={(o) => [o.venueName, o.km != null ? fmtKm(o.km) : null].filter(Boolean).join(' · ')} />
         </View> : <View style={{ height: 600 }} />}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <TopButtons onShare={shareIt} top={ins.top} />
 

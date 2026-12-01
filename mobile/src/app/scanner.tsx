@@ -26,6 +26,7 @@ import { hhmm } from '@/packs/time';
 import { usePackVMs, type PackVM } from '@/packs/view';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { useShake } from '@/ui/motionHooks';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
@@ -305,14 +306,15 @@ function CodeBody({ onCode }: { onCode: (code: string) => Promise<string | null>
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const submit = async (v: string) => { setBusy(true); setErr(null); const e = await onCode(v); setBusy(false); if (e) { haptic.error(); setErr(e); setCode(''); } };
+  const submit = async (v: string) => { setBusy(true); setErr(null); const e = await onCode(v); setBusy(false); if (e) { haptic.error(); shake.run(); setErr(e); setCode(''); } };
+  const shake = useShake();
   return (
     <View style={{ paddingHorizontal: 16, gap: 12 }} testID="code-sheet">
       <Text size={22} weight="bold">{t('Кассадағы кодты енгізіңіз')}</Text>
       <Text size={14} color="ink2">{t('QR астындағы 4 таңбалы код — 30 секунд жарамды.')}</Text>
-      <TextInput testID="code-input" autoFocus value={code} editable={!busy} keyboardType="number-pad" maxLength={4} placeholder="0000" placeholderTextColor={c.ink3}
+      <Animated.View style={shake.style}><TextInput testID="code-input" autoFocus value={code} editable={!busy} keyboardType="number-pad" maxLength={4} placeholder="0000" placeholderTextColor={c.ink3}
         onChangeText={(v) => { const d = v.replace(/\D/g, '').slice(0, 4); setCode(d); if (d.length === 4) void submit(d); }}
-        style={[s.code, { backgroundColor: c.surface, color: c.ink, fontFamily: fonts.bold }]} />
+        style={[s.code, { backgroundColor: c.surface, color: c.ink, fontFamily: fonts.bold }]} /></Animated.View>
       {err ? <Text size={14} color="red">{err}</Text> : null}
     </View>
   );

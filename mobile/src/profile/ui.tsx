@@ -1,7 +1,8 @@
 // Профиль ішкі беттерінің қаңқасы (Figma 23 P1–P11, 17–22): навбар (‹ 44 ақ дөңгелек + ортада атауы 17 SemiBold),
 // мазмұн — шегініс 8, аралық 8–14; төменде қара батырма (51 биік, бұрыш 18, шегініс 12/16/34).
 import { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Nav } from '@/packs/parts';
@@ -15,11 +16,16 @@ import { Text } from '@/ui/Text';
 export function Page({ title, right, children, bottom, gap = 10, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; children: ReactNode; bottom?: ReactNode; gap?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  // Айналдырғанда (анимация №2, Патша 2026-12-01): тақырып жолағының астында жұқа сызық пайда болады (iOS сияқты «шет» белгісі) — тыныш күйде Figma-дағыдай.
+  const y = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => { y.set(e.contentOffset.y); });
+  const edge = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [0, 16], [0, 1], Extrapolation.CLAMP) }));
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID={testID}>
       <Nav title={title} right={right} />
+      <Animated.View pointerEvents="none" style={[{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edge]} />
       {scroll ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: bottom ? 24 : ins.bottom + 30, gap }} keyboardShouldPersistTaps="handled" {...rest}>{children}</ScrollView>
+        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: bottom ? 24 : ins.bottom + 30, gap }} keyboardShouldPersistTaps="handled" {...rest}>{children}</Animated.ScrollView>
       ) : <View style={{ flex: 1, paddingHorizontal: 8, paddingTop: 8, gap }}>{children}</View>}
       {bottom ? <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(ins.bottom, 16) + 10, backgroundColor: c.bg }}>{bottom}</View> : null}
     </View>

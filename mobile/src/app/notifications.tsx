@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { useT } from '@/i18n';
 import { dayWord, hhmm } from '@/packs/time';
@@ -16,8 +17,11 @@ import { markRead, useInbox, type InboxItem } from '@/profile/api';
 import { Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { Sway } from '@/ui/Sway';
 import { Chip } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
+import { prefs } from '@/lib/prefs';
+import { SwipeRow } from '@/ui/SwipeRow';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
@@ -68,7 +72,12 @@ export default function Notifications() {
   const [f, setF] = useState<Filter>('all');
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
   const unread = q.data?.pages[0]?.unread ?? 0;
-  const shown = f === 'all' ? items : items.filter((x) => kindOf(x) === f);
+  // Солға сырғытып жасыру (анимация №4): серверде хабарламаны өшіру жоқ — осы құрылғыда жасырамыз (соңғы 300 id сақталады)
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => { void prefs.get('inboxHidden').then((v) => { try { setHidden(v ? (JSON.parse(v) as string[]) : []); } catch { /* бұзылған */ } }); }, []);
+  const hide = (id: string) => setHidden((h) => { const n = [id, ...h].slice(0, 300); void prefs.set('inboxHidden', JSON.stringify(n)); return n; });
+  const visible = items.filter((x) => !hidden.includes(x.id));
+  const shown = f === 'all' ? visible : visible.filter((x) => kindOf(x) === f);
   // Бет ашылғанда — бәрі оқылды (профильдегі қызыл сан өшеді); карточкадағы көк нүкте осы ашылуда көрінеді
   useEffect(() => {
     if (!unread) return;
@@ -84,7 +93,7 @@ export default function Notifications() {
         : q.isError && !q.data ? <ErrorBlock onRetry={() => void q.refetch()} />
           : !items.length ? (
             <View style={s.empty} testID="inbox-empty">
-              <View style={[s.bell, { backgroundColor: c.greenSoft }]}><Icon name="bell" size={40} color="greenInk" /></View>
+              <Sway style={[s.bell, { backgroundColor: c.greenSoft }]}><Icon name="bell" size={40} color="greenInk" /></Sway>
               <Text size={22} weight="bold" style={{ textAlign: 'center' }}>{t('Жаңа хабарлама жоқ')}</Text>
               <Text size={15} color="ink2" style={{ textAlign: 'center' }}>{t('Мерзім ескертулері мен жаңа ұсыныстар осында көрінеді')}</Text>
             </View>
@@ -96,7 +105,11 @@ export default function Notifications() {
                 <Chip label={t('Ұсыныстар')} selected={f === 'offers'} onPress={() => setF('offers')} />
                 <Chip label={t('Бағалау')} selected={f === 'rate'} onPress={() => setF('rate')} />
               </ScrollView>
-              {shown.map((x) => <Card key={x.id} x={x} />)}
+              {shown.map((x) => (
+                <Animated.View key={x.id} exiting={FadeOut.duration(180)} layout={LinearTransition.duration(240)}>
+                  <SwipeRow label={t('Алып тастау')} icon="gTrash" onAction={() => hide(x.id)}><Card x={x} /></SwipeRow>
+                </Animated.View>
+              ))}
               {q.isFetchingNextPage ? <ActivityIndicator /> : null}
             </>
           )}
