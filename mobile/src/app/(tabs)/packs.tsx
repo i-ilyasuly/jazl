@@ -5,7 +5,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { RefreshControl, ScrollView, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -42,13 +43,22 @@ export default function PacksScreen() {
   const { start, sheet } = useUse();
   const now = useNow();
   const [tab, setTab] = useState<Tab>('active');
-  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const [hidden, setHidden] = useState<string[]>([]);
   useEffect(() => { void prefs.get('rateHidden').then((v) => { if (v) setHidden(v.split(',')); }); }, []);
   useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refresh(), 400); return () => clearTimeout(id); }, [status])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTab = (k: Tab) => { setTab(k); pager.current?.scrollTo({ x: TABS.indexOf(k) * width, animated: true }); };
-  const onPage = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (TABS[i] && TABS[i] !== tab) setTab(TABS[i]); };
+  // Жоғарғы қойынды фоны саусақпен бірге жүреді, жазуы жарты жолда ауысады (Патша, 2026-12-01: «свайптан кейін ғана ауысып жатыр»)
+  const progress = useSharedValue(0);
+  const last = useSharedValue(0);
+  const setIdx = (i: number) => { if (TABS[i]) setTab(TABS[i]); };
+  const onPage = useAnimatedScrollHandler((e) => {
+    const p = e.contentOffset.x / Math.max(1, width);
+    progress.set(p);
+    const i = Math.round(p);
+    if (i !== last.get()) { last.set(i); runOnJS(setIdx)(i); }
+  });
 
   // «… қалай болды?» — соңғы 3 күнде қолданылған, бағаланбаған, жабылмаған пакет
   const toRate = useMemo(() => all.filter((x) => x.pack.usedAt && x.pack.rated == null && !hidden.includes(x.pack.id) && now - Date.parse(x.pack.usedAt) < 3 * 86_400_000)
@@ -78,13 +88,13 @@ export default function PacksScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }} testID="packs">
       <Header bonus={bonus.data ?? null} />
       <View style={{ paddingHorizontal: 12, marginVertical: 12 }}>
-        <Segmented<Tab> value={tab} onChange={goTab} items={[
+        <Segmented<Tab> value={tab} onChange={goTab} progress={progress} items={[
           { key: 'active', label: active.length ? `${t('Белсенді')} · ${active.length}` : t('Белсенді') },
           { key: 'orders', label: t('Тапсырыстар') },
           { key: 'history', label: t('Тарих') },
         ]} />
       </View>
-      <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={onPage} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+      <Animated.ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onPage} scrollEventThrottle={16} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
           {loading ? <><Skeleton height={101} radius={16} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></>
             : packsQ.isError && !packsQ.data ? <ErrorBlock onRetry={() => void packsQ.refetch()} />
@@ -102,7 +112,7 @@ export default function PacksScreen() {
         <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
           <HistoryTab all={all} items={histQ.data} loading={histQ.isLoading && !histQ.data} onRate={(vm, n) => void rate(vm, n)} />
         </ScrollView>
-      </ScrollView>
+      </Animated.ScrollView>
       {sheet}
     </View>
   );

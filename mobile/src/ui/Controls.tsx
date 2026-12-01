@@ -5,23 +5,25 @@
 // • Field (Figma 10 «Өріс»): 60 биік, бұрыш 16, шегініс 16; белсенді — 2px ink жиек, қате — 2px red.
 import { forwardRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, lineHeightFor } from '@/theme/tokens';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 
-export function Segmented<T extends string>({ items, value, onChange }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void }) {
+/** progress — сырғытылатын беттердің үлесі (0…n−1): берілсе, таңдау фоны саусақпен бірге жүреді (Пакеттерім, Патша 2026-12-01) */
+export function Segmented<T extends string>({ items, value, onChange, progress }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number> }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
   const idx = Math.max(0, items.findIndex((i) => i.key === value));
   const seg = w > 0 ? (w - 8 - 4 * (items.length - 1)) / items.length : 0;
   const thumb = useAnimatedStyle(() => {
+    if (progress) return { width: seg, transform: [{ translateX: progress.get() * (seg + 4) }] };
     const x = idx * (seg + 4);
     return { width: seg, transform: [{ translateX: reduce ? withTiming(x, { duration: 150 }) : withSpring(x, { damping: 28, stiffness: 320 }) }] };
-  }, [idx, seg, reduce]);
+  }, [idx, seg, reduce, progress]);
   return (
     <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c.segment }]}>
       {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.surface }, thumb]} /> : null}

@@ -1,8 +1,9 @@
 // Кері байланыс: Toast (жоғарыдан түседі, 2.5 с, жоғары сырғытып жабуға болады) және Skeleton (1.2 с жылтыр; Reduce Motion — жай сұр).
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeIn, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
@@ -64,15 +65,36 @@ const t = StyleSheet.create({
   wrap: { position: 'absolute', alignSelf: 'center', maxWidth: 361, minHeight: 48, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
 });
 
-export function Skeleton({ width = '100%', height, radius = 12, style }: { width?: DimensionValue; height: number; radius?: number; style?: StyleProp<ViewStyle> }) {
-  const { c } = useTheme();
-  const reduce = useReducedMotion();
-  const o = useSharedValue(1);
+// Жылтыр (shimmer): ашық жолақ солдан оңға жүгіреді. Барлық скелетон бір ортақ сағатпен — синхронды (iOS/Facebook стилі).
+// Анимация UI-ағында (Reanimated), JS-ке жүк жоқ. Reduce Motion — жай сұр.
+const shimmerClock = makeMutable(0);
+let shimmerUsers = 0;
+function useShimmerClock(on: boolean) {
   useEffect(() => {
-    if (!reduce) o.set(withRepeat(withSequence(withTiming(0.55, { duration: motion.skeleton.period / 2, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: motion.skeleton.period / 2, easing: Easing.inOut(Easing.quad) })), -1));
-  }, [o, reduce]);
-  const a = useAnimatedStyle(() => ({ opacity: o.get() }));
-  return <Animated.View entering={FadeIn.duration(150)} accessibilityElementsHidden style={[{ width, height, borderRadius: radius, backgroundColor: c.fillAlt }, a, style]} />;
+    if (!on) return;
+    if (shimmerUsers++ === 0) { shimmerClock.value = 0; shimmerClock.value = withRepeat(withTiming(1, { duration: motion.skeleton.period, easing: Easing.inOut(Easing.quad) }), -1, false); }
+    return () => { if (--shimmerUsers === 0) cancelAnimation(shimmerClock); };
+  }, [on]);
+}
+
+export function Skeleton({ width = '100%', height, radius = 12, style }: { width?: DimensionValue; height: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+  const { c, scheme } = useTheme();
+  const reduce = useReducedMotion();
+  const [w, setW] = useState(0);
+  useShimmerClock(!reduce);
+  const band = Math.max(80, w * 0.6);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateX: -band + shimmerClock.value * (w + band) }] }));
+  const hi = scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.65)';
+  return (
+    <Animated.View entering={FadeIn.duration(150)} accessibilityElementsHidden onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={[{ width, height, borderRadius: radius, backgroundColor: c.fillAlt, overflow: 'hidden' }, style]}>
+      {!reduce && w > 0 ? (
+        <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: band }, a]}>
+          <LinearGradient colors={['transparent', hi, 'transparent']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ) : null}
+    </Animated.View>
+  );
 }
 
 export function Spacer({ h = 0, w = 0 }: { h?: number; w?: number }) { return <View style={{ height: h, width: w }} />; }

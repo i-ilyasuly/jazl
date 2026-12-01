@@ -8,6 +8,7 @@ import { money, useT } from '@/i18n';
 import { ddmm } from '@/packs/time';
 import { BigButton, Card } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Confetti } from '@/ui/Confetti';
 import { Icon } from '@/ui/Icon';
 import { Text } from '@/ui/Text';
 
@@ -43,6 +44,7 @@ export default function RebuyDone() {
       <View style={{ paddingHorizontal: 16 }}>
         <BigButton testID="rebuy-to-pack" title={t('Пакеттерге өту')} onPress={() => (id ? router.replace({ pathname: '/pack/[id]', params: { id } }) : router.navigate('/packs'))} />
       </View>
+      <Confetti />
     </View>
   );
 }

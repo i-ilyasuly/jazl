@@ -21,6 +21,7 @@ import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
@@ -68,15 +69,6 @@ export default function Home() {
 
   const header = (
     <View style={{ gap: 18, paddingBottom: 18, paddingHorizontal: 8 }}>
-      <View style={s.top}>
-        <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.surface }]}>
-          <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
-          <Text size={16} color="ink3" numberOfLines={1}>{t('Донер, кофе, шаштараз…')}</Text>
-        </Pressable>
-        <Pressable testID="home-bell" accessibilityLabel={t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.surface }]}>
-          <Icon name="bell" size={22} />
-        </Pressable>
-      </View>
       {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock onRetry={() => void refetch()} /> : (
         <>
           <CategoryMosaic counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
@@ -112,8 +104,24 @@ export default function Home() {
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + 6, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 18, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
+      {/* Іздеу жолағы мен қоңырау — тұрақты, шыны (таб-бардағыдай): тізім астынан өтеді (Патша, 2026-12-01) */}
+      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
+        <View style={s.top}>
+          <Glass radius={26} style={[s.search, { borderColor: c.line }]}>
+            <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={s.searchIn}>
+              <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
+              <Text size={16} color="ink3" numberOfLines={1}>{t('Донер, кофе, шаштараз…')}</Text>
+            </Pressable>
+          </Glass>
+          <Glass radius={22} style={[s.bell, { borderColor: c.line }]}>
+            <Pressable testID="home-bell" accessibilityLabel={t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={s.bellIn}>
+              <Icon name="bell" size={22} />
+            </Pressable>
+          </Glass>
+        </View>
+      </View>
     </View>
   );
 }
@@ -122,6 +130,9 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  search: { flex: 1, height: 44, borderRadius: 26, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
+  search: { flex: 1, height: 44, borderWidth: StyleSheet.hairlineWidth },
+  searchIn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  bell: { width: 44, height: 44, borderWidth: StyleSheet.hairlineWidth },
+  bellIn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
