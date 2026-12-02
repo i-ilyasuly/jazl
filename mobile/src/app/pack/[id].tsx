@@ -26,6 +26,8 @@ import { usePinGate } from '@/packs/PinSheet';
 import { ddmm, when } from '@/packs/time';
 import { go, waysOf } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
+import { Toggle } from '@/profile/Toggle';
+import { useCards } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { HoldButton } from '@/ui/HoldButton';
@@ -48,7 +50,9 @@ export default function PackScreen() {
   const refresh = useRefreshPacks();
   const { gate, sheet: pinSheet } = usePinGate();
   // rate=1 — ұсыныс бетіндегі «Бірінші болып бағалау»: бағалау парағы бірден ашылады
-  const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain'>(rateParam === '1' ? 'more' : null);
+  const cards = useCards();
+  const [renewSet, setRenew] = useState<boolean | null>(null);
+  const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain' | 'why'>(rateParam === '1' ? 'more' : null);
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -71,6 +75,27 @@ export default function PackScreen() {
   const rated = pack.rated ?? stars;
   // Қалған бірлік көше алса — «Қайта алу» беті (Figma 20 R1), әйтпесе ұсыныс беті
   const again = () => (carryOpen(pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }));
+  // Автожаңарту (сервер: POST /v1/packs/:id/auto-renew; src/autoRenew.ts): пакет біткенде сақталған картадан сол көлем қайта алынады.
+  // Қосу үшін сақталған карта керек; өшірсе — бір сұрақ (себеп, міндетті емес: /v1/feedback renew_off).
+  const renewOn = renewSet ?? Boolean(pack.autoRenew);
+  const card = cards.data?.[0];
+  const toggleRenew = async (on: boolean) => {
+    if (on && !card) { toast(t('Алдымен картаны сақтаңыз')); router.push('/cards'); return; }
+    setRenew(on);
+    try {
+      await api.post(`/v1/packs/${encodeURIComponent(pack.id)}/auto-renew`, on ? { on, cardId: card?.id } : { on });
+      haptic.success(); void refresh();
+      toast(on ? tt('Автожаңарту қосылды · {0}', [`${card?.brand} •• ${card?.last4}`]) : t('Автожаңарту өшірілді'));
+      if (!on) setSheet('why');
+    } catch (e) {
+      setRenew(!on); haptic.error();
+      toast(e instanceof ApiError && e.code === 'pack_finished' ? t('Біткен пакетте қосылмайды — «Қайта алу» арқылы алыңыз') : t('Сақталмады. Қайталап көріңіз'), 'error');
+    }
+  };
+  const why = (reason: 'price' | 'inconvenient' | 'quality' | 'other') => {
+    setSheet(null);
+    void api.post('/v1/feedback', { kind: 'renew_off', reason, packId: pack.id }).then(() => toast(t('Рақмет! Жауабыңыз бізге көмектеседі'))).catch(() => undefined);
+  };
   const receipt = async () => {
     if (!pack.receipt) return;
     try { const l = await api.post<{ url: string }>(`/v1/receipts/${pack.receipt.id}/link`, {}); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
@@ -180,6 +205,16 @@ export default function PackScreen() {
                 </Pressable>
               ) : null}
             </View>
+            {/* Автожаңарту (Figma 11 A «Автожаңарту» 73:54): тақырып 17 Bold + ауыстырғыш, астында 13 ink2 түсіндірме; Ақпарат пен Көмек арасында */}
+            <View style={[s.card, { backgroundColor: c.surface, gap: 12 }]}>
+              <View style={s.renew}>
+                <Text size={17} weight="bold" style={{ flex: 1 }}>{t('Автожаңарту')}</Text>
+                <Toggle testID="pack-renew" label={t('Автожаңарту')} value={renewOn} onChange={(v) => void toggleRenew(v)} />
+              </View>
+              <Text size={13} color="ink2">{renewOn
+                ? tt('Пакет біткенде {0} арқылы {1} алынады. Қалған бірлік жаңасына көшеді.', [card ? `${card.brand} •• ${card.last4}` : t('сақталған карта'), money(vm.price)])
+                : t('Ешқашан толық баға төлемейсіз: пакет біткенде сол жеңілдікпен өзі жаңарады. Тоқтату — бір батырма.')}</Text>
+            </View>
             <View style={[s.card, { backgroundColor: c.surface, paddingVertical: 4 }]}>
               <Row bare title={t('Мекемеге баға беру')} sub={pack.usedAt ? (pack.rated ? tt('Сіздің бағаңыз: {0}', [pack.rated]) : t('Бір рет — пакет бойынша')) : t('Пакетті пайдаланғаннан кейін')} onPress={() => { if (pack.usedAt) setSheet('more'); else toast(t('Бағалау пакетті пайдаланғаннан кейін ашылады')); }} />
               <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />
@@ -223,6 +258,18 @@ export default function PackScreen() {
           {pack.receipt ? <Row title={`${t('Чек')} · ${pack.receipt.no}`} sub={t('PDF түрінде ашу')} onPress={() => { setSheet(null); void receipt(); }} /> : null}
           {vm.offerActive ? <Row title={t('Ұсыныс беті')} sub={vm.venueName} onPress={() => { setSheet(null); again(); }} /> : null}
           {refundable ? <Row testID="pack-refund" danger title={t('Ақшаны қайтару')} sub={t('Бірлік жұмсалмаған — 14 күн ішінде')} onPress={() => setSheet('refund')} /> : null}
+        </View>
+      </Sheet>
+
+      {/* Автожаңарту өшірілді — бір сұрақ (міндетті емес; Figma 11 К5) */}
+      <Sheet open={sheet === 'why'} onClose={() => setSheet(null)}>
+        <View style={{ paddingHorizontal: 16, gap: 10 }} testID="renew-why">
+          <Text size={22} weight="bold">{t('Бір сұрақ')}</Text>
+          <Text size={15} color="ink2">{t('Автожаңартуды неге өшірдіңіз? Жауабыңыз бізге жақсаруға көмектеседі.')}</Text>
+          <Pressable testID="why-price" onPress={() => why('price')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Қымбат')}</Text></Pressable>
+          <Pressable testID="why-inconvenient" onPress={() => why('inconvenient')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Ыңғайсыз')}</Text></Pressable>
+          <Pressable testID="why-quality" onPress={() => why('quality')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Сапасы ұнамады')}</Text></Pressable>
+          <Pressable testID="why-other" onPress={() => why('other')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Басқа себеп')}</Text></Pressable>
         </View>
       </Sheet>
 
@@ -359,6 +406,7 @@ const s = StyleSheet.create({
   nav: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 16, padding: 16 },
+  renew: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pill: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
   note: { borderRadius: 12, padding: 12 },
