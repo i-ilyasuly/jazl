@@ -8,7 +8,7 @@
 
 export const palette = {
   light: {
-    bg: '#F4F4F2', surface: '#FFFFFF', ink: '#121211', ink2: '#606065', ink3: '#6B6B70', line: '#ECECEA', fill: '#F4F4F2',
+    bg: '#F4F4F2', surface: '#FFFFFF', ink: '#121211', ink2: '#606065', ink3: '#636368', line: '#ECECEA', fill: '#F4F4F2', // ink3: ТОП (көк) карточкада 4,5:1 (контраст аудиті 2026-12-02)
     green: '#22C55E', greenSoft: '#E7F8EE', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
@@ -39,6 +39,7 @@ export const palette = {
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
+    glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
     shadow: '#000000',
   },
   dark: {
@@ -68,12 +69,13 @@ export const palette = {
     telegram: '#0088CC',
     googleBorder: '#2C2C2E',
     telegramBrand: '#2AABEE',
-    chev: '#636366',
+    chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
     hotCard: '#3A321A', topCard: '#17253F',
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
+    glassFlat: 'rgba(28,28,30,0.94)',
     shadow: '#000000',
   },
 } as const;
@@ -91,14 +93,26 @@ export const fonts = {
 } as const;
 export type Weight = keyof typeof fonts;
 
-/** Figma-да қолданылатын өлшемдер (санағы бойынша): 10–32 */
+/** Мәтін шкаласы — 6 өлшем (Патша, 2026-12-02): 12 / 13 / 15 / 17 / 20 / 26; 30+ тек дисплей сандары. Text компоненті басқа өлшемді жақынына тартады (snapSize). */
+export const typeScale = [12, 13, 15, 17, 20, 26] as const;
+export function snapSize(n: number): number {
+  if (n >= 30) return n;
+  if (n <= 12) return 12;
+  if (n === 14) return 13;
+  if (n === 16) return 15;
+  if (n === 18) return 17;
+  if (n >= 19 && n <= 22) return 20;
+  if (n >= 23) return 26;
+  return n;
+}
+/** Figma-да қолданылатын өлшемдер (типтер үшін; көрсетілгенде snapSize арқылы шкалаға түседі) */
 export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 56, 64] as const;
 export type FontSize = (typeof fontSizes)[number];
 /** Figma Inter «auto» жол биіктігі */
 export const lineHeightFor = (size: number) => Math.round(size * 1.21);
 
-/** Бұрыштар (Figma жиілігі: 12, 16, 14, 10, 18, 22, 20, 28 ...) */
-export const radius = { xs: 4, sm: 6, md: 10, lg: 12, xl: 14, card: 16, cardLg: 18, sheetRow: 16, chip: 20, panel: 22, sheet: 28, pill: 999 } as const;
+/** Бұрыштар — 3 деңгей (Патша, 2026-12-02): кіші элемент 8, блок/батырма 12, парақ/үлкен карточка 16. Шеңбер мен таблетка — өлшемнің жартысы. */
+export const radius = { xs: 4, sm: 8, md: 12, lg: 12, xl: 12, card: 16, cardLg: 16, sheetRow: 16, chip: 20, panel: 16, sheet: 16, pill: 999 } as const;
 
 /** 4-торы бойынша аралықтар; экран жиегі — 16 (кей беттерде 24) */
 export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 28, 8: 32, 10: 40, 12: 48 } as const;

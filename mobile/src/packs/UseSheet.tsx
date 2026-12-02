@@ -102,5 +102,5 @@ const s = StyleSheet.create({
   ic: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  btn: { height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  btn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

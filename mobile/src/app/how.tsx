@@ -44,8 +44,8 @@ export default function How() {
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: 18, padding: 16, flexDirection: 'row', gap: 14 },
+  card: { borderRadius: 16, padding: 16, flexDirection: 'row', gap: 14 },
   tile: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   num: { height: 23, minWidth: 24, borderRadius: 12, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  example: { borderRadius: 18, padding: 16, gap: 8 },
+  example: { borderRadius: 16, padding: 16, gap: 8 },
 });

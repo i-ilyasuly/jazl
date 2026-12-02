@@ -72,5 +72,5 @@ const s = StyleSheet.create({
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   copy: { height: 32, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   bottom: { flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16 },
-  btn: { height: 51, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  btn: { height: 51, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

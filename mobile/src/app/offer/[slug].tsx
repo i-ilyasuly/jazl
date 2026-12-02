@@ -6,7 +6,7 @@
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -16,7 +16,7 @@ import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCatalogModel, useCatalog } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { discountOf, fmtKm, isOpen, productLine, unitWord } from '@/catalog/model';
+import { closedText, discountOf, fmtKm, isOpen, productLine, unitWord } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
 import { money, useT } from '@/i18n';
@@ -37,6 +37,7 @@ import { setWait } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -125,7 +126,7 @@ export default function OfferScreen() {
   const about = (lang === 'ru' && d.aboutRu && (typeof d.aboutRu !== 'string' || d.aboutRu.trim()) ? d.aboutRu : d.about) ?? null;
   const branch = vvm?.branch ?? venue?.branches[0] ?? null;
   const open = branch ? isOpen(branch.hours) : null;
-  const venueMeta = [open == null ? null : open ? t('Ашық') : t('Жабық'), vvm?.km != null ? fmtKm(vvm.km) : null, venue && venue.branches.length > 1 ? tt('{0} филиал', [venue.branches.length]) : null].filter(Boolean).join(' · ');
+  const venueMeta = [open == null ? null : open ? t('Ашық') : (closedText(branch!.hours, lang) ?? t('Жабық')), vvm?.km != null ? fmtKm(vvm.km) : null, venue && venue.branches.length > 1 ? tt('{0} филиал', [venue.branches.length]) : null].filter(Boolean).join(' · ');
   const rows: [string, string][] = [
     [t('Бірлік'), tt('{0} {1}, әрқайсысы бөлек', [size.units, unitWord(raw.unitName, size.units, lang)])],
     ...(d.portion ? [[raw.kind === 'hair' ? t('Ұзақтығы') : t('Порция'), `${d.portion.value} ${d.portion.unit === 'g' ? t('г') : d.portion.unit === 'ml' ? t('мл') : d.portion.unit === 'min' ? t('мин') : d.portion.unit}${raw.kind === 'hair' ? '' : tt(', бір {0}', [unitWord(raw.unitName, 1, lang)])}`] as [string, string]] : []),
@@ -288,6 +289,7 @@ export default function OfferScreen() {
         </View> : <View style={{ height: 600 }} />}
       </Animated.ScrollView>
 
+      <MiniHead y={pageY} top={ins.top} name={vm.name} price={money(size.price)} />
       <TopButtons onShare={shareIt} top={ins.top} />
 
       {/* Төменгі тұрақты батырмалар: ақ, үстіңгі бұрыштары 20, көлеңке жоғары */}
@@ -333,6 +335,23 @@ export default function OfferScreen() {
       </> : null}
       {useSheet}
     </View>
+  );
+}
+
+// Жабысқақ жіңішке тақта (ұсыныс №7): фото өткен соң атау мен баға жоғарыда тұрады — клиент не алып жатқанын ұмытпайды
+function MiniHead({ y, top, name, price }: { y: SharedValue<number>; top: number; name: string; price: string }) {
+  const st = useAnimatedStyle(() => {
+    const v = interpolate(y.get(), [HERO - 60, HERO], [0, 1], Extrapolation.CLAMP);
+    return { opacity: v, transform: [{ translateY: (1 - v) * -8 }] };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[s.mini, { height: top + 52 }, st]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Glass radius={0} style={StyleSheet.absoluteFill} />
+      <View style={[s.miniIn, { paddingTop: top }]}>
+        <Text size={15} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</Text>
+        <Text size={15} weight="bold">{price}</Text>
+      </View>
+    </Animated.View>
   );
 }
 
@@ -417,10 +436,10 @@ function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number
 }
 
 const s = StyleSheet.create({
-  dots: { position: 'absolute', bottom: 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 10 },
+  dots: { position: 'absolute', bottom: 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
   main: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginVertical: -6 },
-  disc: { borderRadius: 10, paddingVertical: 5, paddingHorizontal: 10 },
+  disc: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
   round44: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // NumberFlow мәтін сызығын (baseline) бермейді — ескі баға төменгі жиекке тураланады (Figma 04: 28 Bold + 15 сызылған, бір сызықта)
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
@@ -433,7 +452,7 @@ const s = StyleSheet.create({
   infoRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   info: { flex: 1, borderRadius: 12, paddingVertical: 12, paddingRight: 12, paddingLeft: 14, gap: 6 },
   instBox: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },
-  instChip: { borderRadius: 6, paddingVertical: 2, paddingHorizontal: 6 },
+  instChip: { borderRadius: 8, paddingVertical: 2, paddingHorizontal: 6 },
   blocks: { paddingHorizontal: 8, gap: 10, marginTop: 10 },
   venue: { borderRadius: 12, gap: 10, paddingBottom: 12 },
   venueRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingLeft: 14, paddingRight: 12 },
@@ -442,8 +461,10 @@ const s = StyleSheet.create({
   act: { flex: 1, height: 39, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   revRow: { flexDirection: 'row', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  mini: { position: 'absolute', top: 0, left: 0, right: 0 },
+  miniIn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 72 },
   topBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20,
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
   btnSide: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
@@ -454,5 +475,5 @@ const g = StyleSheet.create({
   head: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   thumbs: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  thumb: { width: 52, height: 52, borderRadius: 10, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent' },
+  thumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent' },
 });

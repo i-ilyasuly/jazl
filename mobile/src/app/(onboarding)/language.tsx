@@ -46,5 +46,5 @@ const s = StyleSheet.create({
   head: { marginTop: 56, gap: 8 },
   list: { marginTop: 40, paddingHorizontal: 16, gap: 10 },
   code: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  cta: { height: 55, borderRadius: 18 },
+  cta: { height: 55, borderRadius: 16 },
 });

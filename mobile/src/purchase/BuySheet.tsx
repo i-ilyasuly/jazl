@@ -291,8 +291,8 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} disabled={!agree} onPress={() => void pay()} testID="pay-submit" style={{ height: 48, borderRadius: 12 }} />
             {stage.k === 'busy' && stage.bank ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                {stage.bank.url ? <Button title={t('Homebank-ті қайта ашу')} variant="secondary" onPress={() => void Linking.openURL(stage.bank!.url).catch(() => undefined)} testID="pay-reopen" style={{ flex: 1, height: 46, borderRadius: 14 }} /> : null}
-                <Button title={t('Бас тарту')} variant="secondary" onPress={cancelWait} testID="pay-cancel" style={{ flex: 1, height: 46, borderRadius: 14 }} />
+                {stage.bank.url ? <Button title={t('Homebank-ті қайта ашу')} variant="secondary" onPress={() => void Linking.openURL(stage.bank!.url).catch(() => undefined)} testID="pay-reopen" style={{ flex: 1, height: 46, borderRadius: 12 }} /> : null}
+                <Button title={t('Бас тарту')} variant="secondary" onPress={cancelWait} testID="pay-cancel" style={{ flex: 1, height: 46, borderRadius: 12 }} />
               </View>
             ) : null}
           </>
@@ -330,10 +330,10 @@ const s = StyleSheet.create({
   method: { borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
   mLogo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   agree: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 44 },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 22, height: 22, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   logos: { flexDirection: 'row', gap: 4 },
-  logo: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, height: 22, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  field: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
+  logo: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, height: 22, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  field: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   steps: { alignSelf: 'stretch', borderRadius: 16, padding: 14, gap: 12 },
   stepDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   errIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginTop: 8 },

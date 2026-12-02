@@ -15,7 +15,7 @@ import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useAppConfig } from '@/auth/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
-import { fmtKm, isOpen } from '@/catalog/model';
+import { closedText, fmtKm, isOpen } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Hours } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
@@ -46,7 +46,7 @@ function hoursText(h: Hours, t: (k: string) => string): { schedule: string | nul
 export default function VenueScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { c } = useTheme();
-  const { t, tt } = useT();
+  const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
   const toast = useToast();
   const qc = useQueryClient();
@@ -112,7 +112,7 @@ export default function VenueScreen() {
             <View style={s.meta}>
               {v.rating ? <><Icon name="star" size={16} /><Text size={14} weight="bold">{String(v.rating).replace('.', ',')}</Text><Text size={14} color="ink2">{`(${v.reviewsCount})`}</Text></> : null}
               {vm?.km != null ? <Text size={14} color="ink2">{`·  ${fmtKm(vm.km)}`}</Text> : null}
-              {open != null ? <Text size={14} weight="semibold" color={open ? 'greenInk' : 'red'}>{`·  ${open ? t('Ашық') : t('Жабық')}`}</Text> : null}
+              {open != null ? <Text size={14} weight="semibold" color={open ? 'greenInk' : 'red'}>{`·  ${open ? t('Ашық') : (closedText(branch!.hours, lang) ?? t('Жабық'))}`}</Text> : null}
               {open && ht.closes ? <Text size={14} color="ink2">{tt('{0}-ге дейін', [ht.closes])}</Text> : null}
             </View>
             <View style={s.actions}>
@@ -215,8 +215,8 @@ export default function VenueScreen() {
           <View style={[s.bellCircle, { backgroundColor: c.greenSoft }]}><Icon name="bell" size={28} color="greenInk" /></View>
           <Text size={22} weight="bold" align="center">{t('Хабарламаға рұқсат')}</Text>
           <Text size={15} color="ink2" align="center">{tt('{0} жаңа ұсыныс шығарса, бірден хабарлаймыз. Рұқсатты кез келген уақытта баптаулардан өшіре аласыз.', [v.name])}</Text>
-          <Button title={t('Рұқсат ету')} testID="follow-allow" onPress={() => { setAsk(false); void setFollow(true); }} style={{ height: 53, borderRadius: 18 }} />
-          <Button title={t('Бас тарту')} variant="secondary" onPress={() => setAsk(false)} style={{ height: 53, borderRadius: 18, backgroundColor: c.surface }} />
+          <Button title={t('Рұқсат ету')} testID="follow-allow" onPress={() => { setAsk(false); void setFollow(true); }} style={{ height: 53, borderRadius: 16 }} />
+          <Button title={t('Бас тарту')} variant="secondary" onPress={() => setAsk(false)} style={{ height: 53, borderRadius: 16, backgroundColor: c.surface }} />
         </View>
       </Sheet>
     </View>
@@ -240,10 +240,10 @@ function InfoRow({ icon, title, sub, onPress, line = true }: { icon: IconName; t
 
 const s = StyleSheet.create({
   content: { marginTop: -20, paddingHorizontal: 8, gap: 8 },
-  head: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, paddingTop: 20, paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
+  head: { borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, paddingTop: 20, paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   actions: { flexDirection: 'row', gap: 8, paddingTop: 8 },
-  action: { flex: 1, height: 68, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  action: { flex: 1, height: 68, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 6 },
   secHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   secHeadIn: { flexDirection: 'row', alignItems: 'center' },
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
@@ -252,11 +252,11 @@ const s = StyleSheet.create({
   map: { height: 140, borderRadius: 12, overflow: 'hidden' },
   road: { position: 'absolute', left: 0, right: 0, backgroundColor: '#FFFFFF' },
   roadV: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#FFFFFF' },
-  park: { position: 'absolute', left: 259, top: 7, width: 76, height: 35, borderRadius: 6, backgroundColor: '#CDE6C3' },
+  park: { position: 'absolute', left: 259, top: 7, width: 76, height: 35, borderRadius: 8, backgroundColor: '#CDE6C3' },
   pin: { position: 'absolute', left: 145, top: 35 },
-  review: { width: 240, borderRadius: 14, padding: 14, gap: 6 },
+  review: { width: 240, borderRadius: 12, padding: 14, gap: 6 },
   logoWrap: { position: 'absolute', left: 16, top: -32, zIndex: 2 },
-  logo: { width: 64, height: 64, borderRadius: 18, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  logo: { width: 64, height: 64, borderRadius: 16, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   top: { position: 'absolute', left: 10, right: 10, flexDirection: 'row', justifyContent: 'space-between' },
   glassBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   bellCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },

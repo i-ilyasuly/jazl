@@ -1,7 +1,7 @@
 // Солға сырғытып әрекет ету (анимация №4, Патша 2026-12-01): RNGH-тың ресми ReanimatedSwipeable компоненті негізінде.
 // Сырғытқанда оң жақтан түсті батырма шығады (белгіше сырғыту мөлшеріне қарай өседі); толық сырғытса не батырманы басса — әрекет орындалады.
 // Тізімнен шығу (жиырылу) — шақырушыда Reanimated layout анимациясымен (exiting + LinearTransition).
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -16,11 +16,11 @@ import { Text } from './Text';
 
 const W = 96;
 
-function Action({ progress, label, icon, color, run, radius }: { progress: SharedValue<number>; label: string; icon: IconName; color: ColorName; run: () => void; radius: number }) {
+function Action({ progress, label, icon, color, run, radius, left }: { progress: SharedValue<number>; label: string; icon: IconName; color: ColorName; run: () => void; radius: number; left?: boolean }) {
   const { c } = useTheme();
   const a = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(progress.get(), [0, 0.6, 1], [0.5, 0.9, 1], Extrapolation.CLAMP) }], opacity: interpolate(progress.get(), [0, 0.4], [0, 1], Extrapolation.CLAMP) }));
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} feedback="none" scaleTo={0.96} style={[s.action, { backgroundColor: c[color], borderRadius: radius }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} feedback="none" scaleTo={0.96} style={[s.action, left ? { marginLeft: 0, marginRight: 8 } : null, { backgroundColor: c[color], borderRadius: radius }]}>
       <Animated.View style={[{ alignItems: 'center', gap: 4 }, a]}>
         <Icon name={icon} size={22} color="onAccent" />
         <Text size={12} weight="semibold" style={{ color: '#FFFFFF' }}>{label}</Text>
@@ -29,12 +29,16 @@ function Action({ progress, label, icon, color, run, radius }: { progress: Share
   );
 }
 
-export function SwipeRow({ children, label, icon, color = 'red', onAction, radius = 16, testID }: { children: ReactNode; label: string; icon: IconName; color?: ColorName; onAction: () => void; radius?: number; testID?: string }) {
-  const fire = (m?: SwipeableMethods) => { haptic.success(); m?.close(); onAction(); };
+// side='left' — оңға сырғыту (батырма сол жақта): көлденең беттер (пейджер) ішінде солға сырғыту бет ауыстырумен қақтығыспасын.
+// buzz=false — әрекет нәтиже емес (мыс. парақ ашу): діріл жоқ.
+export function SwipeRow({ children, label, icon, color = 'red', onAction, radius = 16, testID, side = 'right', buzz = true }: { children: ReactNode; label: string; icon: IconName; color?: ColorName; onAction: () => void; radius?: number; testID?: string; side?: 'left' | 'right'; buzz?: boolean }) {
+  const ref = useRef<SwipeableMethods>(null);
+  const fire = (m?: SwipeableMethods | null) => { if (buzz) haptic.success(); m?.close(); onAction(); };
+  const render = (progress: SharedValue<number>, _t: SharedValue<number>, m: SwipeableMethods) => <Action progress={progress} label={label} icon={icon} color={color} radius={radius} run={() => fire(m)} left={side === 'left'} />;
   return (
-    <ReanimatedSwipeable testID={testID} friction={1.6} rightThreshold={W * 0.6} overshootRight={false}
-      onSwipeableOpen={() => fire()}
-      renderRightActions={(progress, _t, m) => <Action progress={progress} label={label} icon={icon} color={color} radius={radius} run={() => fire(m)} />}>
+    <ReanimatedSwipeable ref={ref} testID={testID} friction={1.6} rightThreshold={W * 0.6} leftThreshold={W * 0.6} overshootRight={false} overshootLeft={false}
+      onSwipeableOpen={() => fire(ref.current)}
+      {...(side === 'left' ? { renderLeftActions: render } : { renderRightActions: render })}>
       {children}
     </ReanimatedSwipeable>
   );

@@ -84,7 +84,7 @@ export default function Search() {
   // 16 радиусқа ауысады, оң жақта «Болдырмау» ені 0-ден ашылады (басты беттегі қоңырау орны), төмендегі мазмұн жоғары қарай шығады.
   const morph = useSharedValue(reduceMotion ? 1 : 0);
   useEffect(() => { if (!reduceMotion) morph.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) })); }, [morph, reduceMotion]);
-  const fieldSt = useAnimatedStyle(() => ({ borderRadius: 26 - morph.get() * 10 }));
+  const fieldSt = useAnimatedStyle(() => ({ borderRadius: 16 - morph.get() * 10 }));
   const cancelSt = useAnimatedStyle(() => ({ maxWidth: 44 + morph.get() * 100, opacity: morph.get() }));
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }}>
@@ -175,7 +175,7 @@ export default function Search() {
                 <View style={[s.suggest, { backgroundColor: c.surface }]}>
                   <Text size={17} weight="semibold">{t('Сүйікті орныңыз Medeo-да жоқ па?')}</Text>
                   <Text size={14} color="ink2">{t('Атауын жазыңыз — қосуға тырысамыз.')}</Text>
-                  <Button title={t('Бізге ұсыныңыз')} onPress={() => setSuggest(true)} testID="suggest-open" style={{ marginTop: 8, height: 44, borderRadius: 14 }} />
+                  <Button title={t('Бізге ұсыныңыз')} onPress={() => setSuggest(true)} testID="suggest-open" style={{ marginTop: 8, height: 44, borderRadius: 12 }} />
                 </View>
               </>
             )}
@@ -228,8 +228,8 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   recent: { height: 35, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 12 },
-  popular: { borderRadius: 20, paddingHorizontal: 16 },
+  popular: { borderRadius: 16, paddingHorizontal: 16 },
   popRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14 },
   reset: { borderRadius: 20, paddingHorizontal: 18, paddingVertical: 12, marginTop: 6 },
-  suggest: { borderRadius: 20, padding: 16, gap: 6, marginTop: 24 },
+  suggest: { borderRadius: 16, padding: 16, gap: 6, marginTop: 24 },
 });

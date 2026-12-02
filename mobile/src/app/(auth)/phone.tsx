@@ -85,7 +85,7 @@ export default function Phone() {
         </View>
         <View style={{ flex: 1 }} />
         <View style={s.pad}>
-          <Button title={t('Код алу')} onPress={submit} loading={busy} style={{ height: 53, borderRadius: 18 }} testID="phone-submit" />
+          <Button title={t('Код алу')} onPress={submit} loading={busy} style={{ height: 53, borderRadius: 16 }} testID="phone-submit" />
         </View>
       </View>
     </KeyboardAvoidingView>

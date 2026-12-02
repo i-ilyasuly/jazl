@@ -65,11 +65,13 @@ export function DaysPill({ text, soon, muted }: { text: string; soon?: boolean; 
   );
 }
 
+const KIND_ICON = { food: 'burger', coffee: 'cup', hair: 'scissors' } as const;
 export function Thumb({ vm, size = 56, r = 12 }: { vm: PackVM; size?: number; r?: number }) {
   const { c } = useTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: r, overflow: 'hidden', backgroundColor: c[photoBg[vm.kind]] }}>
-      {vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={vm.pack.id} transition={120} /> : null}
+      {vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={vm.pack.id} transition={120} />
+        : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Icon name={KIND_ICON[vm.kind]} size={Math.round(size * 0.5)} color="ink2" /></View>}
     </View>
   );
 }
@@ -92,6 +94,8 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
     <Pressable testID={`pack-${p.id}`} accessibilityLabel={`${vm.name}. ${tt('{0} / {1} қалды', [p.unitsLeft, p.unitsTotal])}`} scaleTo={0.985}
       onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })} style={[u.card, { backgroundColor: c.surface }]}>
       <View style={u.head}>
+        {/* 32 px фото (ұсыныс №8): пакетті бір қарағанда тану */}
+        <Thumb vm={vm} size={32} r={8} />
         <Text size={15} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{vm.name}</Text>
         <Text size={13} style={{ color: soon ? SOON_INK : c.ink3 }}>{soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])}</Text>
       </View>
@@ -167,13 +171,13 @@ const u = StyleSheet.create({
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   row: { flexDirection: 'row', gap: 4 },
   seg: { flex: 1, height: 8, borderRadius: 4 },
-  pill: { borderRadius: 10, paddingVertical: 4, paddingHorizontal: 9 },
-  card: { borderRadius: 14, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  pill: { borderRadius: 12, paddingVertical: 4, paddingHorizontal: 9 },
+  card: { borderRadius: 16, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   count: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  use: { height: 36, borderRadius: 10, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  use: { height: 36, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   again: { borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  againBtn: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
+  againBtn: { borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 },
   rate: { borderRadius: 16, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
 });

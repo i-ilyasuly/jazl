@@ -14,7 +14,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip } from '@/catalog/Filters';
-import { sortOffers, type SortKey } from '@/catalog/model';
+import { sortOffers, spacePromos, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
@@ -25,6 +25,7 @@ import { DEMO } from '@/offer/sizes';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
 import { Glass } from '@/ui/Glass';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
@@ -64,7 +65,7 @@ export default function Home() {
     return r;
   }, [model]);
   const feed = useMemo(() => {
-    const list = model ? sortOffers(model.offers, sort) : [];
+    const list = model ? spacePromos(sortOffers(model.offers, sort)) : [];
     // Демо/сынақ нұсқасы (Патша №14): ленивті жүктеуді тексеру үшін лента ~1000 карточкаға дейін қайталанады. Өнімде — нақты тізім.
     if (!DEMO || !list.length) return list;
     return Array.from({ length: Math.ceil(1000 / list.length) }, () => list).flat().slice(0, 1000);
@@ -116,6 +117,8 @@ export default function Home() {
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
         contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 18, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
+      {/* Іздеу жолағының астындағы баяу өшетін фон (ұсыныс №1): баннер мәтіні шыны артынан шатастырмасын */}
+      <LinearGradient pointerEvents="none" colors={[c.bg, c.bg, `${c.bg}00`]} locations={[0, 0.72, 1]} style={[s.fade, { height: ins.top + 6 + 44 + 22 }]} />
       {/* Іздеу жолағы мен қоңырау — тұрақты, шыны (таб-бардағыдай): тізім астынан өтеді (Патша, 2026-12-01) */}
       <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
         <View style={s.top}>
@@ -140,6 +143,7 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  fade: { position: 'absolute', top: 0, left: 0, right: 0 },
   fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
   search: { flex: 1, height: 44, borderWidth: StyleSheet.hairlineWidth },
   searchIn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },

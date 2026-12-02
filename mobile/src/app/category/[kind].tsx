@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalogModel } from '@/catalog/api';
 import { SUB_KEYS } from '@/catalog/dict';
 import { useFavorites } from '@/catalog/favorites';
-import { sortOffers, type OfferVM } from '@/catalog/model';
+import { sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
@@ -77,7 +77,7 @@ export default function CategoryScreen() {
   const list = useMemo(() => {
     const qq = q.trim().toLowerCase();
     const l = base.filter((o) => (!qq || text(o).includes(qq)) && (!sub || text(o).includes(sub)) && (!onlyFav || favs.has(o.slug)) && pass(o, f));
-    return sortOffers(l, near && coords ? 'near' : 'relevance');
+    return spacePromos(sortOffers(l, near && coords ? 'near' : 'relevance'));
   }, [base, q, sub, onlyFav, favs, f, near, coords]);
   const reset = () => { setQ(''); setSub(''); setOnlyFav(false); setF(NONE); setNear(false); };
 
@@ -195,13 +195,13 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
 const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
-  search: { height: 48, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 0 },
+  search: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+  input: { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: 0 },
   tile: { width: 84, height: 84, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
-  reset: { borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16 },
+  reset: { borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16 },
   map: { position: 'absolute', right: 16, height: 40, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   opt: { borderRadius: 12, paddingVertical: 9, paddingHorizontal: 14 },
-  apply: { height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  apply: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

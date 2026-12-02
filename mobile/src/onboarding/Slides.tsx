@@ -60,7 +60,7 @@ function ExampleCard({ k }: { k: 1 | 2 | 3 }) {
   const ink = L.ink, ink2 = L.ink2;
   let left, title, sub, rightTop, rightBottom;
   if (k === 1) {
-    left = <Image source={DONER} style={{ width: 52, height: 52, borderRadius: 14 }} contentFit="cover" accessibilityIgnoresInvertColors />;
+    left = <Image source={DONER} style={{ width: 52, height: 52, borderRadius: 12 }} contentFit="cover" accessibilityIgnoresInvertColors />;
     title = t('Тойымды · 4 донер'); sub = 'Dämdi Doner';
     rightTop = <Text size={14} weight="bold" style={{ color: L.greenInk }}>−25%</Text>;
     rightBottom = money(6000);
@@ -171,12 +171,12 @@ const s = StyleSheet.create({
   center: { position: 'absolute', top: 244, left: 0, right: 0, alignItems: 'center', gap: 18 },
   tag: { height: 28, borderRadius: 14, paddingHorizontal: 12, backgroundColor: L.surface, justifyContent: 'center' },
   card: {
-    minWidth: 300, maxWidth: 345, minHeight: 80, borderRadius: 22, backgroundColor: L.surface, flexDirection: 'row', alignItems: 'center', gap: 12,
+    minWidth: 300, maxWidth: 345, minHeight: 80, borderRadius: 16, backgroundColor: L.surface, flexDirection: 'row', alignItems: 'center', gap: 12,
     paddingTop: 14, paddingBottom: 14, paddingLeft: 14, paddingRight: 16,
     shadowColor: L.shadow, shadowOpacity: 0.18, shadowRadius: 15, shadowOffset: { width: 0, height: 12 }, elevation: 10,
   },
   panel: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 28, paddingHorizontal: 24, gap: 12 },
   buttons: { flexDirection: 'row', gap: 10, paddingTop: 12 },
-  secondary: { height: 53, borderRadius: 18, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', minWidth: 92 },
-  primary: { flex: 1, height: 53, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  secondary: { height: 53, borderRadius: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', minWidth: 92 },
+  primary: { flex: 1, height: 53, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

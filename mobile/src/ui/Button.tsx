@@ -69,7 +69,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
 }
 
 const s = StyleSheet.create({
-  base: { height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  base: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   secondaryPad: { paddingHorizontal: 20 },
   plain: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   fill: { alignSelf: 'stretch' },

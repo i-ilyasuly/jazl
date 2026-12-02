@@ -52,7 +52,7 @@ const s = StyleSheet.create({
   pad: { paddingHorizontal: 24 },
   head: { marginTop: 32, gap: 8 },
   list: { marginTop: 22, paddingHorizontal: 16, gap: 10 },
-  soon: { height: 25, borderRadius: 10, paddingHorizontal: 10, justifyContent: 'center' },
+  soon: { height: 25, borderRadius: 8, paddingHorizontal: 10, justifyContent: 'center' },
   note: { marginTop: 42, paddingHorizontal: 24 },
-  cta: { height: 55, borderRadius: 18 },
+  cta: { height: 55, borderRadius: 16 },
 });

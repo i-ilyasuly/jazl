@@ -20,14 +20,16 @@ export function Glass({ children, style, radius, interactive, blurTarget }: { ch
       </GlassView>
     );
   }
+  // Android жарық тақырып (Патша, 2026-12-02): blur ақ фонда «кір» сұр болып көрінеді — жартылай мөлдір ақ бет
+  const flat = Platform.OS === 'web' || (Platform.OS === 'android' && scheme === 'light');
   return (
     <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
-      {Platform.OS !== 'web' ? (
+      {!flat ? (
         <BlurView intensity={Platform.OS === 'android' ? 60 : 40} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill}
           {...(Platform.OS === 'android' && blurTarget ? { blurTarget, blurMethod: 'dimezisBlurView' as const } : null)} />
       ) : null}
       {/* Нағыз бұлдыр бар жерде бояу жұқа (шыны көрінсін), жоқ жерде — қалың (мәтін оқылсын) */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'web' ? c.surface : (Platform.OS === 'android' && blurTarget) || Platform.OS === 'ios' ? c.glassTintThin : c.glassTint }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === 'web' ? c.surface : flat ? c.glassFlat : (Platform.OS === 'android' && blurTarget) || Platform.OS === 'ios' ? c.glassTintThin : c.glassTint }]} />
       {children}
     </View>
   );

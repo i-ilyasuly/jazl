@@ -131,7 +131,7 @@ export default function Security() {
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
-  tile: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 18, paddingVertical: 10 },
   dot: { width: 16, height: 16, borderRadius: 8 },
   hidden: { position: 'absolute', opacity: 0.01, width: 1, height: 1 },

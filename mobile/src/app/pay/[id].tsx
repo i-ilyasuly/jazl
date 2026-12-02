@@ -82,8 +82,8 @@ export default function PayResultScreen() {
         <Row k={t('Жарамды')} v={untilText} />
         {paid.receipt ? <Row k={t('Чек')} v={paid.receipt.no} /> : null}
       </View>
-      <Button title={t('Пакетке өту')} onPress={() => router.replace({ pathname: '/pack/[id]', params: { id: paid.pack.id } })} testID="pay-to-pack" style={{ height: 52, borderRadius: 14 }} />
-      {paid.receipt ? <Button title={t('Чекті жүктеу')} variant="secondary" onPress={() => void receipt()} testID="pay-receipt" style={{ height: 52, borderRadius: 14 }} /> : null}
+      <Button title={t('Пакетке өту')} onPress={() => router.replace({ pathname: '/pack/[id]', params: { id: paid.pack.id } })} testID="pay-to-pack" style={{ height: 52, borderRadius: 12 }} />
+      {paid.receipt ? <Button title={t('Чекті жүктеу')} variant="secondary" onPress={() => void receipt()} testID="pay-receipt" style={{ height: 52, borderRadius: 12 }} /> : null}
       <Confetti />
     </View>
   );
@@ -101,5 +101,5 @@ function Row({ k, v }: { k: string; v: string }) {
 const s = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: 24, gap: 16 },
   badge: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 8 },
-  card: { borderRadius: 14, padding: 16, gap: 10 },
+  card: { borderRadius: 12, padding: 16, gap: 10 },
 });

@@ -112,9 +112,9 @@ const DOTS: [number, number, number][] = [[8, 9, 5], [14, 13, 3], [26, 6, 4], [7
 
 const s = StyleSheet.create({
   back: { position: 'absolute', left: 10, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', zIndex: 2 },
-  panel: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 24, paddingHorizontal: 20, gap: 12 },
-  msg: { borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
+  panel: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 24, paddingHorizontal: 20, gap: 12 },
+  msg: { borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
   card: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pic: { width: 48, height: 48, borderRadius: 12, overflow: 'hidden' },
-  btn: { height: 51, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  btn: { height: 51, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });
