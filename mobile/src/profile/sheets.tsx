@@ -85,12 +85,12 @@ function Preview({ mode }: { mode: ThemeChoice }) {
   const D = { bg: '#0E0E0F', card: '#1C1C1F', ink: '#F2F2F2' };
   const half = (p: typeof L, w: number) => (
     <View style={{ width: w, height: 120, backgroundColor: p.bg, paddingHorizontal: 6, paddingTop: 8, gap: 6 }}>
-      {[0, 1, 2].map((k) => <View key={k} style={{ height: 22, borderRadius: 6, backgroundColor: p.card, justifyContent: 'center', paddingLeft: 6 }}><View style={{ width: w / 2.3, height: 5, borderRadius: 3, backgroundColor: p.ink }} /></View>)}
+      {[0, 1, 2].map((k) => <View key={k} style={{ height: 22, borderRadius: 8, backgroundColor: p.card, justifyContent: 'center', paddingLeft: 6 }}><View style={{ width: w / 2.3, height: 5, borderRadius: 3, backgroundColor: p.ink }} /></View>)}
       <View style={{ height: 14, borderRadius: 5, backgroundColor: p.ink, marginTop: 2 }} />
     </View>
   );
   return (
-    <View style={{ width: 84, height: 120, borderRadius: 14, overflow: 'hidden', flexDirection: 'row' }} accessibilityElementsHidden>
+    <View style={{ width: 84, height: 120, borderRadius: 12, overflow: 'hidden', flexDirection: 'row' }} accessibilityElementsHidden>
       {mode === 'system' ? <>{half(L, 42)}{half(D, 42)}</> : half(mode === 'dark' ? D : L, 84)}
     </View>
   );
@@ -135,11 +135,11 @@ export function LogoutSheet({ open, onClose, onConfirm, busy }: { open: boolean;
       <View style={u.body} testID="logout-sheet">
         <Head title={t('Шығасыз ба?')} />
         <Text size={15} color="ink2" lineHeight={21}>{t('Пакеттеріңіз бен бонусыңыз аккаунтта сақталады. Қайта кіргенде бәрі орнында болады.')}</Text>
-        <Pressable testID="logout-confirm" disabled={busy} onPress={onConfirm} style={[u.btn, { backgroundColor: c.ink, borderRadius: 18 }]} accessibilityRole="button">
+        <Pressable testID="logout-confirm" disabled={busy} onPress={onConfirm} style={[u.btn, { backgroundColor: c.ink, borderRadius: 16 }]} accessibilityRole="button">
           <Icon name="gOut" size={18} color="bg" />
           <Text size={16} weight="semibold" color="bg">{t('Шығу')}</Text>
         </Pressable>
-        <Pressable onPress={onClose} style={[u.btn, { backgroundColor: c.surface, borderRadius: 18 }]} accessibilityRole="button">
+        <Pressable onPress={onClose} style={[u.btn, { backgroundColor: c.surface, borderRadius: 16 }]} accessibilityRole="button">
           <Text size={16} weight="semibold">{t('Бас тарту')}</Text>
         </Pressable>
       </View>
@@ -154,7 +154,7 @@ export function DeleteSheet({ open, onClose, onConfirm, busy, lines }: { open: b
     <Sheet open={open} onClose={() => { if (!busy) onClose(); }}>
       <View style={{ paddingHorizontal: 4, gap: 12 }} testID="delete-sheet">
         <Text size={22} weight="bold" accessibilityRole="header">{t('Аккаунтты жою керек пе?')}</Text>
-        <View style={{ backgroundColor: c.redSoft, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 8 }}>
+        <View style={{ backgroundColor: c.redSoft, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 8 }}>
           {lines.map((x) => <Text key={x} size={14} weight="medium">{`• ${x}`}</Text>)}
         </View>
         <Text size={13} color="ink2">{t('Алдымен пакеттерді қолданып немесе ақшасын қайтаруды сұраған дұрыс.')}</Text>
@@ -172,7 +172,7 @@ const u = StyleSheet.create({
   group: { borderRadius: 16, paddingHorizontal: 16 },
   opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 53 },
   tick: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  soon: { borderRadius: 10, paddingVertical: 5, paddingHorizontal: 10 },
-  themeCard: { flex: 1, borderRadius: 18, borderWidth: 2, paddingTop: 10, paddingHorizontal: 10, paddingBottom: 12, gap: 8, alignItems: 'center' },
+  soon: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
+  themeCard: { flex: 1, borderRadius: 16, borderWidth: 2, paddingTop: 10, paddingHorizontal: 10, paddingBottom: 12, gap: 8, alignItems: 'center' },
   btn: { height: 51, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

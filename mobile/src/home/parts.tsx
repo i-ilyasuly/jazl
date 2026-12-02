@@ -254,21 +254,21 @@ export function SectionHead({ title, action, onAction, testID }: { title: string
 
 const s = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, height: 125, borderRadius: 24, padding: 12, gap: 2 }, // Figma: шегініс 12, сурет 90×64, атау 78-де, сан 98-де
+  tile: { flex: 1, height: 125, borderRadius: 16, padding: 12, gap: 2 }, // Figma: шегініс 12, сурет 90×64, атау 78-де, сан 98-де
   tileArt: { width: 90, height: 64, flexShrink: 0 },
   ring: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  ringCard: { height: 62, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 8 }, // Figma: сақина 9-да (жиек 1 + 8), мәтін 57-де
-  slide: { width: SLIDE_W, height: SLIDE_H, borderRadius: 24, overflow: 'hidden' },
+  ringCard: { height: 62, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 8 }, // Figma: сақина 9-да (жиек 1 + 8), мәтін 57-де
+  slide: { width: SLIDE_W, height: SLIDE_H, borderRadius: 16, overflow: 'hidden' },
   slideArt: { position: 'absolute', left: 214, top: 12, width: 96, height: 96 },
   slideTitle: { position: 'absolute', left: 18, top: 16, width: 186 },
   slideCta: { position: 'absolute', left: 18, top: 76, height: 30, borderRadius: 16, paddingLeft: 12, paddingRight: 10, justifyContent: 'center' },
   mosaic: { flexDirection: 'row', gap: MOSAIC_GAP },
-  mTile: { borderRadius: 22, overflow: 'hidden' },
+  mTile: { borderRadius: 16, overflow: 'hidden' },
   mArt: { position: 'absolute' },
   mTitle: { position: 'absolute', left: 18, top: 16, right: 12 },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
   dot: { height: 6, borderRadius: 3 },
-  week: { borderRadius: 20, overflow: 'hidden' },
+  week: { borderRadius: 16, overflow: 'hidden' },
   weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },

@@ -38,12 +38,13 @@ export function PromoTag({ promo }: { promo: OfferVM['promo'] }) {
   );
 }
 
-export function DiscountPill({ pct, arrow = true, radius = 10 }: { pct: number; arrow?: boolean; radius?: number }) {
+/** Жеңілдік: «−23%» (төмен жебе «нашарлады» деп оқылатын, Патша 2026-12-02) */
+export function DiscountPill({ pct, radius = 8 }: { pct: number; radius?: number }) {
   const { c } = useTheme();
   if (pct <= 0) return null;
   return (
     <Shine style={[s.pill, { backgroundColor: c.greenSoft, borderRadius: radius }]}>
-      <Text size={12} weight={arrow ? 'bold' : 'semibold'} color="greenInk">{arrow ? `▼ ${pct}%` : `−${pct}%`}</Text>
+      <Text size={12} weight="bold" color="greenInk">{`−${pct}%`}</Text>
     </Shine>
   );
 }
@@ -190,15 +191,15 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
 });
 
 const s = StyleSheet.create({
-  card: { borderRadius: 20, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  card: { borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   large: { padding: 12, gap: 12 },
-  largePhoto: { height: 176, borderRadius: 14 },
+  largePhoto: { height: 176, borderRadius: 12 },
   row: { padding: 12, gap: 10 },
-  rowPhoto: { width: 116, height: 116, borderRadius: 14 },
+  rowPhoto: { width: 116, height: 116, borderRadius: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  tag: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  tag: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   pill: { paddingHorizontal: 8, paddingVertical: 3 },
   people: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingLeft: 7, paddingRight: 8, paddingVertical: 4 },
   heartBig: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },

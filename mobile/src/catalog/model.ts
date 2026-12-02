@@ -8,7 +8,7 @@
 // • Іздеу — каталогтың өзінен (пакет атауы, өнім, санат+кілт сөздер, құрам, мекеме; екі тілде, қазақ әріптері бірдейленеді).
 //   Сервердегі /v1/catalog/search пакет атауы мен кілт сөздерді іздемейді — сондықтан клиентте (каталог шағын, пилотқа жеткілікті).
 import { plural, type Lang } from '@/i18n';
-import { KIND_WORDS, LETTERS, PRODUCTS, UNIT_RU } from './dict';
+import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, PRODUCTS, UNIT_RU } from './dict';
 import type { Catalog, Day, Hours, Kind, SrvBranch, SrvOffer, SrvVenue } from './types';
 
 export type LatLng = { lat: number; lng: number };
@@ -178,4 +178,48 @@ export function sortOffers(list: OfferVM[], key: SortKey, q = ''): OfferVM[] {
 export function weekPick(list: OfferVM[]): OfferVM | null {
   const top = list.filter((o) => o.promo === 'top').sort((a, b) => b.sold - a.sold || a.order - b.order);
   return top[0] ?? [...list].sort((a, b) => b.discount - a.discount || a.order - b.order)[0] ?? null;
+}
+
+/** Келесі ашылу уақыты (жабық кезде): inDays 0 — бүгін, 1 — ертең, 2..7 — апта күні (Алматы уақыты) */
+export function nextOpen(h: Hours, now = new Date()): { inDays: number; dow: number; time: string } | null {
+  if (!h) return null;
+  let p: { min: number; dow: number };
+  try { p = almaty(now); } catch { return null; }
+  if (p.dow < 0 || Number.isNaN(p.min)) return null;
+  if (Array.isArray(h.days) && h.days.length === 7) {
+    for (let k = 0; k <= 7; k++) {
+      const dow = (p.dow + k) % 7, d = h.days[dow];
+      if (!d.on || (k === 0 && toMin(d.open) <= p.min)) continue;
+      return { inDays: k, dow, time: d.open };
+    }
+    return null;
+  }
+  if (Array.isArray(h.daily)) { const k = toMin(h.daily[0]) > p.min ? 0 : 1; return { inDays: k, dow: (p.dow + k) % 7, time: h.daily[0] }; }
+  return null;
+}
+
+// Қазақша жатыс септігі: уақыттың соңғы оқылатын санына қарай (10:00-да, 09:00-да, 08:30-да, 11:15-те)
+function locSuffix(time: string): string {
+  const [hh, mm] = time.split(':').map(Number);
+  const n = mm ? mm : hh;
+  return n % 10 ? LOC_DIGIT[n % 10] : LOC_TENS[n] ?? LOC_DIGIT[1];
+}
+/** «Жабық» орнына: «10:00-да ашылады» / «Ертең 10:00-да ашылады» / «Откроется в 10:00» */
+export function closedText(h: Hours, lang: Lang, now = new Date()): string | null {
+  const n = nextOpen(h, now);
+  if (!n) return null;
+  if (lang === 'ru') return n.inDays === 0 ? `Откроется в ${n.time}` : n.inDays === 1 ? `Откроется завтра в ${n.time}` : `Откроется ${DOW_RU[n.dow]} в ${n.time}`;
+  const at = `${n.time}-${locSuffix(n.time)} ашылады`;
+  return n.inDays === 0 ? at : n.inDays === 1 ? `Ертең ${at}` : `${DOW_KK[n.dow]} ${at}`;
+}
+
+/** «Ыстық» белгісі қатар тұрмасын (Патша, 2026-12-02): тізім реті сақталады, қатар келген ыстық келесі қарапайым карточкадан кейін жылжиды */
+export function spacePromos<T extends { promo: Promo }>(list: T[]): T[] {
+  const out: T[] = [], wait: T[] = [];
+  for (const o of list) {
+    if (o.promo === 'hot' && out[out.length - 1]?.promo === 'hot') { wait.push(o); continue; }
+    out.push(o);
+    if (o.promo !== 'hot' && wait.length) out.push(wait.shift()!);
+  }
+  return out.concat(wait);
 }

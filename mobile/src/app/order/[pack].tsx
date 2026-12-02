@@ -148,5 +148,5 @@ const s = StyleSheet.create({
   radio: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, paddingTop: 4 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16 },
-  btn: { height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  btn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

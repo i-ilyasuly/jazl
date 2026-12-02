@@ -36,7 +36,7 @@ export default function LocationAsk() {
           // Жүйеде бұрын тыйым салынған болса, сұрау терезесі шықпайды — баптауларды ашамыз
           if (perm === 'denied') { markAsked(); void Linking.openSettings(); close(); return; }
           await request(); close();
-        }} style={{ height: 53, borderRadius: 18, marginTop: 6 }} />
+        }} style={{ height: 53, borderRadius: 16, marginTop: 6 }} />
         <Pressable testID="location-deny" onPress={() => { markAsked(); close(); }} style={[s.deny, { backgroundColor: c.surface }]}>
           <Text size={17} weight="semibold">{t('Бас тарту')}</Text>
         </Pressable>
@@ -47,8 +47,8 @@ export default function LocationAsk() {
 }
 
 const s = StyleSheet.create({
-  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24, paddingTop: 10, gap: 14, alignItems: 'stretch' },
+  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 24, paddingTop: 10, gap: 14, alignItems: 'stretch' },
   handle: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
   icon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  deny: { height: 53, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  deny: { height: 53, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

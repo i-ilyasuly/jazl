@@ -103,8 +103,8 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   pic: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden' },
   eq: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  box: { width: 68, height: 76, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  box: { width: 68, height: 76, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 2 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', alignItems: 'center' },
-  tile: { width: 40, height: 40, borderRadius: 10, borderWidth: 2, overflow: 'hidden' },
+  tile: { width: 40, height: 40, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13 },
 });

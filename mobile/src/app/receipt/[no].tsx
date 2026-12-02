@@ -73,5 +73,5 @@ const s = StyleSheet.create({
   ok: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   dash: { borderTopWidth: 1, borderStyle: 'dashed', marginVertical: 4 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  btn: { height: 51, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  btn: { height: 51, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

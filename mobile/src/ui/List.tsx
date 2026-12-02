@@ -69,5 +69,5 @@ const s = StyleSheet.create({
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 11, paddingBottom: 11, paddingLeft: 14, paddingRight: 12 },
   rowTall: { minHeight: 58, paddingTop: 13, paddingBottom: 13 },
   badge: { minWidth: 22, height: 19, borderRadius: 10, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
-  tile: { width: 32, height: 32, borderRadius: 9.6, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 32, height: 32, borderRadius: 8.6, alignItems: 'center', justifyContent: 'center' },
 });

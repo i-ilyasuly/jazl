@@ -79,7 +79,7 @@ export function Section({ children }: { children: string }) {
 }
 
 export const st = StyleSheet.create({
-  big: { height: 51, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  big: { height: 51, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12 },
   tag: { alignSelf: 'flex-start', maxWidth: '100%', height: 23, borderRadius: 12, paddingLeft: 8, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

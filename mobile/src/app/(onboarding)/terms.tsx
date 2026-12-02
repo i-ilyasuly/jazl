@@ -84,7 +84,7 @@ const s = StyleSheet.create({
   group: { marginTop: 40, marginHorizontal: 16, borderRadius: 16, overflow: 'hidden' },
   docRow: { minHeight: 55, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 12 },
   agree: { marginTop: 12, marginHorizontal: 16, minHeight: 56, borderRadius: 16, borderWidth: 2, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   err: { marginTop: 8, paddingHorizontal: 28 },
-  cta: { height: 55, borderRadius: 18 },
+  cta: { height: 55, borderRadius: 16 },
 });

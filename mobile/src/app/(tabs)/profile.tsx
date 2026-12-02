@@ -204,7 +204,7 @@ function Quick({ icon, bg, label, badge, onPress, testID }: { icon: IconName; bg
 const s = StyleSheet.create({
   head: { alignItems: 'center', gap: 6, paddingTop: 16, paddingBottom: 8 },
   ava: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  edit: { borderRadius: 14, paddingVertical: 7, paddingHorizontal: 14, marginTop: 0 },
+  edit: { borderRadius: 12, paddingVertical: 7, paddingHorizontal: 14, marginTop: 0 },
   quick: { flex: 1, borderRadius: 16, paddingTop: 14, paddingBottom: 12, alignItems: 'center', gap: 8 },
   qIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   qBadge: { position: 'absolute', top: -6, left: 28, minWidth: 24, height: 21, borderRadius: 10.5, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 0 },

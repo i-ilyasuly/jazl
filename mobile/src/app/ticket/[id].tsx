@@ -180,12 +180,12 @@ function KV({ k, v, tone }: { k: string; v: string; tone?: 'greenInk' | 'red' })
 
 const s = StyleSheet.create({
   badge: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  dark: { borderRadius: 22, paddingVertical: 18, alignItems: 'center', gap: 10 },
-  digit: { width: 58, height: 66, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  dark: { borderRadius: 16, paddingVertical: 18, alignItems: 'center', gap: 10 },
+  digit: { width: 58, height: 66, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16 },
-  btn: { height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  btn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   warnIc: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 },
 });

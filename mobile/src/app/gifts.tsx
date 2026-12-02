@@ -35,7 +35,7 @@ export default function Gifts() {
             </Card>
           ) : (
             <View style={{ alignItems: 'center', gap: 8, paddingVertical: 48 }}>
-              <View style={[s.pic, { width: 72, height: 72, borderRadius: 20, backgroundColor: c.violetSoft }]}><Icon name="gGift" size={34} color="violetInk" /></View>
+              <View style={[s.pic, { width: 72, height: 72, borderRadius: 16, backgroundColor: c.violetSoft }]}><Icon name="gGift" size={34} color="violetInk" /></View>
               <Text size={17} weight="bold">{tab === 'sent' ? t('Әзірге сыйлық жібермедіңіз') : t('Әзірге сыйлық алмадыңыз')}</Text>
             </View>
           )}

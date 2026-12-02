@@ -77,7 +77,7 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
 
 const s = StyleSheet.create({
   chip: { height: 35, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  list: { borderRadius: 20, paddingHorizontal: 16 },
+  list: { borderRadius: 16, paddingHorizontal: 16 },
   row: { minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 12 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5 },
   radioOn: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

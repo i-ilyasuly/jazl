@@ -164,7 +164,7 @@ export function MiniCard({ o, sub }: { o: OfferVM; sub: string }) {
         <Text size={12} color="ink3" numberOfLines={1}>{sub}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingTop: 4 }}>
           <Text size={16} weight="bold">{money(o.price)}</Text>
-          {o.discount > 0 ? <Text size={12} weight="bold" color="greenInk">{`▼ ${o.discount}%`}</Text> : null}
+          {o.discount > 0 ? <Text size={12} weight="bold" color="greenInk">{`−${o.discount}%`}</Text> : null}
         </View>
       </View>
     </Pressable>

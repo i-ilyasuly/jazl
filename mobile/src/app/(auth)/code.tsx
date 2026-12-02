@@ -67,7 +67,7 @@ function ChannelIcon({ ch }: { ch: OtpChannel }) {
   if (ch === 'telegram') return <View style={s.chIcon}><TelegramLogo size={40} /></View>;
   const bg = ch === 'whatsapp' ? L.greenInk : scheme === 'dark' ? c.radio : c.chev;
   return (
-    <View style={[s.chIcon, { backgroundColor: bg, borderRadius: 20 }]}>
+    <View style={[s.chIcon, { backgroundColor: bg, borderRadius: 16 }]}>
       <Svg width={24} height={24} viewBox="0 0 24 24">
         {ch === 'whatsapp' ? (
           <Path d="M12 3.2a8.8 8.8 0 0 0-7.6 13.2L3.2 20.8l4.5-1.2A8.8 8.8 0 1 0 12 3.2Z" fill="none" stroke={L.onAccent} strokeWidth={1.8} strokeLinejoin="round" />
@@ -226,7 +226,7 @@ function CodeScreen() {
             {ch === channel ? <Text size={13} weight="medium" color="ink2">{t('қазір')}</Text> : null}
           </Pressable>
         ))}
-        <Button title={t('Болдырмау')} variant="secondary" onPress={() => setSheet(false)} style={{ height: 52, borderRadius: 14 }} />
+        <Button title={t('Болдырмау')} variant="secondary" onPress={() => setSheet(false)} style={{ height: 52, borderRadius: 12 }} />
       </Sheet>
     </KeyboardAvoidingView>
   );
@@ -236,7 +236,7 @@ const s = StyleSheet.create({
   page: { flex: 1 },
   pad: { paddingHorizontal: 24 },
   cells: { marginTop: 24, flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  cell: { width: 48, height: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: 48, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   caret: { width: 2, height: 30, borderRadius: 1 },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1, left: -100 },
   under: { marginTop: 22, gap: 6, alignItems: 'center', paddingHorizontal: 24 },

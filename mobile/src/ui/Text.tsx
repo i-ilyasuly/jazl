@@ -4,7 +4,7 @@
 import { Text as RNText, type TextProps, type TextStyle, Platform } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, lineHeightFor, type ColorName, type FontSize, type Weight } from '@/theme/tokens';
+import { fonts, lineHeightFor, snapSize, type ColorName, type FontSize, type Weight } from '@/theme/tokens';
 
 export type TxtProps = TextProps & {
   size?: FontSize;
@@ -18,6 +18,8 @@ export type TxtProps = TextProps & {
 
 export function Text({ size = 15, weight = 'regular', color = 'ink', align, lineHeight, tabular, style, ...rest }: TxtProps) {
   const { c } = useTheme();
+  const fs = snapSize(size); // 6 өлшемді шкала; берілген жол биіктігі сол қатынаспен
+  const lh = lineHeight != null ? Math.round((lineHeight * fs) / size) : lineHeightFor(fs);
   return (
     <RNText
       maxFontSizeMultiplier={1.4}
@@ -25,8 +27,8 @@ export function Text({ size = 15, weight = 'regular', color = 'ink', align, line
       style={[
         {
           fontFamily: fonts[weight],
-          fontSize: size,
-          lineHeight: lineHeight ?? lineHeightFor(size),
+          fontSize: fs,
+          lineHeight: lh,
           color: c[color],
           textAlign: align,
           ...(tabular ? { fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] } : null),

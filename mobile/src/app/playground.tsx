@@ -52,7 +52,7 @@ export default function Playground() {
         <View style={s.wrap}>
           {SWATCHES.map((k) => (
             <View key={k} style={{ width: 80, gap: 4 }}>
-              <View style={{ height: 40, borderRadius: 10, backgroundColor: c[k], borderWidth: 1, borderColor: c.line }} />
+              <View style={{ height: 40, borderRadius: 12, backgroundColor: c[k], borderWidth: 1, borderColor: c.line }} />
               <Text size={11} weight="medium">{k}</Text>
               <Text size={10} color="ink3">{palette[scheme][k]}</Text>
             </View>

@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip } from '@/catalog/Filters';
-import { fmtKm, norm } from '@/catalog/model';
+import { closedText, fmtKm, norm } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
@@ -33,7 +33,7 @@ const KIND_DOT: Record<Kind, ColorName> = { food: 'orange', coffee: 'green', hai
 
 export default function MapScreen() {
   const { c, scheme } = useTheme();
-  const { t, tt } = useT();
+  const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { model } = useCatalogModel();
@@ -165,7 +165,7 @@ export default function MapScreen() {
               <View style={s.meta}>
                 <Text size={13} color="ink2" numberOfLines={1}>{[t(KIND_LABEL[picked.kind]), picked.km != null ? fmtKm(picked.km) : null].filter(Boolean).join(' · ')}</Text>
                 {picked.rating ? <><Text size={13} color="ink2"> · </Text><Icon name="star" size={12} /><Text size={13} color="ink2"> {String(picked.rating).replace('.', ',')}</Text></> : null}
-                {picked.open != null ? <Text size={13} color={picked.open ? 'greenInk' : 'red'}>{` · ${picked.open ? t('Ашық') : t('Жабық')}`}</Text> : null}
+                {picked.open != null ? <Text size={13} color={picked.open ? 'greenInk' : 'red'}>{` · ${picked.open ? t('Ашық') : (closedText(picked.branch?.hours ?? null, lang) ?? t('Жабық'))}`}</Text> : null}
               </View>
               <Text size={13} weight="semibold">{picked.fromPrice != null ? tt('{0} ұсыныс · {1}-дан', [picked.offers, money(picked.fromPrice)]) : tt('{0} ұсыныс', [picked.offers])}</Text>
             </View>
@@ -190,19 +190,19 @@ const s = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   search: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  input: { flex: 1, minWidth: 0, fontSize: 16, padding: 0 },
+  input: { flex: 1, minWidth: 0, fontSize: 17, padding: 0 },
   fabs: { position: 'absolute', right: 16, alignItems: 'flex-end', gap: 12 },
   locate: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   switchInline: { height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
   switch: { position: 'absolute', right: 16, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
-  card: { position: 'absolute', left: 12, right: 12, borderRadius: 24, padding: 14, gap: 14, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+  card: { position: 'absolute', left: 12, right: 12, borderRadius: 16, padding: 14, gap: 14, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
   cArt: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  btn: { flex: 1, height: 44, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  btn: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   dot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
   sortRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
-  listCard: { flex: 1, marginHorizontal: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  listCard: { flex: 1, marginHorizontal: 0, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   vRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  vArt: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  vArt: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   sortOpt: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
 });

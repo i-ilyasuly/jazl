@@ -146,8 +146,8 @@ function Card({ x }: { x: InboxItem }) {
 
 const s = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 18, padding: 14, gap: 10 },
-  tile: { width: 36, height: 36, borderRadius: 10.8, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 16, padding: 14, gap: 10 },
+  tile: { width: 36, height: 36, borderRadius: 12.8, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   btn: { height: 32, borderRadius: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', gap: 10, paddingTop: 120, paddingHorizontal: 32 },

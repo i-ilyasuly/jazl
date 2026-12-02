@@ -128,7 +128,7 @@ export default function TelegramLogin() {
         <Pressable onPress={open} disabled={busy} testID="tg-reopen" accessibilityLabel={t('Telegram-ды қайта ашу')} style={[s.tg, { backgroundColor: c.telegram }]}>
           <Text size={19} weight="bold" style={{ color: palette.light.onAccent }}>{t('Telegram-ды қайта ашу')}</Text>
         </Pressable>
-        <Button title={t('Басқа тәсілмен кіру')} variant="secondary" onPress={goBack} style={{ height: 53, borderRadius: 18, backgroundColor: c.surface }} />
+        <Button title={t('Басқа тәсілмен кіру')} variant="secondary" onPress={goBack} style={{ height: 53, borderRadius: 16, backgroundColor: c.surface }} />
       </View>
     </View>
   );
@@ -138,5 +138,5 @@ const s = StyleSheet.create({
   page: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
   pad: { paddingHorizontal: 24, gap: 8 },
-  tg: { height: 55, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  tg: { height: 55, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

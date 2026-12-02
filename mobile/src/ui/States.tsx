@@ -52,7 +52,7 @@ export function Empty({ icon = 'searchX', title, text, children }: { icon?: Icon
 }
 
 const s = StyleSheet.create({
-  box: { borderRadius: 28, padding: 24, gap: 10, alignItems: 'center' },
+  box: { borderRadius: 16, padding: 24, gap: 10, alignItems: 'center' },
   empty: { alignItems: 'center', gap: 10, paddingTop: 56, paddingHorizontal: 24 },
   circle: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
 });

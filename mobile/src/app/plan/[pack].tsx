@@ -186,9 +186,9 @@ const s = StyleSheet.create({
   dayCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 3, height: 5, marginTop: 1 },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  dateBox: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  dateBox: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   slots: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
   slot: { width: '25%', height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16 },
-  btn: { height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  btn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

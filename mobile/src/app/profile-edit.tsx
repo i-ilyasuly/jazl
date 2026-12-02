@@ -77,6 +77,6 @@ export default function ProfileEdit() {
 
 const s = StyleSheet.create({
   ava: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  input: { height: 47, borderRadius: 14, paddingHorizontal: 14, fontFamily: fonts.medium, fontSize: 16, paddingVertical: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
-  row: { minHeight: 47, borderRadius: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  input: { height: 47, borderRadius: 12, paddingHorizontal: 14, fontFamily: fonts.medium, fontSize: 17, paddingVertical: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  row: { minHeight: 47, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

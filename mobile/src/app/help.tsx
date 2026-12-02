@@ -69,5 +69,5 @@ export default function Help() {
 const s = StyleSheet.create({
   q: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  tile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

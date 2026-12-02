@@ -55,3 +55,9 @@ export const DEMO_REVIEWS = [
   { name: 'Дана К.', stars: 5, tags: ['Таза', 'Қызмет'], text: 'Әр келгенде бірдей сапа. Ұсынамын!', reply: null, daysAgo: 12 },
   { name: 'Ержан Т.', stars: 5, tags: [] as string[], text: null, reply: null, daysAgo: 15 },
 ];
+
+// Жұмыс уақыты мәтіні (model.ts closedText): жатыс септігінің жалғауы және апта күндері
+export const LOC_DIGIT = ['', 'де', 'де', 'те', 'те', 'те', 'да', 'де', 'де', 'да'];
+export const LOC_TENS: Record<number, string> = { 0: 'де', 10: 'да', 20: 'да', 30: 'да', 40: 'та', 50: 'де' };
+export const DOW_KK = ['Дүйсенбі', 'Сейсенбі', 'Сәрсенбі', 'Бейсенбі', 'Жұма', 'Сенбі', 'Жексенбі'];
+export const DOW_RU = ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'];

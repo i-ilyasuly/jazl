@@ -22,6 +22,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Segmented } from '@/ui/Controls';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { ErrorBlock } from '@/ui/States';
+import { SwipeRow } from '@/ui/SwipeRow';
 
 type Tab = 'active' | 'orders' | 'history';
 const TABS: Tab[] = ['active', 'orders', 'history'];
@@ -101,7 +102,9 @@ export default function PacksScreen() {
               : (
                 <>
                   {rateCard}
-                  {active.length ? active.map((vm) => <PackCard key={vm.pack.id} vm={vm} onUse={start} />)
+                  {active.length ? active.map((vm) => (
+                    // Сырғытып «Қолдану» (ұсыныс №10): оңға — пейджердің солға сырғытуымен қақтығыспайды
+                    <SwipeRow key={vm.pack.id} side="left" buzz={false} label={t('Қолдану')} icon="qr" color="ink" onAction={() => start(vm)}><PackCard vm={vm} onUse={start} /></SwipeRow>))
                     : <EmptyState title={noPacks ? t('Әзірге пакет жоқ') : t('Белсенді пакет жоқ')} text={t('Сүйікті кофеханаңыз бен донерханаңыздан пакет алып, 30%-ға дейін үнемдеңіз')} cta={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />}
                 </>
               )}
