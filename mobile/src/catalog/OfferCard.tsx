@@ -20,7 +20,6 @@ import { useFavorites, useToggleFavorite } from './favorites';
 import { HeartPop } from '@/ui/HeartPop';
 import { Shine } from '@/ui/Shine';
 import { fmtKm, type OfferVM } from './model';
-import { DEMO } from '@/offer/sizes';
 import type { Kind } from './types';
 
 export const photoBg: Record<Kind, ColorName> = { food: 'orangeSoft', coffee: 'photoPeach', hair: 'violetSoft' };
@@ -92,13 +91,9 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
 
 const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } });
 
-// Үлгі белгілер (тек сынақ жинағында, нақты лимит/бөліп төлеу жоқ ұсынысқа): тұрақты — слаг бойынша
-const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+// Тек сервер деректері (limit, rules.installment): үлгі белгілер алынды (Патша, 2026-12-02 — «бэкендке толық қосылу»)
 function extras(o: OfferVM): { left: number | null; monthly: number | null; inst: number[] | null } {
-  if (o.monthly != null || o.installment) return { left: o.left, monthly: o.monthly, inst: o.installment };
-  if (!DEMO) return { left: null, monthly: null, inst: null };
-  const h = hash(o.slug);
-  return { left: h % 3 === 0 ? 4 + (h % 30) : null, monthly: h % 3 === 0 ? 50 : null, inst: o.price >= 8000 ? [3, 6] : null };
+  return { left: o.monthly != null ? o.left : null, monthly: o.monthly, inst: o.installment };
 }
 
 /** «18 қалды» (үлесіне қарай түсі: көп — жасыл, орташа — сары, аз — қызғылт сары) және «Бөліп · 3–6 ай» (Figma 03 1Б/2Б) */
