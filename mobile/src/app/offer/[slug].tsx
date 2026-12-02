@@ -29,7 +29,7 @@ import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsBlock, type ReviewsData } from '@/offer/Reviews';
 import { BuySheet } from '@/purchase/BuySheet';
-import { DEMO, sizesOf } from '@/offer/sizes';
+import { sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
@@ -44,9 +44,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 const HERO = 400;
-// Пилотқа дейін (mini app ережесі, catalog.ts): Expo Go / әзірлеу нұсқасында мекеме әлі қоспаған көлем, бөліп төлеу және айлық шек үлгі
-// мәнмен көрінеді — дизайнды телефонда көру үшін. Шығарылым нұсқасында (__DEV__ = false) тек нақты дерек. Үлгі көлемді сатып алу
-// сервердің «bad_size» жауабына әкеледі (клиентке «Бұл көлем әзірге сатылмайды»). Сынақ APK-да да көрінеді (DEMO).
+// Көлем, бөліп төлеу, айлық шек — тек сервер деректері (2026-12-02: үлгі мәндер алынды; демо каталогта нақты мәндер бар).
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -112,10 +110,9 @@ export default function OfferScreen() {
   const m = / · (\d+) (\S+)$/.exec(raw.title);
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
-  const limit = raw.limit?.monthly != null ? raw.limit : DEMO ? { monthly: 50, left: 18, perUser: null } : null;
+  const limit = raw.limit?.monthly != null ? raw.limit : null;
   const realInst = raw.rules?.installment?.length ? raw.rules.installment : null;
-  // Үлгі бөліп төлеу — тек көрініс; төлем парағына тек нақтысы (сервер ережесіз ұсынысқа бөліп төлеуді қабылдамайды)
-  const instList = realInst ?? (DEMO ? [3, 6] : null);
+  const instList = realInst;
   const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
   const inst = instList ? Math.max(...instList) : null;
   // «Қалды» түсі қалған үлеске қарай (Патша, 2026-11-30): көп (> 50%) — жасыл, орташа (20–50%) — сары (бөліп төлеудегідей), аз — қызғылт сары
@@ -273,7 +270,7 @@ export default function OfferScreen() {
           {about && (typeof about !== 'string' || about.trim()) ? <Block title={t('Сипаттама')}><About about={about} /></Block> : null}
 
           {/* Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі пікірлер, суреттері — ұсыныстың өз фотолары */}
-          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : DEMO && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now}
+          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : __DEV__ && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now}
             rateFrom={(packs.data ?? []).find((p) => p.offerSlug === slug && p.usedAt && p.rated == null)?.id ?? null} />
 
           <Block title={t('Қалай қолданамын?')}><HowTo /></Block>
@@ -331,7 +328,7 @@ export default function OfferScreen() {
         </View>
       </Sheet>
 
-      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: __DEV__ ? instList : realInst }} size={size} />
+      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size} />
       </> : null}
       {useSheet}
     </View>

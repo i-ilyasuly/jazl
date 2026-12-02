@@ -300,7 +300,10 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Куриный донер",
-   "category": "Дөнер"
+   "category": "Дөнер",
+   "rules": {
+    "monthlyLimit": 300
+   }
   },
   {
    "slug": "haircut",
@@ -312,7 +315,20 @@
    "price": 12000,
    "regularUnitPrice": 4000,
    "validDays": 60,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 12000
+    },
+    {
+     "units": 8,
+     "price": 22100
+    },
+    {
+     "units": 12,
+     "price": 31300
+    }
+   ],
    "details": {
     "take": "алдын ала жазылу арқылы",
     "use": "Жазылу немесе сканерлеу",
@@ -352,7 +368,13 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Стрижка",
-   "category": "Ерлер шаш қию"
+   "category": "Ерлер шаш қию",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
   },
   {
    "slug": "latte",
@@ -364,7 +386,20 @@
    "price": 10800,
    "regularUnitPrice": 1100,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 12,
+     "price": 10800
+    },
+    {
+     "units": 24,
+     "price": 19900
+    },
+    {
+     "units": 36,
+     "price": 28200
+    }
+   ],
    "details": {
     "take": "алып кету немесе орында",
     "use": "Бариста QR-ын сканерлеп",
@@ -405,7 +440,13 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Латте",
-   "category": "Кофе"
+   "category": "Кофе",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
   },
   {
    "slug": "doner-drink",
@@ -417,7 +458,20 @@
    "price": 9200,
    "regularUnitPrice": 3000,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 9200
+    },
+    {
+     "units": 8,
+     "price": 16900
+    },
+    {
+     "units": 12,
+     "price": 24000
+    }
+   ],
    "details": {
     "take": "мекемеде немесе алып кету",
     "use": "Кассада QR сканерлеп",
@@ -459,7 +513,14 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Донер + напиток",
-   "category": "Комбо"
+   "category": "Комбо",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ],
+    "monthlyLimit": 300
+   }
   },
   {
    "slug": "lamb-doner",
@@ -471,7 +532,20 @@
    "price": 7600,
    "regularUnitPrice": 2500,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 7600
+    },
+    {
+     "units": 8,
+     "price": 14000
+    },
+    {
+     "units": 12,
+     "price": 19800
+    }
+   ],
    "details": {
     "take": "мекемеде немесе алып кету",
     "use": "Кассада QR сканерлеп",
@@ -525,7 +599,20 @@
    "price": 12000,
    "regularUnitPrice": 1300,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 12,
+     "price": 12000
+    },
+    {
+     "units": 24,
+     "price": 22100
+    },
+    {
+     "units": 36,
+     "price": 31300
+    }
+   ],
    "details": {
     "take": "алып кету немесе орында",
     "use": "Бариста QR-ын сканерлеп",
@@ -565,7 +652,13 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Капучино",
-   "category": "Кофе"
+   "category": "Кофе",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
   },
   {
    "slug": "americano",
@@ -577,7 +670,20 @@
    "price": 10000,
    "regularUnitPrice": 1300,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 10,
+     "price": 10000
+    },
+    {
+     "units": 20,
+     "price": 18400
+    },
+    {
+     "units": 30,
+     "price": 26100
+    }
+   ],
    "details": {
     "take": "алып кету немесе орында",
     "use": "Бариста QR-ын сканерлеп",
@@ -618,7 +724,14 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Американо",
-   "category": "Кофе"
+   "category": "Кофе",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ],
+    "monthlyLimit": 300
+   }
   },
   {
    "slug": "burger-combo",
@@ -630,7 +743,20 @@
    "price": 10800,
    "regularUnitPrice": 3200,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 10800
+    },
+    {
+     "units": 8,
+     "price": 19900
+    },
+    {
+     "units": 12,
+     "price": 28200
+    }
+   ],
    "details": {
     "take": "мекемеде немесе алып кету",
     "use": "Кассада QR сканерлеп",
@@ -672,7 +798,13 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Бургер комбо",
-   "category": "Комбо"
+   "category": "Комбо",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
   },
   {
    "slug": "pizza",
@@ -684,7 +816,20 @@
    "price": 16000,
    "regularUnitPrice": 5000,
    "validDays": 30,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 16000
+    },
+    {
+     "units": 8,
+     "price": 29400
+    },
+    {
+     "units": 12,
+     "price": 41800
+    }
+   ],
    "details": {
     "take": "мекемеде немесе алып кету",
     "use": "Кассада QR сканерлеп",
@@ -726,7 +871,13 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Пицца с сыром",
-   "category": "Пицца"
+   "category": "Пицца",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
   },
   {
    "slug": "mens-cut",
@@ -738,7 +889,20 @@
    "price": 10000,
    "regularUnitPrice": 3500,
    "validDays": 60,
-   "sizes": null,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 10000
+    },
+    {
+     "units": 8,
+     "price": 18400
+    },
+    {
+     "units": 12,
+     "price": 26100
+    }
+   ],
    "details": {
     "take": "алдын ала жазылу арқылы",
     "use": "Жазылу немесе сканерлеу",
@@ -778,7 +942,14 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Мужская стрижка",
-   "category": "Ерлер шаш қию"
+   "category": "Ерлер шаш қию",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ],
+    "monthlyLimit": 300
+   }
   },
   {
    "slug": "burger",

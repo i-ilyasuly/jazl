@@ -21,7 +21,6 @@ import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import { DEMO } from '@/offer/sizes';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
 import { Glass } from '@/ui/Glass';
@@ -67,7 +66,7 @@ export default function Home() {
   const feed = useMemo(() => {
     const list = model ? spacePromos(sortOffers(model.offers, sort)) : [];
     // Демо/сынақ нұсқасы (Патша №14): ленивті жүктеуді тексеру үшін лента ~1000 карточкаға дейін қайталанады. Өнімде — нақты тізім.
-    if (!DEMO || !list.length) return list;
+    if (!__DEV__ || !list.length) return list;
     return Array.from({ length: Math.ceil(1000 / list.length) }, () => list).flat().slice(0, 1000);
   }, [model, sort]);
   // Әзірлеу нұсқасында пакет жоқ болса — блок көрінуі үшін үлгі сақиналар (өнімде көрсетілмейді)
@@ -98,7 +97,7 @@ export default function Home() {
       <FlatList
         testID="home"
         data={model ? feed.slice(0, count) : []}
-        keyExtractor={DEMO ? (o, i) => `${o.slug}-${i}` : (o) => o.slug}
+        keyExtractor={__DEV__ ? (o, i) => `${o.slug}-${i}` : (o) => o.slug}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
           <Animated.View entering={reduce || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
