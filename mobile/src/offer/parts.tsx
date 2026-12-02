@@ -206,7 +206,7 @@ export function ActivePack({ left, total, meta }: { left: number; total: number;
 }
 
 const s = StyleSheet.create({
-  block: { borderRadius: 16, gap: 14 },
+  block: { borderRadius: 12, gap: 14 },
   blockPad: { paddingVertical: 20, paddingHorizontal: 14 },
   bulletDot: { width: 6, height: 6, borderRadius: 3 },
   step: { flex: 1, minHeight: 132, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, paddingRight: 10, gap: 6 },

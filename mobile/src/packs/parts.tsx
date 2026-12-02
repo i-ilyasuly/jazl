@@ -25,33 +25,33 @@ import type { PackVM } from './view';
 export const SOON_INK = '#D9480F';
 
 // Шкала (анимация №3/5): ашылғанда сегменттер солдан оңға кезекпен толады; бірлік жұмсалғанда соңғы толы сегмент оңнан солға қарай «ағып» кетеді.
-function Seg({ on, i, color, track, reduce }: { on: boolean; i: number; color: string; track: string; reduce: boolean }) {
+function Seg({ on, i, color, track, reduce, h = 8 }: { on: boolean; i: number; color: string; track: string; reduce: boolean; h?: number }) {
   const f = useSharedValue(reduce ? (on ? 1 : 0) : 0);
   useEffect(() => {
     f.set(reduce ? (on ? 1 : 0) : on ? withDelay(80 + i * 55, withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) })) : withTiming(0, { duration: 420, easing: Easing.inOut(Easing.quad) }));
   }, [on, i, reduce, f]);
   const a = useAnimatedStyle(() => ({ width: `${f.get() * 100}%` }));
-  return <View style={[u.seg, { backgroundColor: track, overflow: 'hidden' }]}><Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: color }, a]} /></View>;
+  return <View style={[u.seg, { height: h, borderRadius: h / 2, backgroundColor: track, overflow: 'hidden' }]}><Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: color }, a]} /></View>;
 }
 
-export function Units({ left, total, tone }: { left: number; total: number; tone: ColorName }) {
+export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; total: number; tone: ColorName; max?: number; h?: number }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const p = Math.max(0, Math.min(1, left / Math.max(1, total)));
   const w = useSharedValue(reduce ? p : 0);
   useEffect(() => { w.set(reduce ? p : withTiming(p, { duration: 800, easing: Easing.out(Easing.cubic) })); }, [p, reduce, w]);
   const bar = useAnimatedStyle(() => ({ width: `${w.get() * 100}%` }));
-  if (total > 12) {
+  if (total > max) {
     return (
-      <View style={[u.bar, { backgroundColor: c.track }]} accessibilityElementsHidden>
-        <Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: c[tone] }, bar]} />
+      <View style={[u.bar, { height: h, borderRadius: h / 2, backgroundColor: c.track }]} accessibilityElementsHidden>
+        <Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: c[tone] }, bar]} />
       </View>
     );
   }
   // Сол жақтан — қалған бірліктер (Figma: 3 / 4 — алғашқы үшеуі түсті)
   return (
     <View style={u.row} accessibilityElementsHidden>
-      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} on={i < left} color={c[tone]} track={c.track} reduce={reduce} />)}
+      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} h={h} on={i < left} color={c[tone]} track={c.track} reduce={reduce} />)}
     </View>
   );
 }
@@ -76,10 +76,10 @@ export function Thumb({ vm, size = 56, r = 12 }: { vm: PackVM; size?: number; r?
 
 export const toneOf = (st: PackState): ColorName => (st === 'soon' ? 'orange' : st === 'active' ? 'green' : 'green');
 
-// Пакет карточкасы (Патша, 2026-12-01; Figma 05 «Пакет · жаңа» 332:2530 — тапсырыс күйі стилінде):
-// [санат белгішесі] атауы … мерзімі; үлкен қалған сан «/ 12 кесе» + «Қолдану»; сипаттама; 3 кезең: Алынды → Қолдануда (жұмсалған үлесі) → мерзім соңы.
-const KIND_ICON = { food: 'burger', coffee: 'cup', hair: 'scissors' } as const;
-const ddmm = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
+// Пакет карточкасы (Патша, 2026-12-02; Figma 05 «Пакет · жаңа» 332:2530 / 332:2555 / 335:26356): атауы … мерзімі;
+// қалған сан 28 + «/ 12 кесе» 15 + «Қолдану»; сипаттама; бірліктер жолағы жазусыз — бөлік саны = жалпы бірлік, боялғаны = қалғаны,
+// түсі қалған үлеске қарай: > 50% жасыл, 25–50% сарғыш, ≤ 25% қызыл. 20-дан көп бірлік — тұтас жолақ.
+export const leftTone = (left: number, total: number): ColorName => { const r = total > 0 ? left / total : 0; return r > 0.5 ? 'green' : r > 0.25 ? 'orange' : 'red'; };
 export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUse: (vm: PackVM) => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
@@ -88,39 +88,24 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
   const d = daysLeft(p.validUntil);
   const soon = st === 'soon';
   const sub = [vm.product, vm.venueName].filter(Boolean).join(' · ');
-  const used = p.unitsTotal > 0 ? (p.unitsTotal - p.unitsLeft) / p.unitsTotal : 0;
-  const late = soon ? tt('{0} күн қалды', [d]) : tt('{0} дейін', [ddmm(p.validUntil)]);
-  const stages: [string, number, string, boolean][] = [
-    [t('Алынды'), 1, c.green, false],
-    [t('Қолдануда'), used, c.green, true],
-    [late, soon ? 0.35 : 0, soon ? c.orange : c.green, false],
-  ];
   return (
     <Pressable testID={`pack-${p.id}`} accessibilityLabel={`${vm.name}. ${tt('{0} / {1} қалды', [p.unitsLeft, p.unitsTotal])}`} scaleTo={0.985}
       onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })} style={[u.card, { backgroundColor: c.surface }]}>
       <View style={u.head}>
-        <Icon name={KIND_ICON[vm.kind]} size={20} color="green" />
-        <Text size={16} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{vm.name}</Text>
-        <Text size={15} style={{ color: soon ? SOON_INK : c.ink3 }}>{soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])}</Text>
+        <Text size={15} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{vm.name}</Text>
+        <Text size={13} style={{ color: soon ? SOON_INK : c.ink3 }}>{soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])}</Text>
       </View>
       <View style={u.foot}>
         <View style={u.count}>
-          <Text size={40} weight="bold" lineHeight={46}>{p.unitsLeft}</Text>
-          <Text size={20} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>{`/ ${p.unitsTotal} ${vm.unitWord(p.unitsTotal)}`}</Text>
+          <Text size={28} weight="bold" lineHeight={34}>{p.unitsLeft}</Text>
+          <Text size={15} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>{`/ ${p.unitsTotal} ${vm.unitWord(p.unitsTotal)}`}</Text>
         </View>
         <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану')} onPress={() => onUse(vm)} style={[u.use, { backgroundColor: c.ink }]}>
-          <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Қолдану')}</Text>
+          <Text size={14} weight="semibold" style={{ color: c.bg }}>{t('Қолдану')}</Text>
         </Pressable>
       </View>
-      {sub ? <Text size={15} color="ink3" numberOfLines={1} style={{ marginTop: -4 }}>{sub}</Text> : null}
-      <View style={u.stages} accessibilityElementsHidden>
-        {stages.map(([label, fill, color, bold], i) => (
-          <View key={i} style={{ flex: 1, gap: 8 }}>
-            <View style={[u.stageBar, { backgroundColor: c.track }]}><View style={{ width: `${Math.round(Math.min(1, Math.max(0, fill)) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: color }} /></View>
-            <Text size={14} weight={bold ? 'bold' : 'regular'} numberOfLines={1} style={{ color: i === 2 ? (soon ? SOON_INK : c.ink3) : c.ink }}>{label}</Text>
-          </View>
-        ))}
-      </View>
+      {sub ? <Text size={13} color="ink3" numberOfLines={1} style={{ marginTop: -4 }}>{sub}</Text> : null}
+      <Units left={p.unitsLeft} total={p.unitsTotal} tone={leftTone(p.unitsLeft, p.unitsTotal)} max={20} h={6} />
       {soon && vm.offerActive ? (
         <View style={[u.again, { backgroundColor: c.greenSoft }]}>
           <Text size={13} weight="medium" style={{ flex: 1 }}>{t('Қазір қайта алсаңыз, қалған бірлік жаңа пакетке қосылады')}</Text>
@@ -183,13 +168,11 @@ const u = StyleSheet.create({
   row: { flexDirection: 'row', gap: 4 },
   seg: { flex: 1, height: 8, borderRadius: 4 },
   pill: { borderRadius: 10, paddingVertical: 4, paddingHorizontal: 9 },
-  card: { borderRadius: 24, padding: 18, gap: 14, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  card: { borderRadius: 14, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   count: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  stages: { flexDirection: 'row', gap: 8 },
-  stageBar: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  use: { height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  use: { height: 36, borderRadius: 10, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   again: { borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
   againBtn: { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
   rate: { borderRadius: 16, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },

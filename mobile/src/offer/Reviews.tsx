@@ -126,7 +126,7 @@ function ago(at: string, now: number, tt: (k: string, v: unknown[]) => string, t
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
+  card: { borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
   pics: { flexDirection: 'row' },
   pic: { width: 72, height: 72, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
   more: { backgroundColor: '#121211', alignItems: 'center', justifyContent: 'center' },

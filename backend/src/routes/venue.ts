@@ -296,6 +296,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     ...(d.portion !== undefined ? { portion: d.portion } : {}),
     // Іздеу сөздері (Патша, 2026-11-25): «ролл, сет, жапон» — клиент «ролл» деп іздесе де табады. Бос тізім — жоқ
     ...(d.keywords !== undefined ? { keywords: [...new Set(d.keywords.map((k) => k.trim().toLowerCase()).filter((k) => k.length >= 2))].slice(0, 8) } : {}) });
+  // Атау ұзындығы (Патша, 2026-12-02): карточкада 2 жолға сыяды (17 pt, ~170 px). Ескі ұзын атаулар өзгертілмесе — сақталады
+  const TITLE_MAX = 32;
+  const longTitle = (d: { title: string; titleRu?: string }, cur?: { title: string; titleRu: string | null }) =>
+    (d.title.length > TITLE_MAX && d.title !== cur?.title.split(" · ")[0]) || ((d.titleRu?.length ?? 0) > TITLE_MAX && d.titleRu !== cur?.titleRu);
   const OfferBody = z.object({
     title: z.string().trim().min(2).max(60), titleRu: z.string().trim().min(2).max(60).optional(), category: z.string().trim().max(30).optional(), about: z.string().max(500).default(""), aboutRu: z.string().max(500).optional(),
     sizes: z.array(Size).min(1).max(5), regularUnitPrice: z.number().int().min(50).max(1_000_000), validDays: z.number().int().min(7).max(365),
@@ -363,6 +367,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const b = OfferBody.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const d = b.data; const sizes = [...d.sizes].sort((a, z) => a.units - z.units);
+    if (longTitle(d)) return c.json({ ok: false, error: "title_long", max: TITLE_MAX }, 400);
     if (d.publish && lowDiscount(sizes, d.regularUnitPrice)) return c.json({ ok: false, error: "low_discount" }, 409);
     { const max = d.publish ? await bigDiscount(sizes, d.regularUnitPrice) : 0; if (max) return bigErr(c, max); }
     { const max = d.publish ? await bigOffPeak(sizes, d.regularUnitPrice, d.rules.offPeak) : 0; if (max) return c.json({ ok: false, error: "big_off_peak", max }, 409); }
@@ -388,6 +393,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [cur] = await db.select().from(offers).where(and(eq(offers.id, c.req.param("offerId")), eq(offers.venueId, venueId))).limit(1);
     if (!cur) return c.json({ ok: false, error: "not_found" }, 404);
     const d = b.data; const sizes = [...d.sizes].sort((a, z) => a.units - z.units);
+    if (longTitle(d, cur)) return c.json({ ok: false, error: "title_long", max: TITLE_MAX }, 400);
     const draft = cur.status === "draft";
     // Жарияланған ұсыныстың бағасын тек иесі «Бағаны өзгерту» арқылы өзгертеді (Figma «Рөлдер»)
     const keepSizes = !draft;
