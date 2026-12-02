@@ -23,7 +23,17 @@ case "${1:-}" in
     echo; echo "== Тұранға жіберіңіз (құпия емес) =="
     node -e "const j=require('./app.json').expo; console.log('owner:', j.owner, ' projectId:', j.extra?.eas?.projectId)"
     ;;
-  android) $EAS build --platform android --profile preview --non-interactive ;;  # кілт қоймасы Expo-да бар — сұрақсыз; эмулятор сұрағы да шықпайды
+  android)
+    # Кілт қоймасы Expo-да бар — сұрақсыз. --json: соңында тек сілтеме шығады (Telegram терминалында QR оқылмайды, сондықтан QR сүзіледі)
+    OUT=$(mktemp)
+    $EAS build --platform android --profile preview --non-interactive --json >"$OUT" 2> >(grep -v '[▄▀█]' >&2)
+    node -e '
+      const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))[0]; const j=require("./app.json").expo;
+      console.log("\n✅ Жинау дайын");
+      if (b.artifacts?.buildUrl) console.log("📦 APK (телефонда ашып орнатыңыз): " + b.artifacts.buildUrl);
+      console.log("🔗 Expo беті: https://expo.dev/accounts/" + j.owner + "/projects/" + j.slug + "/builds/" + b.id);
+    ' "$OUT"
+    rm -f "$OUT" ;;
   ios) $EAS build --platform ios --profile preview ;;
   status) $EAS build:list --limit 5 ;;
   maps)

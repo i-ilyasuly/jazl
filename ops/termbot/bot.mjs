@@ -81,14 +81,15 @@ curl -s -X POST "$URL/cron/tick" -H "X-Cron-Key: $(gcloud secrets versions acces
   logs: { title: "📜 Лог", desc: "medeo-api соңғы жазбалары (1 сағат)", cmd: `gcloud logging read 'resource.labels.service_name="medeo-api" AND textPayload!=""' --freshness=1h --limit=40 --format='value(timestamp,textPayload)'` },
   status: { title: "ℹ️ Күй", desc: "нұсқа, URL, соңғы коммит", cmd: `gcloud run services describe medeo-api --region ${REGION} --format='value(status.url,status.latestReadyRevisionName)'
 git fetch -q origin main && git log --oneline -3 origin/main` },
+  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (EAS) → соңында тек сілтеме", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh android` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
   selfupdate: { title: "🤖 Ботты жаңарту", style: "danger", desc: "терминал-боттың өзін жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main
 echo "Бот жаңаруда — жаңа нұсқа іске қосылғанда бұл хабарлама үзілуі мүмкін, ол қалыпты."
-gcloud run deploy medeo-termbot --source ops/termbot --region ${REGION} --quiet` },
+gcloud run deploy medeo-termbot --source ops/termbot --region ${REGION} --memory 4Gi --cpu 2 --quiet` },
 };
 const BY_TITLE = Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [p.title, k]));
 const kb = (k) => ({ text: PRESETS[k].title, ...(PRESETS[k].style ? { style: PRESETS[k].style } : {}) });
-const KEYBOARD = { keyboard: [[kb("deploy"), kb("tick"), kb("fiscal")], [kb("logs"), kb("status"), kb("pull")]],
+const KEYBOARD = { keyboard: [[kb("deploy"), kb("tick"), kb("fiscal")], [kb("logs"), kb("status"), kb("pull")], [kb("apk")]],
   is_persistent: true, resize_keyboard: true, input_field_placeholder: "Команда жаз — bash орындайды" };
 
 // Анық жою командалары — бір рет растау
