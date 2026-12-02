@@ -12,9 +12,17 @@ export const LEGAL = {
   offer: '/docs/offer', // Жария оферта
 } as const;
 
+/** Мекеме өтінімі: сайттағы мекемелер бетінің форма бөлімі (Патша, 2026-12-02: KYC мини аппта қалады, қосымшадан — сайтқа) */
+export const VENUE_APPLY = '/venues#apply';
+
 export const siteUrl = (lang: Lang, path: string) => `${SITE}${lang === 'ru' ? '/ru' : ''}${path}`;
 
 /** Қосымша ішіндегі браузер (SFSafariViewController / Custom Tabs) */
 export function openLegal(lang: Lang, key: keyof typeof LEGAL) {
   return WebBrowser.openBrowserAsync(siteUrl(lang, LEGAL[key]), { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => undefined);
+}
+
+/** Сайттың кез келген беті сыртқы браузерде (форма толтыру — толық бет керек) */
+export function openSite(lang: Lang, path: string) {
+  return WebBrowser.openBrowserAsync(siteUrl(lang, path)).catch(() => undefined);
 }

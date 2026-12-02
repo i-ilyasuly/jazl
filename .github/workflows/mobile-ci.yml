@@ -23,6 +23,11 @@ jobs:
       - run: npm test -- --ci
       - name: iOS + Android бандлдары (Hermes)
         run: npx expo export --platform ios --platform android --output-dir dist-check
+      - name: Android JS+ассет салмақ шегі (9 МБ; 2026-12-02 — 7,2 МБ)
+        run: |
+          KB=$(du -sk dist-check/_expo/static/js/android dist-check/assets | awk '{s+=$1} END {print s}')
+          echo "Android JS+ассеттер: ${KB} КБ"
+          [ "$KB" -le 9216 ] || { echo "::error::Салмақ шегінен асты: ${KB} КБ > 9216 КБ (шрифт/сурет/тәуелділікті тексеріңіз)"; exit 1; }
 
   live-api:
     runs-on: ubuntu-latest

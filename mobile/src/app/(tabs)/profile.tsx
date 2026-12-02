@@ -6,7 +6,6 @@
 // Қонақта: аватар орнында «Кіру», баптаулар мен көмек қалады.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,11 +26,11 @@ import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
+import { openSite, VENUE_APPLY } from '@/lib/links';
 import { ListGroup, ListRow } from '@/ui/List';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 
-const BOT = 'https://t.me/Mmedeo_bot';
 type SheetKind = 'lang' | 'city' | 'theme' | 'logout' | 'delete' | null;
 
 export default function Profile() {
@@ -165,8 +164,8 @@ export default function Profile() {
           <ListRow testID="row-help" icon="gAsk" iconBg="greenInk" title={t('Сұрақ қою')} onPress={() => router.push('/help')} />
           <ListRow testID="row-how" icon="gInfo" iconBg="promoBlue" title={t('Қалай жұмыс істейді?')} onPress={() => router.push('/how')} />
           <ListRow testID="row-terms" icon="gDoc" iconBg="tileGrey" title={t('Шарттар және құпиялылық')} onPress={() => router.push('/terms')} />
-          <ListRow testID="row-venue" icon="gStore" iconBg="orangeInk" title={t('Мекеме болып қосылу')} subtitle={t('Тіркеу немесе кассир ретінде кіру')}
-            onPress={() => void WebBrowser.openBrowserAsync(`${BOT}?startapp=v_apply`).catch(() => undefined)} />
+          <ListRow testID="row-venue" icon="gStore" iconBg="orangeInk" title={t('Мекеме болып қосылу')} subtitle={t('Мекемелерге арналған бетте өтінім қалдыру')}
+            onPress={() => openSite(lang, VENUE_APPLY)} />
         </ListGroup>
 
         {signed ? (
