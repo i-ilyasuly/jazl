@@ -37,9 +37,9 @@ for R in roles/editor roles/run.admin roles/iam.serviceAccountUser roles/secretm
   gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" --role "$R" --condition=None --quiet >/dev/null
 done
 
-# 4) Сервис: CPU әрдайым (жұмыс жауаптан кейін фонда жүреді), бір инстанс (жұмыстар тізімі бір жерде), 0-ге дейін ұйықтайды
+# 4) Сервис (4 ГБ: мобильдің node_modules ~1 ГБ, Cloud Run дискі — жадта; EAS жинау үшін): CPU әрдайым (жұмыс жауаптан кейін фонда жүреді), бір инстанс (жұмыстар тізімі бір жерде), 0-ге дейін ұйықтайды
 gcloud run deploy $SVC --source . --region $REGION --service-account "$SA" --allow-unauthenticated \
-  --no-cpu-throttling --min-instances 0 --max-instances 1 --concurrency 20 --memory 1Gi --cpu 1 --timeout 3600 \
+  --no-cpu-throttling --min-instances 0 --max-instances 1 --concurrency 20 --memory 4Gi --cpu 2 --timeout 3600 \
   --set-env-vars "OWNER_ID=$OWNER,REGION=$REGION,CLOUDSDK_CORE_PROJECT=$PROJECT" \
   --set-secrets "BOT_TOKEN=medeo-termbot-token:latest,HOOK_SECRET=medeo-termbot-hook:latest" --quiet
 
