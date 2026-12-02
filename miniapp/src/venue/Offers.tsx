@@ -27,6 +27,8 @@ import lp from "./LivePin.module.css";
 type Size = { units: number; price: number };
 /** Ең кіші пакет — 3 бірлік, «Starter» (Патша, 2026-11-27); сервер де тексереді (routes/venue.ts MIN_PACK_UNITS) */
 const MIN_PACK_UNITS = 3;
+// Атау шегі (Патша, 2026-12-02): карточкада екі жолға сыюы керек — сервердегі TITLE_MAX-пен бірдей
+const TITLE_MAX = 32;
 type PortionUnit = "g" | "kg" | "ml" | "l" | "cm" | "pcs" | "min";
 interface Draft { keywords: string[]; title: string; titleRu: string; packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; category: string; about: string; aboutRu: string; composition: string; compositionRu: string; portion: { value: number; unit: PortionUnit } | null; photos: string[]; sizes: Size[]; regularUnitPrice: number; validDays: number;
   rules: { carry: boolean; extend: boolean; preorder: boolean; planOnly?: boolean; offPeak?: OffPeak | null; installment?: number[] | null; branches: string[] | null; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null } }
@@ -187,7 +189,8 @@ export function VOfferWizard() {
     } catch (e) { const code = (e as { body?: { error?: string } }).body?.error; if (code === "ai_off") setAiCat("off"); else { haptic.error(); setAiNote("Қазір ұсына алмадым — өзіңіз таңдаңыз"); setAiCat("idle"); } }
   };
   const hadExtra = useRef(false);
-  useEffect(() => { if (id && me) api<{ offer: OfferFull }>(`/v1/venue/${me.venue.id}/offers/${id}`).then(({ offer: o }) => { setStatus(o.status); hadExtra.current = Boolean(o.composition || o.compositionRu || o.portion || o.packName || o.packNameRu || o.bonus || o.bonusRu || o.perk || o.perkRu); setD({ keywords: o.keywords ?? [], title: o.title, titleRu: o.titleRu ?? ruOf(o.title) ?? "", packName: o.packName ?? "", packNameRu: o.packNameRu ?? "", bonus: o.bonus ?? "", bonusRu: o.bonusRu ?? "", perk: o.perk ?? "", perkRu: o.perkRu ?? "", category: o.category ?? "", about: o.about, aboutRu: o.aboutRu ?? "", composition: o.composition ?? "", compositionRu: o.compositionRu ?? "", portion: o.portion ?? null, photos: o.photos ?? [], sizes: o.sizes.map(({ units, price }) => ({ units, price })), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, rules: o.rules }); }).catch(() => null); }, [id, me?.venue.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const orig = useRef({ title: "", titleRu: "" }); // бұрынғы ұзын атау өзгертілмесе — сақтауға рұқсат
+  useEffect(() => { if (id && me) api<{ offer: OfferFull }>(`/v1/venue/${me.venue.id}/offers/${id}`).then(({ offer: o }) => { setStatus(o.status); orig.current = { title: o.title, titleRu: o.titleRu ?? "" }; hadExtra.current = Boolean(o.composition || o.compositionRu || o.portion || o.packName || o.packNameRu || o.bonus || o.bonusRu || o.perk || o.perkRu); setD({ keywords: o.keywords ?? [], title: o.title, titleRu: o.titleRu ?? ruOf(o.title) ?? "", packName: o.packName ?? "", packNameRu: o.packNameRu ?? "", bonus: o.bonus ?? "", bonusRu: o.bonusRu ?? "", perk: o.perk ?? "", perkRu: o.perkRu ?? "", category: o.category ?? "", about: o.about, aboutRu: o.aboutRu ?? "", composition: o.composition ?? "", compositionRu: o.compositionRu ?? "", portion: o.portion ?? null, photos: o.photos ?? [], sizes: o.sizes.map(({ units, price }) => ({ units, price })), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, rules: o.rules }); }).catch(() => null); }, [id, me?.venue.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const up = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   // Бір тілде жазса, екіншісі сөздіктен өзі толады (бос не бұрын өзі толтырылған болса ғана — мекеме жазғанын баспаймыз)
   const setTitle = (v: string) => setD((x) => { const auto = !x.titleRu || x.titleRu === ruOf(x.title); return { ...x, title: v, titleRu: auto ? ruOf(v) ?? (auto && x.titleRu ? "" : x.titleRu) : x.titleRu }; });
@@ -220,12 +223,13 @@ export function VOfferWizard() {
       haptic.success();
       // «Ұсыныс тексеруде» — тек Medeo тексеруіне кеткенде (нақты режим); сынақ режимінде бірден жарияланады
       go(st === "review" ? "/v/offers/review" : "/v/offers", "forward", { replace: true });
-    } catch (e) { haptic.error(); nativeAlert(err(e) === "low_discount" ? "Жеңілдік кемінде 10% болуы керек: көлем бағасын азайтыңыз." : err(e) === "big_discount" ? bigText(e) : err(e) === "title_ru_required" ? "Атауын орысша да жазыңыз: клиенттер орыс тілінде де көреді." : err(e) === "about_ru_required" ? "Сипаттаманы орысша да жазыңыз." : err(e) === "composition_ru_required" ? "Құрамын орысша да жазыңыз." : err(e) === "pack_name_ru_required" ? "Пакет атауын орысша да жазыңыз." : err(e) === "extras_ru_required" ? "Сыйлық пен артықшылықты орысша да жазыңыз." : err(e) === "sale_until_past" ? "Сатылым соңы өткен күн бола алмайды." : err(e) === "big_off_peak" ? `Бос сағат бағасымен жалпы жеңілдік ${(e as { body?: { max?: number } }).body?.max ?? 40}%-дан аспауы керек. Бос сағат жеңілдігін азайтыңыз.` : "Сақталмады. Қайталап көріңіз."); }
+    } catch (e) { haptic.error(); nativeAlert(err(e) === "low_discount" ? "Жеңілдік кемінде 10% болуы керек: көлем бағасын азайтыңыз." : err(e) === "big_discount" ? bigText(e) : err(e) === "title_long" ? "Атауы 32 таңбадан аспасын: карточкада екі жолға сыюы керек." : err(e) === "title_ru_required" ? "Атауын орысша да жазыңыз: клиенттер орыс тілінде де көреді." : err(e) === "about_ru_required" ? "Сипаттаманы орысша да жазыңыз." : err(e) === "composition_ru_required" ? "Құрамын орысша да жазыңыз." : err(e) === "pack_name_ru_required" ? "Пакет атауын орысша да жазыңыз." : err(e) === "extras_ru_required" ? "Сыйлық пен артықшылықты орысша да жазыңыз." : err(e) === "sale_until_past" ? "Сатылым соңы өткен күн бола алмайды." : err(e) === "big_off_peak" ? `Бос сағат бағасымен жалпы жеңілдік ${(e as { body?: { max?: number } }).body?.max ?? 40}%-дан аспауы керек. Бос сағат жеңілдігін азайтыңыз.` : "Сақталмады. Қайталап көріңіз."); }
     finally { setBusy(false); }
   }, [me, busy, d, id, status, go]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = useCallback(() => {
     // Атау да, сипаттама да екі тілде міндетті (Патша, 2026-11-18): әр клиент өз тілінде оқиды, бір тіл екіншісін алмастырмайды
+    if (step === 1 && (d.title.trim().length > TITLE_MAX && d.title !== orig.current.title || d.titleRu.trim().length > TITLE_MAX && d.titleRu !== orig.current.titleRu)) { haptic.error(); return nativeAlert("Атауы 32 таңбадан аспасын: карточкада екі жолға сыюы керек."); }
     if (step === 1 && d.title.trim().length < 2) { haptic.error(); return nativeAlert("Атауын қазақша жазыңыз."); }
     if (step === 1 && d.titleRu.trim().length < 2) { haptic.error(); return nativeAlert("Атауын орысша да жазыңыз: клиенттер орыс тілінде де көреді."); }
     if (step === 1 && d.about.trim() && !d.aboutRu.trim()) { haptic.error(); return nativeAlert("Сипаттаманы орысша да жазыңыз."); }
@@ -250,14 +254,14 @@ export function VOfferWizard() {
       {step < 4 && <LivePin offer={draftOffer(d, me.venue, branches[0]?.address)} />}
       {step === 1 && <>
         <label className={s.card} style={{ padding: "10px 16px 0", display: "block" }}>
-          <span className="t-cap1" style={{ color: "var(--link)" }}>Атауы (қазақша)</span>
-          <input value={d.title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="Мысалы: Тауық донері"
+          <span className="t-cap1" style={{ color: "var(--link)", display: "flex" }}>Атауы (қазақша)<span style={{ marginLeft: "auto", color: d.title.length > TITLE_MAX ? "var(--red, #e53935)" : "var(--hint)" }}>{d.title.length}/{TITLE_MAX}</span></span>
+          <input value={d.title} maxLength={Math.max(TITLE_MAX, d.title.length)} onChange={(e) => setTitle(e.target.value)} placeholder="Мысалы: Тауық донері"
             style={{ display: "block", width: "100%", border: 0, outline: 0, background: "none", font: "inherit", fontSize: 17, padding: "4px 0 10px", color: "var(--text-strong)", borderBottom: "2px solid #229af0" }} />
         </label>
         {/* Атау екі тілде (Патша, 2026-11-18): клиент таңдаған тілде көреді. Сөздіктегі атау болса — екіншісі өзі толады */}
         <label className={s.card} style={{ padding: "10px 16px 0", display: "block" }}>
-          <span className="t-cap1" style={{ color: "var(--link)" }}>Атауы (орысша)</span>
-          <input value={d.titleRu} maxLength={60} onChange={(e) => setTitleRu(e.target.value)} placeholder="Например: Куриный донер" lang="ru"
+          <span className="t-cap1" style={{ color: "var(--link)", display: "flex" }}>Атауы (орысша)<span style={{ marginLeft: "auto", color: d.titleRu.length > TITLE_MAX ? "var(--red, #e53935)" : "var(--hint)" }}>{d.titleRu.length}/{TITLE_MAX}</span></span>
+          <input value={d.titleRu} maxLength={Math.max(TITLE_MAX, d.titleRu.length)} onChange={(e) => setTitleRu(e.target.value)} placeholder="Например: Куриный донер" lang="ru"
             style={{ display: "block", width: "100%", border: 0, outline: 0, background: "none", font: "inherit", fontSize: 17, padding: "4px 0 10px", color: "var(--text-strong)", borderBottom: "2px solid #229af0" }} />
         </label>
         {sugg.length > 0 && <div className={s.chips} style={{ flexWrap: "wrap" }}>

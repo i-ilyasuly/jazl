@@ -71,18 +71,18 @@ function Photo({ o, style, children }: { o: OfferVM; style: StyleProp<ViewStyle>
 }
 
 function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }) {
-  const { c } = useTheme();
   const { t } = useT();
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
-  const icon = <HeartPop on={on} size={small ? 20 : big ? 22 : 22} offColor={big ? 'ink' : 'ink2'} />;
+  // Фонсыз, тек белгіше (Патша, 2026-12-02): үлкенірек — 24
+  const icon = <HeartPop on={on} size={small ? 24 : 24} offColor={big ? 'ink' : 'ink2'} />;
   return (
     <Pressable
       testID={`fav-${o.slug}`}
       accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
       feedback="selection" hitSlop={12} onPress={() => toggle(o.slug, !on)}
-      style={big ? [small ? s.heartSm : s.heartBig, { backgroundColor: c.surface }] : { opacity: on ? 1 : 0.45 }}
+      style={big ? (small ? s.heartSm : s.heartBig) : { opacity: on ? 1 : 0.45 }}
     >
       <View style={big && !on ? { opacity: 0.6 } : null}>{icon}</View>
     </Pressable>
@@ -136,7 +136,7 @@ function Head({ o, size }: { o: OfferVM; size: 17 | 18 }) {
 
 // inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
 // Патша, 2026-12-01: Figma 03 «1Б / 2Б · Атауы жоғарыда» — негізгі: атау, ТОП/Ыстық белгісі және жеңілдік фотоның үстінде; ♥ фото бұрышында.
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'rowB' | 'large'; inVenue?: boolean }) {
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
   const { c } = useTheme();
   const { tt } = useT();
   const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
@@ -158,42 +158,6 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
               {o.oldPrice > o.price ? <View style={{ paddingBottom: 3 }}><Strike size={13}>{money(o.oldPrice)}</Strike></View> : null}
             </View>
             <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
-          </View>
-        </View>
-      </Pressable>
-    );
-  }
-  // СЫНАҚ · 1В (Figma 331:2282, Патша 2026-12-01): фото 132 (үстінде жазу жоқ), оң жағында: мекеме · қашықтық → [ТОП] атауы ♥ → өнім → белгілер;
-  // төменде баға (сол) және жеңілдік + бірлік бағасы (оң). Басты бетте салыстыру үшін әр 3-карточка.
-  if (variant === 'rowB') {
-    const top = inVenue ? where : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
-    return (
-      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.rowB, { backgroundColor: c[cardBg(o)] }]}>
-        <Photo o={o} style={s.rowBPhoto}>
-          <View style={s.peopleR}><People n={o.active} /></View>
-        </Photo>
-        <View style={{ flex: 1, justifyContent: 'space-between', gap: 6 }}>
-          <View style={{ gap: 3 }}>
-            <Text size={12} color="ink3" numberOfLines={1}>{top}</Text>
-            <View style={s.rowBetween}>
-              <View style={s.titleRow}>
-                <PromoTag promo={o.promo} />
-                <Text size={17} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{o.name}</Text>
-              </View>
-              <Heart o={o} big small />
-            </View>
-            <Text size={13} color="ink2" numberOfLines={1}>{o.product}</Text>
-            <Extras o={o} />
-          </View>
-          <View style={[s.rowBetween, { alignItems: 'flex-end' }]}>
-            <View>
-              {o.oldPrice > o.price ? <Strike size={12}>{money(o.oldPrice)}</Strike> : null}
-              <Text size={20} weight="bold">{money(o.price)}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end', gap: 4 }}>
-              <DiscountPill pct={o.discount} />
-              <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
-            </View>
           </View>
         </View>
       </Pressable>
@@ -231,8 +195,6 @@ const s = StyleSheet.create({
   largePhoto: { height: 176, borderRadius: 14 },
   row: { padding: 12, gap: 10 },
   rowPhoto: { width: 116, height: 116, borderRadius: 14 },
-  rowB: { padding: 12, flexDirection: 'row', gap: 14 },
-  rowBPhoto: { width: 132, height: 132, borderRadius: 14 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },

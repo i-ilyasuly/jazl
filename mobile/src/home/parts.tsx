@@ -51,9 +51,10 @@ export function CategoryTiles({ counts, onPick }: { counts: Record<Kind, number>
 
 // mini app Home.module.css: градиент 165°, күндізгі / түнгі түстер; сурет өлшемі мен орны плиткаға қатысты
 const MOSAIC: Record<Kind, { light: [string, string]; dark: [string, string]; art: { width: number; height: number; right: number; bottom: number; rotate?: string } }> = {
-  food: { light: ['#FBF3EE', '#F3E6DE'], dark: ['#3A3330', '#2C2826'], art: { width: 182, height: 182, right: -16, bottom: -6 } },
-  coffee: { light: ['#F8F3EE', '#EFE5DB'], dark: ['#38322D', '#2B2724'], art: { width: 150, height: 120, right: -14, bottom: -10 } },
-  hair: { light: ['#EEF2F9', '#E2E8F3'], dark: ['#2F3A4A', '#26303D'], art: { width: 128, height: 128, right: -30, bottom: -34, rotate: '18deg' } },
+  // Сурет атаудың астында, плиткаға толық сыяды (Патша, 2026-12-02; Figma 02 «Санаттар» 10:19)
+  food: { light: ['#FBF3EE', '#F3E6DE'], dark: ['#3A3330', '#2C2826'], art: { width: 130, height: 105, right: 7, bottom: 12 } },
+  coffee: { light: ['#F8F3EE', '#EFE5DB'], dark: ['#38322D', '#2B2724'], art: { width: 84, height: 70, right: 12, bottom: 6 } },
+  hair: { light: ['#EEF2F9', '#E2E8F3'], dark: ['#2F3A4A', '#26303D'], art: { width: 61, height: 70, right: 14, bottom: 6 } },
 };
 const MOSAIC_H = 244, MOSAIC_GAP = 12;
 

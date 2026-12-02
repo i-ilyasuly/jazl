@@ -14,7 +14,7 @@ import { radius, type ColorName } from '@/theme/tokens';
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
 /** bg — парақ фоны: әдепкі surface; Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
-export function Sheet({ open, onClose, children, bg = 'surface', grabber = true }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean }) {
+export function Sheet({ open, onClose, children, bg = 'surface', grabber = true, corner }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -70,7 +70,7 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true 
           <RNPressable accessibilityRole="button" accessibilityLabel={t('Жабу')} style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, sheetStyle]}>
+          <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, corner != null ? { borderTopLeftRadius: corner, borderTopRightRadius: corner } : null, sheetStyle]}>
             {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
             {children}
           </Animated.View>

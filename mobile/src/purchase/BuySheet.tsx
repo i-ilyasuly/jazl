@@ -167,15 +167,15 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   };
 
   return (
-    <Sheet open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+    <Sheet corner={16} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 2, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">
             <View style={[s.errIcon, { backgroundColor: c.redSoft }]}><Text size={28} weight="bold" color="red">!</Text></View>
             <Text size={20} weight="bold" align="center" accessibilityRole="header">{t('Төлем өтпеді')}</Text>
             <Text size={14} color="ink2" align="center">{`${stage.text}. ${t('Ақша алынған жоқ.')}`}</Text>
-            <Button title={t('Қайта көру')} onPress={() => void pay()} testID="pay-retry" style={{ height: 53, borderRadius: 14 }} />
-            <Button title={t('Басқа тәсілмен төлеу')} variant="secondary" onPress={() => setStage({ k: 'methods' })} style={{ height: 53, borderRadius: 14 }} />
+            <Button title={t('Қайта көру')} onPress={() => void pay()} testID="pay-retry" style={{ height: 48, borderRadius: 12 }} />
+            <Button title={t('Басқа тәсілмен төлеу')} variant="secondary" onPress={() => setStage({ k: 'methods' })} style={{ height: 48, borderRadius: 12 }} />
             <Text size={12} color="ink3" align="center">{t('Пакет сатып алынбады. Қайталасаңыз, жаңа төлем жасалады.')}</Text>
           </View>
         ) : stage.k === 'methods' ? (
@@ -207,7 +207,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
               <View style={[s.box, keep ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.radio }]}>{keep ? <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={c.bg} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg> : null}</View>
               <Text size={14} style={{ flex: 1 }}>{t('Нөмірді келесі төлемдер үшін сақтау')}</Text>
             </Pressable>
-            <Button title={t('Шот жіберу')} disabled={phone.length !== 11} onPress={() => void kaspiSend(phone)} testID="kaspi-send" style={{ height: 56, borderRadius: 20, backgroundColor: '#F14635' }} />
+            <Button title={t('Шот жіберу')} disabled={phone.length !== 11} onPress={() => void kaspiSend(phone)} testID="kaspi-send" style={{ height: 48, borderRadius: 12, backgroundColor: '#F14635' }} />
           </View>
         ) : stage.k === 'kaspiWait' ? (
           <View style={{ gap: 14, alignItems: 'center' }} testID="kaspi-wait">
@@ -227,7 +227,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 );
               })}
             </View>
-            <Button title={t('Kaspi.kz ашу')} onPress={() => void Linking.openURL('kaspi://').catch(() => Linking.openURL('https://kaspi.kz/'))} testID="kaspi-open" style={{ height: 56, borderRadius: 20, backgroundColor: '#F14635', alignSelf: 'stretch' }} />
+            <Button title={t('Kaspi.kz ашу')} onPress={() => void Linking.openURL('kaspi://').catch(() => Linking.openURL('https://kaspi.kz/'))} testID="kaspi-open" style={{ height: 48, borderRadius: 12, backgroundColor: '#F14635', alignSelf: 'stretch' }} />
             <Text size={12} color="ink3" align="center">{t('Төлегеннен кейін осында автоматты ораласыз')}</Text>
           </View>
         ) : stage.k === 'test3ds' ? (
@@ -280,14 +280,15 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
               </Text>
             </Pressable>
             <View style={s.logos} accessibilityLabel="Visa, Mastercard, Visa Secure, Mastercard ID Check, Halyk ePay">
-              <Chip><Visa h={11} /></Chip>
-              <Chip><Mastercard h={16} /></Chip>
-              <Chip><Visa h={8} /><Text size={12} weight="bold" style={{ color: '#1A1F71' }} maxFontSizeMultiplier={1.2}>Secure</Text></Chip>
-              <Chip><Mastercard h={12} /><Text size={12} weight="bold" maxFontSizeMultiplier={1.2}>ID Check</Text></Chip>
-              <Chip><HalykLogo h={15} /><Text size={12} weight="bold" style={{ color: '#00896B' }} maxFontSizeMultiplier={1.2}>ePay</Text></Chip>
+              {/* Halyk ePay талабы: төлем жүйелері + 3-D Secure белгілері. Бір қатарда, кішірек (Патша, 2026-12-02) */}
+              <Chip><Visa h={8} /></Chip>
+              <Chip><Mastercard h={12} /></Chip>
+              <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: '#1A1F71' }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
+              <Chip><Mastercard h={9} /><Text size={10} weight="bold" maxFontSizeMultiplier={1}>ID Check</Text></Chip>
+              <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: '#00896B' }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
             </View>
             <Text size={12} color="ink3">{t('Төлемді Halyk Bank (ePay) өңдейді. Карта деректерін Medeo көрмейді және сақтамайды.')}</Text>
-            <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} disabled={!agree} onPress={() => void pay()} testID="pay-submit" style={{ height: 56, borderRadius: 20 }} />
+            <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} disabled={!agree} onPress={() => void pay()} testID="pay-submit" style={{ height: 48, borderRadius: 12 }} />
             {stage.k === 'busy' && stage.bank ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 {stage.bank.url ? <Button title={t('Homebank-ті қайта ашу')} variant="secondary" onPress={() => void Linking.openURL(stage.bank!.url).catch(() => undefined)} testID="pay-reopen" style={{ flex: 1, height: 46, borderRadius: 14 }} /> : null}
@@ -326,12 +327,12 @@ const s = StyleSheet.create({
   packRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   packPhoto: { width: 48, height: 48, borderRadius: 12, overflow: 'hidden' },
   line: { height: 1 },
-  method: { borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+  method: { borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
   mLogo: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   agree: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 44 },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  logos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  logo: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, height: 28, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  logos: { flexDirection: 'row', gap: 4 },
+  logo: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, height: 22, flexDirection: 'row', alignItems: 'center', gap: 3 },
   field: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   steps: { alignSelf: 'stretch', borderRadius: 16, padding: 14, gap: 12 },
   stepDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
