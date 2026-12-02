@@ -1,5 +1,6 @@
 // PIN арқылы растау: клиент мини апп-та PIN қойған болса, сервер жұмсау әрекеттерінде (QR төлем, тапсырыс, бас тарту, қайтару)
-// «pin_required» қайтарады. Сонда 4 таңбалы PIN сұраймыз (/v1/me/pin/verify → 10 минуттық токен) және әрекетті қайталаймыз.
+// «pin_required» қайтарады. Алдымен биометрия (құпиясы сақталған болса, packs/bio.ts), болмаса 4 таңбалы PIN сұраймыз
+// (/v1/me/pin/verify → 10 минуттық токен) және әрекетті қайталаймыз. Дұрыс PIN-нен кейін биометрия құпиясы жаңартылады.
 import { useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -13,13 +14,23 @@ import { useShake } from '@/ui/motionHooks';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import { verifyPin } from './api';
+import { enrollBio, tryBio } from './bio';
 
 export function usePinGate() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const retry = useRef<(() => void) | null>(null);
   /** action-ды орындайды; pin_required болса — PIN парағы ашылып, дұрыс PIN-нен кейін action қайта орындалады. Басқа қате — onError. */
   const gate = (action: () => Promise<void>, onError: (e: unknown) => void) => {
-    const go = () => { action().catch((e: unknown) => { if (e instanceof ApiError && e.code === 'pin_required') { retry.current = go; setOpen(true); } else onError(e); }); };
+    let bioTried = false;
+    const go = () => {
+      action().catch(async (e: unknown) => {
+        if (!(e instanceof ApiError && e.code === 'pin_required')) return onError(e);
+        retry.current = go;
+        if (!bioTried) { bioTried = true; if ((await tryBio(t('Бірлікті жұмсауды растау'), t('PIN-кодпен'))) === 'ok') return go(); }
+        setOpen(true);
+      });
+    };
     go();
   };
   const sheet = <PinSheet open={open} onClose={() => setOpen(false)} onOk={() => { setOpen(false); retry.current?.(); }} />;
@@ -35,7 +46,7 @@ function PinSheet({ open, onClose, onOk }: { open: boolean; onClose: () => void;
   const [busy, setBusy] = useState(false);
   const submit = async (v: string) => {
     setBusy(true); setErr(null);
-    try { await verifyPin(v); setPin(''); haptic.success(); onOk(); } catch (e) {
+    try { await verifyPin(v); setPin(''); haptic.success(); void enrollBio(); onOk(); } catch (e) {
       haptic.error(); shake.run(); setPin('');
       const left = e instanceof ApiError ? (e.data as { left?: number } | undefined)?.left : undefined;
       setErr(e instanceof ApiError && e.code === 'locked' ? t('Тым көп қате. Біраз уақыттан кейін қайталаңыз') : left != null ? tt('PIN қате. Қалған әрекет: {0}', [left]) : t('PIN қате'));

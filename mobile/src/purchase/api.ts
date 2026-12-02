@@ -54,6 +54,11 @@ export function startPurchase(b: { offerSlug: string; units: number; method: Met
 export const paymentStatus = (id: string) => api.get<PayResult>(`/v1/payments/${encodeURIComponent(id)}`);
 export const testConfirm = (id: string, approve: boolean) => api.post<PayResult>(`/v1/payments/${encodeURIComponent(id)}/test-3ds`, { approve });
 export const setWait = (slug: string, on: boolean) => api.post(`/v1/offers/${encodeURIComponent(slug)}/wait`, { on });
+/** «Ашылғанда хабарлау» қосылған ұсыныстар (сервер: /v1/waits) */
+export function useWaits() {
+  const { status } = useAuth();
+  return useQuery({ queryKey: ['waits'], enabled: status === 'signedIn', staleTime: 60_000, queryFn: () => api.get<{ slugs: string[] }>('/v1/waits').then((r) => r.slugs) });
+}
 
 /** Төлем қатесінің мәтіні (сервер кодтары) */
 export function payError(code: string | undefined, reason?: string): string {

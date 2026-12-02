@@ -95,6 +95,7 @@ export function usePackBranches(id: string | undefined) {
 // ── PIN токені (мини апп-та PIN қойылған болса) ──
 let pinToken: { v: string; at: number } | null = null;
 export const setPinToken = (v: string) => { pinToken = { v, at: Date.now() }; };
+export const clearPinToken = () => { pinToken = null; };
 export const pinHeaders = (): Record<string, string> => (pinToken && Date.now() - pinToken.at < 9 * 60_000 ? { 'X-Pin-Token': pinToken.v } : {});
 export const verifyPin = (pin: string) => api.post<{ pinToken: string }>('/v1/me/pin/verify', { pin }).then((r) => { setPinToken(r.pinToken); return true; });
 

@@ -7,6 +7,7 @@
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as WebBrowser from 'expo-web-browser';
 import { prefs } from '@/lib/prefs';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -15,13 +16,14 @@ import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedProps, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { ApiError } from '@/api';
+import { api, ApiError } from '@/api';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { actionError, activePacks, daysLeft, newKey, qrByCode, redeem, resolveQr, usePacks, useRefreshPacks, type QrInfo, type RedeemOut } from '@/packs/api';
 import { LiveShow } from '@/packs/LiveShow';
 import { Thumb } from '@/packs/parts';
+import { hasBioSecret, tryBio } from '@/packs/bio';
 import { usePinGate } from '@/packs/PinSheet';
 import { hhmm } from '@/packs/time';
 import { usePackVMs, type PackVM } from '@/packs/view';
@@ -79,7 +81,16 @@ export default function Scanner() {
     let info: QrInfo;
     try { info = await resolveQr(raw); } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
-      if (code === 'not_medeo_qr' || code === 'bad_qr') return fail(t('Бұл Medeo QR-ы емес'), t('Кассадағы Medeo терминалының экранындағы QR-ды сканерлеңіз.'));
+      if (code === 'not_medeo_qr' || code === 'bad_qr') {
+        // «Halyk арқылы төлеу»: компьютердегі банк QR-ы — клиенттің өз күтудегі төлемі болса, Homebank ашылады, сосын төлем күйі беті
+        const hit = await api.post<{ paymentId: string; confirmUrl: string }>('/v1/payments/qr-lookup', { qr: raw }).catch(() => null);
+        if (hit) {
+          await Linking.openURL(hit.confirmUrl).catch(() => WebBrowser.openBrowserAsync(hit.confirmUrl));
+          router.replace({ pathname: '/pay/[id]', params: { id: hit.paymentId } });
+          return;
+        }
+        return fail(t('Бұл Medeo QR-ы емес'), t('Кассадағы Medeo терминалының экранындағы QR-ды сканерлеңіз.'));
+      }
       return fail(t('QR оқылмады'), t(actionError(code)));
     }
     if (info.expired) return fail(t('QR-дың мерзімі өтті'), t('Кассирден жаңа QR шығаруды сұраңыз — ол 30 секунд жарамды.'), 'clock');
@@ -99,8 +110,13 @@ export default function Scanner() {
 
   const confirm = async (s: Extract<Stage, { k: 'confirm' }>) => {
     if (bio) {
-      const r = await LocalAuthentication.authenticateAsync({ promptMessage: t('Бірлікті жұмсауды растау'), cancelLabel: t('Бас тарту') }).catch(() => ({ success: false }));
-      if (!r.success) return;
+      // PIN қойылған және биометрия құпиясы бар — бір рет саусақ/бет: сервер токенін де алады (PIN парағы шықпайды)
+      if (await hasBioSecret()) {
+        if ((await tryBio(t('Бірлікті жұмсауды растау'), t('Бас тарту'))) === 'cancel') return;
+      } else {
+        const r = await LocalAuthentication.authenticateAsync({ promptMessage: t('Бірлікті жұмсауды растау'), cancelLabel: t('Бас тарту') }).catch(() => ({ success: false }));
+        if (!r.success) return;
+      }
     }
     setStage({ k: 'busy' });
     const key = newKey();

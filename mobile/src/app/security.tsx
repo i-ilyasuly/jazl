@@ -5,14 +5,16 @@
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Share, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { ApiError } from '@/api';
+import { api, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { prefs } from '@/lib/prefs';
+import { bioAvailable, dropBio, enrollBio } from '@/packs/bio';
+import { clearPinToken, verifyPin } from '@/packs/api';
 import { dropPin, setPin } from '@/profile/api';
 import { Toggle } from '@/profile/Toggle';
 import { Card, Page } from '@/profile/ui';
@@ -59,9 +61,14 @@ export default function Security() {
   const finish = async (f: NonNullable<Flow>, pins: string[]) => {
     setBusy(true);
     try {
-      if (f.kind === 'off') await dropPin(pins[0]);
-      else if (f.kind === 'on') await setPin(pins[1]);
-      else await setPin(pins[2], pins[0]);
+      if (f.kind === 'off') { await dropPin(pins[0]); await dropBio(); }
+      else {
+        // Жаңа PIN: сервер биометрия құпиясын тазалайды → жаңа токенмен қайта тіркейміз (биометрия қосулы болса)
+        if (f.kind === 'on') await setPin(pins[1]); else await setPin(pins[2], pins[0]);
+        await dropBio();
+        // Тіркеу үшін алынған токен бірден тазаланады: келесі жұмсау бәрібір растау сұрайды
+        void bioAvailable().then((ok) => (ok ? verifyPin(f.kind === 'on' ? pins[1] : pins[2]).then(() => enrollBio()) : undefined)).catch(() => undefined).finally(clearPinToken);
+      }
       await updateMe({}); // hasPin жаңарады
       haptic.success();
       toast(f.kind === 'off' ? t('Растау өшірілді') : f.kind === 'on' ? t('PIN қойылды') : t('PIN өзгертілді'));
@@ -78,6 +85,20 @@ export default function Security() {
     setErr(null);
     if (pins.length === total) void finish(flow, pins);
     else setFlow({ ...flow, step: flow.step + 1, pins });
+  };
+
+  // Дербес деректер (ҚР «Дербес деректер туралы» заңы): сервер JSON береді, клиент «Бөлісу» арқылы сақтайды/жібереді
+  const exportData = async () => {
+    try {
+      const data = await api.get<Record<string, unknown>>('/v1/me/export');
+      const text = JSON.stringify(data, null, 2);
+      if (Platform.OS === 'web') {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = 'medeo-data.json'; a.click();
+      } else await Share.share({ title: 'medeo-data.json', message: text });
+    } catch (e) {
+      toast(e instanceof ApiError && e.status === 429 ? t('Тым жиі. Біраз уақыттан кейін қайталаңыз') : t('Жүктелмеді. Қайталап көріңіз'), 'error');
+    }
   };
 
   const row = (icon: IconName, bg: ColorName, fg: ColorName, title: string, sub: string | null, right: React.ReactNode, last?: boolean, onPress?: () => void) => {
@@ -101,12 +122,14 @@ export default function Security() {
         {row('gShield', 'greenSoft', 'greenInk', t('Бірлік жұмсағанда растау'), t('QR, тапсырыс, жоспар'),
           <Toggle testID="sec-pin" label={t('Бірлік жұмсағанда растау')} value={on} onChange={(v) => { setErr(null); setP(''); setFlow({ kind: v ? 'on' : 'off', step: 0, pins: [] }); }} />)}
         {row('gFace', 'blueSoft', 'blue', t('Биометрия'), t('Саусақ ізі / Face ID, болмаса PIN'),
-          <Toggle testID="sec-bio" label={t('Биометрия')} value={bio && bioHw} disabled={!bioHw} onChange={(v) => { setBio(v); void prefs.set('bio', v ? '1' : '0'); }} />, !on)}
+          <Toggle testID="sec-bio" label={t('Биометрия')} value={bio && bioHw} disabled={!bioHw} onChange={(v) => { setBio(v); void prefs.set('bio', v ? '1' : '0').then(() => (v ? enrollBio() : dropBio())); }} />, !on)}
         {on ? row('gKey', 'violetSoft', 'violetInk', t('PIN-ді өзгерту'), null, <Icon name="chev" size={18} color="chev" />, true, () => { setErr(null); setP(''); setFlow({ kind: 'change', step: 0, pins: [] }); }) : null}
       </Card>
       <Text size={14} weight="semibold" color="ink3" style={{ paddingLeft: 10, paddingTop: 4 }}>{t('Қолданба')}</Text>
       <Card style={{ paddingHorizontal: 16 }}>
-        {row('gCard', 'yellowSoft', 'yellowInk', t('Сақталған картамен төлеу'), t('Төлем тәсілдерін өзгерту'), <Icon name="chev" size={18} color="chev" />, true, () => router.push('/cards'))}
+        {row('gCard', 'yellowSoft', 'yellowInk', t('Сақталған картамен төлеу'), t('Төлем тәсілдерін өзгерту'), <Icon name="chev" size={18} color="chev" />, false, () => router.push('/cards'))}
+        {row('gPhone', 'blueSoft', 'blue', t('Құрылғылар'), t('Аккаунтқа кірген құрылғылар'), <Icon name="chev" size={18} color="chev" />, false, () => router.push('/devices'))}
+        {row('gDoc', 'fill', 'ink2', t('Деректерімді жүктеу'), t('Medeo сақтаған барлық дерек, JSON файл'), <Icon name="chev" size={18} color="chev" />, true, () => void exportData())}
       </Card>
       <Card style={{ padding: 16, gap: 6 }}>
         <Text size={15} weight="bold">{t('Қашан сұралады')}</Text>

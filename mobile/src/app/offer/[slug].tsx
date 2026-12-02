@@ -33,7 +33,7 @@ import { sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
-import { setWait } from '@/purchase/api';
+import { setWait, useWaits } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
@@ -82,7 +82,9 @@ export default function OfferScreen() {
   const [gallery, setGallery] = useState<number | null>(null);
   const [contact, setContact] = useState(false);
   const [buy, setBuy] = useState(false);
-  const [waiting, setWaiting] = useState(false);
+  const waitsQ = useWaits();
+  const [waitSet, setWaiting] = useState<boolean | null>(null);
+  const waiting = waitSet ?? Boolean(waitsQ.data?.includes(slug));
   // Жылдам ашылу (Патша видеосы, 2026-11-30: басқаннан ~2 с кейін ауысатын): алдымен тек көрінетін бөлік (галерея + басты карточка) салынады,
   // төмендегі блоктар (мекеме, пікірлер, шарттар, ұқсастар) — өту анимациясы біткен соң. Анимация оқиғасы келмесе — 350 мс кейін.
   const now = useNow();
@@ -146,7 +148,7 @@ export default function OfferScreen() {
   };
   const onWait = async () => {
     if (!requireAuth()) return;
-    try { await setWait(slug, !waiting); setWaiting(!waiting); toast(!waiting ? t('Ашылғанда хабарлаймыз') : t('Хабарлама өшірілді')); } catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
+    try { await setWait(slug, !waiting); setWaiting(!waiting); void waitsQ.refetch(); toast(!waiting ? t('Ашылғанда хабарлаймыз') : t('Хабарлама өшірілді')); } catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
   };
   const onBuy = () => { if (requireAuth()) setBuy(true); };
 

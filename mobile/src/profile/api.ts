@@ -67,6 +67,8 @@ export function useGifts() {
   return useQuery({ queryKey: ['gifts'], queryFn: () => api.get<{ gifts: Gift[] }>('/v1/gifts').then((r) => r.gifts), enabled: on, staleTime: 30_000 });
 }
 
+/** Жіберілген, әлі қабылданбаған сыйлықты қайтарып алу: пакет өзіңізге оралады (сервер: /v1/gifts/:code/cancel) */
+export const cancelGift = (code: string) => api.post(`/v1/gifts/${encodeURIComponent(code)}/cancel`, {});
 export const markRead = (b: { ids: string[] } | { all: true }) => api.post<{ unread: number }>('/v1/me/inbox/read', b);
 export const setFavorite = (slug: string, on: boolean) => api.post(`/v1/offers/${encodeURIComponent(slug)}/favorite`, { on });
 export const removeCard = (id: string) => api.post(`/v1/cards/${encodeURIComponent(id)}/remove`, {});
