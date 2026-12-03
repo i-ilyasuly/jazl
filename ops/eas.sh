@@ -24,16 +24,24 @@ case "${1:-}" in
     node -e "const j=require('./app.json').expo; console.log('owner:', j.owner, ' projectId:', j.extra?.eas?.projectId)"
     ;;
   android)
-    # Кілт қоймасы Expo-да бар — сұрақсыз. --json: соңында тек сілтеме шығады (Telegram терминалында QR оқылмайды, сондықтан QR сүзіледі)
+    # --no-wait: Expo беті сілтемесі БІРДЕН шығады (терминал-бот оны жеке хабарлама етіп жібереді — бот үзілсе де сілтеме қалады),
+    # сосын күйін 30 с сайын сұраймыз; дайын болғанда APK сілтемесі. QR жоқ (Telegram-да оқылмайды).
     OUT=$(mktemp)
-    $EAS build --platform android --profile preview --non-interactive --json >"$OUT" 2> >(grep -v '[▄▀█]' >&2)
-    node -e '
-      const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))[0]; const j=require("./app.json").expo;
-      console.log("\n✅ Жинау дайын");
-      if (b.artifacts?.buildUrl) console.log("📦 APK (телефонда ашып орнатыңыз): " + b.artifacts.buildUrl);
-      console.log("🔗 Expo беті: https://expo.dev/accounts/" + j.owner + "/projects/" + j.slug + "/builds/" + b.id);
-    ' "$OUT"
-    rm -f "$OUT" ;;
+    $EAS build --platform android --profile preview --non-interactive --no-wait --json >"$OUT" 2> >(grep -v '[▄▀█]' >&2)
+    ID=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))[0].id)' "$OUT")
+    PAGE=$(node -e 'const j=require("./app.json").expo; console.log("https://expo.dev/accounts/"+j.owner+"/projects/"+j.slug+"/builds/"+process.argv[1])' "$ID")
+    echo; echo "🔗 Expo беті (жинау барысы): $PAGE"
+    for i in $(seq 1 160); do
+      sleep 30
+      $EAS build:view "$ID" --json >"$OUT" 2>/dev/null || continue
+      ST=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).status)' "$OUT")
+      echo "… $(date +%H:%M) · $ST"
+      case "$ST" in
+        FINISHED) node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); console.log("\n✅ Жинау дайын"); if (b.artifacts?.buildUrl) console.log("📦 APK (телефонда ашып орнатыңыз): " + b.artifacts.buildUrl);' "$OUT"; rm -f "$OUT"; exit 0 ;;
+        ERRORED|CANCELED) echo "❌ Жинау сәтсіз: $ST — себебі Expo бетінде: $PAGE"; rm -f "$OUT"; exit 1 ;;
+      esac
+    done
+    echo "⏰ Жинау әлі бітпеді — Expo бетінен қараңыз: $PAGE"; rm -f "$OUT"; exit 1 ;;
   ios) $EAS build --platform ios --profile preview ;;
   status) $EAS build:list --limit 5 ;;
   maps)
