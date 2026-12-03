@@ -14,6 +14,7 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { actionError, cancelOrder, liveOrder, newKey, placeOrder, usePackBranches, usePacks, useOrders, useRefreshPacks } from '@/packs/api';
 import { slotsFor, rangeText, type BranchHours } from '@/packs/hours';
+import { ChoicePicker, useOfferChoices } from '@/packs/Choice';
 import { Nav, Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { cap, dayWord, ddmm, hhmm, monthName, monthShort, useNow } from '@/packs/time';
@@ -29,7 +30,7 @@ const KIND_DOT: Record<string, ColorName> = { food: 'orange', coffee: 'green', h
 const day0 = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 
 export default function PlanScreen() {
-  const { pack: packId, branch: branchParam, move } = useLocalSearchParams<{ pack: string; branch?: string; move?: string }>();
+  const { pack: packId, branch: branchParam, move, choice: choiceParam } = useLocalSearchParams<{ pack: string; branch?: string; move?: string; choice?: string }>();
   const { c } = useTheme();
   const { t, lang } = useT();
   const ins = useSafeAreaInsets();
@@ -37,6 +38,7 @@ export default function PlanScreen() {
   const packsQ = usePacks();
   const pack = packsQ.data?.find((p) => p.id === packId);
   const vm = usePackVM(pack);
+  const choices = useOfferChoices(pack?.offerSlug, choiceParam);
   const brQ = usePackBranches(packId);
   const ordersQ = useOrders();
   const refresh = useRefreshPacks();
@@ -73,7 +75,7 @@ export default function PlanScreen() {
     setBusy(true);
     const key = newKey();
     gate(async () => {
-      const r = await placeOrder({ packId: pack.id, type: 'plan', branchId: branch.id, scheduledAt: at.toISOString(), idempotencyKey: key });
+      const r = await placeOrder({ packId: pack.id, type: 'plan', branchId: branch.id, scheduledAt: at.toISOString(), idempotencyKey: key, choice: choices.value });
       if (move) await cancelOrder(move).catch(() => undefined); // ауыстыру: ескі жоспар тегін болдырылмайды (2 сағат ережесі)
       haptic.success();
       void refresh();
@@ -95,6 +97,8 @@ export default function PlanScreen() {
             </View>
           </View>
         ) : <Skeleton height={72} radius={16} />}
+
+        <ChoicePicker list={choices.list} value={choices.value} onPick={choices.set} />
 
         <View style={[s.card, { backgroundColor: c.surface, gap: 8 }]}>
           <View style={[s.row, { justifyContent: 'space-between' }]}>

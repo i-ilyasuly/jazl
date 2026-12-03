@@ -184,7 +184,8 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // ── Тапсырыс (қазір) және жоспар (күн/уақыт) ─────────────────────
-  const Order = z.object({ packId: z.string().uuid(), type: z.enum(["now", "plan"]), branchId: z.string().uuid().optional(), scheduledAt: z.string().datetime().optional(), courier: z.boolean().optional(), idempotencyKey: z.string().min(8).max(64) }).strict();
+  const Order = z.object({ packId: z.string().uuid(), type: z.enum(["now", "plan"]), branchId: z.string().uuid().optional(), scheduledAt: z.string().datetime().optional(), courier: z.boolean().optional(), idempotencyKey: z.string().min(8).max(64),
+    choice: z.record(z.string().min(1).max(24), z.string().min(1).max(60)).refine((x) => Object.keys(x).length <= 5).optional() }).strict();
   r.post("/orders", async (c) => {
     const b = Order.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -201,6 +202,19 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
           if (x.offPeak && at && !inOffPeak(x.offPeak, at)) throw new UseError("off_peak_slot", 400, { window: x.offPeak });
         });
         if (at && at.getTime() > new Date(p.valid_until).getTime()) throw new UseError("slot_after_expiry", 400);
+        // Таңдау тек ұсыныстағы нұсқалардан (екі тілдегі атауы да қабылданады); артық кілт — қате
+        let choice: Record<string, string> | null = null;
+        if (d.choice && Object.keys(d.choice).length) {
+          const [of] = await tx.select({ details: offers.details }).from(offers).where(eq(offers.id, p.offer_id));
+          const opts = ((of?.details as { choices?: { key: string; items: string[]; itemsRu?: string[] }[] } | null)?.choices ?? []);
+          choice = {};
+          for (const [k, v] of Object.entries(d.choice)) {
+            const o = opts.find((x) => x.key === k);
+            const i = o ? o.items.indexOf(v) : -1; const ir = o?.itemsRu ? o.itemsRu.indexOf(v) : -1;
+            if (!o || (i < 0 && ir < 0)) throw new UseError("bad_choice", 400, { key: k });
+            choice[k] = o.items[i >= 0 ? i : ir]; // мекемеге әрқашан негізгі (қазақша) атауы
+          }
+        }
         const [v] = await tx.select().from(venues).where(eq(venues.id, p.venueId));
         if (d.type === "now" && !v.acceptsPreorder) throw new UseError("no_preorder");
         const only = Array.isArray(p.onlyBranches) && p.onlyBranches.length ? p.onlyBranches : null;
@@ -213,14 +227,14 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         // Филиал сол уақытта жабық болса (қазір не жоспарланған слотта) — тапсырыс жіберілмейді, бірлік қайтады
         if (!branchStatus(br, at ?? new Date()).open) throw new UseError("branch_closed", 409, { address: br.address });
         const code = String(randomInt(1000, 10000));
-        const [o] = await tx.insert(orders).values({ type: d.type, packId: p.id, userId: user.id, branchId: br.id, scheduledAt: at, code, courier: d.courier ?? false, idempotencyKey: d.idempotencyKey, amount: p.amount, feePct: p.feePct }).returning();
+        const [o] = await tx.insert(orders).values({ type: d.type, packId: p.id, userId: user.id, branchId: br.id, scheduledAt: at, code, courier: d.courier ?? false, idempotencyKey: d.idempotencyKey, amount: p.amount, feePct: p.feePct, choice }).returning();
         await tx.insert(packEvents).values({ packId: p.id, type: d.type === "plan" ? "plan" : "order", unitsDelta: -1, meta: { orderId: o.id, orderNo: o.no, scheduledAt: at } });
         const now = new Date();
         const slot = at ? almaty(at) : "қазір (~15 мин)";
         const [rc] = await tx.insert(receipts).values({ kind: "order", userId: user.id, packId: p.id, venueId: v.id, branchId: br.id, total: p.amount,
           public: { title: d.type === "plan" ? (v.kind === "hair" ? "Жазылу расталды" : "Жоспарланды") : "Тапсырыс жіберілді", status: "Жіберілді", dateLocal: almaty(now),
             seller: { name: v.name, address: br.address, bin: null }, item: { title: p.title, units: 1, unitName: p.unitName, pricePerUnit: p.unitPrice },
-            order: { no: o.no, slot, code, courier: o.courier }, left: p.left },
+            order: { no: o.no, slot, code, courier: o.courier, ...(choice ? { choice } : {}) }, left: p.left },
           internal: { version: 1, orderId: o.id, ...meta(c, user), item: { title: p.title, units: 1, unitName: p.unitName, packSlug: p.slug },
             fulfillment: { type: d.type === "plan" ? "plan" : "order", slot: at ?? "now", code, courier: o.courier, branchId: br.id },
             status: { current: "sent", history: [{ status: "sent", at: now }] }, unitsLeftAfter: p.left, rating: null } }).returning();
@@ -372,7 +386,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
 }
 
 type OrderRow = typeof orders.$inferSelect;
-const orderDto = (o: OrderRow) => ({ id: o.id, no: o.no, type: o.type, packId: o.packId, branchId: o.branchId, scheduledAt: o.scheduledAt, code: o.code, courier: o.courier, status: o.status, createdAt: o.createdAt });
+const orderDto = (o: OrderRow) => ({ id: o.id, no: o.no, type: o.type, packId: o.packId, branchId: o.branchId, scheduledAt: o.scheduledAt, code: o.code, courier: o.courier, status: o.status, choice: o.choice ?? null, createdAt: o.createdAt });
 
 /** Сынақ режиміндегі ашық маршрут: кассирсіз сынау үшін динамикалық не банк QR-ын жасайды (нақты режимде өшірулі). */
 export function devQrRoutes(cfg: Config, db: Db) {

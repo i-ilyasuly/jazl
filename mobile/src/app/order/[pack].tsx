@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useLocation } from '@/location/LocationProvider';
 import { actionError, newKey, placeOrder, usePackBranches, usePacks, useRefreshPacks, type Branch } from '@/packs/api';
+import { ChoicePicker, useOfferChoices } from '@/packs/Choice';
 import { Nav, Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { usePackVM } from '@/packs/view';
@@ -36,6 +37,7 @@ export default function OrderScreen() {
   const brQ = usePackBranches(packId);
   const refresh = useRefreshPacks();
   const { gate, sheet: pinSheet } = usePinGate();
+  const choices = useOfferChoices(pack?.offerSlug);
   const branches = useMemo(() => {
     const list = (brQ.data ?? []).map((b) => ({ b, km: coords && b.lat != null && b.lng != null ? distanceKm(coords, { lat: b.lat, lng: b.lng }) : null }));
     // Әдепкі: ең жақын ашығы, сосын ең жақыны
@@ -52,7 +54,7 @@ export default function OrderScreen() {
     setBusy(true);
     const key = newKey();
     gate(async () => {
-      const r = await placeOrder({ packId: pack.id, type: 'now', branchId: cur.b.id, idempotencyKey: key });
+      const r = await placeOrder({ packId: pack.id, type: 'now', branchId: cur.b.id, idempotencyKey: key, choice: choices.value });
       haptic.success();
       void refresh();
       router.replace({ pathname: '/ticket/[id]', params: { id: r.order.id, fresh: '1' } });
@@ -72,6 +74,8 @@ export default function OrderScreen() {
             </View>
           </View>
         ) : <Skeleton height={80} radius={16} />}
+
+        <ChoicePicker list={choices.list} value={choices.value} onPick={choices.set} />
 
         <Text size={20} weight="semibold" style={s.h}>{t('Қайдан аласыз')}</Text>
         {cur ? (
@@ -94,7 +98,7 @@ export default function OrderScreen() {
           </View>
           {open ? <View style={[s.radio, { backgroundColor: c.ink }]}><Icon name="checkBold" size={14} color="bg" /></View> : null}
         </View>
-        <Pressable testID="order-plan" onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: packId, branch: cur?.b.id ?? '' } })} scaleTo={0.99} style={[s.card, s.row, { backgroundColor: c.surface }]}>
+        <Pressable testID="order-plan" onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: packId, branch: cur?.b.id ?? '', choice: choices.value ? JSON.stringify(choices.value) : '' } })} scaleTo={0.99} style={[s.card, s.row, { backgroundColor: c.surface }]}>
           <View style={[s.ic, { backgroundColor: c.violetSoft }]}><Icon name="calendar" size={22} color="violet" /></View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text size={17} weight="semibold">{t('Күнін таңдау')}</Text>

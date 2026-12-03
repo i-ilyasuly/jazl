@@ -85,7 +85,7 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
                 <Text size={13} color="ink3">{`· ${tt('{0} бағалау', [data.count])}`}</Text>
               </View>
             </View>
-            <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 14, gap: 18, paddingBottom: 8 }}>
+            <ScrollView style={{ maxHeight: 520, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 0, paddingTop: 14, gap: 18, paddingBottom: 8 }}>
               {data.reviews.map((r, i) => (
                 <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={[s.ava, { backgroundColor: c.violetSoft }]}><Text size={13} weight="bold" color="violet">{r.name.charAt(0)}</Text></View>

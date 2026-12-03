@@ -238,9 +238,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!(await guard(c, venueId))) return deny(c);
     const res = await db.execute(sql`select od.*, o.title, o.slug, coalesce(od.amount, round(p.value_total::numeric / p.units_total))::int as unit_price, u.first_name, u.last_name, b.address, b.venue_id
       from app.orders od join app.packs p on p.id = od.pack_id join app.offers o on o.id = p.offer_id join app.users u on u.id = od.user_id join app.branches b on b.id = od.branch_id where od.id = ${c.req.param("orderId")}`);
-    const o = res.rows[0] as { id: string; no: number; type: string; status: string; scheduled_at: Date | null; created_at: Date; done_at: Date | null; code: string; courier: boolean; title: string; slug: string; unit_price: number; fee_pct: number | null; first_name: string; last_name: string | null; address: string; venue_id: string } | undefined;
+    const o = res.rows[0] as { id: string; no: number; type: string; status: string; scheduled_at: Date | null; created_at: Date; done_at: Date | null; code: string; courier: boolean; choice: Record<string, string> | null; title: string; slug: string; unit_price: number; fee_pct: number | null; first_name: string; last_name: string | null; address: string; venue_id: string } | undefined;
     if (!o || o.venue_id !== venueId) return c.json({ ok: false, error: "not_found" }, 404);
-    return c.json({ ok: true, order: { id: o.id, no: o.no, type: o.type, status: o.status, scheduledAt: o.scheduled_at, createdAt: o.created_at, doneAt: o.done_at, code: o.code, courier: o.courier,
+    return c.json({ ok: true, order: { id: o.id, no: o.no, type: o.type, status: o.status, scheduledAt: o.scheduled_at, createdAt: o.created_at, doneAt: o.done_at, code: o.code, courier: o.courier, choice: o.choice ?? null,
       title: o.title, slug: o.slug, customer: short(o.first_name, o.last_name), branch: o.address, amount: o.unit_price, venueAmount: o.fee_pct != null ? Math.round((o.unit_price * (100 - Number(o.fee_pct))) / 100) : share(o.unit_price, venueId) } });
   });
 

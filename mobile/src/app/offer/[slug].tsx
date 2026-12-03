@@ -1,7 +1,7 @@
 // Ұсыныс беті (Figma 04 «Ұсыныс беті · толық скролл», «пакеті бар», «8 дана таңдалды», «Галерея · толық экран», күйлер).
 // Тік реті: галерея 400 (нүктелер) + артқа / бөлісу → басты карточка (атауы 30, −%, ♥; өнім; баға 28 + ескі; мерзімі; көлем таңдау;
-// «Қалды» және «Бөліп төлеу») немесе «Пакетіңіз белсенді» → мекеме блогы (Бағыт / Байланыс) → пікірлер → «Қалай қолданамын?» →
-// «Пакет шарттары» → «Сипаттама» → «Medeo кепілдігі» → «Осы мекемеден тағы» → «Ұқсас ұсыныстар». Төменде тұрақты: «Сыйлау» + «Төлеу · X ₸»
+// «Қалды» және «Бөліп төлеу») немесе «Пакетіңіз белсенді» → пікірлер → «Сипаттама» → мекеме блогы (Бағыт / Байланыс) → «Қалай қолданамын?» →
+// «Пакет шарттары» → «Medeo кепілдігі» → «Осы мекемеден тағы» → «Ұқсас ұсыныстар». Төменде тұрақты: «Сыйлау» + «Төлеу · X ₸»
 // (пакеті бар: «Тағы алу» + «Қолдану · QR»). Айлық лимит бітсе / аяқталса — «Ашылғанда хабарлау».
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
@@ -28,6 +28,7 @@ import { goBack } from '@/lib/nav';
 import { About, ActivePack, Block, GuaranteeRow, HowTo, MiniRow, Terms } from '@/offer/parts';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsBlock, type ReviewsData } from '@/offer/Reviews';
+import { choiceItems } from '@/packs/Choice';
 import { BuySheet } from '@/purchase/BuySheet';
 import { sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
@@ -41,6 +42,7 @@ import { Glass } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
+import { Strike } from '@/ui/Strike';
 import { Text } from '@/ui/Text';
 
 const HERO = 400;
@@ -131,6 +133,7 @@ export default function OfferScreen() {
     ...(d.portion ? [[raw.kind === 'hair' ? t('Ұзақтығы') : t('Порция'), `${d.portion.value} ${d.portion.unit === 'g' ? t('г') : d.portion.unit === 'ml' ? t('мл') : d.portion.unit === 'min' ? t('мин') : d.portion.unit}${raw.kind === 'hair' ? '' : tt(', бір {0}', [unitWord(raw.unitName, 1, lang)])}`] as [string, string]] : []),
     ...(d.duration ? [[t('Ұзақтығы'), d.duration] as [string, string]] : []),
     ...(d.service ? [[t('Қызмет'), d.service] as [string, string]] : d.take ? [[t('Алу'), d.take] as [string, string]] : []),
+    ...(d.choices ?? []).map((ch) => [lang === 'ru' && ch.titleRu ? ch.titleRu : ch.title, `${choiceItems(ch, lang)}\n${t('Тапсырыс бергенде таңдайсыз')}`] as [string, string]),
     [t('Қолдану'), raw.rules?.planOnly ? t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз') : d.use || t('Кассада QR сканерлеп')],
     ...(inst ? [[t('Бөліп төлеу'), tt('{0} айға, бірінші жарнасыз және үстемесіз', [instList!.join(', ')])] as [string, string]] : []),
   ];
@@ -195,7 +198,7 @@ export default function OfferScreen() {
               <View style={[s.priceRow, { marginTop: 12, opacity: ended || soldOut ? 0.45 : 1 }]}>
                 {/* Тек негізгі баға санағыштай айналады (Патша, 2026-12-02); орны ең ұзын бағаға сақталады — ескі баға жылжымайды */}
                 <FlowMoney testID="offer-price" value={size.price} values={sizes.map((x) => x.price)} textStyle={{ fontFamily: fonts.bold, fontSize: 26, color: c.ink }} />
-                {size.old > size.price ? <Text size={15} color="ink3" style={{ textDecorationLine: 'line-through', paddingBottom: 4 }}>{money(size.old)}</Text> : null}
+                {size.old > size.price ? <View style={{ paddingBottom: 4 }}><Strike size={15} testID="offer-old">{money(size.old)}</Strike></View> : null}
               </View>
               <View style={s.validRow}>
                 <Icon name="clock" size={16} color="ink2" />
@@ -245,6 +248,13 @@ export default function OfferScreen() {
         </View>
 
         {rest ? <View style={s.blocks}>
+          {/* Пікірлер — бас блоктың астында бірден (Патша, 2026-12-03); нақтысы жоқ болса — әзірлеуде үлгі пікірлер, суреттері — ұсыныстың өз фотолары */}
+          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : __DEV__ && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now}
+            rateFrom={(packs.data ?? []).find((p) => p.offerSlug === slug && p.usedAt && p.rated == null)?.id ?? null} />
+
+          {/* Сипаттама — пікірлерден кейін, сосын мекеме блогы (Патша, 2026-12-03: пакет атауының астында — пікірлер) */}
+          {about && (typeof about !== 'string' || about.trim()) ? <Block title={t('Сипаттама')}><About about={about} /></Block> : null}
+
           {/* Мекеме блогы */}
           <View style={[s.venue, { backgroundColor: c.surface }]} testID="offer-venue">
             <Pressable accessibilityLabel={vm.venueName} scaleTo={0.99} onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: raw.venueSlug } })} style={s.venueRow}>
@@ -267,13 +277,6 @@ export default function OfferScreen() {
               <Pressable testID="offer-contact" onPress={() => setContact(true)} style={[s.act, { backgroundColor: c.fill }]}><Text size={14} weight="semibold">{t('Байланыс')}</Text></Pressable>
             </View>
           </View>
-
-          {/* Сипаттама — мекеме блогынан кейін бірден (Патша, 2026-11-30: «не алатынымды» бірінші оқимын), сосын пікірлер */}
-          {about && (typeof about !== 'string' || about.trim()) ? <Block title={t('Сипаттама')}><About about={about} /></Block> : null}
-
-          {/* Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі пікірлер, суреттері — ұсыныстың өз фотолары */}
-          <ReviewsBlock data={reviews.data && reviews.data.count > 0 ? reviews.data : __DEV__ && reviews.data ? demoReviews(now) : reviews.data} photos={photos} now={now}
-            rateFrom={(packs.data ?? []).find((p) => p.offerSlug === slug && p.usedAt && p.rated == null)?.id ?? null} />
 
           <Block title={t('Қалай қолданамын?')}><HowTo /></Block>
           <Block title={t('Пакет шарттары')} testID="offer-terms"><Terms includes={includes} rows={rows} /></Block>

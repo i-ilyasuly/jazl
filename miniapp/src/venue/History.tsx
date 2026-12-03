@@ -133,7 +133,7 @@ export function VOrders() {
               <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <b className={s.lead} style={{ fontSize: 18 }}>№{o.no} • {o.title.split(" · ")[0]}</b><span className={`${s.tag} ${s[c]}`}>{t}</span>
               </span>
-              <span className={s.rowSub}>{`${o.type === "plan" ? (isToday(at) ? "" : dayMonth(at) + ", ") + hm(at) : "Қазір " + hm(o.createdAt)} • ${o.branch} • код ${o.code}${o.courier ? " • курьер" : ""}`}</span>
+              <span className={s.rowSub}>{`${o.type === "plan" ? (isToday(at) ? "" : dayMonth(at) + ", ") + hm(at) : "Қазір " + hm(o.createdAt)} • ${o.branch} • код ${o.code}${o.courier ? " • курьер" : ""}${o.choice && Object.keys(o.choice).length ? " • " + Object.values(o.choice).join(", ") : ""}`}</span>
             </button>
           );
         })}
@@ -188,6 +188,7 @@ export function VOrder() {
       </div>
       <div className={s.card}>
         <div className={s.kv}><span>Тауар</span><b>{`${o.title.split(" · ")[0]} • 1 бірлік`}</b></div>
+        {o.choice && Object.keys(o.choice).length ? <div className={s.kv}><span>Таңдауы</span><b>{Object.values(o.choice).join(", ")}</b></div> : null}
         <div className={s.kv}><span>Алу уақыты</span><b>{o.type === "plan" ? (isToday(at) ? "" : dayMonth(at) + ", ") + hm(at) : "Қазір"}{o.courier ? " • курьер" : ""}</b></div>
         <div className={s.kv}><span>Филиал</span><b>{o.branch}</b></div>
         <div className={s.kv}><span>Код (клиент айтады)</span><b style={{ color: "var(--link)" }}>{o.code}</b></div>

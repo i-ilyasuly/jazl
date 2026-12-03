@@ -292,6 +292,8 @@ export const orders = app.table("orders", {
   /** Осы тапсырыс жұмсаған құн (₸) және сол сәттегі Medeo комиссиясы (%): мекемеге есеп осы сандармен (кейін рейтинг өзгерсе де өткен есеп өзгермейді) */
   amount: integer("amount"),
   feePct: smallint("fee_pct"),
+  /** Клиент таңдауы (ұсыныс details.choices бойынша): { sauce: "Ақ соус" } */
+  choice: jsonb("choice").$type<Record<string, string>>(),
   createdAt: created(),
 }, (t) => [uniqueIndex("orders_no").on(t.no), index("orders_branch_time").on(t.branchId, t.scheduledAt), uniqueIndex("orders_idem").on(t.userId, t.idempotencyKey)]);
 
