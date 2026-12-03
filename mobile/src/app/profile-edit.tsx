@@ -14,6 +14,7 @@ import { BigButton, Note, Page, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
+import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 
 const PROVIDER: Record<string, string> = { telegram: 'Telegram', phone: 'Телефон', apple: 'Apple', google: 'Google' };
@@ -65,12 +66,21 @@ export default function ProfileEdit() {
             <StatusTag tone="green" icon="checkBold" text={t('Расталған')} style={{ alignSelf: 'center' }} />
           </View>
         </View>
-      ) : null}
+      ) : (
+        // Телефон байланбаған (Figma P1-B): «Байлау ›» → телефон → код (аккаунттар біріктірілмейді)
+        <View style={{ gap: 6 }}>
+          <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Телефон')}</Text>
+          <Pressable testID="link-phone" accessibilityRole="button" scaleTo={0.99} onPress={() => router.push({ pathname: '/phone', params: { link: '1' } })} style={[s.row, { backgroundColor: c.surface, height: 51 }]}>
+            <Text size={16} weight="medium" color="ink3" style={{ flex: 1 }}>{t('Байланбаған')}</Text>
+            <Text size={15} weight="semibold" color="blue">{`${t('Байлау')} ›`}</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={{ gap: 6 }}>
         <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Кіру тәсілі')}</Text>
         <View style={[s.row, { backgroundColor: c.surface }]}><Text size={16} weight="medium" style={{ flex: 1 }}>{ways}</Text></View>
       </View>
-      <Note>{t('Телефон нөмірі кіру аккаунтыңызбен байланысқан. Оны өзгерту үшін қолдауға жазыңыз.')}</Note>
+      <Note>{user?.phone ? t('Телефон нөмірі кіру аккаунтыңызбен байланысқан. Оны өзгерту үшін қолдауға жазыңыз.') : t('Телефонды байласаңыз — Telegram-сыз да сол аккаунтқа кіресіз. Нөмірге код келеді.')}</Note>
     </Page>
   );
 }

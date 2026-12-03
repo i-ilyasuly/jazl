@@ -22,7 +22,8 @@ export default function Phone() {
   const { t, tt, lang } = useT();
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, link } = useLocalSearchParams<{ next?: string; link?: string }>();
+  const linking = link === '1'; // профильден: телефонды аккаунтқа байлау
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [digits, setDigits] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,12 +33,12 @@ export default function Phone() {
     if (!isComplete(digits)) { setError(t('10 цифр керек, мысалы: 701 234 45 12')); haptic.error(); input.current?.focus(); return; }
     setBusy(true); setError(null);
     try {
-      const r = await startOtp(toE164(digits), lang);
-      router.push({ pathname: '/code', params: { phone: digits, channel: r.channel, resendIn: String(r.resendIn), ...(__DEV__ && r.devCode ? { dev: r.devCode } : {}), ...(next ? { next } : {}) } });
+      const r = await startOtp(toE164(digits), lang, 'auto', linking);
+      router.push({ pathname: '/code', params: { phone: digits, channel: r.channel, resendIn: String(r.resendIn), ...(__DEV__ && r.devCode ? { dev: r.devCode } : {}), ...(next ? { next } : {}), ...(linking ? { link: '1' } : {}) } });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'too_soon') {
         // Код жақында жіберілген — сол кодты енгізуге болады
-        router.push({ pathname: '/code', params: { phone: digits, channel: 'auto', resendIn: String(e.data.retryIn ?? 60), ...(next ? { next } : {}) } });
+        router.push({ pathname: '/code', params: { phone: digits, channel: 'auto', resendIn: String(e.data.retryIn ?? 60), ...(next ? { next } : {}), ...(linking ? { link: '1' } : {}) } });
       } else {
         const m = otpError(e); setError(m.vals ? tt(m.key, m.vals) : t(m.key)); haptic.error();
       }
