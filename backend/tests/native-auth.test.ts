@@ -324,4 +324,22 @@ d("Нативті кіру", () => {
     await n.toUser(tg, "сынақ");
     expect(sent).toEqual([5550001]);
   });
+
+  it("H7: Telegram-мен кірген клиент телефонды байлайды; басқа аккаунттың нөмірі — 409 (біріктірусіз)", async () => {
+    const tma = { Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id: 5550777, first_name: "Байлау" }) }, TOKEN) };
+    const me = (await (await app.request("/v1/me", { headers: tma })).json()).user;
+    const s1 = await (await app.request("/v1/me/identities/phone/start", json({ phone: "+77015550777" }, tma))).json();
+    expect(s1.devCode).toMatch(/^\d{6}$/);
+    expect((await app.request("/v1/me/identities/phone", json({ phone: "+77015550777", code: s1.devCode }, tma))).status).toBe(200);
+    const after = (await (await app.request("/v1/me", { headers: tma })).json()).user;
+    expect(after.id).toBe(me.id); expect(after.phone).toBeTruthy();
+    const list = (await (await app.request("/v1/me/identities", { headers: tma })).json()).identities.map((x: { provider: string }) => x.provider);
+    expect(list).toContain("phone");
+    // Нөмір басқа аккаунтта — 409 identity_in_use, ешнәрсе біріктірілмейді
+    await phoneLogin("+77015550888");
+    await q("update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = $1", ["+77015550888"]); // 60 с күтудің орнына
+    const s2 = await (await app.request("/v1/me/identities/phone/start", json({ phone: "+77015550888" }, tma))).json();
+    const r2 = await app.request("/v1/me/identities/phone", json({ phone: "+77015550888", code: s2.devCode }, tma));
+    expect(r2.status).toBe(409); expect((await r2.json()).error).toBe("identity_in_use");
+  });
 });

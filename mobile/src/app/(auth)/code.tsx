@@ -5,6 +5,7 @@
 // • E5 тізімі /v1/app/config → auth.otpChannels-тан құрылады; бір ғана арна болса сілтеме көрінбейді.
 //   Бэкенд кез келген арнаға 60 с шегін қояды — таймер біткенше басқа арна да сұралмайды (парақта айтылады).
 // • 6 цифр толғанда бірден тексеріледі (батырмасыз). devCode тек әзірлеу режимінде (__DEV__) толтырылады.
+import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable as RNPressable, StyleSheet, TextInput, View } from 'react-native';
@@ -15,7 +16,7 @@ import { goBack } from '@/lib/nav';
 
 import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { otpError, startOtp, useAppConfig, verifyOtp, type OtpChannel } from '@/auth/api';
+import { linkPhone, otpError, startOtp, useAppConfig, verifyOtp, type OtpChannel } from '@/auth/api';
 import { TelegramLogo } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
 import { displayPhone, isComplete, toE164 } from '@/auth/phone';
@@ -92,9 +93,11 @@ function CodeScreen() {
   const ins = useSafeAreaInsets();
   const toast = useToast();
   const reduce = useReducedMotion();
-  const { signIn } = useAuth();
+  const { signIn, updateMe } = useAuth();
+  const qc = useQueryClient();
   const cfg = useAppConfig();
-  const p = useLocalSearchParams<{ phone: string; channel?: string; resendIn?: string; dev?: string; next?: string }>();
+  const p = useLocalSearchParams<{ phone: string; channel?: string; resendIn?: string; dev?: string; next?: string; link?: string }>();
+  const linking = p.link === '1';
   const digits = String(p.phone ?? '');
   const phone = toE164(digits);
   const shown = displayPhone(digits);
@@ -131,6 +134,16 @@ function CodeScreen() {
   const verify = async (v: string) => {
     setBusy(true);
     try {
+      if (linking) {
+        // Байлау: аккаунт сол қалады, тек кіру жолы қосылады
+        await linkPhone(phone, v);
+        haptic.success();
+        await updateMe({}).catch(() => undefined);
+        void qc.invalidateQueries({ queryKey: ['identities'] });
+        toast(t('Телефон байланды'));
+        afterSignIn();
+        return;
+      }
       const r = await verifyOtp(phone, v);
       haptic.success();
       await signIn(r.session, r.user);
@@ -151,7 +164,7 @@ function CodeScreen() {
   const resend = async (ch: OtpChannel | 'auto' = channel) => {
     setSheet(false);
     try {
-      const r = await startOtp(phone, lang, ch === 'auto' ? 'auto' : ch);
+      const r = await startOtp(phone, lang, ch === 'auto' ? 'auto' : ch, linking);
       setChannel(r.channel); setLeft(r.resendIn); setCode(''); setBad(false); setErr(null);
       toast(t('Код қайта жіберілді'));
       if (__DEV__ && r.devCode) setTimeout(() => onChange(r.devCode!), 700);

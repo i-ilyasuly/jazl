@@ -34,9 +34,13 @@ export const clientInfo = () => ({
 });
 
 export type OtpStart = { channel: OtpChannel; ttl: number; resendIn: number; phone: string; devCode?: string };
-export function startOtp(phone: string, lang: Lang, channel: 'auto' | OtpChannel = 'auto') {
-  return api.post<OtpStart>('/v1/auth/phone/start', { phone, channel, lang }, { auth: false });
+/** link — кірген аккаунтқа телефонды байлау (H7, біріктірусіз): /v1/me/identities/phone/start */
+export function startOtp(phone: string, lang: Lang, channel: 'auto' | OtpChannel = 'auto', link = false) {
+  return link ? api.post<OtpStart>('/v1/me/identities/phone/start', { phone, channel, lang })
+    : api.post<OtpStart>('/v1/auth/phone/start', { phone, channel, lang }, { auth: false });
 }
+/** Телефонды аккаунтқа байлау: нөмір басқа аккаунтта болса — 409 identity_in_use (аккаунттар біріктірілмейді) */
+export const linkPhone = (phone: string, code: string) => api.post<{ ok: true }>('/v1/me/identities/phone', { phone, code });
 
 export type SignedIn = { session: Tokens; user: User; isNew: boolean };
 export function verifyOtp(phone: string, code: string) {
@@ -69,6 +73,7 @@ export function otpError(e: unknown): { key: string; vals?: unknown[] } {
     case 'channel_unavailable': return { key: 'Бұл арна әзірге қолжетімсіз' };
     case 'phone_disabled': return { key: 'Телефонмен кіру уақытша қолжетімсіз' };
     case 'bad_token': return { key: 'Растау өтпеді. Қайта көріңіз' };
+    case 'identity_in_use': return { key: 'Бұл нөмір басқа Medeo аккаунтына байланған. Басқа нөмір енгізіңіз' };
     default: return { key: 'Қате орын алды' };
   }
 }
