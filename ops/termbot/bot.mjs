@@ -81,11 +81,11 @@ curl -s -X POST "$URL/cron/tick" -H "X-Cron-Key: $(gcloud secrets versions acces
   logs: { title: "📜 Лог", desc: "medeo-api соңғы жазбалары (1 сағат)", cmd: `gcloud logging read 'resource.labels.service_name="medeo-api" AND textPayload!=""' --freshness=1h --limit=40 --format='value(timestamp,textPayload)'` },
   status: { title: "ℹ️ Күй", desc: "нұсқа, URL, соңғы коммит", cmd: `gcloud run services describe medeo-api --region ${REGION} --format='value(status.url,status.latestReadyRevisionName)'
 git fetch -q origin main && git log --oneline -3 origin/main` },
-  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (EAS) → соңында тек сілтеме", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh android` },
+  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (EAS) → соңында тек сілтеме", limitMs: 90 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh android` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
   selfupdate: { title: "🤖 Ботты жаңарту", style: "danger", desc: "терминал-боттың өзін жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main
 echo "Бот жаңаруда — жаңа нұсқа іске қосылғанда бұл хабарлама үзілуі мүмкін, ол қалыпты."
-gcloud run deploy medeo-termbot --source ops/termbot --region ${REGION} --memory 4Gi --cpu 2 --quiet` },
+gcloud run deploy medeo-termbot --source ops/termbot --region ${REGION} --memory 4Gi --cpu 2 --no-cpu-throttling --timeout 3600 --quiet` },
 };
 const BY_TITLE = Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [p.title, k]));
 const kb = (k) => ({ text: PRESETS[k].title, ...(PRESETS[k].style ? { style: PRESETS[k].style } : {}) });
@@ -123,12 +123,19 @@ function finalHtml(j) {
   const full = out.length > shown.length ? `<details><summary>Толық шығыс (${out.split("\n").length} жол)</summary><pre><code class="language-bash">${esc(tail(out, 22000))}</code></pre></details>` : "";
   return `<h3>${head}</h3>
 <table bordered compact><tr><td><b>Уақыты</b></td><td>${esc(dur(j.done - j.started))}</td></tr><tr><td><b>Басталды</b></td><td><tg-time unix="${unix(j.started)}" format="t">${new Date(j.started).toISOString().slice(11, 16)}</tg-time></td></tr><tr><td><b>Код</b></td><td><code>${j.code}</code></td></tr></table>
-<details><summary>Команда</summary><pre><code class="language-bash">${esc(tail(j.cmd, 3000))}</code></pre></details>
-${out ? `<pre><code class="language-bash">${esc(tail(shown, 8000))}</code></pre>${full}` : "<p><i>шығыс жоқ</i></p>"}
-<tg-button-row align="left">${btn("🔁 Қайталау", { type: "callback_data", data: `again:${j.id}`, style: "primary" })}${btn("📄 Файл", { type: "callback_data", data: `log:${j.id}` })}${btn("📋 Көшіру", { type: "copy_text", text: j.cmd.slice(0, 256) })}</tg-button-row>
+<p><i>Төмендегі блоктың көшіру белгісі — команда мен бүкіл нәтижені бірге көшіреді. Ұзын болса — «📄 Файл».</i></p>
+<pre><code class="language-bash">${esc(tail(`$ ${j.cmd.trim()}\n\n${out || "(шығыс жоқ)"}`, 12000))}</code></pre>${full}
+<tg-button-row align="left">${btn("🔁 Қайталау", { type: "callback_data", data: `again:${j.id}`, style: "primary" })}${btn("📄 Файл", { type: "callback_data", data: `log:${j.id}` })}${btn("📋 Нәтиже", { type: "copy_text", text: copyText(j) })}</tg-button-row>
 <footer>#${j.id} · Medeo терминалы</footer>`;
 }
 
+// «📋 Нәтиже» батырмасы (Telegram шегі — 256 таңба): сілтеме болса — сілтемелер, әйтпесе нәтиженің соңы
+function copyText(j) {
+  const out = clean(j.out).trimEnd();
+  const links = out.match(/https?:\/\/\S+/g);
+  const t = links?.length ? [...new Set(links)].slice(-3).join("\n") : out || j.cmd;
+  return t.length > 256 ? t.slice(-256) : t;
+}
 // Ескі тәсіл (Rich жоқ болса)
 function legacyText(j) {
   const head = j.done ? `${j.code === 0 ? "✅" : j.killed ? "⏹" : "❌"} <b>${j.code === 0 ? "Орындалды" : j.killed ? "Тоқтатылды" : `Қате · код ${j.code}`}</b> · ${dur(j.done - j.started)}`
@@ -137,7 +144,7 @@ function legacyText(j) {
   return `${head}\n<blockquote expandable><code>${esc(tail(j.cmd, 600))}</code></blockquote>\n${out ? `<pre><code class="language-bash">${esc(tail(out, 3200))}</code></pre>` : `<i>${j.done ? "шығыс жоқ" : "күтуде…"}</i>`}`;
 }
 const legacyButtons = (j) => (!j.done ? { inline_keyboard: [[{ text: "⏹ Тоқтату", callback_data: `stop:${j.id}`, style: "danger" }]] }
-  : { inline_keyboard: [[{ text: "🔁 Қайталау", callback_data: `again:${j.id}`, style: "primary" }, { text: "📄 Толық лог", callback_data: `log:${j.id}` }], [{ text: "📋 Команданы көшіру", copy_text: { text: j.cmd.slice(0, 256) } }]] });
+  : { inline_keyboard: [[{ text: "🔁 Қайталау", callback_data: `again:${j.id}`, style: "primary" }, { text: "📄 Толық лог", callback_data: `log:${j.id}` }], [{ text: "📋 Нәтижені көшіру", copy_text: { text: copyText(j) } }]] });
 
 async function progress(j) {
   if (j.done || j.busy) return;
@@ -161,7 +168,8 @@ async function toLegacy(j) {
 }
 
 async function run(chat, thread, cmd, from) {
-  const j = { id: ++seq, chat, thread, cmd, from, out: "", started: Date.now(), done: 0, code: null, killed: false, rich: RICH, pauseUntil: 0 };
+  const preset = Object.values(PRESETS).find((p) => p.cmd === cmd);
+  const j = { id: ++seq, chat, thread, cmd, from, out: "", started: Date.now(), done: 0, code: null, killed: false, rich: RICH, pauseUntil: 0, seen: 0, limit: preset?.limitMs ?? LIMIT_MS };
   jobs.set(j.id, j);
   if (jobs.size > 30) jobs.delete(Math.min(...jobs.keys()));
   if (from) quiet("setMessageReaction", { chat_id: chat, message_id: from, reaction: [{ type: "emoji", emoji: "👀" }] });
@@ -176,11 +184,11 @@ async function run(chat, thread, cmd, from) {
   console.log(JSON.stringify({ audit: "run", id: j.id, cmd: j.cmd }));
   j.proc = spawn("bash", ["-lc", cmd], { cwd: fs.existsSync(DIR) ? DIR : WORK, detached: true,
     env: { ...process.env, BOT_TOKEN: "", HOOK_SECRET: "", TERM: "dumb", CLOUDSDK_CORE_DISABLE_PROMPTS: "1" } });
-  const add = (b) => { j.out += b.toString(); if (j.out.length > 2_000_000) j.out = j.out.slice(-1_000_000); };
+  const add = (b) => { j.out += b.toString(); pinLinks(j); if (j.out.length > 2_000_000) { j.out = j.out.slice(-1_000_000); j.seen = 0; } };
   j.proc.stdout.on("data", add); j.proc.stderr.on("data", add);
   // Жоба 30 секундта жоғалады — жиі жаңартамыз; 429 болса Telegram айтқанша күтеміз
   const tick = setInterval(() => { if (Date.now() >= j.pauseUntil) progress(j); }, j.rich ? 1200 : 2500);
-  const limit = setTimeout(() => { j.out += `\n⏰ ${dur(LIMIT_MS)} өтті — тоқтатылды`; kill(j); }, LIMIT_MS);
+  const limit = setTimeout(() => { j.out += `\n⏰ ${dur(j.limit)} өтті — тоқтатылды`; kill(j); }, j.limit);
   j.proc.on("close", async (code) => {
     clearInterval(tick); clearTimeout(limit);
     j.done = Date.now(); j.code = code ?? -1;
@@ -202,6 +210,13 @@ async function run(chat, thread, cmd, from) {
     if (j.from) quiet("setMessageReaction", { chat_id: chat, message_id: j.from, reaction: [{ type: "emoji", emoji: j.code === 0 ? "👍" : "👎" }] });
     if (clean(j.out).length > 22000 || (!j.rich && clean(j.out).length > 3200)) await sendFile(chat, thread, `out-${j.id}.txt`, clean(j.out), `📄 Толық шығыс · #${j.id}`, j.msg);
   });
+}
+// «🔗 …» / «📦 …» жолдары шыққан сәтте жеке хабарлама болып жіберіледі: жоба (draft) жоғалса да сілтеме чатта қалады
+function pinLinks(j) {
+  const end = j.out.lastIndexOf("\n");
+  if (end <= j.seen) return;
+  const fresh = clean(j.out.slice(j.seen, end)).split("\n"); j.seen = end + 1;
+  for (const line of fresh) if (/^(🔗|📦) .*https?:\/\//.test(line.trim())) quiet("sendMessage", { ...target(j), text: line.trim(), link_preview_options: { is_disabled: true } });
 }
 function kill(j) { if (j.done || !j.proc) return; j.killed = true; try { process.kill(-j.proc.pid, "SIGTERM"); } catch { /* бітіп қалған */ } setTimeout(() => { try { process.kill(-j.proc.pid, "SIGKILL"); } catch { /* */ } }, 5000); }
 
@@ -290,8 +305,18 @@ async function ensureWebhook() {
   if (w?.url && !ALLOWED.every((x) => (w.allowed_updates ?? []).includes(x))) await quiet("setWebhook", { url: w.url, secret_token: HOOK, allowed_updates: ALLOWED, max_connections: 10 });
 }
 
+// ── Ұзақ жұмыс кезінде инстанс сөнбесін (Патша, 2026-12-03: APK жинауы кезінде жоба жоғалып кеткен) ──
+// Cloud Run сұраусыз тұрған инстансты өшіре алады → процесс өледі, Telegram жобаны (draft) 30 с кейін жасырады, соңғы хабарлама келмейді.
+// Белсенді жұмыс бар кезде әр 45 с өз URL-ымызға GET жібереміз — Cloud Run үшін бұл тірі сұрау.
+let selfHost = process.env.SELF_HOST ?? "";
+setInterval(() => {
+  if (!selfHost || ![...jobs.values()].some((j) => !j.done)) return;
+  fetch(`https://${selfHost}/ping`).catch(() => null);
+}, 45_000).unref();
+
 // ── Webhook ──
 http.createServer((req, res) => {
+  if (!selfHost && req.headers.host && !/^(localhost|127\.)/.test(req.headers.host)) selfHost = req.headers.host;
   if (req.method === "GET") { res.writeHead(200).end("ok"); return; }
   if (req.method !== "POST" || req.url !== "/hook" || req.headers["x-telegram-bot-api-secret-token"] !== HOOK) { res.writeHead(404).end(); return; }
   let raw = ""; req.on("data", (c) => { raw += c; if (raw.length > 1_000_000) req.destroy(); });
