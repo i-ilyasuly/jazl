@@ -125,17 +125,18 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
   const n = {
     /** 🛒 Жаңа тапсырыс / 🗓 Жаңа жазылу → филиал кассирлері, басқарушы, иесі */
     order: (orderId: string) => safe("order", async () => {
-      const [o] = await rows<{ no: string; type: string; scheduled_at: Date | null; courier: boolean; title: string; kind: string; venue_id: string; branch_id: string; first_name: string; last_name: string | null }>(sql`
-        select o.no, o.type, o.scheduled_at, o.courier, f.title, v.kind, v.id as venue_id, o.branch_id, u.first_name, u.last_name
+      const [o] = await rows<{ no: string; type: string; scheduled_at: Date | null; courier: boolean; title: string; kind: string; venue_id: string; branch_id: string; first_name: string; last_name: string | null; choice: Record<string, string> | null }>(sql`
+        select o.no, o.type, o.scheduled_at, o.courier, o.choice, f.title, v.kind, v.id as venue_id, o.branch_id, u.first_name, u.last_name
         from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.users u on u.id = o.user_id where o.id = ${orderId}`);
       if (!o) return;
       const to = await staff(o.venue_id, ["owner", "manager", "cashier"], { branchId: o.branch_id, pref: "newOrder" });
       const at = o.scheduled_at ? whenL(new Date(o.scheduled_at)) : { kk: "қазір (~15 мин)", ru: "сейчас (~15 мин)" };
       const who = short(o.first_name, o.last_name);
+      const ch = o.choice && Object.keys(o.choice).length ? ` (${Object.values(o.choice).join(", ")})` : "";
       const text = o.kind === "hair" && o.type === "plan"
         ? L(`🗓 Жаңа жазылу: ${head(o.title)}, ${at.kk} • ${who}`, `🗓 Новая запись: ${head(o.title)}, ${at.ru} • ${who}`)
-        : L(`🛒 Жаңа тапсырыс № ${o.no}: ${head(o.title)} ×1, ${o.type === "plan" ? "алу " + at.kk : "қазір алады (~15 мин)"}${o.courier ? ", курьер" : ""} • ${who}`,
-          `🛒 Новый заказ № ${o.no}: ${head(o.title)} ×1, ${o.type === "plan" ? "получение " + at.ru : "заберёт сейчас (~15 мин)"}${o.courier ? ", курьер" : ""} • ${who}`);
+        : L(`🛒 Жаңа тапсырыс № ${o.no}: ${head(o.title)} ×1${ch}, ${o.type === "plan" ? "алу " + at.kk : "қазір алады (~15 мин)"}${o.courier ? ", курьер" : ""} • ${who}`,
+          `🛒 Новый заказ № ${o.no}: ${head(o.title)} ×1${ch}, ${o.type === "plan" ? "получение " + at.ru : "заберёт сейчас (~15 мин)"}${o.courier ? ", курьер" : ""} • ${who}`);
       await sendAll(to, { text, button: { text: L("Ашу", "Открыть"), start: `vo_${orderId}` } });
     }),
 

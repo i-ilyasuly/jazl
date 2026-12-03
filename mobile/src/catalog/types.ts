@@ -29,4 +29,7 @@ export type OfferDetails = {
   composition?: string | null; compositionRu?: string | null; about?: string | Seg[] | null; aboutRu?: string | Seg[] | null;
   includes?: Seg[] | null; use?: string | null; take?: string | null; service?: string | null; duration?: string | null;
   portion?: { unit: string; value: number } | null; bonus?: string | null; bonusRu?: string | null; perk?: string | null; perkRu?: string | null;
+  choices?: OfferChoice[] | null;
 };
+/** Тапсырыста таңдалатын нәрсе (соус, сусын…): әр топтан біреу */
+export type OfferChoice = { key: string; title: string; titleRu?: string | null; items: string[]; itemsRu?: string[] | null };

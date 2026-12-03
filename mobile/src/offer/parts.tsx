@@ -106,7 +106,10 @@ export function Terms({ includes, rows }: { includes: Seg[]; rows: [string, stri
         {rows.map(([k, v]) => (
           <View key={k} style={{ flexDirection: 'row', gap: 12 }}>
             <Text size={14} color="ink3" style={{ width: 104 }}>{k}</Text>
-            <Text size={14} weight="medium" lineHeight={20} style={{ flex: 1 }}>{v}</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text size={14} weight="medium" lineHeight={20}>{v.split('\n')[0]}</Text>
+              {v.includes('\n') ? <Text size={13} color="ink3" lineHeight={18}>{v.slice(v.indexOf('\n') + 1)}</Text> : null}
+            </View>
           </View>
         ))}
       </View>

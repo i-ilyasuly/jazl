@@ -22,7 +22,7 @@ export type PackEvent = { id: string; type: string; units: number; at: string; p
 export type Order = {
   id: string; no: number; type: 'now' | 'plan'; packId: string; branchId: string; scheduledAt: string | null; code: string; courier: boolean;
   status: 'sent' | 'accepted' | 'ready' | 'done' | 'missed' | 'cancelled' | 'failed'; createdAt: string;
-  title?: string; titleRu?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string;
+  title?: string; titleRu?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string; choice?: Record<string, string> | null;
 };
 export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null };
 export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; kind: string; until: string | null; today: string | null; hours: unknown };
@@ -107,7 +107,7 @@ export const qrByCode = (code: string) => api.post<{ qr: string }>('/v1/qr/code'
 export type RedeemOut = { repeated: boolean; left: number; units: number; receipt: { id: string; no: string } | null };
 export const redeem = (b: { packId: string; qr: string; units: number; idempotencyKey: string }) => api.post<RedeemOut>('/v1/redeem', b, { headers: pinHeaders() });
 export type OrderOut = { order: Order; left: number; receipt: { id: string; no: string } };
-export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; idempotencyKey: string }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
+export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; idempotencyKey: string; choice?: Record<string, string> }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
 export const cancelOrder = (id: string) => api.post<{ returned: number }>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {}, { headers: pinHeaders() });
 export const ratePack = (packId: string, stars: number) => api.post('/v1/ratings', { packId, stars, tags: [] });
 export const refundPack = (id: string) => api.post<{ refunded?: number }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });

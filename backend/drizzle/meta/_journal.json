@@ -365,6 +365,13 @@
       "when": 1796090000000,
       "tag": "0051_tg_logins",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0052_order_choice",
+      "breakpoints": true
     }
   ]
 }
