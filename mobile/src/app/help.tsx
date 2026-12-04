@@ -3,19 +3,19 @@
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { LayoutAnimation, Platform, StyleSheet, UIManager, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
+import { haptic } from '@/lib/haptics';
 import { siteUrl } from '@/lib/links';
 import { Card, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
+import { Chevron, Collapse } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
-
-if (Platform.OS === 'android') UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
 const FAQ: [string, string][] = [
   ['Қалай төлеймін?', 'Мекемеде навигациядағы «Сканер» батырмасын басып, кассирдің QR-ын сканерлеңіз. Бірлік пакеттен өзі шегеріледі.'],
@@ -31,7 +31,7 @@ export default function Help() {
   const { c } = useTheme();
   const { t, lang } = useT();
   const [open, setOpen] = useState(0);
-  const toggle = (i: number) => { LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity')); setOpen(open === i ? -1 : i); };
+  const toggle = (i: number) => { haptic.selection(); setOpen(open === i ? -1 : i); }; // 2.1: серіппелі ашылу (ui/Motion Collapse)
   const link = (icon: IconName, bg: ColorName, fg: ColorName, title: string, sub: string | null, onPress: () => void, last?: boolean) => (
     <Pressable onPress={onPress} scaleTo={0.99} style={[s.link, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
       <View style={[s.tile, { backgroundColor: c[bg] }]}><Icon name={icon} size={20} color={fg} /></View>
@@ -50,9 +50,9 @@ export default function Help() {
           <View key={q} style={i < FAQ.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line } : null}>
             <Pressable testID={`faq-${i}`} onPress={() => toggle(i)} scaleTo={1} accessibilityRole="button" accessibilityState={{ expanded: open === i }} style={s.q}>
               <Text size={15} weight="semibold" style={{ flex: 1 }}>{t(q)}</Text>
-              <View style={{ transform: [{ rotate: open === i ? '180deg' : '0deg' }] }}><Icon name="chevDown" size={18} color="ink2" /></View>
+              <Chevron open={open === i} />
             </Pressable>
-            {open === i ? <Text size={14} color="ink2" lineHeight={20} style={{ paddingBottom: 14, marginTop: -4 }}>{t(a)}</Text> : null}
+            <Collapse open={open === i}><Text size={14} color="ink2" lineHeight={20} style={{ paddingBottom: 14, marginTop: -4 }}>{t(a)}</Text></Collapse>
           </View>
         ))}
       </Card>

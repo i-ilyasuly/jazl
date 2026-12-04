@@ -10,6 +10,7 @@ import { BigButton, Card } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Confetti } from '@/ui/Confetti';
 import { Icon } from '@/ui/Icon';
+import { StaggerTitle } from '@/ui/Motion';
 import { Text } from '@/ui/Text';
 
 export default function RebuyDone() {
@@ -28,7 +29,7 @@ export default function RebuyDone() {
       <View style={{ flex: 1, paddingHorizontal: 8, gap: 12 }}>
         <View style={{ alignItems: 'center', gap: 8, paddingBottom: 8 }}>
           <View style={[s.ok, { backgroundColor: c.greenInk }]}><Icon name="gCheck" size={44} color="onAccent" /></View>
-          <Text size={26} weight="bold" align="center" style={{ marginTop: 10 }}>{t('Пакет қайта алынды')}</Text>
+          <StaggerTitle size={26} weight="bold" delay={220} style={{ marginTop: 10 }} text={t('Пакет қайта алынды')} />
           <Text size={15} color="ink2" align="center">{t('Қалған бірлік жаңа пакетке қосылды')}</Text>
         </View>
         <Card style={{ paddingHorizontal: 16 }}>

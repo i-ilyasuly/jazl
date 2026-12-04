@@ -5,7 +5,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
@@ -18,6 +18,7 @@ import { Card, Page, Section, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Segmented } from '@/ui/Controls';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { FadeSwap, PulsingDots } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { Empty, ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
@@ -31,6 +32,7 @@ export default function Purchases() {
   const [tab, setTab] = useState<Tab>('buy');
   const q = usePurchases();
   const hist = useHistory();
+  const { c } = useTheme();
   const packs = usePacks();
   const all = usePackVMs(packs.data);
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
@@ -51,6 +53,7 @@ export default function Purchases() {
     <Page title={t('Сатып алу тарихы')} gap={8} testID="purchases-page"
       onScroll={(e) => { const n = e.nativeEvent; if (tab === 'buy' && q.hasNextPage && !q.isFetchingNextPage && n.contentOffset.y + n.layoutMeasurement.height > n.contentSize.height - 400) void q.fetchNextPage(); }} scrollEventThrottle={200}>
       <Segmented<Tab> value={tab} onChange={setTab} items={[{ key: 'buy', label: t('Сатып алу') }, { key: 'use', label: t('Қолдану') }]} />
+      <FadeSwap k={tab} style={{ gap: 8 }}>
       {tab === 'use' ? (
         <HistoryTab all={all} items={hist.data} loading={hist.isLoading && !hist.data} onRate={(vm, n) => { void ratePack(vm.pack.id, n).then(() => toast(t('Рақмет! Бағаңыз мекемеге жетті'))).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); }} />
       ) : q.isLoading && !q.data ? (
@@ -69,9 +72,10 @@ export default function Purchases() {
               </Card>
             </View>
           ))}
-          {q.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: 8 }} /> : null}
+          {q.isFetchingNextPage ? <View style={{ alignItems: 'center', marginTop: 8 }}><PulsingDots color={c.ink3} /></View> : null}
         </>
       )}
+      </FadeSwap>
     </Page>
   );
 }

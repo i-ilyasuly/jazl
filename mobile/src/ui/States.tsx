@@ -5,6 +5,7 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from './Button';
 import { Skeleton } from './Feedback';
+import { Halo } from '@/ui/Motion';
 import { Sway } from '@/ui/Sway';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
@@ -43,7 +44,8 @@ export function Empty({ icon = 'searchX', title, text, children }: { icon?: Icon
   const { c } = useTheme();
   return (
     <View style={s.empty} accessibilityLiveRegion="polite">
-      <Sway style={[s.circle, { backgroundColor: c.surface }]}><Icon name={icon} size={88} color="ink3" /></Sway>
+      {/* 35-құжат 2.13: тербелген белгіше айналасынан жұмсақ шеңберлер тарайды — бет «тірі», бірақ тыныш */}
+      <Halo size={88} color={`${c.ink3}40`} style={s.halo}><Sway style={[s.circle, { backgroundColor: c.surface }]}><Icon name={icon} size={88} color="ink3" /></Sway></Halo>
       <Text size={22} weight="bold" align="center" accessibilityRole="header">{title}</Text>
       {text ? <Text size={15} color="ink2" align="center" style={{ maxWidth: 300 }}>{text}</Text> : null}
       {children}
@@ -54,5 +56,6 @@ export function Empty({ icon = 'searchX', title, text, children }: { icon?: Icon
 const s = StyleSheet.create({
   box: { borderRadius: 16, padding: 24, gap: 10, alignItems: 'center' },
   empty: { alignItems: 'center', gap: 10, paddingTop: 56, paddingHorizontal: 24 },
-  circle: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  circle: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
+  halo: { marginBottom: 14 },
 });

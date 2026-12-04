@@ -15,6 +15,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Segmented } from '@/ui/Controls';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { FadeSwap, Halo } from '@/ui/Motion';
+import { Sway } from '@/ui/Sway';
 import { HoldButton } from '@/ui/HoldButton';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -45,6 +47,7 @@ export default function Gifts() {
   return (
     <Page title={t('Сыйлықтарым')} gap={10} testID="gifts-page" bottom={<BigButton title={t('Пакетті сыйлау')} onPress={() => router.navigate('/packs')} />}>
       <Segmented<Tab> value={tab} onChange={setTab} items={[{ key: 'sent', label: t('Жіберілген') }, { key: 'got', label: t('Алынған') }]} />
+      <FadeSwap k={tab} style={{ gap: 10 }}>
       {q.isLoading && !q.data ? <Skeleton height={300} radius={16} />
         : q.isError && !q.data ? <ErrorBlock onRetry={() => void q.refetch()} />
           : list.length ? (
@@ -53,10 +56,11 @@ export default function Gifts() {
             </Card>
           ) : (
             <View style={{ alignItems: 'center', gap: 8, paddingVertical: 48 }}>
-              <View style={[s.pic, { width: 72, height: 72, borderRadius: 16, backgroundColor: c.violetSoft }]}><Icon name="gGift" size={34} color="violetInk" /></View>
+              <Halo size={72} radius={16} color={c.violetSoft} style={{ marginBottom: 4 }}><Sway style={[s.pic, { width: 72, height: 72, borderRadius: 16, backgroundColor: c.violetSoft }]}><Icon name="gGift" size={34} color="violetInk" /></Sway></Halo>
               <Text size={17} weight="bold">{tab === 'sent' ? t('Әзірге сыйлық жібермедіңіз') : t('Әзірге сыйлық алмадыңыз')}</Text>
             </View>
           )}
+      </FadeSwap>
       <Note icon="gInfo" bg="bg">{t('Сыйлықты алушы 7 күн ішінде қабылдамаса, пакет өзіңізге қайтады.')}</Note>
       <Sheet open={Boolean(menu)} onClose={() => { if (!busy) setMenu(null); }}>
         {menu ? (

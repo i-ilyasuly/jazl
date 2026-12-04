@@ -3,10 +3,10 @@
 //   Таңдау ауысқанда фон серіппемен сырғиды (motion.screen — секірмейтін).
 // • Chip (Figma 14 «Іздеу»): 35 биік, бұрыш 18, шегініс 9/10/9/14, мәтін 14 Semi Bold.
 // • Field (Figma 10 «Өріс»): 60 биік, бұрыш 16, шегініс 16; белсенді — 2px ink жиек, қате — 2px red.
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -46,23 +46,32 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
       press.set(withSpring(0, { damping: 20, stiffness: 400 }));
       drag.set(-1); // жібергенде пішін саусақ тұрған жерден жаңа орнына серіппемен сырғиды (withSpring ағымдағы мәннен бастайды)
     });
+  // Таңдау фонының орны бір жерде (sv) — фон да, жазулардың түсі де (2.4) осыдан оқиды.
+  const sv = useSharedValue(idx * step);
+  useEffect(() => {
+    const x = idx * step;
+    sv.set(reduce || seg === 0 ? withTiming(x, { duration: seg === 0 ? 0 : 150 }) : withSpring(x, { damping: 28, stiffness: 320 }));
+  }, [idx, step, seg, reduce, sv]);
+  const pos = useDerivedValue(() => {
+    const d = drag.get();
+    if (d >= 0) return d;
+    if (progress) return progress.get() * step;
+    return sv.get();
+  }, [step, progress]);
   const thumb = useAnimatedStyle(() => {
     const sc = 1 - press.get() * 0.05;
-    const d = drag.get();
-    if (d >= 0) return { width: seg, transform: [{ translateX: d }, { scale: sc }] };
-    if (progress) return { width: seg, transform: [{ translateX: progress.get() * step }, { scale: sc }] };
-    const x = idx * step;
-    return { width: seg, transform: [{ translateX: reduce ? withTiming(x, { duration: 150 }) : withSpring(x, { damping: 28, stiffness: 320 }) }, { scale: sc }] };
-  }, [idx, seg, step, reduce, progress]);
+    return { width: seg, transform: [{ translateX: pos.get() }, { scale: sc }] };
+  }, [seg]);
   return (
     <GestureDetector gesture={pan}>
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c.segment }]}>
         {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.surface }, thumb]} /> : null}
-        {items.map((it) => {
+        {items.map((it, i) => {
           const on = it.key === value;
           return (
             <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={0.97} onPress={() => onChange(it.key)} style={sg.item}>
-              <Text size={14} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>
+              {seg > 0 ? <SegLabel pos={pos} x={i * step} w={step} label={it.label} />
+                : <Text size={14} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>}
             </Pressable>
           );
         })}
@@ -70,23 +79,55 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
     </GestureDetector>
   );
 }
+// 2.4 «masked tab label»: таңдау фоны жазудың үстіне жылжыған сайын жазу ink2 → ink (Semi Bold) біртіндеп ауысады —
+// iOS-тағыдай түс фонмен бірге «ағып» өтеді, секірмейді. Екі қабат, мөлдірлігі фонның қашықтығымен (UI-ағында).
+function SegLabel({ pos, x, w, label }: { pos: SharedValue<number>; x: number; w: number; label: string }) {
+  const top = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - x) / w) }), [x, w]);
+  const base = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(pos.get() - x) / w) }), [x, w]);
+  return (
+    <View>
+      <Animated.View style={base}><Text size={14} weight="medium" color="ink2" numberOfLines={1}>{label}</Text></Animated.View>
+      <Animated.View pointerEvents="none" style={[sg.labelTop, top]}><Text size={14} weight="semibold" color="ink" numberOfLines={1}>{label}</Text></Animated.View>
+    </View>
+  );
+}
 const sg = StyleSheet.create({
+  labelTop: { position: 'absolute', left: -8, right: -8, top: 0, alignItems: 'center' },
   track: { flexDirection: 'row', borderRadius: 16, padding: 4, gap: 4 },
   thumb: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   item: { flex: 1, height: 35, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });
 
+// 2.7 (Reacticx «Animated Chip»): таңдалғанда қара фон серіппемен «толып» шығады (0,6 → 1 масштаб + мөлдірлік), жазу түсі
+// ақырын ауысады, чиптің өзі сәл серпіледі. Таңдау алынса — фон жұмсақ сөнеді. Екі қабат (фон мен жазу), UI-ағында.
 export function Chip({ label, selected, onPress, right }: { label: string; selected?: boolean; onPress?: () => void; right?: ReactNode }) {
   const { c, scheme } = useTheme();
-  const bg = selected ? c.ink : c.surface;
+  const reduce = useReducedMotion();
+  const on = Boolean(selected);
+  const p = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    p.set(reduce ? withTiming(on ? 1 : 0, { duration: 120 }) : on ? withSpring(1, { damping: 15, stiffness: 260, mass: 0.7 }) : withTiming(0, { duration: 180 }));
+  }, [on, reduce, p]);
+  const fill = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()), transform: [{ scale: 0.6 + Math.min(1.05, p.get()) * 0.4 }] }));
+  const inkTxt = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - p.get()) }));
+  const onTxt = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()) }));
+  const onColor = scheme === 'dark' ? c.bg : c.onAccent;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: Boolean(selected) }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: bg }]}>
-      <Text size={14} weight="semibold" style={{ color: selected ? (scheme === 'dark' ? c.bg : c.onAccent) : c.ink }}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: c.surface }]}>
+      <Animated.View pointerEvents="none" style={[ch.fill, { backgroundColor: c.ink }, fill]} />
+      <View>
+        <Animated.View style={inkTxt}><Text size={14} weight="semibold" style={{ color: c.ink }}>{label}</Text></Animated.View>
+        <Animated.View pointerEvents="none" style={[ch.txtTop, onTxt]}><Text size={14} weight="semibold" style={{ color: onColor }}>{label}</Text></Animated.View>
+      </View>
       {right}
     </Pressable>
   );
 }
-const ch = StyleSheet.create({ chip: { height: 35, borderRadius: 18, paddingLeft: 14, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6 } });
+const ch = StyleSheet.create({
+  chip: { height: 35, borderRadius: 18, paddingLeft: 14, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 6, overflow: 'hidden' },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 18 },
+  txtTop: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
+});
 
 type FieldProps = TextInputProps & { left?: ReactNode; error?: boolean; size?: 20 | 17 | 15 };
 export const Field = forwardRef<React.ComponentRef<typeof TextInput>, FieldProps>(function Field({ left, error, size = 20, style, onFocus, onBlur, ...rest }, ref) {

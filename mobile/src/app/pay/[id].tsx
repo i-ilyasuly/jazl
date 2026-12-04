@@ -17,6 +17,7 @@ import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Confetti } from '@/ui/Confetti';
+import { ShimmerText, StaggerTitle } from '@/ui/Motion';
 import { Text } from '@/ui/Text';
 
 
@@ -52,7 +53,7 @@ export default function PayResultScreen() {
   if (!paid) {
     return (
       <View style={[s.wrap, { backgroundColor: c.bg, paddingTop: ins.top + 120 }]} testID="pay-pending">
-        <Text size={20} weight="semibold" align="center">{t('Төлем тексерілуде…')}</Text>
+        <ShimmerText size={20} weight="semibold" align="center" text={t('Төлем тексерілуде…')} />
         <Text size={15} color="ink2" align="center">{t('Банктен жауап күтудеміз. Бетті жаппасаңыз болады.')}</Text>
       </View>
     );
@@ -72,7 +73,7 @@ export default function PayResultScreen() {
       <View style={[s.badge, { backgroundColor: c.green }]}>
         <Svg width={44} height={44} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
       </View>
-      <Text size={30} weight="bold" align="center" accessibilityRole="header">{t('Пакет сіздікі!')}</Text>
+      <StaggerTitle size={30} weight="bold" delay={260} text={t('Пакет сіздікі!')} />
       <Text size={15} color="ink2" align="center" style={{ marginTop: -8 }}>{tt('{0} «Пакеттерім» бөліміне қосылды', [name])}</Text>
       <View style={[s.card, { backgroundColor: c.fill }]}>
         <Row k={t('Төленді')} v={money(paid.pack.pricePaid)} />

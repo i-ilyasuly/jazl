@@ -12,6 +12,7 @@ import { Confetti } from '@/ui/Confetti';
 import { GiftFly } from '@/ui/GiftFly';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
+import { StaggerTitle } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +35,7 @@ export default function GiftSent() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 8, gap: 10, paddingBottom: 20 }}>
         <View style={{ alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 6 }}>
           <GiftFly source={GIFT} />
-          <Text size={26} weight="bold" align="center">{t('Сілтеме дайын')}</Text>
+          <StaggerTitle size={26} weight="bold" delay={320} text={t('Сілтеме дайын')} />
           <Text size={15} color="ink2" align="center">{to === 'phone' ? t('Алушыға хабар жіберілді. Сілтемені өзіңіз де жібере аласыз — ол 7 күн ішінде қабылдай алады.')
             : many ? tt('{0} сілтеме дайын. Әрқайсысы 30 күн ішінде қабылданады.', [list.length]) : t('Сілтемені досыңызға жіберіңіз. Ол 7 күн ішінде қабылдай алады.')}</Text>
         </View>
