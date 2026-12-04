@@ -11,6 +11,7 @@ import { goBack } from '@/lib/nav';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
+import { GlassButton } from '@/ui/Glass';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 
@@ -22,14 +23,10 @@ export function Check({ size = 16, color }: { size?: number; color: string }) {
   );
 }
 
+// 1-кезеңнің жалғасы (35-құжат 1.2): кіру беттеріндегі «артқа» да iOS 26 шыны дөңгелегі — қосымшаның барлық навигациясы бір тілде.
 export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?: number }) {
-  const { c } = useTheme();
   const { t } = useT();
-  return (
-    <Pressable accessibilityLabel={t('Артқа')} hitSlop={8} onPress={onPress ?? goBack} style={[s.back, { width: size, height: size, borderRadius: size / 2, backgroundColor: c.surface }]}>
-      <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M14.5 6 9 12l5.5 6" stroke={c.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
-    </Pressable>
-  );
+  return <GlassButton icon="back" label={t('Артқа')} onPress={onPress ?? goBack} size={size} iconSize={size >= 44 ? 22 : 20} testID="auth-back" />;
 }
 
 function Segment({ on }: { on: boolean }) {

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
@@ -16,6 +16,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { Pressable } from '@/ui/Pressable';
+import { ShimmerText } from '@/ui/Motion';
+import { haptic } from '@/lib/haptics';
 import { Text } from '@/ui/Text';
 
 const PROVIDER: Record<string, string> = { telegram: 'Telegram', phone: 'Телефон', apple: 'Apple', google: 'Google' };
@@ -28,6 +30,7 @@ export default function ProfileEdit() {
   const [first, setFirst] = useState(user?.firstName ?? '');
   const [last, setLast] = useState(user?.lastName ?? '');
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const ids = useQuery({ queryKey: ['identities'], queryFn: () => api.get<{ identities: { provider: string; label: string | null }[] }>('/v1/me/identities').then((r) => r.identities), staleTime: 60_000 });
   const ways = (ids.data ?? []).map((x) => t(PROVIDER[x.provider] ?? x.provider)).join(', ') || (user?.telegram ? 'Telegram' : '—');
   const changed = first.trim() !== (user?.firstName ?? '') || last.trim() !== (user?.lastName ?? '');
@@ -47,7 +50,12 @@ export default function ProfileEdit() {
   const save = async () => {
     if (!first.trim()) { toast(t('Атыңызды жазыңыз'), 'error'); return; }
     setBusy(true);
-    try { await updateMe({ firstName: first.trim(), lastName: last.trim() || null }); toast(t('Сақталды')); router.back(); }
+    try {
+      await updateMe({ firstName: first.trim(), lastName: last.trim() || null });
+      // 2.11: батырма өзі «✓ Сақталды» көрсетеді (тост қайталамайды), сәл тұрып артқа қайтады
+      setSaved(true); haptic.success(); AccessibilityInfo.announceForAccessibility(t('Сақталды'));
+      setTimeout(() => router.back(), 520);
+    }
     catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
     finally { setBusy(false); }
   };
@@ -62,7 +70,7 @@ export default function ProfileEdit() {
   );
 
   return (
-    <Page title={t('Профиль')} gap={14} testID="profile-edit-page" bottom={<BigButton testID="profile-save" title={t('Сақтау')} onPress={() => void save()} busy={busy} disabled={!changed} />}>
+    <Page title={t('Профиль')} gap={14} testID="profile-edit-page" bottom={<BigButton testID="profile-save" title={t('Сақтау')} onPress={() => void save()} busy={busy} done={saved} doneTitle={t('Сақталды')} disabled={!changed} />}>
       <View style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
         <View style={[s.ava, { backgroundColor: c.violetStrong }]}>
           {user?.photoUrl ? <Image source={{ uri: user.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text size={40} weight="bold" color="onAccent">{name.charAt(0).toUpperCase()}</Text>}
@@ -92,7 +100,8 @@ export default function ProfileEdit() {
         <View style={{ gap: 6 }}>
           <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Telegram')}</Text>
           <Pressable testID="link-telegram" accessibilityRole="button" scaleTo={0.99} disabled={tg.state === 'waiting'} onPress={() => void tg.start()} style={[s.row, { backgroundColor: c.surface, height: 51 }]}>
-            <Text size={16} weight="medium" color="ink3" style={{ flex: 1 }}>{tg.state === 'waiting' ? t('Telegram-да растаңыз…') : t('Байланбаған')}</Text>
+            {tg.state === 'waiting' ? <ShimmerText size={16} weight="medium" color="ink2" style={{ flex: 1 }} text={t('Telegram-да растаңыз…')} />
+              : <Text size={16} weight="medium" color="ink3" style={{ flex: 1 }}>{t('Байланбаған')}</Text>}
             {tg.state === 'waiting' ? null : <Text size={15} weight="semibold" color="blue">{`${t('Байлау')} ›`}</Text>}
           </Pressable>
         </View>

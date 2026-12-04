@@ -43,6 +43,7 @@ import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/u
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
+import { Shine } from '@/ui/Shine';
 import { Strike } from '@/ui/Strike';
 import { Text } from '@/ui/Text';
 
@@ -405,7 +406,7 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
  *  төлеу батырмасы созылады. Сома — қарапайым мәтін (2026-12-02: анимация алынды, батырманың кез келген жерін басқанда жұмыс істейді);
  *  сыйғызу есебі — ең үлкен сомамен (көлем ауысқанда батырма секірмесін). */
 function PayBar({ payText, payMax, giftText, onBuy, onGift }: { payText: string; payMax: string; giftText: string; onBuy: () => void; onGift: () => void }) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const [payW, setPayW] = useState(0);
   const [giftW, setGiftW] = useState(0);
@@ -427,9 +428,12 @@ function PayBar({ payText, payMax, giftText, onBuy, onGift }: { payText: string;
           {compact ? null : <Animated.View style={labelStyle}><Text size={16} weight="semibold" numberOfLines={1}>{giftText}</Text></Animated.View>}
         </Pressable>
       </Animated.View>
-      <Pressable testID="offer-pay" accessibilityLabel={payText} onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
-        <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
-      </Pressable>
+      {/* 35-құжат 2.6: бет ашылғанда «Сатып алу» үстінен бір рет жұмсақ жылтыр өтеді — басты әрекетке көз тартады, бірақ мазаламайды */}
+      <Shine delay={700} style={s.btnShine} color={scheme === 'dark' ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.38)'}>
+        <Pressable testID="offer-pay" accessibilityLabel={payText} onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
+          <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
+        </Pressable>
+      </Shine>
     </>
   );
 }
@@ -474,6 +478,7 @@ const s = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
   btnSide: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  btnShine: { flex: 1, borderRadius: 12 },
   btnMain: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   contactRow: { borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

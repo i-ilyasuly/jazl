@@ -2,11 +2,12 @@
 // primary — қара фон, 17 Semi Bold ақ мәтін; secondary — fill фон, 16 Semi Bold ink, ішкі шегініс 20, белгіше 20 (аралығы 8);
 // danger — жою әрекеті; plain — мәтін-сілтеме (Figma: көк 15 Semi Bold, мыс. «Нөмірді өзгерту»).
 // Жүктелу күйі: басылмайды, айналатын белгі (Figma 08 «Төлеу батырмасы · күйлер» — қайта басу екінші сұрау жасамайды).
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from './Icon';
+import { PulsingDots } from './Motion';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
@@ -57,7 +58,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={fg} />
+        <PulsingDots color={fg} />
       ) : (
         <View style={s.row}>
           {icon ? <Icon name={icon} size={20} color={variant === 'secondary' ? 'ink' : 'onAccent'} /> : null}

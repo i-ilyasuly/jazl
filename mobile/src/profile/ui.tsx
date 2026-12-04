@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
+import { SaveLabel } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 
@@ -32,14 +33,15 @@ export function Page({ title, right, children, bottom, gap = 10, testID, scroll 
   );
 }
 
-export function BigButton({ title, onPress, disabled, busy, testID, tone = 'ink' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; testID?: string; tone?: 'ink' | 'danger' }) {
+// 35-құжат 2.11: busy — үш соғатын нүкте; done (doneTitle берілсе) — ✓ сызылып, «Сақталды» серіппемен шығады.
+export function BigButton({ title, onPress, disabled, busy, done, doneTitle, testID, tone = 'ink' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; done?: boolean; doneTitle?: string; testID?: string; tone?: 'ink' | 'danger' }) {
   const { c, scheme } = useTheme();
   const bg = tone === 'danger' ? c.danger : c.ink;
   const fg = tone === 'danger' ? '#FFFFFF' : scheme === 'dark' ? c.bg : '#FFFFFF';
   return (
-    <Pressable testID={testID} disabled={disabled || busy} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
-      style={[st.big, { backgroundColor: bg, opacity: disabled ? 0.4 : 1 }]}>
-      <Text size={16} weight="semibold" style={{ color: fg }}>{busy ? '…' : title}</Text>
+    <Pressable testID={testID} disabled={disabled || busy || done} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
+      style={[st.big, { backgroundColor: bg, opacity: disabled && !done ? 0.4 : 1 }]}>
+      <SaveLabel state={done && doneTitle ? 'done' : busy ? 'busy' : 'idle'} title={title} doneTitle={doneTitle ?? title} color={fg} />
     </Pressable>
   );
 }

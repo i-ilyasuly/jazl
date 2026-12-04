@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { useT } from '@/i18n';
@@ -17,6 +17,7 @@ import { markRead, hideInbox, useInbox, type InboxItem } from '@/profile/api';
 import { Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { PulsingDots } from '@/ui/Motion';
 import { Sway } from '@/ui/Sway';
 import { Chip } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
@@ -115,7 +116,7 @@ export default function Notifications() {
                   <SwipeRow label={t('Алып тастау')} icon="gTrash" onAction={() => hide(x.id)}><Card x={x} /></SwipeRow>
                 </Animated.View>
               ))}
-              {q.isFetchingNextPage ? <ActivityIndicator /> : null}
+              {q.isFetchingNextPage ? <View style={{ alignItems: 'center', paddingVertical: 8 }}><PulsingDots color={c.ink3} /></View> : null}
             </>
           )}
     </Page>

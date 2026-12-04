@@ -26,9 +26,9 @@ import { BellBadge } from '@/ui/BellBadge';
 import { Glass, hasLiquidGlass } from '@/ui/Glass';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '@/ui/Icon';
+import { RotatingHint } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
-import { Text } from '@/ui/Text';
 
 const PAGE = 10;
 const BOOT = Date.now(); // үлгі сақиналар мерзімі үшін (рендерде Date.now() шақырылмайды)
@@ -124,7 +124,8 @@ export default function Home() {
           <Glass radius={26} interactive style={[s.search, { borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>
             <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={s.searchIn}>
               <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
-              <Text size={16} color="ink3" numberOfLines={1}>{t('Донер, кофе, шаштараз…')}</Text>
+              {/* 35-құжат 2.12: кеңес 2,8 с сайын жұмсақ ауысады (төменнен шығады) — не іздеуге болатынын көрсетеді */}
+              <RotatingHint items={[t('Донер, кофе, шаштараз…'), t('Тауық донері, лаваш…'), t('Американо, латте…'), t('Шаштараз, барбершоп…')]} />
             </Pressable>
           </Glass>
           <Glass radius={22} interactive style={[s.bell, { borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>

@@ -6,7 +6,7 @@ import { StyleSheet, View, useWindowDimensions, type View as RNView } from 'reac
 import type { ComponentRef, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -101,7 +101,7 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
                 >
                   {/* Figma: таңдалмаған белгіше мөлдірлігі 55% */}
                   <TabIcon on={on} icon={meta.icon} iconOn={meta.iconOn} />
-                  <Text size={12} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(meta.label)}</Text>
+                  <TabLabel px={px} x={xOf(i)} w={TAB_W} off={active < 0} label={t(meta.label)} />
                 </Pressable>
               );
             })}
@@ -126,6 +126,7 @@ const s = StyleSheet.create({
   capsule: { height: TAB_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingHorizontal: CAP_PAD, borderWidth: 1 },
   pill: { position: 'absolute', left: 0, top: 5, height: 50, borderRadius: 25 },
   tab: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 5 },
+  labelTop: { position: 'absolute', left: -6, right: -6, top: 0, alignItems: 'center' },
   fab: { width: FAB, height: FAB, borderRadius: FAB / 2, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
 });
 
@@ -150,5 +151,19 @@ function TabIcon({ on, icon, iconOn }: { on: boolean; icon: IconName; iconOn: Ic
       <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={24} color="ink" on="fill" /></Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, full]}><Icon name={iconOn} size={24} color="ink" on="fill" /></Animated.View>
     </Animated.View>
+  );
+}
+
+// Таб жазуы (35-құжат 2.4, «masked tab label»): жазу түсі жылжып бара жатқан таңдау фонына ілеседі — фон жазудың үстіне
+// келген сайын ink2 → ink (Semi Bold) біртіндеп ауысады, сырғытқанда да. Екі қабат: астында ink2, үстінде ink (мөлдірлігі фонның
+// жақындығымен). Тек UI-ағында, JS-ке қайта рендер жоқ.
+function TabLabel({ px, x, w, off, label }: { px: SharedValue<number>; x: number; w: number; off: boolean; label: string }) {
+  const top = useAnimatedStyle(() => ({ opacity: off ? 0 : Math.max(0, 1 - Math.abs(px.get() - x) / w) }), [x, w, off]);
+  const base = useAnimatedStyle(() => ({ opacity: off ? 1 : Math.min(1, Math.abs(px.get() - x) / w) }), [x, w, off]);
+  return (
+    <View>
+      <Animated.View style={base}><Text size={12} weight="medium" color="ink2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></Animated.View>
+      <Animated.View pointerEvents="none" style={[s.labelTop, top]}><Text size={12} weight="semibold" color="ink" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></Animated.View>
+    </View>
   );
 }

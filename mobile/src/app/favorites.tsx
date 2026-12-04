@@ -18,6 +18,7 @@ import { useToggleFavorite } from '@/catalog/favorites';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Sway } from '@/ui/Sway';
 import { Chip, Segmented } from '@/ui/Controls';
+import { FadeSwap, Halo } from '@/ui/Motion';
 import { Skeleton } from '@/ui/Feedback';
 import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
@@ -67,7 +68,7 @@ export default function Favorites() {
         <View style={{ padding: 12, gap: 12 }}><Skeleton height={45} radius={14} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></View>
       ) : !total ? (
         <View style={s.empty} testID="favorites-empty">
-          <Sway style={[s.heart, { backgroundColor: c.redSoft }]}><Icon name="heartFill" size={34} color="red" /></Sway>
+          <Halo size={96} color={c.redSoft} style={{ marginBottom: 6 }}><Sway style={[s.heart, { backgroundColor: c.redSoft }]}><Icon name="heartFill" size={34} color="red" /></Sway></Halo>
           <Text size={22} weight="bold" style={{ textAlign: 'center' }}>{t('Әзірге таңдаулы жоқ')}</Text>
           <Text size={15} color="ink2" style={{ textAlign: 'center' }}>{t('Ұнаған ұсыныстың жүрегін басып, оны осында сақтаңыз')}</Text>
           <Button title={t('Ұсыныстарды көру')} width="auto" onPress={() => router.navigate('/')} style={{ marginTop: 4, paddingHorizontal: 22 }} />
@@ -75,6 +76,7 @@ export default function Favorites() {
       ) : (
         <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: ins.bottom + 30, gap: 12 }}>
           <Segmented<Tab> value={tab} onChange={setTab} items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />
+          <FadeSwap k={tab} style={{ gap: 12 }}>
           {tab === 'on' ? (
             <>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -98,6 +100,7 @@ export default function Favorites() {
               <Text size={12} weight="semibold" color="ink3">{t('Аяқталды')}</Text>
             </Pressable>
           ))}
+          </FadeSwap>
         </Animated.ScrollView>
       )}
     </View>
@@ -108,7 +111,7 @@ const s = StyleSheet.create({
   head: { height: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 40, paddingBottom: 120 },
-  heart: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  heart: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   ended: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pic: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', opacity: 0.6 },
 });
