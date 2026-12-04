@@ -16,6 +16,14 @@ async function readCache(): Promise<Catalog | undefined> {
   try { const r = await prefs.get('catalog'); return r ? (JSON.parse(r) as Catalog) : undefined; } catch { return undefined; }
 }
 
+/** Іске қосылғанда (splash кезінде) телефондағы соңғы каталогты жадқа оқу: басты бет сервер жауабын күтпей бірден толады,
+ *  жаңасы фонда келеді (Патша, 2026-12-03 H11: жылдамдық). Бұрын кэш тек желі қатесінде оқылатын — суық іске қосуда бет бос күтетін. */
+export async function primeCatalog(): Promise<void> {
+  if (memo) return;
+  const c = await readCache();
+  if (c && Array.isArray(c.offers) && Array.isArray(c.venues)) memo = c;
+}
+
 export function useCatalog() {
   return useQuery({
     queryKey: ['catalog'],

@@ -3,6 +3,7 @@
 // Шыны: таб-бар экрандардың сыртында салынады — Android-та нағыз бұлдыр (BlurTargetView) экран мазмұнын бұлдыратуы үшін
 // таб-бар нысананың ішінде болмауы керек. Сондықтан Tabs-тың өз таб-бары бос, ал TabBar — нысананың жанында (қасиеттері көпір арқылы).
 import { BlurTargetView } from 'expo-blur';
+import { weakAndroid } from '@/ui/Glass';
 import { Redirect, router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -23,7 +24,8 @@ export default function TabsLayout() {
   const [bar, setBar] = useState<BottomTabBarProps | null>(null);
   // Бірінші ашылу: сәлемдесу (Figma 09). Splash onboarded анықталғанша жасырылмайды — жыпылықтау жоқ.
   if (onboarded === false) return <Redirect href="/welcome" />;
-  const Target = Platform.OS === 'android' ? BlurTargetView : View;
+  // Әлсіз Android-та бұлдыр жоқ — мазмұнды текстураға қосымша салу (BlurTargetView) да керек емес
+  const Target = Platform.OS === 'android' && !weakAndroid ? BlurTargetView : View;
   return (
     <View style={{ flex: 1 }}>
       <Target ref={target} style={{ flex: 1 }}>

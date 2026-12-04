@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { primeCatalog } from '@/catalog/api';
 import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
@@ -45,7 +46,10 @@ function Shell() {
   const [update, setUpdate] = useState<UpdateRequiredError | null>(null);
   useEffect(() => onUpdateRequired(setUpdate), []);
   // Splash: тіл, сессия және «сәлемдесуді көрді ме» анықталғанша — бірінші экран бірден дұрыс ашылады
-  const booted = ready && status !== 'loading' && onboarded !== null;
+  // + каталог кэші жадқа оқылды (басты бет бос күтпейді); AsyncStorage оқуы — бірнеше мс, 1,5 с-тан артық күтпейміз
+  const [primed, setPrimed] = useState(false);
+  useEffect(() => { void Promise.race([primeCatalog(), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
+  const booted = ready && status !== 'loading' && onboarded !== null && primed;
   useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);

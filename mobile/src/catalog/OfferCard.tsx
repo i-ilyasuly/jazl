@@ -4,11 +4,13 @@
 //   баға 20 Bold + ескі баға (сызылған) + бір бірлік бағасы.
 // • row — «Көлденең»: 156 биік, бұрыш 20, фото 116×132 (бұрыш 14); оң жақта атау 16 + ♥ (22, 45%), өнім, мекеме · км; астында ескі/жаңа баға және жеңілдік, бір бірлік.
 // Фон: қалыпты — surface, «Ыстық» — hotCard (сары), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { api } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
@@ -90,6 +92,8 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
 }
 
 const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } });
+// Саусақ тиген сәтте (pressIn) ұсыныс бетінің пікірлерін алдын ала жүктеу — бет ашылғанда дайын тұрады (H11 жылдамдық)
+const prefetchOffer = (qc: QueryClient, slug: string) => void qc.prefetchQuery({ queryKey: ['reviews', slug], queryFn: () => api.get(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), staleTime: 60_000 });
 
 // Тек сервер деректері (limit, rules.installment): үлгі белгілер алынды (Патша, 2026-12-02 — «бэкендке толық қосылу»)
 function extras(o: OfferVM): { left: number | null; monthly: number | null; inst: number[] | null } {
@@ -135,11 +139,12 @@ function Head({ o, size }: { o: OfferVM; size: 17 | 18 }) {
 export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
   const { c } = useTheme();
   const { tt } = useT();
+  const qc = useQueryClient();
   const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
   const label = `${o.name}. ${o.product}. ${where}. ${money(o.price)}`;
   if (variant === 'large') {
     return (
-      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
+      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
         <Head o={o} size={18} />
         <Photo o={o} style={s.largePhoto}>
           <View style={s.peopleL}><People n={o.active} /></View>
@@ -160,7 +165,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
     );
   }
   return (
-    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
+    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
       <Head o={o} size={17} />
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <Photo o={o} style={s.rowPhoto}>
