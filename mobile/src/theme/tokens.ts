@@ -132,7 +132,7 @@ export const motion = {
   screen: { dampingRatio: 1, duration: 350 },
   number: { duration: 600 },
   celebrate: { duration: 1000, bounce: 0.2 },
-  skeleton: { period: 1200 },
+  skeleton: { period: 1500 },
   reduce: { duration: 150 },
 } as const;
 

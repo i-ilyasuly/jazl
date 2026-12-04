@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LangProvider } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -7,7 +8,7 @@ import { Button } from './Button';
 import { Segmented } from './Controls';
 import { ListGroup, ListRow } from './List';
 
-const wrap = async (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(<ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>);
+const wrap = async (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(<GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>);
 
 describe('UI жиынтығы', () => {
   it('Button: басылады, жүктелуде — басылмайды және busy', async () => {

@@ -197,7 +197,7 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId(`pack-${hairId}`)) && await vis(page.getByText(T('2 күн қалды', 'Осталось 2 дня')).first()), `[${tag}] мерзімі жақын пакет — «2 күн қалды»`);
   await shot('05-A-packs');
   await page.getByTestId(`pack-${latteId}`).locator('visible=true').first().click();
-  ok(await vis(page.getByTestId('pack-main')) && (await page.getByTestId('pack-left').locator('visible=true').first().innerText()).includes('8 / 12'), `[${tag}] пакет беті: «8 / 12»`);
+  ok(await vis(page.getByTestId('pack-main')) && ((await page.getByTestId('pack-left').locator('visible=true').first().getAttribute('aria-label')) ?? '').includes('8 / 12'), `[${tag}] пакет беті: «8 / 12»`);
   await shot('11-A-pack');
   // Сканер: сынақ режиміндегі динамикалық QR (кассир 1 стақан енгізді)
   const latteBranch = sql(`select b.id from app.branches b join app.offers o on o.venue_id = b.venue_id where o.slug = 'latte' order by b.created_at limit 1`);

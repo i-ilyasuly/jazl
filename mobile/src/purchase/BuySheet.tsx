@@ -31,6 +31,7 @@ import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
+import { RollNumber } from '@/ui/RollNumber';
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
@@ -264,7 +265,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 </View>} />
             </View>
             <View style={[s.line, { backgroundColor: c.line }]} />
-            <Row k={<Text size={15} weight="semibold">{t('Төленеді')}</Text>} v={<Text size={22} weight="bold" testID="pay-total">{money(total)}</Text>} />
+            <Row k={<Text size={15} weight="semibold">{t('Төленеді')}</Text>} v={<RollNumber money value={total} testID="pay-total" textStyle={{ fontFamily: fonts.bold, fontSize: 22, color: c.ink }} />} />
             <Pressable testID="pay-method" onPress={() => setStage({ k: 'methods' })} scaleTo={0.99} style={[s.method, { backgroundColor: c.fill }]}>
               <MethodLogo id={cur.id} brand={cur.cardId ? cur.title : undefined} />
               <View style={{ flex: 1 }}><Text size={16} weight="semibold">{cur.title}</Text><Text size={13} color="ink2" numberOfLines={1}>{cur.sub}</Text></View>
