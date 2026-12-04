@@ -45,8 +45,13 @@ import { Sheet } from '@/ui/Sheet';
 import { Strike } from '@/ui/Strike';
 import { Text } from '@/ui/Text';
 
-const HERO = 400;
-// Көлем, бөліп төлеу, айлық шек — тек сервер деректері (2026-12-02: үлгі мәндер алынды; демо каталогта нақты мәндер бар).
+// Галерея биіктігі (Патша, 2026-12-04): бірінші экранда басты карточка (баға, көлемдер, «Қалды», бөліп төлеу) ТОЛЫҚ көрінеді,
+// астындағы пікірлер көрінбейді — биіктік = экран − төменгі батырмалар − басты карточка (өлшенеді). Шектері 240…560.
+const HERO_MIN = 240, HERO_MAX = 560;
+// Көлем, бөліп төлеу, айлық шек (Патша, 2026-12-04: «нақты деректерге сүйенудің қажеті жоқ, жасанды түрде көрсете бер»):
+// серверде жоқ болса — үлгі мәндер көрсетіледі (sizesOf(raw, true) / DEMO_INST / demoLimit). Үлгі көлеммен төлеу сұралмайды — ескерту шығады.
+const DEMO_INST = [3, 6];
+const demoLimit = (slug: string) => { const n = [...slug].reduce((a, ch) => a + ch.charCodeAt(0), 0); return { monthly: 100, left: 18 + (n % 60) }; };
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -54,7 +59,7 @@ export default function OfferScreen() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
   const toast = useToast();
   const { requireAuth } = useAuth();
   const cat = useCatalog();
@@ -71,7 +76,12 @@ export default function OfferScreen() {
   const toggleFav = useToggleFavorite();
   const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<ReviewsData>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
-  const sizes = useMemo(() => sizesOf(raw), [raw]);
+  const sizes = useMemo(() => sizesOf(raw, true), [raw]);
+  const barH = 48 + 12 + Math.max(ins.bottom, 12) + 22;
+  const [hero, setHero] = useState(() => Math.min(HERO_MAX, Math.max(HERO_MIN, winH - barH - 330)));
+  const heroV = useSharedValue(hero);
+  useEffect(() => { heroV.set(hero); }, [hero, heroV]);
+  const onMain = (h: number) => { const v = Math.round(Math.min(HERO_MAX, Math.max(HERO_MIN, winH - barH - h))); if (Math.abs(v - hero) > 2) setHero(v); };
   const [sel, setSel] = useState(0);
   const galleryX = useSharedValue(0);
   const onGallery = useAnimatedScrollHandler((e) => { galleryX.set(e.contentOffset.x); });
@@ -79,7 +89,8 @@ export default function OfferScreen() {
   const onPage = useAnimatedScrollHandler((e) => { pageY.set(e.contentOffset.y); });
   const heroSt = useAnimatedStyle(() => {
     const y = pageY.get();
-    return y < 0 ? { transform: [{ translateY: y / 2 }, { scale: 1 + -y / HERO }] } : { transform: [{ translateY: Math.min(y, HERO) * 0.45 }] };
+    const H = heroV.get();
+    return y < 0 ? { transform: [{ translateY: y / 2 }, { scale: 1 + -y / H }] } : { transform: [{ translateY: Math.min(y, H) * 0.45 }] };
   });
   const [gallery, setGallery] = useState<number | null>(null);
   const [contact, setContact] = useState(false);
@@ -95,14 +106,14 @@ export default function OfferScreen() {
   useEffect(() => {
     const show = () => setRest(true);
     const off = nav.addListener('transitionEnd' as never, show);
-    const tm = setTimeout(show, 240); // өту 220 мс — оқиға келмесе де сол сәтте
+    const tm = setTimeout(show, 160); // өту 140 мс (fade) — оқиға келмесе де сол сәтте
     return () => { off(); clearTimeout(tm); };
   }, [nav]);
 
   if (!raw || !vm) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer-loading">
-        <Skeleton height={HERO} radius={0} />
+        <Skeleton height={hero} radius={0} />
         <View style={{ padding: 16, gap: 12 }}><Skeleton height={36} width="60%" /><Skeleton height={22} width="45%" /><Skeleton height={34} width="40%" /><Skeleton height={66} /></View>
         {cat.isError ? <Text size={15} color="ink2" align="center">{t('Байланыс жоқ')}</Text> : null}
         <TopButtons onShare={undefined} top={ins.top} />
@@ -114,9 +125,9 @@ export default function OfferScreen() {
   const m = / · (\d+) (\S+)$/.exec(raw.title);
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
-  const limit = raw.limit?.monthly != null ? raw.limit : null;
+  const limit = raw.limit?.monthly != null ? raw.limit : ended ? null : demoLimit(raw.slug);
   const realInst = raw.rules?.installment?.length ? raw.rules.installment : null;
-  const instList = realInst;
+  const instList = realInst ?? DEMO_INST;
   const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
   const inst = instList ? Math.max(...instList) : null;
   // «Қалды» түсі қалған үлеске қарай (Патша, 2026-11-30): көп (> 50%) — жасыл, орташа (20–50%) — сары (бөліп төлеудегідей), аз — қызғылт сары
@@ -153,25 +164,28 @@ export default function OfferScreen() {
     if (!requireAuth()) return;
     try { await setWait(slug, !waiting); setWaiting(!waiting); void waitsQ.refetch(); toast(!waiting ? t('Ашылғанда хабарлаймыз') : t('Хабарлама өшірілді')); } catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
   };
-  const onBuy = () => { if (requireAuth()) setBuy(true); };
+  const onBuy = () => {
+    if (size.demo) { toast(tt('Бұл көлем әзірге үлгі ретінде көрсетілген. {0} {1} көлемін таңдаңыз', [raw.units, qtyWord]), 'error'); return; }
+    if (requireAuth()) setBuy(true);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer">
       <Animated.ScrollView onScroll={onPage} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 102 + ins.bottom + 30 }} showsVerticalScrollIndicator={false}>
         {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула. Параллакс (анимация №3): жоғары айналдырғанда фото баяу (0,45×) жылжиды,
             iOS-та төмен тартқанда фото созылып үлкейеді. */}
-        <Animated.View style={[{ height: HERO, backgroundColor: c[photoBg[raw.kind]] }, heroSt]}>
+        <Animated.View style={[{ height: hero, backgroundColor: c[photoBg[raw.kind]] }, heroSt]}>
           {photos.length ? (
             <Animated.FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i} initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
               onScroll={onGallery} scrollEventThrottle={16}
               renderItem={({ item, index }) => (
                 <Pressable accessibilityLabel={tt('Фото {0} / {1}', [index + 1, photos.length])} feedback="none" scaleTo={1} onPress={() => setGallery(index)}>
-                  <Image source={{ uri: item }} style={{ width, height: HERO }} contentFit="cover" transition={150} />
+                  <Image source={{ uri: item }} style={{ width, height: hero }} contentFit="cover" transition={150} />
                 </Pressable>
               )} />
           ) : null}
           {photos.length > 1 ? (
-            <View style={[s.dots, { backgroundColor: c.ink }]} pointerEvents="none">
+            <View style={s.dots} pointerEvents="none">
               {/* Нүктелер саусақпен бірге сырғиды (Патша, 2026-12-01: «анимациясыз ауысып жатыр») */}
               {photos.map((_, i) => <Dot key={i} i={i} x={galleryX} width={width} />)}
             </View>
@@ -179,7 +193,7 @@ export default function OfferScreen() {
         </Animated.View>
 
         {/* Басты карточка: ақ, төменгі бұрыштары 20 */}
-        <View style={[s.main, { backgroundColor: c.surface }]}>
+        <View style={[s.main, { backgroundColor: c.surface }]} onLayout={(e) => onMain(e.nativeEvent.layout.height)}>
           <View style={s.titleRow}>
             <Text size={22} weight="bold" lineHeight={28} style={{ flexShrink: 1, opacity: ended ? 0.5 : 1 }} accessibilityRole="header">{vm.name}</Text>
             <View style={{ flex: 1 }} />
@@ -291,7 +305,7 @@ export default function OfferScreen() {
         </View> : <View style={{ height: 600 }} />}
       </Animated.ScrollView>
 
-      <MiniHead y={pageY} top={ins.top} name={vm.name} price={money(size.price)} />
+      <MiniHead y={pageY} hero={heroV} top={ins.top} name={vm.name} price={money(size.price)} />
       <TopButtons onShare={shareIt} top={ins.top} />
 
       {/* Төменгі тұрақты батырмалар: ақ, үстіңгі бұрыштары 20, көлеңке жоғары */}
@@ -341,9 +355,10 @@ export default function OfferScreen() {
 }
 
 // Жабысқақ жіңішке тақта (ұсыныс №7): фото өткен соң атау мен баға жоғарыда тұрады — клиент не алып жатқанын ұмытпайды
-function MiniHead({ y, top, name, price }: { y: SharedValue<number>; top: number; name: string; price: string }) {
+function MiniHead({ y, hero, top, name, price }: { y: SharedValue<number>; hero: SharedValue<number>; top: number; name: string; price: string }) {
   const st = useAnimatedStyle(() => {
-    const v = interpolate(y.get(), [HERO - 60, HERO], [0, 1], Extrapolation.CLAMP);
+    const H = hero.get();
+    const v = interpolate(y.get(), [H - 60, H], [0, 1], Extrapolation.CLAMP);
     return { opacity: v, transform: [{ translateY: (1 - v) * -8 }] };
   });
   return (
@@ -438,7 +453,8 @@ function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number
 }
 
 const s = StyleSheet.create({
-  dots: { position: 'absolute', bottom: 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
+  // Нүктелер капсуласы тақырыпқа тәуелсіз — фото үстінде күңгірт әйнек (Патша, 2026-12-04: түнде ақ капсула ақ нүктелерді жасырған)
+  dots: { position: 'absolute', bottom: 14, alignSelf: 'center', backgroundColor: 'rgba(18,18,17,0.55)', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
   main: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginVertical: -6 },
   disc: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
@@ -455,7 +471,8 @@ const s = StyleSheet.create({
   info: { flex: 1, borderRadius: 12, paddingVertical: 12, paddingRight: 12, paddingLeft: 14, gap: 6 },
   instBox: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },
   instChip: { borderRadius: 8, paddingVertical: 2, paddingHorizontal: 6 },
-  blocks: { paddingHorizontal: 8, gap: 10, marginTop: 10 },
+  // Блоктар экран жиегіне дейін (Патша, 2026-12-04: «екі жағында бос орын көп») — басты карточкамен бір ені
+  blocks: { paddingHorizontal: 0, gap: 10, marginTop: 10 },
   venue: { borderRadius: 12, gap: 10, paddingBottom: 12 },
   venueRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingLeft: 14, paddingRight: 12 },
   logo: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

@@ -167,7 +167,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   };
 
   return (
-    <Sheet corner={16} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+    <Sheet corner={16} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 2, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">
@@ -189,6 +189,13 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 {m.key === cur.key ? <Icon name="check" size={20} color="greenInk" /> : null}
               </Pressable>
             ))}
+            {/* «Карта қосу» (mini app-тағыдай): жаңа банк картасы — төлегенде Halyk бетінде енгізіледі және сақталады */}
+            <Pressable testID="method-add-card" onPress={() => { if (ways.some((w) => w.key === 'card')) { setMethod('card'); setSaveCard(true); setStage({ k: 'form' }); } else { onClose(); router.push('/cards'); } }}
+              style={[s.method, { backgroundColor: c.fill }]}>
+              <View style={[s.mLogo, { backgroundColor: c.surface }]}><Text size={22} weight="medium" color="blue">+</Text></View>
+              <Text size={16} weight="semibold" color="blue" style={{ flex: 1 }}>{t('Карта қосу')}</Text>
+            </Pressable>
+            <Button title={t('Дайын')} onPress={() => setStage({ k: 'form' })} testID="pay-methods-done" style={{ height: 48, borderRadius: 12, marginTop: 4 }} />
           </View>
         ) : stage.k === 'kaspiPhone' ? (
           <View style={{ gap: 14 }} testID="kaspi-phone">
@@ -284,7 +291,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
               <Chip><Visa h={8} /></Chip>
               <Chip><Mastercard h={12} /></Chip>
               <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: '#1A1F71' }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
-              <Chip><Mastercard h={9} /><Text size={10} weight="bold" maxFontSizeMultiplier={1}>ID Check</Text></Chip>
+              <Chip><Mastercard h={9} /><Text size={10} weight="bold" style={{ color: '#141413' }} maxFontSizeMultiplier={1}>ID Check</Text></Chip>
               <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: '#00896B' }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
             </View>
             <Text size={12} color="ink3">{t('Төлемді Halyk Bank (ePay) өңдейді. Карта деректерін Medeo көрмейді және сақтамайды.')}</Text>

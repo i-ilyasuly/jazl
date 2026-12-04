@@ -2,7 +2,7 @@
 // Бас тартса — жабылады, карта бәрібір ашылады, тек қашықтық көрсетілмейді. Бір рет қана көрсетіледі.
 import { useRef } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -26,7 +26,7 @@ export default function LocationAsk() {
   return (
     <Animated.View entering={FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, justifyContent: 'flex-end' }]}>
       <Pressable accessibilityLabel={t('Жабу')} feedback="none" scaleTo={1} onPress={() => { markAsked(); close(); }} style={StyleSheet.absoluteFill}><View /></Pressable>
-      <Animated.View entering={reduce ? undefined : SlideInDown.springify().damping(30).stiffness(320)} accessibilityViewIsModal
+      <Animated.View entering={reduce ? undefined : SlideInDown.duration(260).easing(Easing.bezier(0.2, 0.9, 0.25, 1))} accessibilityViewIsModal
         style={[s.sheet, { backgroundColor: c.bg, paddingBottom: ins.bottom + 16 }]} testID="location-ask">
         <View style={[s.handle, { backgroundColor: c.track }]} />
         <View style={[s.icon, { backgroundColor: c.blueSoft }]}><Icon name="locate" size={30} color="blue" /></View>

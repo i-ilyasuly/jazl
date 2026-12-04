@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, FadeIn, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
@@ -37,18 +37,21 @@ function ToastView({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
   const { c, scheme } = useTheme();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const y = useSharedValue(reduce ? 0 : -120);
-  const o = useSharedValue(reduce ? 0 : 1);
+  // iOS жүйелік хабарындай жай шығу (Патша, 2026-12-04: «тым қатты анимацияланып кетіпті»): серіппесіз, секірусіз —
+  // 12 px жоғарыдан + мөлдірліктен, 220 мс ease-out; кетуі — 160 мс солу және сәл жоғары.
+  const y = useSharedValue(reduce ? 0 : -12);
+  const o = useSharedValue(0);
   const hide = useCallback(() => {
-    if (reduce) o.set(withTiming(0, { duration: 150 }, (d) => { if (d) runOnJS(onDone)(); }));
-    else y.set(withTiming(-140, { duration: motion.exit.duration }, (d) => { if (d) runOnJS(onDone)(); }));
+    o.set(withTiming(0, { duration: 160 }, (d) => { if (d) runOnJS(onDone)(); }));
+    if (!reduce) y.set(withTiming(-8, { duration: 160 }));
   }, [onDone, o, y, reduce]);
   useEffect(() => {
-    if (reduce) o.set(withTiming(1, { duration: 150 })); else y.set(withSpring(0, { damping: 22, stiffness: 260 }));
+    o.set(withTiming(1, { duration: reduce ? 150 : 220 }));
+    if (!reduce) y.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
     const t = setTimeout(hide, 2500);
     return () => clearTimeout(t);
   }, [hide, o, y, reduce]);
-  const pan = Gesture.Pan().onUpdate((e) => { y.set(Math.min(0, e.translationY)); }).onEnd((e) => { if (e.translationY < -20) runOnJS(hide)(); else y.set(withSpring(0)); });
+  const pan = Gesture.Pan().onUpdate((e) => { y.set(Math.min(0, e.translationY)); }).onEnd((e) => { if (e.translationY < -20) runOnJS(hide)(); else y.set(withTiming(0, { duration: 160 })); });
   const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }], opacity: o.get() }));
   const bg = scheme === 'dark' ? c.surface : c.ink;
   const fg = scheme === 'dark' ? 'ink' : 'bg';

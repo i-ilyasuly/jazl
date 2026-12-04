@@ -52,8 +52,10 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
   const pan = Gesture.Pan()
     .onUpdate((e) => { y.set(Math.max(0, e.translationY)); })
     .onEnd((e) => {
+      // Жабу сұралды — ата-ана шешеді: open=false болса, эффект парақты төмен әкетеді; ішкі қадамға (мыс. төлем тәсілі → төлем) оралса,
+      // парақ орнына қайтады (Патша, 2026-12-04: «артқа свайп төлем бетін толық жауып тастайды»)
+      y.set(withSpring(0, SPRING));
       if (e.translationY > 120 || e.velocityY > 900) runOnJS(onClose)();
-      else y.set(withSpring(0, SPRING));
     });
 
   // Пернетақта ашылса — парақ сонша жоғары көтеріледі (Патша, 2026-12-01: «Код енгізу» өрісін пернетақта жауып қалған).

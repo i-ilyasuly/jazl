@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as WebBrowser from 'expo-web-browser';
 import { prefs } from '@/lib/prefs';
+import { cameraGranted, setCameraGranted } from '@/lib/camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
@@ -66,6 +67,7 @@ export default function Scanner() {
 
   // Биометрия: құрылғыда бапталған және Профиль → Қауіпсіздік-те өшірілмеген болса
   useEffect(() => { void prefs.get('bio').then((p) => (p === '0' ? false : LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)))).then(setBio).catch(() => setBio(false)); }, []);
+  useEffect(() => { if (perm) setCameraGranted(perm.granted); }, [perm?.granted]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) void ask(); }, [perm?.granted, perm?.canAskAgain]); // eslint-disable-line react-hooks/exhaustive-deps
   const denied = Boolean(perm && !perm.granted && !perm.canAskAgain && !qrParam);
   // Сынақ/терең сілтеме: ?qr=… — сканерлегендей
@@ -141,7 +143,8 @@ export default function Scanner() {
 
   if (stage.k === 'done') return <Paid stage={stage} />;
 
-  const showCam = Boolean(perm?.granted) && Platform.OS !== 'web';
+  // Рұқсат бұрын берілсе (lib/camera — қосымша ашылғанда білінген) — хук жауабын күтпей бірден камера
+  const showCam = (perm ? perm.granted : cameraGranted() === true) && Platform.OS !== 'web';
   const top = Math.max(ins.top + 150, height * 0.26);
   const left = (width - FRAME) / 2;
   return (
@@ -386,7 +389,7 @@ const s = StyleSheet.create({
   rows: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
   btn: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   msgIc: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  code: { height: 64, borderRadius: 16, fontSize: 32, letterSpacing: 16, textAlign: 'center' },
+  code: { height: 64, borderRadius: 16, fontFamily: fonts.semibold, fontSize: 32, letterSpacing: 16, textAlign: 'center' },
   paid: { flex: 1, backgroundColor: '#15803D', paddingHorizontal: 24, gap: 14, alignItems: 'stretch' },
   paidIc: { width: 92, height: 92, borderRadius: 46, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 6 },
   paidBox: { borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.14)', paddingHorizontal: 16, paddingVertical: 10, marginTop: 6 },

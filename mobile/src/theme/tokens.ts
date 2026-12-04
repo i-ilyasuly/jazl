@@ -92,11 +92,16 @@ export const fonts = {
   bold: 'Inter_700Bold',
 } as const;
 export type Weight = keyof typeof fonts;
+/** Салмақ ережесі (Патша, 2026-12-04): 20 және одан үлкен мәтін — тақырып не сан, әрқашан Bold (бұрын бір деңгейде SemiBold пен Bold аралас еді);
+ *  17 және кіші — берілген салмақ (Regular мәтін, Medium белгі, SemiBold батырма/жол атауы, Bold баға). */
+export const weightFor = (size: number, w: Weight): Weight => (size >= 20 && w !== 'regular' ? 'bold' : w);
 
 /** Мәтін шкаласы — 6 өлшем (Патша, 2026-12-02): 12 / 13 / 15 / 17 / 20 / 26; 30+ тек дисплей сандары. Text компоненті басқа өлшемді жақынына тартады (snapSize). */
 export const typeScale = [12, 13, 15, 17, 20, 26] as const;
+// Дисплей сандары (30+) — 5 өлшем: 30 / 34 / 40 / 48 / 64 (Патша, 2026-12-04: «шрифттерді біркелкі, стандартқа келтір»)
+const displayScale = [30, 34, 40, 48, 64] as const;
 export function snapSize(n: number): number {
-  if (n >= 30) return n;
+  if (n >= 30) return displayScale.reduce((best, x) => (Math.abs(x - n) < Math.abs(best - n) ? x : best), 30);
   if (n <= 12) return 12;
   if (n === 14) return 13;
   if (n === 16) return 15;
