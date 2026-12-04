@@ -15,6 +15,7 @@ import { photoBg } from '@/catalog/OfferCard';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
@@ -154,11 +155,10 @@ export function RateCard({ title, sub, onRate, onClose }: { title: string; sub: 
 
 /** Ішкі беттердің навбары (Figma 11/16): ‹ (44, ақ дөңгелек), ортада атауы 17 SemiBold, оң жақта — әрекет не бос орын */
 export function Nav({ title, right }: { title: string; right?: React.ReactNode }) {
-  const { c } = useTheme();
   const { t } = useT();
   return (
     <View style={u.nav}>
-      <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[u.round, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
+      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" />
       <Text size={17} weight="semibold" accessibilityRole="header">{title}</Text>
       {right ?? <View style={{ width: 44 }} />}
     </View>

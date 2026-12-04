@@ -23,6 +23,7 @@ import type { MapCanvasHandle, Pin } from '@/map/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { SearchField } from '@/ui/SearchField';
@@ -112,7 +113,7 @@ export default function MapScreen() {
     <View style={{ gap: 12, paddingHorizontal: 16 }}>
       <View style={s.bar}>
         {router.canGoBack() ? (
-          <Pressable testID="map-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={24} /></Pressable>
+          <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="map-back" iconSize={24} />
         ) : null}
         <SearchField testID="map-search" value={q} onChange={setQ} placeholder={t('Іздеу')} label={t('Мекемені іздеу')} />
       </View>

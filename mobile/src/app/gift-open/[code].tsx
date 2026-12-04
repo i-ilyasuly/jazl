@@ -18,7 +18,7 @@ import { StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { GiftBox } from '@/ui/GiftBox';
 import { Skeleton, useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
+import { GlassButton } from '@/ui/Glass';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { useNow } from '@/packs/time';
@@ -63,7 +63,7 @@ export default function GiftOpen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.violet }} testID="gift-open">
       {DOTS.map(([x, y, r], i) => <View key={i} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: r, height: r, borderRadius: r / 2, backgroundColor: 'rgba(255,255,255,0.55)' }} />)}
-      <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.back, { top: ins.top + 6 }]}><Icon name="back" size={22} color="onAccent" /></Pressable>
+      <GlassButton clear icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" style={[s.back, { top: ins.top + 6 }]} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: ins.top }}>
         <GiftBox open={Boolean(g)} />
       </View>
@@ -111,7 +111,7 @@ export default function GiftOpen() {
 const DOTS: [number, number, number][] = [[8, 9, 5], [14, 13, 3], [26, 6, 4], [70, 8, 4], [82, 14, 3], [88, 6, 5], [12, 44, 4], [86, 38, 3], [20, 40, 3], [78, 46, 5], [60, 4, 3], [40, 12, 3]];
 
 const s = StyleSheet.create({
-  back: { position: 'absolute', left: 10, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', zIndex: 2 },
+  back: { position: 'absolute', left: 10, zIndex: 2 },
   panel: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 24, paddingHorizontal: 20, gap: 12 },
   msg: { borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
   card: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },

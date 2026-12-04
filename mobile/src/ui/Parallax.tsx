@@ -4,8 +4,8 @@
 //    өйткені Android ScrollView теріс offset бермейді: саусақ қозғалысы тек бет ең жоғарыда тұрғанда оқылады);
 //  • жоғары айналдырғанда — сурет баяу (0,5×) кетеді, үстінен қараңғылау түседі (тереңдік);
 //  • жоғарғы шетте жұмсақ градиент — сағат/батарея жолағы кез келген суретте оқылады;
-//  • бет тақырыбы жолақтың астына кірген сәтте дөңгелек батырмалар еріп, орнына әйнек (blur) жолақ шығады: артқа · атауы · әрекет
-//    (Reacticx-тегі TopNavBar ↔ OverflowHeader алмасуы, iOS-тың «үлкен тақырып» сезімі).
+//  • батырмалар — iOS 26 шыны дөңгелектер (ui/Glass); бет тақырыбы жолақ астына кірген сәтте жоғарғы шетке жұмсақ «scroll edge»
+//    градиенті түсіп, ортада атауы шығады (iOS 26 навигация жолағы).
 // Reduce Motion: созылу мен параллакс жоқ, жолақ бірден ауысады.
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRef, type ReactNode } from 'react';
@@ -14,10 +14,8 @@ import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnim
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Glass } from './Glass';
-import { Icon } from './Icon';
+import { GlassButton, GlassGroup, GlassPill } from './Glass';
 import type { IconName } from './icon-data';
-import { Pressable } from './Pressable';
 import { Text } from './Text';
 
 export const BAR = 52; // жолақтың биіктігі (қауіпсіз аймақтан төмен)
@@ -84,10 +82,16 @@ export function HeroOverlay({ top, shadeStyle }: { top: number; shadeStyle: Retu
   );
 }
 
-// Жоғарғы жолақ: [артқа] · атауы (+ қосымша) · [әрекет]. from — жолақ шыға бастайтын offset (әдетте бет тақырыбы жолақ астына кіретін жер).
-export function ParallaxBar({ y, from, top, title, extra, onBack, action, idPrefix }: {
+// Жоғарғы жолақ (iOS 26 сияқты, Патша 2026-12-04 «дәл айфондікіндей», 35-құжат 1.2–1.3): батырмалар ӘРҚАШАН шыны дөңгелек
+// (суреттің үстінде де, мазмұнның үстінде де — Apple-дің өз қосымшаларындағыдай); тұтас жолақ жоқ. Бет тақырыбы жолақ астына
+// кірген сәтте жоғарғы шетке «scroll edge» түседі — фон түсінен мөлдірге ауысатын жұмсақ градиент (мазмұн батырмалардың астында
+// оқылмай қалмас үшін) және ортада атауы жоғары жылжып шығады.
+// Шыны батырмалар ешқашан opacity арқылы жасырылмайды (iOS 26 қатесі, ui/Glass) — градиент пен атау ғана мөлдірленеді.
+// actions: бір әрекет — бөлек дөңгелек; екеу-үшеу — бір капсула (iOS toolbar: «бөлісу · ♥»).
+type BarAction = { icon: IconName; label: string; onPress: () => void; testID?: string; render?: ReactNode; selected?: boolean };
+export function ParallaxBar({ y, from, top, title, extra, onBack, action, actions, idPrefix }: {
   y: SharedValue<number>; from: SharedValue<number> | number; top: number; title: string; extra?: string;
-  onBack: () => void; action?: { icon: IconName; label: string; onPress: () => void; testID?: string } | null; idPrefix?: string;
+  onBack: () => void; action?: BarAction | null; actions?: BarAction[]; idPrefix?: string;
 }) {
   const { c } = useTheme();
   const { t } = useT();
@@ -98,31 +102,41 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, idPref
     const f = fromV ? fromV.get() : (from as number);
     return reduce ? (y.get() > f + 20 ? 1 : 0) : interpolate(y.get(), [f, f + 40], [0, 1], Extrapolation.CLAMP);
   });
-  const barSt = useAnimatedStyle(() => ({ opacity: pv.get() }));
+  const edgeSt = useAnimatedStyle(() => ({ opacity: pv.get() }));
   const titleSt = useAnimatedStyle(() => ({ opacity: pv.get(), transform: [{ translateY: (1 - pv.get()) * 10 }] }));
-  const discSt = useAnimatedStyle(() => ({ opacity: 1 - pv.get() })); // дөңгелек фон ериді — белгіше жолақта қалады
-  const btn = (icon: IconName, label: string, onPress: () => void, id?: string) => (
-    <Pressable testID={id} accessibilityLabel={label} onPress={onPress} style={s.btn} hitSlop={6}>
-      <Animated.View style={[StyleSheet.absoluteFill, s.disc, { backgroundColor: c.surface }, discSt]} />
-      <View><Icon name={icon} size={22} /></View>
-    </Pressable>
-  );
+  const list = actions ?? (action ? [action] : []);
   return (
     <View style={[s.wrap, { height: top + BAR }]} pointerEvents="box-none">
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, barSt]}>
-        <Glass radius={0} style={StyleSheet.absoluteFill} />
-        <View style={[s.hair, { backgroundColor: c.line }]} />
+      <Animated.View pointerEvents="none" style={[s.edge, { height: top + BAR + 18 }, edgeSt]}>
+        <LinearGradient colors={[c.bg, c.bg, withAlpha(c.bg, 0)]} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <View style={[s.row, { paddingTop: top }]} pointerEvents="box-none">
-        {btn('back', t('Артқа'), onBack, idPrefix ? `${idPrefix}-back` : undefined)}
+        <GlassGroup style={s.side}>
+          <GlassButton icon="back" label={t('Артқа')} onPress={onBack} testID={idPrefix ? `${idPrefix}-back` : undefined} />
+        </GlassGroup>
         <Animated.View style={[s.mid, titleSt]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text size={15} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Text>
           {extra ? <Text size={15} weight="bold">{extra}</Text> : null}
         </Animated.View>
-        {action ? btn(action.icon, action.label, action.onPress, action.testID) : <View style={{ width: 44 }} />}
+        <GlassGroup style={[s.side, { alignItems: 'flex-end' }]}>
+          {list.length > 1 ? <GlassPill items={list} />
+            : list.length === 1 ? <GlassButton icon={list[0].icon} label={list[0].label} onPress={list[0].onPress} testID={list[0].testID}>{list[0].render}</GlassButton>
+            : <View style={{ width: 44 }} />}
+        </GlassGroup>
       </View>
     </View>
   );
+}
+
+// #RRGGBB / rgba(...) → бірдей түс, басқа мөлдірлікпен (градиенттің соңы фонның өз түсінде мөлдір болсын — сұр «кір» жолақ шықпасын)
+function withAlpha(col: string, a: number) {
+  if (col.startsWith('#') && col.length === 7) {
+    const n = parseInt(col.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  const m = col.match(/rgba?\(([^)]+)\)/);
+  if (m) { const [r, g, b] = m[1].split(',').map((x) => x.trim()); return `rgba(${r},${g},${b},${a})`; }
+  return 'transparent';
 }
 
 // Айналдыратын бет: Android/веб тартуы үшін мазмұн сол «резеңкемен» бірге төмен түседі
@@ -134,7 +148,6 @@ const s = StyleSheet.create({
   wrap: { position: 'absolute', top: 0, left: 0, right: 0 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
   mid: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  btn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  disc: { borderRadius: 22, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  hair: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  edge: { position: 'absolute', top: 0, left: 0, right: 0 },
+  side: { minWidth: 44, flexDirection: 'row' },
 });
