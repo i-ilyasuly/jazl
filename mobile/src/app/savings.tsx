@@ -20,8 +20,9 @@ import { Sway } from '@/ui/Sway';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { ErrorBlock } from '@/ui/States';
-import { useTicker } from '@/ui/motionHooks';
 import { Text } from '@/ui/Text';
+import { RollNumber } from '@/ui/RollNumber';
+import { fonts } from '@/theme/tokens';
 
 const COIN = require('../../assets/tiles/b_coins.webp');
 type Kind = 'food' | 'coffee' | 'hair';
@@ -62,7 +63,6 @@ function Body({ d }: { d: Savings }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const cur = d.current;
-  const shownTotal = useTicker(cur.total);
   const m = Number(cur.month.slice(5, 7)) - 1;
   const max = Math.max(1, ...d.months.map((x) => x.total));
   const kinds = (Object.keys(KIND) as Kind[]).filter((k) => cur.byKind[k] > 0);
@@ -71,7 +71,7 @@ function Body({ d }: { d: Savings }) {
       <Card style={{ padding: 16, gap: 12 }}>
         <Text size={14} weight="medium" color="ink2">{tt('{0} айында үнемдедіңіз', [monthName(m, lang)])}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text size={40} weight="bold" testID="savings-total">{money(shownTotal)}</Text>
+          <RollNumber money from0 value={cur.total} testID="savings-total" textStyle={{ fontFamily: fonts.bold, fontSize: 40, color: c.ink }} />
           {cur.deltaPrev ? (
             <View style={[s.delta, { backgroundColor: cur.deltaPrev > 0 ? c.greenSoft : c.fill }]}>
               <Icon name="trend" size={14} color={cur.deltaPrev > 0 ? 'greenInk' : 'ink2'} />

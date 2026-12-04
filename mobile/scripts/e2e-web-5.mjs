@@ -129,10 +129,10 @@ async function run(scheme) {
   await shot('23-p9-terms');
   // 17 — үнем, бонус
   await nav('/savings');
-  ok(await vis(page.getByTestId('savings-total').getByText('500 ₸')) && await vis(page.getByText('Пакеттер бойынша')), `[${tag}] 17-B: үнем 500 ₸, «Пакеттер бойынша»`);
+  ok(await vis(page.locator('[data-testid="savings-total"][aria-label="500 ₸"]')) && await vis(page.getByText('Пакеттер бойынша')), `[${tag}] 17-B: үнем 500 ₸, «Пакеттер бойынша»`);
   await shot('17-b-savings');
   await nav('/bonus');
-  ok(await vis(page.getByTestId('bonus-balance').getByText('1 200 ₸')) && await vis(page.getByText('кез келген мекемеде', { exact: false })), `[${tag}] 17-C: бонус 1 200 ₸, «кез келген мекемеде»`);
+  ok(await vis(page.locator('[data-testid="bonus-balance"][aria-label="1 200 ₸"]')) && await vis(page.getByText('кез келген мекемеде', { exact: false })), `[${tag}] 17-C: бонус 1 200 ₸, «кез келген мекемеде»`);
   await shot('17-c-bonus');
   // 18 — таңдаулы
   await nav('/favorites');

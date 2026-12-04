@@ -5,37 +5,69 @@
 // • Field (Figma 10 «Өріс»): 60 биік, бұрыш 16, шегініс 16; белсенді — 2px ink жиек, қате — 2px red.
 import { forwardRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
+import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, lineHeightFor, snapSize } from '@/theme/tokens';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 
-/** progress — сырғытылатын беттердің үлесі (0…n−1): берілсе, таңдау фоны саусақпен бірге жүреді (Пакеттерім, Патша 2026-12-01) */
+/** progress — сырғытылатын беттердің үлесі (0…n−1): берілсе, таңдау фоны саусақпен бірге жүреді (Пакеттерім, Патша 2026-12-01).
+ *  Reacticx «Segmented Control» сабағы (2026-12-04): таңдау пішінін саусақпен сүйреп ауыстыруға болады — ұстағанда сәл кішірейеді (0,95),
+ *  әр бөліктен өткенде жеңіл діріл (selection haptic), жібергенде ең жақын бөлікке серіппемен жабысады. */
 export function Segmented<T extends string>({ items, value, onChange, progress }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number> }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
   const idx = Math.max(0, items.findIndex((i) => i.key === value));
-  const seg = w > 0 ? (w - 8 - 4 * (items.length - 1)) / items.length : 0;
+  const n = items.length;
+  const seg = w > 0 ? (w - 8 - 4 * (n - 1)) / n : 0;
+  const step = seg + 4;
+  const drag = useSharedValue(-1); // < 0 — сүйреу жоқ
+  const press = useSharedValue(0);
+  const hover = useSharedValue(idx);
+  const pick = (k: number) => { const it = items[k]; if (it && it.key !== value) onChange(it.key); };
+  const pan = Gesture.Pan()
+    .enabled(seg > 0)
+    .activeOffsetX([-6, 6])
+    .failOffsetY([-14, 14])
+    .onBegin(() => { press.set(withSpring(1, { damping: 20, stiffness: 400 })); })
+    .onStart(() => { hover.set(idx); })
+    .onUpdate((e) => {
+      const x = Math.min(Math.max(e.x - 4 - seg / 2, 0), (n - 1) * step);
+      drag.set(x);
+      const k = Math.round(x / step);
+      if (k !== hover.get()) { hover.set(k); runOnJS(haptic.selection)(); }
+    })
+    .onEnd(() => { runOnJS(pick)(hover.get()); })
+    .onFinalize(() => {
+      press.set(withSpring(0, { damping: 20, stiffness: 400 }));
+      drag.set(-1); // жібергенде пішін саусақ тұрған жерден жаңа орнына серіппемен сырғиды (withSpring ағымдағы мәннен бастайды)
+    });
   const thumb = useAnimatedStyle(() => {
-    if (progress) return { width: seg, transform: [{ translateX: progress.get() * (seg + 4) }] };
-    const x = idx * (seg + 4);
-    return { width: seg, transform: [{ translateX: reduce ? withTiming(x, { duration: 150 }) : withSpring(x, { damping: 28, stiffness: 320 }) }] };
-  }, [idx, seg, reduce, progress]);
+    const sc = 1 - press.get() * 0.05;
+    const d = drag.get();
+    if (d >= 0) return { width: seg, transform: [{ translateX: d }, { scale: sc }] };
+    if (progress) return { width: seg, transform: [{ translateX: progress.get() * step }, { scale: sc }] };
+    const x = idx * step;
+    return { width: seg, transform: [{ translateX: reduce ? withTiming(x, { duration: 150 }) : withSpring(x, { damping: 28, stiffness: 320 }) }, { scale: sc }] };
+  }, [idx, seg, step, reduce, progress]);
   return (
-    <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c.segment }]}>
-      {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.surface }, thumb]} /> : null}
-      {items.map((it) => {
-        const on = it.key === value;
-        return (
-          <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={0.98} onPress={() => onChange(it.key)} style={sg.item}>
-            <Text size={14} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <GestureDetector gesture={pan}>
+      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c.segment }]}>
+        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.surface }, thumb]} /> : null}
+        {items.map((it) => {
+          const on = it.key === value;
+          return (
+            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={0.97} onPress={() => onChange(it.key)} style={sg.item}>
+              <Text size={14} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </GestureDetector>
   );
 }
 const sg = StyleSheet.create({

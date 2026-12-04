@@ -75,25 +75,27 @@ let shimmerUsers = 0;
 function useShimmerClock(on: boolean) {
   useEffect(() => {
     if (!on) return;
-    if (shimmerUsers++ === 0) { shimmerClock.value = 0; shimmerClock.value = withRepeat(withTiming(1, { duration: motion.skeleton.period, easing: Easing.inOut(Easing.quad) }), -1, false); }
+    if (shimmerUsers++ === 0) { shimmerClock.value = 0; shimmerClock.value = withRepeat(withTiming(1, { duration: motion.skeleton.period, easing: Easing.linear }), -1, false); }
     return () => { if (--shimmerUsers === 0) cancelAnimation(shimmerClock); };
   }, [on]);
 }
 
+// Reacticx «Shimmer» сабағы (Патша, 2026-12-04): жолақ қиғаш (18°), 5 нүктелі жұмсақ градиент (шеттері біртіндеп сөнеді), біркелкі жылдамдық.
 export function Skeleton({ width = '100%', height, radius = 12, style }: { width?: DimensionValue; height: number; radius?: number; style?: StyleProp<ViewStyle> }) {
   const { c, scheme } = useTheme();
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
   useShimmerClock(!reduce);
-  const band = Math.max(80, w * 0.6);
-  const a = useAnimatedStyle(() => ({ transform: [{ translateX: -band + shimmerClock.value * (w + band) }] }));
-  const hi = scheme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.65)';
+  const band = Math.max(90, Math.min(260, w * 0.55));
+  const a = useAnimatedStyle(() => ({ transform: [{ translateX: -band * 1.4 + shimmerClock.value * (w + band * 2.8) }, { rotate: '18deg' }] }));
+  const hi = scheme === 'dark' ? [0.03, 0.09] : [0.28, 0.72];
+  const col = (o: number) => `rgba(255,255,255,${o})`;
   return (
     <Animated.View entering={FadeIn.duration(150)} accessibilityElementsHidden onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={[{ width, height, borderRadius: radius, backgroundColor: c.fillAlt, overflow: 'hidden' }, style]}>
       {!reduce && w > 0 ? (
-        <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: band }, a]}>
-          <LinearGradient colors={['transparent', hi, 'transparent']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+        <Animated.View style={[{ position: 'absolute', top: -height, height: height * 3, left: 0, width: band }, a]}>
+          <LinearGradient colors={['transparent', col(hi[0]), col(hi[1]), col(hi[0]), 'transparent']} locations={[0, 0.3, 0.5, 0.7, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
         </Animated.View>
       ) : null}
     </Animated.View>

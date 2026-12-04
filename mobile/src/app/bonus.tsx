@@ -14,6 +14,8 @@ import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
+import { RollNumber } from '@/ui/RollNumber';
+import { fonts } from '@/theme/tokens';
 
 const COIN = require('../../assets/tiles/b_coins.webp');
 const SOON_MS = 14 * 86_400_000;
@@ -34,7 +36,7 @@ export default function BonusScreen() {
               <Card style={{ paddingTop: 22, paddingBottom: 20, paddingHorizontal: 16, gap: 12, alignItems: 'center' }}>
                 <Image source={COIN} style={{ width: 120, height: 120 }} contentFit="contain" />
                 <Text size={14} weight="medium" color="ink2">{t('Қолжетімді')}</Text>
-                <Text size={44} weight="bold" testID="bonus-balance">{money(d.balance)}</Text>
+                <RollNumber money from0 value={d.balance} testID="bonus-balance" textStyle={{ fontFamily: fonts.bold, fontSize: 44, color: c.ink }} />
                 {d.nextExpiry && d.balance > 0 ? <StatusTag tone="yellow" icon="gClock" text={tt('Ең жақын мерзімі: {0}', [ddmm(new Date(d.nextExpiry))])} />
                   : d.balance === 0 ? <Text size={14} color="ink2" style={{ textAlign: 'center' }}>{t('Әзірге бонус жоқ. Бұл жақсы белгі — бірліктеріңіз күймей жатыр.')}</Text> : null}
               </Card>
