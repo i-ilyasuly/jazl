@@ -103,6 +103,7 @@ export default function OfferScreen() {
   const now = useNow();
   const nav = useNavigation();
   const [rest, setRest] = useState(false);
+  const [moreOpen, setMore] = useState(false); // «Тағы алу» → өзіме не сыйлау (Патша, 2026-12-04)
   useEffect(() => {
     const show = () => setRest(true);
     const off = nav.addListener('transitionEnd' as never, show);
@@ -178,6 +179,9 @@ export default function OfferScreen() {
     if (size.demo) { toast(tt('Бұл көлем әзірге үлгі ретінде көрсетілген. {0} {1} көлемін таңдаңыз', [raw.units, qtyWord]), 'error'); return; }
     if (requireAuth()) setBuy(true);
   };
+  const onGift = () => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); };
+  // «Тағы алу» таңдауы: парақ жабылып болған соң келесі бетті ашамыз (екі парақ қатар тұрмасын)
+  const pickMore = (go: () => void) => { setMore(false); setTimeout(go, 260); };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer">
@@ -210,7 +214,12 @@ export default function OfferScreen() {
         <View style={[s.main, { backgroundColor: c.surface }]} onLayout={(e) => onMain(e.nativeEvent.layout.height)}>
           <View style={s.titleRow}>
             <Text size={22} weight="bold" lineHeight={28} style={{ flexShrink: 1, opacity: ended ? 0.5 : 1 }} accessibilityRole="header">{vm.name}</Text>
-            {/* ♥ енді жоғарғы шыны капсулада (iOS 26: «бөлісу · ♥», 35-құжат 1.2) — екі жүрек қатар тұрмасын */}
+            <View style={{ flex: 1 }} />
+            {/* ♥ қайта атаудың оң жағында (Патша, 2026-12-04: «бұрынғы орнына»); жоғарғы капсулада тек «бөлісу» */}
+            <Pressable testID="offer-fav" accessibilityLabel={fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} accessibilityState={{ selected: fav }}
+              onPress={() => toggleFav(slug, !fav)} style={s.round44}>
+              <HeartPop on={fav} size={28} />
+            </Pressable>
           </View>
           <Text size={15} color="ink2" lineHeight={20} style={{ marginTop: 2 }}>{productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0]}</Text>
           {mine ? (
@@ -320,16 +329,13 @@ export default function OfferScreen() {
       </Animated.ScrollView>
 
       <ParallaxBar y={px.y} from={barFrom} top={ins.top} title={vm.name} extra={money(size.price)} onBack={goBack} idPrefix="offer"
-        actions={[
-          { icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'offer-share' },
-          { icon: 'heart', label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), onPress: () => toggleFav(slug, !fav), testID: 'offer-fav', selected: fav, render: <HeartPop on={fav} size={22} /> },
-        ]} />
+        action={{ icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'offer-share' }} />
 
       {/* Төменгі тұрақты батырмалар: ақ, үстіңгі бұрыштары 20, көлеңке жоғары */}
       <View style={[s.bottom, { backgroundColor: c.surface, paddingBottom: Math.max(ins.bottom, 12) + 22 }]}>
         {mine ? (
           <>
-            <Pressable testID="offer-buy-more" onPress={onBuy} style={[s.btnSide, { backgroundColor: c.fill }]}><Text size={16} weight="semibold">{t('Тағы алу')}</Text></Pressable>
+            <Pressable testID="offer-buy-more" onPress={() => setMore(true)} style={[s.btnSide, { backgroundColor: c.fill }]}><Text size={16} weight="semibold">{t('Тағы алу')}</Text></Pressable>
             <Pressable testID="offer-use" onPress={() => { if (mineVm) start(mineVm); }} style={[s.btnMain, { backgroundColor: c.greenInk }]}><Text size={17} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қолдану · QR')}</Text></Pressable>
           </>
         ) : ended || soldOut ? (
@@ -339,7 +345,7 @@ export default function OfferScreen() {
         ) : (
           <>
             <PayBar payText={tt('Төлеу · {0}', [money(size.price)])} payMax={tt('Төлеу · {0}', [money(Math.max(...sizes.map((x) => x.price)))])} giftText={t('Сыйлау')} onBuy={onBuy}
-              onGift={() => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); }} />
+              onGift={onGift} />
           </>
         )}
       </View>
@@ -364,6 +370,13 @@ export default function OfferScreen() {
         </View>
       </Sheet>
 
+      <Sheet open={moreOpen} onClose={() => setMore(false)}>
+        <View style={{ gap: 10 }} testID="offer-more-menu">
+          <Text size={20} weight="bold" style={{ marginBottom: 4 }}>{t('Тағы алу')}</Text>
+          <MoreRow icon="bag" title={t('Өзіме алу')} sub={t('Пакет Пакеттерімге қосылады')} onPress={() => pickMore(onBuy)} testID="offer-more-self" />
+          <MoreRow icon="gift" title={t('Сыйлау')} sub={t('Сілтемені досыңызға жібересіз')} onPress={() => pickMore(onGift)} testID="offer-more-gift" />
+        </View>
+      </Sheet>
       <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size} />
       </> : null}
       {useSheet}
@@ -409,6 +422,20 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
   );
 }
 
+function MoreRow({ icon, title, sub, onPress, testID }: { icon: 'bag' | 'gift'; title: string; sub: string; onPress: () => void; testID: string }) {
+  const { c } = useTheme();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[s.moreRow, { backgroundColor: c.fill }]}>
+      <Icon name={icon} size={22} color={icon === 'gift' ? 'orange' : 'ink'} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text size={17} weight="semibold">{title}</Text>
+        <Text size={13} color="ink2">{sub}</Text>
+      </View>
+      <Icon name="chev" size={18} color="chev" />
+    </Pressable>
+  );
+}
+
 /** Төлеу + Сыйлау (Патша, 2026-12-01): «Төлеу · сома» жазуы сыймаса, «Сыйлау» батырмасы анимациямен тек белгішеге (48) кішірейіп,
  *  төлеу батырмасы созылады. Сома — қарапайым мәтін (2026-12-02: анимация алынды, батырманың кез келген жерін басқанда жұмыс істейді);
  *  сыйғызу есебі — ең үлкен сомамен (көлем ауысқанда батырма секірмесін). */
@@ -435,8 +462,8 @@ function PayBar({ payText, payMax, giftText, onBuy, onGift }: { payText: string;
           {compact ? null : <Animated.View style={labelStyle}><Text size={16} weight="semibold" numberOfLines={1}>{giftText}</Text></Animated.View>}
         </Pressable>
       </Animated.View>
-      {/* 35-құжат 2.6: бет ашылғанда «Сатып алу» үстінен бір рет жұмсақ жылтыр өтеді — басты әрекетке көз тартады, бірақ мазаламайды */}
-      <Shine delay={700} style={s.btnShine} color={scheme === 'dark' ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.38)'}>
+      {/* 35-құжат 2.6 + Патша 2026-12-04: «Төлеу» үстінен жұмсақ жылтыр әр 3,2 с сайын өтеді (Telegram мини-апптағыдай) */}
+      <Shine delay={700} every={3200} style={s.btnShine} color={scheme === 'dark' ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.38)'}>
         <Pressable testID="offer-pay" accessibilityLabel={payText} onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
           <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
         </Pressable>
@@ -502,6 +529,8 @@ const s = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
+  round44: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+  moreRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, borderRadius: 12 },
   btnSide: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   btnShine: { flex: 1, borderRadius: 12 },
   btnMain: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

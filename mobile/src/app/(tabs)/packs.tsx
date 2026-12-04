@@ -46,6 +46,7 @@ export default function PacksScreen() {
   const [tab, setTab] = useState<Tab>('active');
   const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [pulling, setPulling] = useState(false);
   useEffect(() => { void prefs.get('rateHidden').then((v) => { if (v) setHidden(v.split(',')); }); }, []);
   useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refresh(), 400); return () => clearTimeout(id); }, [status])); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,7 +83,14 @@ export default function PacksScreen() {
   const loading = packsQ.isLoading && !packsQ.data;
   const noPacks = !loading && (packsQ.data?.length ?? 0) === 0;
   const pad = { paddingHorizontal: 12, paddingBottom: ins.bottom + 120, gap: 12 };
-  const refreshCtl = () => <RefreshControl refreshing={packsQ.isRefetching} onRefresh={() => void refresh()} tintColor={c.ink3} />;
+  // Тартып жаңарту (Патша, 2026-12-04: «загрузка белгісі қатып қалады»): бұрын refreshing={isRefetching} еді — ол фондағы жаңартуда да
+  // қосылады, ал тез жауапта true болмай қалып, RefreshControl белгіні тоқтатпайтын. Енді белгі тек тартуға бағынады, кемінде 0,6 с.
+  const onPull = async () => {
+    setPulling(true); const t0 = Date.now();
+    try { await refresh(); } catch { /* қате тостпен көрсетілмейді — тізім ескі күйінде қалады */ }
+    setTimeout(() => setPulling(false), Math.max(0, 600 - (Date.now() - t0)));
+  };
+  const refreshCtl = () => <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} tintColor={c.ink3} colors={[c.ink2]} progressBackgroundColor={c.surface} />;
   const rateCard = toRate ? <RateCard title={tt('{0} қалай болды?', [toRate.name])} sub={[toRate.venueName, dayWord(toRate.pack.usedAt!, lang, t)].join(' · ')} onRate={(n) => void rate(toRate, n)} onClose={() => hide(toRate.pack.id)} /> : null;
 
   return (
