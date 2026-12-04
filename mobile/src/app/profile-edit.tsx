@@ -1,14 +1,15 @@
 // P1 — Профильді өзгерту (Figma 23, 107:3): аватар 96 (күлгін, бас әрпі 40 Bold), «Аты», «Тегі» (ақ өріс 47, бұрыш 14, 16 Medium),
 // «Телефон» + «Расталған» (greenSoft), «Кіру тәсілі», ескертпе (құлып белгісі) және төменде «Сақтау».
 // Сурет жүктеу серверде әлі жоқ — аватар бас әрпімен (Telegram суреті болса — сол).
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { useLinkTelegram } from '@/auth/useLinkTelegram';
 import { useT } from '@/i18n';
 import { BigButton, Note, Page, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -31,6 +32,17 @@ export default function ProfileEdit() {
   const ways = (ids.data ?? []).map((x) => t(PROVIDER[x.provider] ?? x.provider)).join(', ') || (user?.telegram ? 'Telegram' : '—');
   const changed = first.trim() !== (user?.firstName ?? '') || last.trim() !== (user?.lastName ?? '');
   const name = [first, last].filter(Boolean).join(' ') || 'M';
+  // Telegram байланбаған болса — «Байлау ›» (бот арқылы; біріктірусіз)
+  const qc = useQueryClient();
+  const hasTg = Boolean(user?.telegram) || (ids.data ?? []).some((x) => x.provider === 'telegram');
+  const onLinked = useCallback(() => { void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] }); }, [updateMe, qc]);
+  const tg = useLinkTelegram(onLinked);
+  useEffect(() => {
+    if (tg.state === 'done') toast(t('Telegram байланды'));
+    else if (tg.state === 'in_use') toast(t('Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді'), 'error');
+    else if (tg.state === 'expired') toast(t('Растау уақыты өтті. Қайта байлап көріңіз'), 'error');
+    else if (tg.state === 'error') toast(t('Telegram ашылмады. Қайталап көріңіз'), 'error');
+  }, [tg.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     if (!first.trim()) { toast(t('Атыңызды жазыңыз'), 'error'); return; }
@@ -76,6 +88,15 @@ export default function ProfileEdit() {
           </Pressable>
         </View>
       )}
+      {!hasTg && ids.data ? (
+        <View style={{ gap: 6 }}>
+          <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Telegram')}</Text>
+          <Pressable testID="link-telegram" accessibilityRole="button" scaleTo={0.99} disabled={tg.state === 'waiting'} onPress={() => void tg.start()} style={[s.row, { backgroundColor: c.surface, height: 51 }]}>
+            <Text size={16} weight="medium" color="ink3" style={{ flex: 1 }}>{tg.state === 'waiting' ? t('Telegram-да растаңыз…') : t('Байланбаған')}</Text>
+            {tg.state === 'waiting' ? null : <Text size={15} weight="semibold" color="blue">{`${t('Байлау')} ›`}</Text>}
+          </Pressable>
+        </View>
+      ) : null}
       <View style={{ gap: 6 }}>
         <Text size={13} weight="semibold" color="ink2" style={{ paddingLeft: 6 }}>{t('Кіру тәсілі')}</Text>
         <View style={[s.row, { backgroundColor: c.surface }]}><Text size={16} weight="medium" style={{ flex: 1 }}>{ways}</Text></View>

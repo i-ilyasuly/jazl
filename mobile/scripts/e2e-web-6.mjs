@@ -37,6 +37,7 @@ const newUser = async (phone) => {
 const addPack = (uid, slug) => sql(`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select '${uid}', id, 5, 5, price, now() + interval '20 days', 'active' from app.offers where slug = '${slug}' returning id`).split('\n')[0];
 // Сынақ уақытқа тәуелді болмасын: барлық филиал тәулік бойы ашық
 sql(`update app.branches set is_247 = true, closed_until = null`);
+sql(`update app.venues set accepts_preorder = (slug <> 'bahandi')`); // Bahandi — тек жоспарлау (e2e-web-2 бәрін true етеді)
 
 async function run(scheme) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce', locale: 'kk-KZ' });
@@ -154,6 +155,18 @@ async function run(scheme) {
   ok(sql(`select phone from app.users where id = '${uid}'`) === `+7${fresh}`, `[${tag}] users.phone жаңартылды, аккаунт сол`);
   await nav('/profile-edit');
   ok(!(await page.getByTestId('link-phone').count()) || !(await vis(page.getByTestId('link-phone'))), `[${tag}] байланғаннан кейін «Байлау» жолы жоқ`);
+
+  // ── H4: Telegram-ды бот арқылы байлау (ботта «Растау» — psql арқылы сол кілттің жолы расталады)
+  ok(await vis(page.getByTestId('link-telegram')), `[${tag}] профиль: Telegram «Байлау ›»`);
+  page.on('popup', (p) => void p.close().catch(() => undefined));
+  const ls = page.waitForResponse((r) => r.url().includes('/v1/auth/telegram/link'));
+  await tid('link-telegram').click();
+  await ls; await page.waitForTimeout(500);
+  const tgId = 7000000 + Math.floor(Math.random() * 999999);
+  sql(`update app.tg_logins set tg_user = '{"id": ${tgId}, "first_name": "Тест"}'::jsonb, confirmed_at = now() where id = (select id from app.tg_logins order by created_at desc limit 1)`);
+  ok(await vis(page.getByText('Telegram байланды')), `[${tag}] «Telegram байланды» хабары`);
+  ok(sql(`select telegram_id from app.users where id = '${uid}'`) === String(tgId), `[${tag}] Telegram байланды (users.telegram_id), аккаунт сол`);
+  await shot('06-link-telegram-done');
 
   if (errs.length) { console.log('PAGE ERRORS', errs.slice(0, 5)); failures++; }
   await ctx.close();

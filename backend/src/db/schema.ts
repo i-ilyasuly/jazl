@@ -520,6 +520,8 @@ export const userInbox = app.table("user_inbox", {
   start: text("start"),
   url: text("url"),
   readAt: timestamp("read_at", { withTimezone: true }),
+  /** клиент жасырған (солға сырғытып «Алып тастау»): жәшікте көрінбейді, экспортта қалады */
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdAt: created(),
 }, (t) => [index("user_inbox_user_time").on(t.userId, t.createdAt)]);
 

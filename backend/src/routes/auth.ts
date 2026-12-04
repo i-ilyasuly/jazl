@@ -270,6 +270,19 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
     return linked(c, "telegram", String(v.user.id), { telegram: { id: v.user.id, username: v.user.username, photoUrl: v.user.photo_url } });
   });
+  /** Telegram-ды бот арқылы байлау (H4, 2026-12-04): кілт — POST /auth/telegram/link (кірумен бірдей), ботта «Растау»,
+   *  содан кейін кірген қосымша осы жерде сұрайды. Telegram басқа аккаунтта болса — 409 identity_in_use (біріктіру жоқ). */
+  r.post("/me/identities/telegram/poll", async (c) => {
+    const b = await body(c, z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,60}$/) }).strict());
+    if (!b.success) return bad(c);
+    const h = tlHash(b.data.token);
+    const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as { id: string; tg_user: { id: number; username: string | null } | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() < Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
+    const took = (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null and confirmed_at > now() - interval '5 minutes' returning id`)).rows.length > 0;
+    if (!took) return c.json({ ok: false, error: "expired" }, 410);
+    return linked(c, "telegram", String(row.tg_user.id), { telegram: { id: row.tg_user.id, username: row.tg_user.username ?? undefined } });
+  });
   /** Бос аккаунтты бұрынғы аккаунтқа біріктіру (билет — байлау кезіндегі 409 жауабынан). Жаңа сессия бұрынғы аккаунтқа беріледі. */
   r.post("/me/merge", async (c) => {
     const b = await body(c, z.object({ ticket: z.string().min(20).max(1000), client: Client }).strict());

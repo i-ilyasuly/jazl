@@ -53,6 +53,9 @@ export type TgLogin = { id: number; first_name: string; last_name?: string; user
 export const telegramLinkStart = () => api.post<{ token: string; url: string; app: string; expiresIn: number }>('/v1/auth/telegram/link', {}, { auth: false });
 export const telegramLinkPoll = (token: string) => api.post<SignedIn | { ok: false; error: 'pending' }>('/v1/auth/telegram/link/poll', { token, client: clientInfo() }, { auth: false });
 
+/** Telegram-ды аккаунтқа байлау (кірген клиент): кілт — telegramLinkStart, растауды күту; басқа аккаунтта болса — 409 identity_in_use */
+export const telegramLinkConfirm = (token: string) => api.post<{ ok: true } | { ok: false; error: 'pending' }>('/v1/me/identities/telegram/poll', { token });
+
 export function telegramSignIn(data: TgLogin) {
   return api.post<SignedIn>('/v1/auth/telegram', { data, client: clientInfo() }, { auth: false });
 }

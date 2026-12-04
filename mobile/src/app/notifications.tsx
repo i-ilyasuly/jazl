@@ -13,7 +13,7 @@ import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { useT } from '@/i18n';
 import { dayWord, hhmm } from '@/packs/time';
-import { markRead, useInbox, type InboxItem } from '@/profile/api';
+import { markRead, hideInbox, useInbox, type InboxItem } from '@/profile/api';
 import { Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
@@ -72,10 +72,14 @@ export default function Notifications() {
   const [f, setF] = useState<Filter>('all');
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
   const unread = q.data?.pages[0]?.unread ?? 0;
-  // Солға сырғытып жасыру (анимация №4): серверде хабарламаны өшіру жоқ — осы құрылғыда жасырамыз (соңғы 300 id сақталады)
+  // Солға сырғытып жасыру (анимация №4): серверде жасырылады (POST /v1/me/inbox/hide — барлық құрылғыда);
+  // жергілікті тізім — бірден жасыру үшін және ескі сервер/желі жоқ кезде (соңғы 300 id)
   const [hidden, setHidden] = useState<string[]>([]);
   useEffect(() => { void prefs.get('inboxHidden').then((v) => { try { setHidden(v ? (JSON.parse(v) as string[]) : []); } catch { /* бұзылған */ } }); }, []);
-  const hide = (id: string) => setHidden((h) => { const n = [id, ...h].slice(0, 300); void prefs.set('inboxHidden', JSON.stringify(n)); return n; });
+  const hide = (id: string) => {
+    setHidden((h) => { const n = [id, ...h].slice(0, 300); void prefs.set('inboxHidden', JSON.stringify(n)); return n; });
+    void hideInbox([id]).then(() => qc.invalidateQueries({ queryKey: ['inbox'] })).catch(() => undefined);
+  };
   const visible = items.filter((x) => !hidden.includes(x.id));
   const shown = f === 'all' ? visible : visible.filter((x) => kindOf(x) === f);
   // Бет ашылғанда — бәрі оқылды (профильдегі қызыл сан өшеді); карточкадағы көк нүкте осы ашылуда көрінеді
