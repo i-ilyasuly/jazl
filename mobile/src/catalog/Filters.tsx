@@ -18,7 +18,7 @@ import type { SortKey } from './model';
 export function FilterChip({ label, on, onPress, icon, testID }: { label: string; on: boolean; onPress: () => void; icon?: IconName; testID?: string }) {
   const { c } = useTheme();
   return (
-    <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ selected: on }} feedback="selection" hitSlop={{ top: 5, bottom: 5 }} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="radio" aria-checked={on} aria-selected={on} feedback="selection" hitSlop={{ top: 5, bottom: 5 }} onPress={onPress}
       style={[s.chip, { backgroundColor: on ? c.ink : c.surface }]}>
       {icon ? <Icon name={icon} size={16} color={on ? 'bg' : 'ink'} /> : null}
       <Text size={14} weight={on ? 'semibold' : 'medium'} style={{ color: on ? c.bg : c.ink }}>{label}</Text>
@@ -59,7 +59,7 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
           {keys.map((k, i) => {
             const on = k === pick;
             return (
-              <Pressable key={k} testID={`sort-${k}`} accessibilityRole="radio" accessibilityState={{ checked: on }} feedback="selection" scaleTo={1} onPress={() => setPick(k)}
+              <Pressable key={k} testID={`sort-${k}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={1} onPress={() => setPick(k)}
                 style={[s.row, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null]}>
                 <Text size={16} weight={on ? 'semibold' : 'regular'} style={{ flex: 1 }}>{t(SORT_LABEL[k].sheet)}</Text>
                 {on ? (
