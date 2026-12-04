@@ -8,7 +8,7 @@ import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type Tex
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, lineHeightFor } from '@/theme/tokens';
+import { fonts, lineHeightFor, snapSize } from '@/theme/tokens';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 
@@ -73,7 +73,7 @@ export const Field = forwardRef<React.ComponentRef<typeof TextInput>, FieldProps
         cursorColor={c.blue}
         onFocus={(e) => { setFocus(true); onFocus?.(e); }}
         onBlur={(e) => { setFocus(false); onBlur?.(e); }}
-        style={[{ flex: 1, minWidth: 0, color: c.ink, fontFamily: fonts.semibold, fontSize: size, lineHeight: lineHeightFor(size), padding: 0 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}
+        style={[{ flex: 1, minWidth: 0, color: c.ink, fontFamily: fonts.semibold, fontSize: snapSize(size), lineHeight: lineHeightFor(snapSize(size)), padding: 0 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}
         {...rest}
       />
     </Animated.View>

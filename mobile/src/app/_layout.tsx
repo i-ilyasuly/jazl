@@ -17,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
+import { primeCamera } from '@/lib/camera';
 import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
@@ -48,6 +49,7 @@ function Shell() {
   // Splash: тіл, сессия және «сәлемдесуді көрді ме» анықталғанша — бірінші экран бірден дұрыс ашылады
   // + каталог кэші жадқа оқылды (басты бет бос күтпейді); AsyncStorage оқуы — бірнеше мс, 1,5 с-тан артық күтпейміз
   const [primed, setPrimed] = useState(false);
+  useEffect(() => { primeCamera(); }, []);
   useEffect(() => { void Promise.race([primeCatalog(), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
   const booted = ready && status !== 'loading' && onboarded !== null && primed;
   useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
@@ -69,14 +71,16 @@ function Shell() {
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="(onboarding)" />
         </Stack.Protected>
-        <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade', animationDuration: 120 }} />
         {/* Кіру (Figma 10): кез келген жерден ашылады, біткен соң next-ке оралады */}
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="playground" />
         {/* 2-кезең: іздеу (Figma 14); ұсыныс/мекеме/пакет/хабарлама беттері — 3–5 кезеңдерде (әзірге белгі) */}
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="location" options={{ presentation: 'transparentModal', animation: 'fade' }} />
-        <Stack.Screen name="offer/[slug]" />
+        {/* Ұсыныс беті (Патша, 2026-12-04: «қатып, дірілдеп ашылады… найзағайдай тез, қарапайым»): сырғу орнына қысқа fade — 140 мс,
+            бет бірден орнында салынады, қатар қозғалатын қабат жоқ */}
+        <Stack.Screen name="offer/[slug]" options={{ animation: 'fade', animationDuration: 140 }} />
         <Stack.Screen name="venue/[slug]" />
         <Stack.Screen name="pack/[id]" />
         <Stack.Screen name="notifications" />

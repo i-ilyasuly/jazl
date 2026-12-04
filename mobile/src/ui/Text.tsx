@@ -1,10 +1,10 @@
 // Мәтін: Figma өлшемі (size) + салмағы (weight) + түс токені (color). Жол биіктігі Figma «auto»-ға тең (tokens.lineHeightFor).
-// Android: includeFontPadding өшірулі — Figma-дағыдай тығыз жол.
+// Android: includeFontPadding өшірулі — Figma-дағыдай тығыз жол. Өлшем шкалаға (snapSize), салмақ ережеге (weightFor) түседі — бүкіл қосымшада бірдей.
 // Қолжетімділік: жүйелік үлкен қаріп ескеріледі, бірақ 1,4 есеге дейін (карточкалар мен батырмалар биіктігі бекітілген — одан үлкенде мәтін кесіледі).
 import { Text as RNText, type TextProps, type TextStyle, Platform } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, lineHeightFor, snapSize, type ColorName, type FontSize, type Weight } from '@/theme/tokens';
+import { fonts, lineHeightFor, snapSize, weightFor, type ColorName, type FontSize, type Weight } from '@/theme/tokens';
 
 export type TxtProps = TextProps & {
   size?: FontSize;
@@ -26,7 +26,7 @@ export function Text({ size = 15, weight = 'regular', color = 'ink', align, line
       {...rest}
       style={[
         {
-          fontFamily: fonts[weight],
+          fontFamily: fonts[weightFor(fs, weight)],
           fontSize: fs,
           lineHeight: lh,
           color: c[color],

@@ -224,7 +224,7 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
 const s = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   field: { flex: 1, height: 46, borderRadius: 16, borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontSize: 17, padding: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, padding: 0 },
   head: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   recent: { height: 35, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 12 },

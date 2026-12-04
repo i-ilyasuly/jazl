@@ -196,7 +196,7 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   search: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, paddingVertical: 0 },
   tile: { width: 84, height: 84, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },

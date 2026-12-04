@@ -8,7 +8,6 @@
 // К3 (мерзімі өтті): сұр белгі, «26.11 аяқталды», сары ескерту (3 күн ішінде көшеді), «Қайта алу · баға».
 // К4 (бірде-бір бірлік жұмсалмаған, 14 күн ішінде): «Ақшаны қайтару» → растау парағы.
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -98,7 +97,8 @@ export default function PackScreen() {
   };
   const receipt = async () => {
     if (!pack.receipt) return;
-    try { const l = await api.post<{ url: string }>(`/v1/receipts/${pack.receipt.id}/link`, {}); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
+    // Чек алдымен экранда ашылады (mini app-тағыдай), PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
+    router.push({ pathname: '/receipt/[no]', params: { no: pack.receipt.no } });
   };
   const rate = async (n: number) => {
     setStars(n);
@@ -421,5 +421,5 @@ const s = StyleSheet.create({
   side: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   main: { flex: 1, height: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sheetBtn: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 110, borderRadius: 12, padding: 14, fontSize: 15, textAlignVertical: 'top' },
+  input: { minHeight: 110, borderRadius: 12, padding: 14, fontFamily: fonts.regular, fontSize: 15, textAlignVertical: 'top' },
 });

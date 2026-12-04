@@ -4,12 +4,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { api, ApiError } from '@/api';
+import { ApiError } from '@/api';
 import { useCatalogModel } from '@/catalog/api';
 import { MONTHS_KK, MONTHS_RU } from '@/catalog/dict';
 import { money, useT } from '@/i18n';
@@ -18,7 +17,6 @@ import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Confetti } from '@/ui/Confetti';
-import { useToast } from '@/ui/Feedback';
 import { Text } from '@/ui/Text';
 
 
@@ -27,7 +25,6 @@ export default function PayResultScreen() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
-  const toast = useToast();
   const { model } = useCatalogModel();
   const q = useQuery<PayResult, ApiError>({
     queryKey: ['payment', id],
@@ -67,7 +64,8 @@ export default function PayResultScreen() {
   const saved = offer ? Math.max(0, Math.round((offer.oldPrice / offer.units) * units) - paid.pack.pricePaid) : 0;
   const receipt = async () => {
     if (!paid.receipt) return;
-    try { const l = await api.post<{ url: string }>(`/v1/receipts/${paid.receipt.id}/link`, {}); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
+    // Чек алдымен экранда ашылады (mini app-тағыдай), PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
+    router.push({ pathname: '/receipt/[no]', params: { no: paid.receipt.no } });
   };
   return (
     <View style={[s.wrap, { backgroundColor: c.surface, paddingTop: ins.top + 108, paddingBottom: ins.bottom + 24 }]} testID="pay-success">

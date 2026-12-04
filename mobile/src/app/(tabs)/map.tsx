@@ -190,7 +190,7 @@ const s = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   search: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  input: { flex: 1, minWidth: 0, fontSize: 17, padding: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, padding: 0 },
   fabs: { position: 'absolute', right: 16, alignItems: 'flex-end', gap: 12 },
   locate: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   switchInline: { height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
