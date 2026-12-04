@@ -82,8 +82,8 @@ curl -s -X POST "$URL/cron/tick" -H "X-Cron-Key: $(gcloud secrets versions acces
   status: { title: "ℹ️ Күй", desc: "нұсқа, URL, соңғы коммит", cmd: `gcloud run services describe medeo-api --region ${REGION} --format='value(status.url,status.latestReadyRevisionName)'
 git fetch -q origin main && git log --oneline -3 origin/main` },
   // Expo тегін кезегі кейде сағаттап созылады (Патша, 2026-12-04) — бақылау 6 сағат; бот тоқтаса да жинау Expo-да жалғасады → «📦 APK күйі»
-  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (EAS) → соңында тек сілтеме", limitMs: 365 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh android` },
-  apklast: { title: "📦 APK күйі", style: "success", desc: "Соңғы Android жинауының күйі (кезектегі орны) не дайын APK сілтемесі", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh last` },
+  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (EAS) → соңында APK файлы чатқа келеді", limitMs: 365 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh android` },
+  apklast: { title: "📦 APK күйі", style: "success", desc: "Соңғы Android жинауының күйі (кезектегі орны) не дайын APK файлы", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh last` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
   selfupdate: { title: "🤖 Ботты жаңарту", style: "danger", desc: "терминал-боттың өзін жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main
 echo "Бот жаңаруда — жаңа нұсқа іске қосылғанда бұл хабарлама үзілуі мүмкін, ол қалыпты."
@@ -218,7 +218,26 @@ function pinLinks(j) {
   const end = j.out.lastIndexOf("\n");
   if (end <= j.seen) return;
   const fresh = clean(j.out.slice(j.seen, end)).split("\n"); j.seen = end + 1;
-  for (const line of fresh) if (/^(🔗|📦) .*https?:\/\//.test(line.trim())) quiet("sendMessage", { ...target(j), text: line.trim(), link_preview_options: { is_disabled: true } });
+  for (const line of fresh) {
+    if (/^(🔗|📦) .*https?:\/\//.test(line.trim())) quiet("sendMessage", { ...target(j), text: line.trim(), link_preview_options: { is_disabled: true } });
+    const f = line.trim().match(/^📎 (\/\S+\.apk)$/); if (f) sendApk(j, f[1]);
+  }
+}
+// ops/eas.sh жүктеп алған APK-ның өзін чатқа жібереміз (Патша, 2026-12-04). Bot API шегі — 50 МБ; үлкен болса сілтеме қалады.
+async function sendApk(j, path) {
+  try {
+    const size = fs.statSync(path).size;
+    if (size > 50 * 1024 * 1024) return quiet("sendMessage", { ...target(j), text: `ℹ️ APK ${(size / 1048576).toFixed(0)} МБ — Telegram боттарға 50 МБ-тан үлкен файлды жіберуге рұқсат бермейді. Жоғарыдағы 📦 сілтемені ашыңыз.` });
+    const fd = new FormData();
+    fd.append("chat_id", String(j.chat));
+    if (j.thread) fd.append("message_thread_id", String(j.thread));
+    fd.append("document", await fs.openAsBlob(path, { type: "application/vnd.android.package-archive" }), path.split("/").pop());
+    fd.append("caption", `📲 Medeo · ${(size / 1048576).toFixed(1)} МБ — басып орнатыңыз`);
+    const r = await fetch(`${TG}/bot${TOKEN}/sendDocument`, { method: "POST", body: fd });
+    const k = await r.json().catch(() => ({}));
+    if (!k.ok) { console.error("sendApk", k.description); quiet("sendMessage", { ...target(j), text: "APK файлы жіберілмеді — жоғарыдағы 📦 сілтемені ашыңыз." }); }
+  } catch (e) { console.error("sendApk", e.message); }
+  finally { fs.rm(path, { force: true }, () => {}); }
 }
 function kill(j) { if (j.done || !j.proc) return; j.killed = true; try { process.kill(-j.proc.pid, "SIGTERM"); } catch { /* бітіп қалған */ } setTimeout(() => { try { process.kill(-j.proc.pid, "SIGKILL"); } catch { /* */ } }, 5000); }
 
