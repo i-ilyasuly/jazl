@@ -6,7 +6,7 @@
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -40,7 +40,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/ui/Parallax';
+import { HeroFly } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
+import { VerifiedBadge, isVerified } from '@/ui/Verified';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Shine } from '@/ui/Shine';
@@ -179,6 +181,8 @@ export default function OfferScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer">
+      {/* 35-құжат 3.9: карточкадан басылса — фото сол орнынан осы беттің жоғарғы суретіне «ұшады» */}
+      {photos.length ? <HeroFly slug={slug} width={width} height={hero} /> : null}
       <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: 102 + ins.bottom + 30 }} showsVerticalScrollIndicator={false}>
         <ParallaxContent style={px.contentStyle}>
         {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула. Параллакс (анимация №3): жоғары айналдырғанда фото баяу (0,45×) жылжиды,
@@ -189,7 +193,7 @@ export default function OfferScreen() {
               onScroll={onGallery} scrollEventThrottle={16}
               renderItem={({ item, index }) => (
                 <Pressable accessibilityLabel={tt('Фото {0} / {1}', [index + 1, photos.length])} feedback="none" scaleTo={1} onPress={() => setGallery(index)}>
-                  <Image source={{ uri: item }} style={{ width, height: hero }} contentFit="cover" transition={150} />
+                  <ParallaxPhoto uri={item} index={index} x={galleryX} width={width} height={hero} />
                 </Pressable>
               )} />
           ) : null}
@@ -282,7 +286,10 @@ export default function OfferScreen() {
                 {venue?.logoUrl ? <Image source={{ uri: venue.logoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text size={17} weight="bold" color="orange">{vm.venueName.charAt(0)}</Text>}
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text size={15} weight="semibold" numberOfLines={1}>{vm.venueName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Text size={15} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{vm.venueName}</Text>
+                  {isVerified(venue?.rating) ? <VerifiedBadge size={16} testID="offer-verified" /> : null}
+                </View>
                 {venueMeta ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     {open != null ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: open ? c.green : c.red }} /> : null}
@@ -435,6 +442,24 @@ function PayBar({ payText, payMax, giftText, onBuy, onGift }: { payText: string;
         </Pressable>
       </Shine>
     </>
+  );
+}
+
+/** 35-құжат 3.4 (Reacticx «Parallax Carousel»): сырғытқанда фото беттің өзінен баяу жылжиды (0,45 есе) — суреттер терезенің
+ *  артында тұрғандай тереңдік пайда болады. Фото беттен 1,4 есе кең, әр бет өз шетінде кесіледі. UI-ағында. */
+function ParallaxPhoto({ uri, index, x, width, height }: { uri: string; index: number; x: SharedValue<number>; width: number; height: number }) {
+  const reduce = useReducedMotion();
+  const st = useAnimatedStyle(() => {
+    if (reduce) return { transform: [{ translateX: 0 }] };
+    const d = x.get() - index * width; // беттің экраннан ығысуы
+    return { transform: [{ translateX: d * 0.45 }] };
+  }, [index, width, reduce]);
+  return (
+    <View style={{ width, height, overflow: 'hidden' }}>
+      <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: -width * 0.2, width: width * 1.4 }, st]}>
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} />
+      </Animated.View>
+    </View>
   );
 }
 

@@ -19,6 +19,7 @@ import { BuySheet } from '@/purchase/BuySheet';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Segmented } from '@/ui/Controls';
+import { GradientAvatar } from '@/ui/GradientAvatar';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
@@ -133,7 +134,7 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
           </View>
           {mode === 'phone' && look.state === 'found' ? (
             <View style={[s.found, { backgroundColor: c.greenSoft }]} testID="gift-found">
-              <View style={[s.ava, { backgroundColor: c.greenInk }]}><Text size={18} weight="bold" color="onAccent">{(look.name ?? 'M').charAt(0)}</Text></View>
+              <GradientAvatar size={44} name={look.name ?? 'M'} seed={phone} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text size={16} weight="bold">{look.name ?? t('Medeo клиенті')}</Text>
                 <Text size={13} color="ink2">{`${t('Medeo клиенті')} · ${look.phone}`}</Text>

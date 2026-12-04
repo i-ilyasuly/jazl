@@ -168,7 +168,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   };
 
   return (
-    <Sheet corner={16} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+    <Sheet corner={16} trayKey={stage.k === 'busy' ? 'form' : stage.k} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 2, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">

@@ -22,6 +22,7 @@ import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { ContextMenuProvider } from '@/ui/ContextMenu';
 import { ToastProvider } from '@/ui/Feedback';
 import { UpdateRequired } from '@/ui/UpdateRequired';
 
@@ -126,7 +127,9 @@ export default function RootLayout() {
               <AuthProvider>
                 <LocationProvider>
                 <ToastProvider>
-                  <Shell />
+                  <ContextMenuProvider>
+                    <Shell />
+                  </ContextMenuProvider>
                 </ToastProvider>
                 </LocationProvider>
               </AuthProvider>
