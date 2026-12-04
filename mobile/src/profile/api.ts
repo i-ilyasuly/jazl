@@ -70,6 +70,8 @@ export function useGifts() {
 /** Жіберілген, әлі қабылданбаған сыйлықты қайтарып алу: пакет өзіңізге оралады (сервер: /v1/gifts/:code/cancel) */
 export const cancelGift = (code: string) => api.post(`/v1/gifts/${encodeURIComponent(code)}/cancel`, {});
 export const markRead = (b: { ids: string[] } | { all: true }) => api.post<{ unread: number }>('/v1/me/inbox/read', b);
+/** Солға сырғытып «Алып тастау»: серверде жасырылады (барлық құрылғыда), жазба экспортта қалады */
+export const hideInbox = (ids: string[]) => api.post<{ unread: number }>('/v1/me/inbox/hide', { ids });
 export const setFavorite = (slug: string, on: boolean) => api.post(`/v1/offers/${encodeURIComponent(slug)}/favorite`, { on });
 export const removeCard = (id: string) => api.post(`/v1/cards/${encodeURIComponent(id)}/remove`, {});
 export const deleteAccount = () => api.del<{ forfeited?: unknown }>('/v1/me', { confirm: 'DELETE' }, { headers: pinHeaders() });
