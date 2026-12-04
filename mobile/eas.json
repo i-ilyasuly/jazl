@@ -22,7 +22,8 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://medeo-api-595435045772.europe-west3.run.app",
-        "EXPO_PUBLIC_DEMO": "1"
+        "EXPO_PUBLIC_DEMO": "1",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
       },
       "android": {
         "buildType": "apk"

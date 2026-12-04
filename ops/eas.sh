@@ -36,12 +36,16 @@ case "${1:-}" in
     # Бір жол: күйі + кезек орны + шамалы уақыт (Expo береді: queuePosition, estimatedWaitTimeLeftSeconds, priority)
     line() { js 'const st={NEW:"жаңа",IN_QUEUE:"кезекте",IN_PROGRESS:"жиналып жатыр",PENDING_CANCEL:"тоқтатылуда",FINISHED:"дайын",ERRORED:"қате",CANCELED:"тоқтатылған"}[x?.status]??x?.status; const p=[st]; if (x?.queuePosition!=null) p.push("кезектегі орны "+x.queuePosition); if (x?.estimatedWaitTimeLeftSeconds>0) p.push("шамамен "+Math.ceil(x.estimatedWaitTimeLeftSeconds/60)+" мин қалды"); if (x?.status==="IN_QUEUE"&&x?.priority) p.push(x.priority==="NORMAL"||x.priority==="HIGH"?"басым кезек":"тегін кезек"); console.log(p.join(" · "))'; }
     done_msg() { js 'console.log("\n✅ Жинау дайын"+(x?.gitCommitHash?" · коммит "+x.gitCommitHash.slice(0,7):"")); if (x?.artifacts?.buildUrl) console.log("📦 APK (телефонда ашып орнатыңыз): "+x.artifacts.buildUrl)'; }
+    # APK-ны жүктеп алып, жолын «📎 …» деп шығарамыз — терминал-бот файлдың өзін Telegram-ға жібереді (Патша, 2026-12-04)
+    send_apk() { U=$(js 'console.log(x?.artifacts?.buildUrl??"")'); [ -n "$U" ] || return 0
+      F="${TMPDIR:-/tmp}/Medeo-$(js 'console.log((x.gitCommitHash??x.id).slice(0,7))').apk"
+      if curl -fsSL --retry 3 -o "$F" "$U"; then echo "📎 $F"; else echo "(APK жүктелмеді — сілтемені қолданыңыз)"; fi; }
     if [ "$1" = last ]; then
       $EAS build:list --platform android --limit 1 --json --non-interactive >"$OUT" 2>/dev/null || { echo "Expo-дан тізім алынбады"; exit 1; }
       ID=$(js 'console.log(x?.id??"")'); [ -n "$ID" ] || { echo "Android жинауы әлі жоқ"; exit 0; }
       ST=$(js 'console.log(x.status)')
       echo "🔗 Expo беті: $(page "$ID")"
-      case "$ST" in FINISHED) done_msg ;; *) echo "ℹ️ $(line) · басталғаны: $(js 'console.log(new Date(x.createdAt).toLocaleString("kk-KZ",{timeZone:"Asia/Almaty"}))')" ;; esac
+      case "$ST" in FINISHED) done_msg; send_apk ;; *) echo "ℹ️ $(line) · басталғаны: $(js 'console.log(new Date(x.createdAt).toLocaleString("kk-KZ",{timeZone:"Asia/Almaty"}))')" ;; esac
       exit 0
     fi
     HEADC=$(git rev-parse HEAD); ID=""
@@ -67,7 +71,7 @@ case "${1:-}" in
       NOW=$(date +%s)
       if [ "$ST" != "$PST" ] || [ $((NOW - SHOWN)) -ge 600 ]; then echo "… $(TZ=Asia/Almaty date +%H:%M) · $L"; SHOWN=$NOW; PST=$ST; fi
       case "$ST" in
-        FINISHED) done_msg; exit 0 ;;
+        FINISHED) done_msg; send_apk; exit 0 ;;
         ERRORED|CANCELED) echo "❌ Жинау сәтсіз: $ST — себебі Expo бетінде: $PAGE"; exit 1 ;;
       esac
       sleep 60
