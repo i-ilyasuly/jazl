@@ -4,6 +4,8 @@ import { tgApi, type TgCall } from "./bot/api.js";
 import { botRoutes } from "./bot/handler.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { compress } from "hono/compress";
+import { etag } from "hono/etag";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
@@ -59,6 +61,12 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg), expoReceipts(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
   app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
+
+  // Жылдамдық (H11, 2026-12-04): JSON жауаптар gzip-пен сығылады (каталог 26 КБ → ~5 КБ; ұялы желіде сезіледі),
+  // каталогқа ETag — өзгермесе 304, дене қайта жүктелмейді. Cloud Run өзі сықпайды.
+  app.use("/v1/*", compress({ threshold: 1024 }));
+  app.use("/v1/catalog", etag());
+  app.use("/v1/catalog/*", etag());
 
   // Сұраныс шегі (аудит, 2026-11-21): автосынақтарда өшірулі (RATE_LIMIT=1 болса қосулы)
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
