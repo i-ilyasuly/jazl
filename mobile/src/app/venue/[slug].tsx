@@ -26,6 +26,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
+import { VerifiedBadge, isVerified } from '@/ui/Verified';
 import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/ui/Parallax';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
@@ -116,7 +117,11 @@ export default function VenueScreen() {
         <View style={s.content}>
           {/* Бас карточка: үстіңгі бұрыштары 24, астыңғысы 16 */}
           <View style={[s.head, { backgroundColor: c.surface }]}>
-            <Text size={28} weight="bold" accessibilityRole="header" style={{ marginTop: 28 }}>{v.name}</Text>
+            {/* 35-құжат 3.8: 4,3★ ережесінен өткен мекеме — көк мөр, үстінен жарық өтеді */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 28 }}>
+              <Text size={28} weight="bold" accessibilityRole="header" style={{ flexShrink: 1 }}>{v.name}</Text>
+              {isVerified(v.rating) ? <VerifiedBadge size={22} testID="venue-verified" /> : null}
+            </View>
             <Text size={15} color="ink2">{`${t(KIND_LABEL[v.kind])} · ${t(CITY[v.city] ?? v.city)}`}</Text>
             <View style={s.meta}>
               {v.rating ? <><Icon name="star" size={16} /><Text size={14} weight="bold">{String(v.rating).replace('.', ',')}</Text><Text size={14} color="ink2">{`(${v.reviewsCount})`}</Text></> : null}

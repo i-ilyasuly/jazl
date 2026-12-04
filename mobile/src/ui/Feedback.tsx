@@ -17,30 +17,39 @@ type ToastMsg = { id: number; text: string; kind: ToastKind };
 const ToastCtx = createContext<(text: string, kind?: ToastKind) => void>(() => undefined);
 export const useToast = () => useContext(ToastCtx);
 
+// 35-құжат 3.2 (Reacticx «Toast»): хабарлар бір-бірінің үстіне жиналады — ең жаңасы алдында, ескілері артында сәл кішірейіп,
+// төмен шығып тұрады (ең көбі 3). Әрқайсысы өз уақытында (2,5 с) кетеді; жоғары не жанға сырғытса — бірден жабылады.
+const MAX = 3;
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [msg, setMsg] = useState<ToastMsg | null>(null);
+  const [list, setList] = useState<ToastMsg[]>([]);
   const n = useRef(0);
   const show = useCallback((text: string, kind: ToastKind = 'success') => {
     n.current += 1;
-    setMsg({ id: n.current, text, kind });
+    const id = n.current;
+    // Бірдей мәтін қайталанса — үйілмейді, ескісі жаңарады
+    setList((l) => [{ id, text, kind }, ...l.filter((m) => m.text !== text)].slice(0, MAX));
     if (kind === 'success') haptic.success(); else if (kind === 'error') haptic.error();
   }, []);
+  const drop = useCallback((id: number) => setList((l) => l.filter((m) => m.id !== id)), []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {msg ? <ToastView key={msg.id} msg={msg} onDone={() => setMsg((m) => (m?.id === msg.id ? null : m))} /> : null}
+      {list.map((m, i) => <ToastView key={m.id} msg={m} index={i} onDone={() => drop(m.id)} />).reverse()}
     </ToastCtx.Provider>
   );
 }
 
-function ToastView({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
+function ToastView({ msg, index, onDone }: { msg: ToastMsg; index: number; onDone: () => void }) {
   const { c, scheme } = useTheme();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
   // iOS жүйелік хабарындай жай шығу (Патша, 2026-12-04: «тым қатты анимацияланып кетіпті»): серіппесіз, секірусіз —
   // 12 px жоғарыдан + мөлдірліктен, 220 мс ease-out; кетуі — 160 мс солу және сәл жоғары.
   const y = useSharedValue(reduce ? 0 : -12);
+  const x = useSharedValue(0);
   const o = useSharedValue(0);
+  const depth = useSharedValue(index);
+  useEffect(() => { depth.set(reduce ? index : withTiming(index, { duration: 220, easing: Easing.out(Easing.cubic) })); }, [index, reduce, depth]);
   const hide = useCallback(() => {
     o.set(withTiming(0, { duration: 160 }, (d) => { if (d) runOnJS(onDone)(); }));
     if (!reduce) y.set(withTiming(-8, { duration: 160 }));
@@ -48,18 +57,31 @@ function ToastView({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
   useEffect(() => {
     o.set(withTiming(1, { duration: reduce ? 150 : 220 }));
     if (!reduce) y.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
-    const t = setTimeout(hide, 2500);
-    return () => clearTimeout(t);
+    const tm = setTimeout(hide, 2500);
+    return () => clearTimeout(tm);
   }, [hide, o, y, reduce]);
-  const pan = Gesture.Pan().onUpdate((e) => { y.set(Math.min(0, e.translationY)); }).onEnd((e) => { if (e.translationY < -20) runOnJS(hide)(); else y.set(withTiming(0, { duration: 160 })); });
-  const a = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }], opacity: o.get() }));
+  const pan = Gesture.Pan()
+    .onUpdate((e) => { y.set(Math.min(0, e.translationY)); x.set(Math.abs(e.translationX) > Math.abs(e.translationY) ? e.translationX : 0); })
+    .onEnd((e) => {
+      if (Math.abs(e.translationX) > 80 || Math.abs(e.velocityX) > 800) { x.set(withTiming(Math.sign(e.translationX || 1) * 420, { duration: 180 })); runOnJS(hide)(); }
+      else if (e.translationY < -20) runOnJS(hide)();
+      else { y.set(withTiming(0, { duration: 160 })); x.set(withTiming(0, { duration: 160 })); }
+    });
+  const a = useAnimatedStyle(() => {
+    const d = depth.get();
+    return {
+      transform: [{ translateY: y.get() + d * 9 }, { translateX: x.get() }, { scale: 1 - d * 0.05 }],
+      opacity: o.get() * (1 - d * 0.28) * (1 - Math.min(1, Math.abs(x.get()) / 300)),
+    };
+  });
   const bg = scheme === 'dark' ? c.surface : c.ink;
   const fg = scheme === 'dark' ? 'ink' : 'bg';
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View accessibilityLiveRegion="polite" accessibilityRole="alert" style={[t.wrap, { top: ins.top + 8, backgroundColor: bg }, a]}>
+      <Animated.View accessibilityLiveRegion={index === 0 ? 'polite' : 'none'} accessibilityRole="alert" importantForAccessibility={index === 0 ? 'auto' : 'no-hide-descendants'}
+        style={[t.wrap, { top: ins.top + 8, backgroundColor: bg, zIndex: 100 - index }, a]}>
         {msg.kind === 'success' ? <Icon name="check" size={20} /> : null}
-        <Text size={15} weight="semibold" color={fg} style={{ flexShrink: 1 }}>{msg.text}</Text>
+        <Text size={15} weight="semibold" color={fg} style={{ flexShrink: 1 }} numberOfLines={index === 0 ? undefined : 1}>{msg.text}</Text>
       </Animated.View>
     </GestureDetector>
   );

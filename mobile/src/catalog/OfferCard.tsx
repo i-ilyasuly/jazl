@@ -7,14 +7,17 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, useRef, type ComponentRef } from 'react';
+import { Share, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { api } from '@/api';
+import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { useContextMenu } from '@/ui/ContextMenu';
+import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
+import { haptic } from '@/lib/haptics';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
@@ -62,10 +65,10 @@ function People({ n }: { n: number }) {
   );
 }
 
-function Photo({ o, style, children }: { o: OfferVM; style: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+function Photo({ o, style, children, boxRef }: { o: OfferVM; style: StyleProp<ViewStyle>; children?: React.ReactNode; boxRef?: React.Ref<ComponentRef<typeof View>> }) {
   const { c } = useTheme();
   return (
-    <View style={[style, { backgroundColor: c[photoBg[o.kind]], overflow: 'hidden' }]}>
+    <View ref={boxRef} collapsable={false} style={[style, { backgroundColor: c[photoBg[o.kind]], overflow: 'hidden' }]}>
       {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={180} recyclingKey={o.slug} accessibilityIgnoresInvertColors /> : null}
       {children}
     </View>
@@ -136,17 +139,39 @@ function Head({ o, size }: { o: OfferVM; size: 17 | 18 }) {
 
 // inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
 // Патша, 2026-12-01: Figma 03 «1Б / 2Б · Атауы жоғарыда» — негізгі: атау, ТОП/Ыстық белгісі және жеңілдік фотоның үстінде; ♥ фото бұрышында.
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean; preview?: boolean }) {
   const { c } = useTheme();
-  const { tt } = useT();
+  const { t, tt } = useT();
   const qc = useQueryClient();
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const photo = useRef<ComponentRef<typeof View>>(null);
+  // 35-құжат 3.9: фотоның экрандағы орнын есте сақтап, ұсыныс бетінде сол жерден «ұшырамыз» (ui/HeroFly)
+  const go = () => {
+    const n = photo.current;
+    if (preview || !o.photo || !n) { open(o); return; }
+    n.measureInWindow((x, y, w, h) => { if (w > 0 && o.photo) setHeroSource({ slug: o.slug, uri: o.photo, x, y, w, h, r: 12 }); open(o); });
+  };
+  const menu = useContextMenu();
+  const toggle = useToggleFavorite();
+  // 35-құжат 3.3: ұзақ басқанда — iOS контекст мәзірі (карточка көтеріледі, жанында әрекеттер)
+  const onLong = preview ? undefined : () => {
+    haptic.medium();
+    const fav = Boolean(qc.getQueryData<Set<string>>(['favorites'])?.has(o.slug)); // карточка ♥ күйіне жазылмаймыз — тізім қайта салынбасын
+    menu(box.current, <OfferCard o={o} variant={variant} inVenue={inVenue} preview />, [
+      { label: t('Ашу'), icon: 'arrow', onPress: () => open(o), testID: 'ctx-open' },
+      { label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), icon: fav ? 'heartFill' : 'heart', onPress: () => toggle(o.slug, !fav), testID: 'ctx-fav' },
+      { label: t('Бөлісу'), icon: 'share', onPress: () => { void Share.share({ message: `${o.name} — ${o.venueName}, ${money(o.price)}\n${API_BASE}/o/${o.slug}` }).catch(() => undefined); }, testID: 'ctx-share' },
+      ...(inVenue ? [] : [{ label: t('Мекеме беті'), icon: 'store' as const, onPress: () => router.push({ pathname: '/venue/[slug]', params: { slug: o.venueSlug } }), testID: 'ctx-venue' }]),
+    ]);
+  };
   const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
   const label = `${o.name}. ${o.product}. ${where}. ${money(o.price)}`;
   if (variant === 'large') {
     return (
-      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
+      <View ref={box} collapsable={false}>
+      <Pressable testID={preview ? undefined : `offer-${o.slug}`} accessibilityLabel={label} accessibilityActions={[{ name: 'longpress', label: t('Мәзір') }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); }} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={go} onLongPress={onLong} delayLongPress={350} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
         <Head o={o} size={18} />
-        <Photo o={o} style={s.largePhoto}>
+        <Photo o={o} style={s.largePhoto} boxRef={photo}>
           <View style={s.peopleL}><People n={o.active} /></View>
         </Photo>
         <View style={{ paddingHorizontal: 4, gap: 4 }}>
@@ -162,13 +187,15 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
           </View>
         </View>
       </Pressable>
+      </View>
     );
   }
   return (
-    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
+    <View ref={box} collapsable={false}>
+    <Pressable testID={preview ? undefined : `offer-${o.slug}`} accessibilityLabel={label} accessibilityActions={[{ name: 'longpress', label: t('Мәзір') }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); }} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={go} onLongPress={onLong} delayLongPress={350} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
       <Head o={o} size={17} />
       <View style={{ flexDirection: 'row', gap: 14 }}>
-        <Photo o={o} style={s.rowPhoto}>
+        <Photo o={o} style={s.rowPhoto} boxRef={photo}>
           <View style={s.peopleR}><People n={o.active} /></View>
         </Photo>
         <View style={{ flex: 1, justifyContent: 'space-between' }}>
@@ -187,6 +214,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }
         </View>
       </View>
     </Pressable>
+    </View>
   );
 });
 

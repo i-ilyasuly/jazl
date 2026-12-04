@@ -2,7 +2,6 @@
 // «Телефон» + «Расталған» (greenSoft), «Кіру тәсілі», ескертпе (құлып белгісі) және төменде «Сақтау».
 // Сурет жүктеу серверде әлі жоқ — аватар бас әрпімен (Telegram суреті болса — сол).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, TextInput, View } from 'react-native';
@@ -16,6 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { Pressable } from '@/ui/Pressable';
+import { GradientAvatar } from '@/ui/GradientAvatar';
 import { ShimmerText } from '@/ui/Motion';
 import { haptic } from '@/lib/haptics';
 import { Text } from '@/ui/Text';
@@ -72,9 +72,7 @@ export default function ProfileEdit() {
   return (
     <Page title={t('Профиль')} gap={14} testID="profile-edit-page" bottom={<BigButton testID="profile-save" title={t('Сақтау')} onPress={() => void save()} busy={busy} done={saved} doneTitle={t('Сақталды')} disabled={!changed} />}>
       <View style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
-        <View style={[s.ava, { backgroundColor: c.violetStrong }]}>
-          {user?.photoUrl ? <Image source={{ uri: user.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text size={40} weight="bold" color="onAccent">{name.charAt(0).toUpperCase()}</Text>}
-        </View>
+        <GradientAvatar size={96} name={name} seed={user?.id} photo={user?.photoUrl} />
       </View>
       {field(t('Аты'), first, setFirst, 'edit-first')}
       {field(t('Тегі'), last, setLast, 'edit-last')}
