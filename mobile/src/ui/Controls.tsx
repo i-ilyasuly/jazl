@@ -50,7 +50,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
   const sv = useSharedValue(idx * step);
   useEffect(() => {
     const x = idx * step;
-    sv.set(reduce || seg === 0 ? withTiming(x, { duration: seg === 0 ? 0 : 150 }) : withSpring(x, { damping: 28, stiffness: 320 }));
+    sv.set(reduce || seg === 0 ? withTiming(x, { duration: seg === 0 ? 0 : 150 }) : withSpring(x, { damping: 34, stiffness: 300 }));
   }, [idx, step, seg, reduce, sv]);
   const pos = useDerivedValue(() => {
     const d = drag.get();
@@ -58,10 +58,13 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
     if (progress) return progress.get() * step;
     return sv.get();
   }, [step, progress]);
+  // Сығылу ені бойынша (Патша, 2026-12-04: сыйлау бетіндегі «Телефон / @username» индикаторы «қатты анимацияланады»):
+  // 2 қойындыда фон ≈170 px, 5% сығылу әр шетінен ≈8 px еді. Енді ең көбі ≈6 px барлық енінде, серіппе асып кетпейді.
+  const squeeze = seg > 0 ? Math.min(0.04, 6 / seg) : 0;
   const thumb = useAnimatedStyle(() => {
-    const sc = 1 - press.get() * 0.05;
+    const sc = 1 - press.get() * squeeze;
     return { width: seg, transform: [{ translateX: pos.get() }, { scale: sc }] };
-  }, [seg]);
+  }, [seg, squeeze]);
   return (
     <GestureDetector gesture={pan}>
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c.segment }]}>
@@ -69,7 +72,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
         {items.map((it, i) => {
           const on = it.key === value;
           return (
-            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={0.97} onPress={() => onChange(it.key)} style={sg.item}>
+            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={1} onPress={() => onChange(it.key)} style={sg.item}>
               {seg > 0 ? <SegLabel pos={pos} x={i * step} w={step} label={it.label} />
                 : <Text size={14} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>}
             </Pressable>

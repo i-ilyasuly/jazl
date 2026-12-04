@@ -42,7 +42,7 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
       if (reduce) y.set(0); else if (h.get() > 0) { y.set(h.get()); show(); }
     } else {
       fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) runOnJS(setMounted)(false); }));
-      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 200, easing: Easing.in(Easing.quad) }, (done) => { if (done) runOnJS(setMounted)(false); }));
+      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => { if (done) runOnJS(setMounted)(false); }));
     }
   }, [open, reduce, fade, y]); // eslint-disable-line react-hooks/exhaustive-deps
   const onLayout = (e: LayoutChangeEvent) => {
@@ -51,13 +51,20 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
     if (first && open && !reduce) { y.set(e.nativeEvent.layout.height); show(); }
   };
 
+  // Жабу сұралды — ата-ана шешеді: open=false болса, эффект парақты ТҰРҒАН ЖЕРІНЕН төмен әкетеді; ішкі қадамға (мыс. төлем тәсілі → төлем)
+  // оралса (open өзгермейді), парақ орнына қайтады (Патша, 2026-12-04: «артқа свайп төлем бетін толық жауып тастайды»).
+  // Бұрын onEnd әуелі парақты 0-ге серпілтіп, сосын жабатын — жоғары-төмен «секіру» (Патша, 2026-12-04: «секіріп барып жабылады»).
+  const isOpen = useSharedValue(open ? 1 : 0);
+  useEffect(() => { isOpen.set(open ? 1 : 0); }, [open, isOpen]);
+  const tryClose = () => {
+    onClose();
+    setTimeout(() => { if (isOpen.get() === 1) y.set(withSpring(0, SPRING)); }, 120);
+  };
   const pan = Gesture.Pan()
     .onUpdate((e) => { y.set(Math.max(0, e.translationY)); })
     .onEnd((e) => {
-      // Жабу сұралды — ата-ана шешеді: open=false болса, эффект парақты төмен әкетеді; ішкі қадамға (мыс. төлем тәсілі → төлем) оралса,
-      // парақ орнына қайтады (Патша, 2026-12-04: «артқа свайп төлем бетін толық жауып тастайды»)
-      y.set(withSpring(0, SPRING));
-      if (e.translationY > 120 || e.velocityY > 900) runOnJS(onClose)();
+      if (e.translationY > 120 || e.velocityY > 900) runOnJS(tryClose)();
+      else y.set(withSpring(0, SPRING));
     });
 
   // Пернетақта ашылса — парақ сонша жоғары көтеріледі (Патша, 2026-12-01: «Код енгізу» өрісін пернетақта жауып қалған).
