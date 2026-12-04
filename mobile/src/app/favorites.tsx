@@ -19,6 +19,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Sway } from '@/ui/Sway';
 import { Chip, Segmented } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Button } from '@/ui/Button';
@@ -56,10 +57,10 @@ export default function Favorites() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="favorites-page">
       <View style={s.head}>
-        <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
+        <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" />
         <Animated.View style={[{ transformOrigin: 'left center' }, titleSt]}><Text size={30} weight="bold" accessibilityRole="header">{t('Таңдаулы')}</Text></Animated.View>
         <View style={{ flex: 1 }} />
-        <Pressable accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} style={[s.round, { backgroundColor: c.surface }]}><Icon name="search" size={22} /></Pressable>
+        <GlassButton icon="search" label={t('Іздеу')} onPress={() => router.push('/search')} />
       </View>
       <Animated.View pointerEvents="none" style={[{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edgeSt]} />
       {q.isLoading && !q.data ? (

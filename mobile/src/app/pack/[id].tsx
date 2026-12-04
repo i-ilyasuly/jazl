@@ -30,6 +30,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -304,13 +305,12 @@ export default function PackScreen() {
 }
 
 function Nav({ title, onMore }: { title: string; onMore?: () => void }) {
-  const { c } = useTheme();
   const { t } = useT();
   return (
     <View style={s.nav}>
-      <Pressable testID="pack-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
+      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="pack-back" />
       <Text size={17} weight="semibold" accessibilityRole="header">{title}</Text>
-      {onMore ? <Pressable testID="pack-more" accessibilityLabel={t('Тағы')} onPress={onMore} style={[s.round, { backgroundColor: c.surface }]}><Icon name="more" size={22} /></Pressable> : <View style={{ width: 44 }} />}
+      {onMore ? <GlassButton icon="more" label={t('Тағы')} onPress={onMore} testID="pack-more" /> : <View style={{ width: 44 }} />}
     </View>
   );
 }

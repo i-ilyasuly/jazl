@@ -22,6 +22,7 @@ import type { Seg } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { track } from '@/lib/track';
+import { GlassButton } from '@/ui/Glass';
 import { HeartPop } from '@/ui/HeartPop';
 import { FlowMoney } from '@/ui/FlowMoney';
 import { goBack } from '@/lib/nav';
@@ -204,11 +205,7 @@ export default function OfferScreen() {
         <View style={[s.main, { backgroundColor: c.surface }]} onLayout={(e) => onMain(e.nativeEvent.layout.height)}>
           <View style={s.titleRow}>
             <Text size={22} weight="bold" lineHeight={28} style={{ flexShrink: 1, opacity: ended ? 0.5 : 1 }} accessibilityRole="header">{vm.name}</Text>
-            <View style={{ flex: 1 }} />
-            <Pressable testID="offer-fav" accessibilityLabel={fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} accessibilityState={{ selected: fav }}
-              onPress={() => toggleFav(slug, !fav)} style={s.round44}>
-              <HeartPop on={fav} size={28} />
-            </Pressable>
+            {/* ♥ енді жоғарғы шыны капсулада (iOS 26: «бөлісу · ♥», 35-құжат 1.2) — екі жүрек қатар тұрмасын */}
           </View>
           <Text size={15} color="ink2" lineHeight={20} style={{ marginTop: 2 }}>{productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0]}</Text>
           {mine ? (
@@ -315,7 +312,10 @@ export default function OfferScreen() {
       </Animated.ScrollView>
 
       <ParallaxBar y={px.y} from={barFrom} top={ins.top} title={vm.name} extra={money(size.price)} onBack={goBack} idPrefix="offer"
-        action={{ icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'offer-share' }} />
+        actions={[
+          { icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'offer-share' },
+          { icon: 'heart', label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), onPress: () => toggleFav(slug, !fav), testID: 'offer-fav', selected: fav, render: <HeartPop on={fav} size={22} /> },
+        ]} />
 
       {/* Төменгі тұрақты батырмалар: ақ, үстіңгі бұрыштары 20, көлеңке жоғары */}
       <View style={[s.bottom, { backgroundColor: c.surface, paddingBottom: Math.max(ins.bottom, 12) + 22 }]}>
@@ -365,12 +365,11 @@ export default function OfferScreen() {
 
 // Жабысқақ жіңішке тақта (ұсыныс №7): фото өткен соң атау мен баға жоғарыда тұрады — клиент не алып жатқанын ұмытпайды
 function TopButtons({ onShare, top }: { onShare?: () => void; top: number }) {
-  const { c } = useTheme();
   const { t } = useT();
   return (
     <View style={[s.top, { top: top + 4 }]} pointerEvents="box-none">
-      <Pressable testID="offer-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.topBtn, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
-      {onShare ? <Pressable testID="offer-share" accessibilityLabel={t('Бөлісу')} onPress={onShare} style={[s.topBtn, { backgroundColor: c.surface }]}><Icon name="share" size={22} /></Pressable> : null}
+      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="offer-back" />
+      {onShare ? <GlassButton icon="share" label={t('Бөлісу')} onPress={onShare} testID="offer-share" /> : null}
     </View>
   );
 }
@@ -450,7 +449,6 @@ const s = StyleSheet.create({
   main: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginVertical: -6 },
   disc: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
-  round44: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // NumberFlow мәтін сызығын (baseline) бермейді — ескі баға төменгі жиекке тураланады (Figma 04: 28 Bold + 15 сызылған, бір сызықта)
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   validRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
@@ -472,7 +470,6 @@ const s = StyleSheet.create({
   act: { flex: 1, height: 39, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   revRow: { flexDirection: 'row', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  topBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16,
     shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },

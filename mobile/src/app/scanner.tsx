@@ -31,6 +31,7 @@ import { usePackVMs, type PackVM } from '@/packs/view';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { useShake } from '@/ui/motionHooks';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
@@ -164,8 +165,8 @@ export default function Scanner() {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} />
       </View>
       <View style={[s.topBar, { top: ins.top + 8 }]}>
-        <Pressable testID="scan-close" accessibilityLabel={t('Жабу')} onPress={goBack} style={s.glassBtn}><Icon name="x" size={16} color="onAccent" /></Pressable>
-        <Pressable testID="scan-help" accessibilityLabel={t('Көмек')} onPress={() => setStage({ k: 'error', icon: 'info', title: t('Қалай сканерлеймін?'), text: t('Кассада «Medeo бойынша» деп айтыңыз. Кассир сома енгізгенде терминал экранында QR шығады — оны рамкаға келтіріңіз. Сканер істемесе, QR астындағы 4 таңбалы кодты енгізіңіз.') })} style={s.glassBtn}><Icon name="help" size={20} color="onAccent" /></Pressable>
+        <GlassButton clear size={40} iconSize={16} icon="x" label={t('Жабу')} onPress={goBack} testID="scan-close" />
+        <GlassButton clear size={40} iconSize={20} icon="help" label={t('Көмек')} onPress={() => setStage({ k: 'error', icon: 'info', title: t('Қалай сканерлеймін?'), text: t('Кассада «Medeo бойынша» деп айтыңыз. Кассир сома енгізгенде терминал экранында QR шығады — оны рамкаға келтіріңіз. Сканер істемесе, QR астындағы 4 таңбалы кодты енгізіңіз.') })} testID="scan-help" />
       </View>
       <View style={[s.title, { top: top - 96 }]} pointerEvents="none">
         <Text size={22} weight="bold" align="center" style={{ color: '#FFFFFF' }}>{t('Кассадағы QR-ды сканерлеңіз')}</Text>
@@ -379,7 +380,6 @@ function PaidRow({ k, v }: { k: string; v: string }) {
 
 const s = StyleSheet.create({
   topBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  glassBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   title: { position: 'absolute', left: 20, right: 20, gap: 6 },
   corner: { position: 'absolute' },
   line: { position: 'absolute', left: 18, right: 18, height: 2, borderRadius: 1, backgroundColor: '#22C55E' },

@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Glass } from './Glass';
+import { Glass, GlassGroup, hasLiquidGlass } from './Glass';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
@@ -74,10 +74,11 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
 
   return (
     <View pointerEvents="box-none" style={[s.wrap, { paddingBottom: Math.max(ins.bottom, 12) }]}>
-      <View style={s.row}>
+      {/* iOS 26: капсула мен сканер бір GlassContainer-де — жақындағанда бір «сұйық» шыныға қосылады (35-құжат 1.4) */}
+      <GlassGroup style={s.row} spacing={GAP + 4}>
         <View style={[s.shadowCap, { shadowColor: c.shadow }]}>
           <GestureDetector gesture={pan}>
-          <Glass radius={31} blurTarget={blurTarget} style={[s.capsule, { width: capW, borderColor: c.line }]}>
+          <Glass radius={31} interactive blurTarget={blurTarget} style={[s.capsule, { width: capW, borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>
             <Animated.View style={[s.pill, { width: TAB_W, backgroundColor: c.fill }, pill]} />
             {routes.map((r, i) => {
               const on = i === active;
@@ -107,10 +108,13 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
           </Glass>
           </GestureDetector>
         </View>
-        <Pressable accessibilityLabel={t('Сканер')} feedback="medium" onPress={onScan} style={[s.fab, { backgroundColor: c.ink, shadowColor: c.shadow }]}>
+        {/* Сканер — басты әрекет: iOS 26-да түсті (ink) шыны, басқанда жүйе өзі жарқыратады; басқа жерде бұрынғыдай тұтас қара */}
+        <Pressable accessibilityLabel={t('Сканер')} feedback="medium" onPress={onScan} scaleTo={hasLiquidGlass ? 1 : undefined}
+          style={[s.fab, hasLiquidGlass ? null : { backgroundColor: c.ink, shadowColor: c.shadow }]}>
+          {hasLiquidGlass ? <Glass radius={FAB / 2} interactive tint={c.ink} style={StyleSheet.absoluteFill} /> : null}
           <Icon name="qr" size={28} color="bg" />
         </Pressable>
-      </View>
+      </GlassGroup>
     </View>
   );
 }

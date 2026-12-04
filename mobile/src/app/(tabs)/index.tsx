@@ -23,7 +23,7 @@ import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
-import { Glass } from '@/ui/Glass';
+import { Glass, hasLiquidGlass } from '@/ui/Glass';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -121,13 +121,13 @@ export default function Home() {
       {/* Іздеу жолағы мен қоңырау — тұрақты, шыны (таб-бардағыдай): тізім астынан өтеді (Патша, 2026-12-01) */}
       <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
         <View style={s.top}>
-          <Glass radius={26} style={[s.search, { borderColor: c.line }]}>
+          <Glass radius={26} interactive style={[s.search, { borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>
             <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={s.searchIn}>
               <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
               <Text size={16} color="ink3" numberOfLines={1}>{t('Донер, кофе, шаштараз…')}</Text>
             </Pressable>
           </Glass>
-          <Glass radius={22} style={[s.bell, { borderColor: c.line }]}>
+          <Glass radius={22} interactive style={[s.bell, { borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>
             <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={s.bellIn}>
               <BellBadge count={unread} />
             </Pressable>
