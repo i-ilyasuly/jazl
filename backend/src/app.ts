@@ -72,7 +72,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
   const lim = (rules: LimitRule[]) => rateLimit(rules, rl);
   // IP шектері жоғары: ұялы байланыста көп адам бір IP-мен шығады (CGNAT)
-  app.use("/admin-web/*", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
+  app.use("/admin-web/login", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
+  // Бот арқылы кіруде сайт 3 секунд сайын сұрайды (5 минутқа дейін); PIN-ді 3 қате → 15 мин құлып қорғайды
+  app.use("/admin-web/link", lim([{ name: "adminlink", max: 40, windowSec: 60, by: "ip" }]));
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
   // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="kk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Medeo Басқару</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <script>
+      // Тақырыпты бет жүктелмей тұрып қоямыз (жыпылықтамасын)
+      try { var t = localStorage.getItem("medeo_admin_theme"); var d = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; document.documentElement.dataset.theme = d ? "dark" : "light"; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
