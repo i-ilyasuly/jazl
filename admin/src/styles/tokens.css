@@ -1,0 +1,75 @@
+/* Дизайн токендері — Figma «01 Негіз» айнымалылары (Theme: Day / Night). Мәндерді Figma-мен бірге өзгертіңіз. */
+:root,
+:root[data-theme="light"] {
+  --bg-canvas: #dcdcde;
+  --bg-app: #ffffff;
+  --bg-sidebar: #f7f7f8;
+  --bg-subtle: #f4f4f5;
+  --bg-hover: #ededef;
+  --bg-surface: #ffffff;
+  --bg-inset: #fafafa;
+  --border: #e9e9eb;
+  --border-strong: #dadadd;
+  --text: #17171a;
+  --text-2: #5e5e66;
+  --text-3: #9b9ba3;
+  --blue: #2f5bf5;
+  --blue-soft: #eaf0ff;
+  --on-blue: #ffffff;
+  --ink: #17171a;
+  --on-ink: #ffffff;
+  --green: #16a34a;
+  --green-soft: #e8f7ee;
+  --red: #e5484d;
+  --red-soft: #fdecec;
+  --amber: #b86e00;
+  --amber-soft: #fef3da;
+  --purple: #7c3aed;
+  --purple-soft: #f1ebfe;
+  --orange: #f2621f;
+  --chart-dim: #e6e6e9;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.12);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg-canvas: #3a3a3c;
+  --bg-app: #121212;
+  --bg-sidebar: #0d0d0d;
+  --bg-subtle: #1b1b1c;
+  --bg-hover: #232325;
+  --bg-surface: #161617;
+  --bg-inset: #101011;
+  --border: #262628;
+  --border-strong: #333336;
+  --text: #f2f2f3;
+  --text-2: #a3a3ab;
+  --text-3: #6c6c74;
+  --blue: #3d6bff;
+  --blue-soft: #17213f;
+  --on-blue: #ffffff;
+  --ink: #f2f2f3;
+  --on-ink: #121212;
+  --green: #3dd37a;
+  --green-soft: #10261a;
+  --red: #ff6369;
+  --red-soft: #2c1515;
+  --amber: #f5b544;
+  --amber-soft: #2b2110;
+  --purple: #a98bfa;
+  --purple-soft: #221934;
+  --orange: #ff7a3d;
+  --chart-dim: #2a2a2c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+:root {
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Source Serif 4", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --r-sm: 8px;
+  --r: 10px;
+  --r-lg: 16px;
+}
