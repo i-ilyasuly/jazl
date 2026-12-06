@@ -219,6 +219,10 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/gifts/*", lim([{ name: "gift", max: 20, windowSec: 60, by: "user" }]));
   // Нөмір бойынша алушыны іздеу аты мен тегінің әрпін ашады: минутына 5 (тәуліктік 30 шегі — базада, b4.ts) (шолу, 2026-11-30)
   app.use("/v1/gifts/lookup", lim([{ name: "giftlookup", max: 5, windowSec: 60, by: "user" }]));
+  // H5 · BE4 (2026-12-06): сыйлықты қабылдау — алаяқтыққа тартымды; бір аккаунтқа тәулігіне 20 (қалыпты клиентке жетеді)
+  app.use("/v1/gifts/:code/accept", lim([{ name: "giftaccept", max: 20, windowSec: 86400, by: "user" }]));
+  // H5 · BE2: Telegram байлау күйін сұрау (1,5 с сайын) — бір аккаунтқа 5 минутта 300
+  app.use("/v1/me/identities/telegram/poll", lim([{ name: "tgpoll", max: 300, windowSec: 300, by: "user" }]));
   app.use("/v1/admin/pin", lim([{ name: "apin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin", lim([{ name: "upin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin/*", lim([{ name: "upinv", max: 15, windowSec: 60, by: "user" }]));

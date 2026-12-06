@@ -1,0 +1,36 @@
+# H5 · K3 (2026-12-06): тәуелділіктердің осалдығы — апта сайын тексеру. Тек қауіпсіздік және кіші жаңартулар топталады.
+# Squirrel./ және miniapp/ қосылмаған (Патшаның тапсырмасы бойынша қозғалмайды).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      minor-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    # Expo SDK пакеттері бір-біріне байланған — оларды тек `npx expo install --fix` арқылы жаңартамыз
+    ignore:
+      - dependency-name: "expo*"
+      - dependency-name: "react-native*"
+      - dependency-name: "react"
+    groups:
+      minor-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /admin
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      minor-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /panel
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      minor-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
