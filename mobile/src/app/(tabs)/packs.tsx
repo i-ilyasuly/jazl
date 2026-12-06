@@ -3,7 +3,7 @@
 // Бос күй: сыйлық суреті, «Әзірге пакет жоқ», «Ұсыныстарды көру». Мазмұн: packs/tabs.tsx, packs/parts.tsx.
 // Жылдамдық: каталог жергілікті кэштен, үш қойынды бірге монтаждалады (ауысу — бірден), бетке оралғанда фонда жаңарады.
 import * as Clipboard from 'expo-clipboard';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
@@ -46,6 +46,11 @@ export default function PacksScreen() {
   const now = useNow();
   const [tab, setTab] = useState<Tab>('active');
   const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  // 3.17: «Пакеттерім» табын қайта басқанда — ашық тұрған бөлімнің тізімі жоғарыға оралады
+  const lists = useRef<(ComponentRef<typeof ScrollView> | null)[]>([]);
+  const tabRef = useRef(tab);
+  useEffect(() => { tabRef.current = tab; }, [tab]);
+  useScrollToTop(useRef({ scrollToTop: () => lists.current[TABS.indexOf(tabRef.current)]?.scrollTo({ y: 0, animated: true }) }));
   const [hidden, setHidden] = useState<string[]>([]);
   const [pulling, setPulling] = useState(false);
   useEffect(() => { void prefs.get('rateHidden').then((v) => { if (v) setHidden(v.split(',')); }); }, []);
@@ -105,7 +110,7 @@ export default function PacksScreen() {
         ]} />
       </View>
       <Animated.ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onPage} scrollEventThrottle={16} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-        <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
+        <ScrollView ref={(r) => { lists.current[0] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
           {loading ? <><Skeleton height={101} radius={16} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></>
             : packsQ.isError && !packsQ.data ? <ErrorBlock onRetry={() => void packsQ.refetch()} />
               : (
@@ -118,10 +123,10 @@ export default function PacksScreen() {
                 </>
               )}
         </ScrollView>
-        <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-orders">
+        <ScrollView ref={(r) => { lists.current[1] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-orders">
           <OrdersTab orders={ordersQ.data} loading={ordersQ.isLoading && !ordersQ.data} copy={(code) => { void Clipboard.setStringAsync(code); toast(t('Код көшірілді')); }} />
         </ScrollView>
-        <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
+        <ScrollView ref={(r) => { lists.current[2] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
           <HistoryTab all={all} items={histQ.data} loading={histQ.isLoading && !histQ.data} onRate={(vm, n) => void rate(vm, n)} />
         </ScrollView>
       </Animated.ScrollView>
