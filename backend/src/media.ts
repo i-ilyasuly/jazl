@@ -62,6 +62,8 @@ export function mediaStore(cfg: Config) {
       // Клиент көретін қиылған 4:3 нұсқаны тексереміз (бастапқы файл емес)
       const p = await askGemini(cfg, out, ctx, fetchFn);
       const result = decide(technicalWarnings(ins.info), p, { kind: ctx.kind, cover: ctx.cover, hasTitle: Boolean(ctx.title) }, Boolean(cfg.GEMINI_API_KEY));
+      // Калибрлеу үшін (жеке дерексіз): шешім мен ықтималдықтар журналға түседі, /logs арқылы көруге болады
+      console.log(JSON.stringify({ photoCheck: { status: result.status, codes: result.codes, p, blur: Math.round(ins.info.blur), mean: Math.round(ins.info.mean), clipped: Math.round(ins.info.clipped * 100) / 100, kind: ctx.kind, cover: ctx.cover } }));
       if (result.status === "rejected") throw new MediaError(result.blocking!, 422, [result.blocking!]);
       const url = await save(out, name);
       if (result.status === "review" && onReview) await onReview(url, result.codes).catch((e) => console.error("photo review queue", (e as Error).message));

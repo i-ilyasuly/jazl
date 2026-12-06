@@ -13,8 +13,9 @@ export const MAX_BYTES = 10 * 1024 * 1024;
 export const RATIO_MIN = 3 / 4; // ені/биіктігі: тар шек
 export const RATIO_MAX = 2; // кең шек
 export const BLUR_MIN = 40; // Laplacian дисперсиясы (512 px енде) — калибрленбеген
-export const DARK_MAX = 35; // орташа жарықтық 0–255
+export const DARK_MAX = 25; // орташа жарықтық 0–255. Нақты сурет: қараңғы фонды әдемі кофе = 40, шын қараңғы = 7 (2026-12-06)
 export const BRIGHT_MIN = 225;
+export const BRIGHT_CLIP = 0.4; // ≥245 «күйген» пиксель үлесі. Нақты суреттерде ең көбі 24%, шамадан тыс жарық сурет — 42%
 export const AI_BLOCK = 0.8; // Патша: пікір тексерісімен бірдей
 export const AI_REVIEW = 0.5;
 
@@ -26,7 +27,7 @@ export type PhotoCode =
 
 export type PhotoResult = { status: PhotoStatus; codes: PhotoCode[]; blocking?: PhotoCode };
 
-export type Inspect = { w: number; h: number; blur: number; mean: number };
+export type Inspect = { w: number; h: number; blur: number; mean: number; clipped: number };
 
 /** Файлдың нақты байттарына қарап: формат, өлшем, пропорция, бұлыңғырлық, жарық. Қате болса — код. */
 export async function inspect(bytes: Uint8Array): Promise<{ ok: true; info: Inspect } | { ok: false; code: PhotoCode }> {
@@ -44,8 +45,10 @@ export async function inspect(bytes: Uint8Array): Promise<{ ok: true; info: Insp
   try { raw = await sharp(bytes).rotate().resize(512, 512, { fit: "inside" }).greyscale().raw().toBuffer({ resolveWithObject: true }); }
   catch { return { ok: false, code: "bad_image" }; }
   const { data, info } = raw;
-  return { ok: true, info: { w, h, blur: laplacianVariance(data, info.width, info.height), mean: mean(data) } };
+  return { ok: true, info: { w, h, blur: laplacianVariance(data, info.width, info.height), mean: mean(data), clipped: clippedShare(data) } };
 }
+
+export function clippedShare(d: Uint8Array): number { let n = 0; for (const v of d) if (v >= 245) n++; return d.length ? n / d.length : 0; }
 
 export function mean(d: Uint8Array): number { let s = 0; for (const v of d) s += v; return d.length ? s / d.length : 0; }
 
@@ -67,7 +70,7 @@ export function technicalWarnings(i: Inspect): PhotoCode[] {
   const out: PhotoCode[] = [];
   if (i.blur < BLUR_MIN) out.push("blurry");
   if (i.mean < DARK_MAX) out.push("too_dark");
-  if (i.mean > BRIGHT_MIN) out.push("too_bright");
+  if (i.mean > BRIGHT_MIN || i.clipped > BRIGHT_CLIP) out.push("too_bright");
   return out;
 }
 

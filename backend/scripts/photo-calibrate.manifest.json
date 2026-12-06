@@ -1,0 +1,193 @@
+[
+ {
+  "file": "coffee_0.jpg",
+  "kind": "coffee",
+  "expect": []
+ },
+ {
+  "file": "coffee_1.jpg",
+  "kind": "coffee",
+  "expect": []
+ },
+ {
+  "file": "coffee_2.jpg",
+  "kind": "coffee",
+  "expect": []
+ },
+ {
+  "file": "coffee_3.jpg",
+  "kind": "coffee",
+  "expect": []
+ },
+ {
+  "file": "bad_text_overlay.jpg",
+  "kind": "coffee",
+  "expect": [
+   "overlay_text"
+  ]
+ },
+ {
+  "file": "bad_blur.jpg",
+  "kind": "coffee",
+  "expect": [
+   "blurry"
+  ],
+  "maybe": [
+   "no_subject"
+  ]
+ },
+ {
+  "file": "bad_dark.jpg",
+  "kind": "coffee",
+  "expect": [
+   "too_dark"
+  ],
+  "maybe": [
+   "no_subject",
+   "busy_background"
+  ]
+ },
+ {
+  "file": "bad_bright.jpg",
+  "kind": "coffee",
+  "expect": [
+   "too_bright"
+  ],
+  "maybe": [
+   "no_subject"
+  ]
+ },
+ {
+  "file": "bad_collage.jpg",
+  "kind": "coffee",
+  "expect": [
+   "not_photo"
+  ]
+ },
+ {
+  "file": "bad_screenshot.jpg",
+  "kind": "coffee",
+  "expect": [
+   "not_photo"
+  ],
+  "maybe": [
+   "overlay_text",
+   "no_subject"
+  ]
+ },
+ {
+  "file": "bad_small.jpg",
+  "kind": "coffee",
+  "expect": [
+   "too_small"
+  ]
+ },
+ {
+  "file": "bad_wide.jpg",
+  "kind": "coffee",
+  "expect": [
+   "bad_ratio"
+  ]
+ },
+ {
+  "file": "barber_0.jpg",
+  "kind": "hair",
+  "expect": [],
+  "maybe": [
+   "busy_background",
+   "no_subject"
+  ]
+ },
+ {
+  "file": "barber_1.jpg",
+  "kind": "hair",
+  "expect": [],
+  "maybe": [
+   "busy_background",
+   "no_subject"
+  ]
+ },
+ {
+  "file": "barber_2.jpg",
+  "kind": "hair",
+  "expect": [
+   "too_small"
+  ],
+  "note": "жүктелген шағын нұсқа: биіктігі 900-ден аз"
+ },
+ {
+  "file": "beard_0.jpg",
+  "kind": "hair",
+  "expect": [],
+  "maybe": [
+   "busy_background",
+   "no_subject"
+  ]
+ },
+ {
+  "file": "beard_1.jpg",
+  "kind": "hair",
+  "expect": [
+   "too_small"
+  ],
+  "note": "жүктелген шағын нұсқа: биіктігі 900-ден аз"
+ },
+ {
+  "file": "beard_2.jpg",
+  "kind": "hair",
+  "expect": [
+   "not_photo"
+  ],
+  "maybe": [
+   "no_subject"
+  ]
+ },
+ {
+  "file": "barber_0.jpg",
+  "kind": "coffee",
+  "expect": [
+   "face_not_allowed"
+  ],
+  "maybe": [
+   "busy_background",
+   "no_subject",
+   "mismatch"
+  ],
+  "note": "адам жүзі кофе санатында"
+ },
+ {
+  "file": "barber_1.jpg",
+  "kind": "coffee",
+  "expect": [
+   "face_not_allowed"
+  ],
+  "maybe": [
+   "busy_background",
+   "no_subject",
+   "mismatch"
+  ],
+  "note": "адам жүзі кофе санатында"
+ },
+ {
+  "file": "beard_0.jpg",
+  "kind": "coffee",
+  "expect": [
+   "face_not_allowed"
+  ],
+  "maybe": [
+   "busy_background",
+   "no_subject",
+   "mismatch"
+  ],
+  "note": "адам жүзі кофе санатында"
+ },
+ {
+  "file": "coffee_1.jpg",
+  "kind": "hair",
+  "expect": [
+   "mismatch"
+  ],
+  "title": "Классикалық ер адам стрижкасы",
+  "note": "кофе суреті, шаштараз жазылымы"
+ }
+]
