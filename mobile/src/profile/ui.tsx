@@ -1,21 +1,32 @@
 // Профиль ішкі беттерінің қаңқасы (Figma 23 P1–P11, 17–22): навбар (‹ 44 ақ дөңгелек + ортада атауы 17 SemiBold),
 // мазмұн — шегініс 8, аралық 8–14; төменде қара батырма (51 биік, бұрыш 18, шегініс 12/16/34).
 import { type ReactNode } from 'react';
-import { StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Stack } from 'expo-router';
+import { Platform, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Nav } from '@/packs/parts';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
+import { fonts, type ColorName } from '@/theme/tokens';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { SaveLabel } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 
-export function Page({ title, right, children, bottom, gap = 10, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; children: ReactNode; bottom?: ReactNode; gap?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
+/** Тақырып жолағындағы оң жақ әрекет (мыс. «Баптаулар» тісті доңғалағы) */
+export type NavAction = { icon: IconName; label: string; onPress: () => void; testID?: string };
+
+// Б кезеңі · 3.1 (нативтік сезім, Патша 2026-12-06): телефонда тақырып жолағы — жүйенің өзінікі (native Stack header).
+// Клиент не көреді: iPhone-да «артқа» батырмасы жүйелік (iOS 26-да Liquid Glass), оны ұзақ басса алдыңғы беттер тізімі шығады;
+// Android-та Material тақырып жолағы, «артқа» белгісі Android-тікі. Атауы ұзын болса жүйе өзі қысқартады.
+// Түсі, қаріпі, орналасуы — Figma-дағыдай (фон bg, ортада 17 Semi Bold). Веб нұсқада (e2e сынақтары) бұрынғы Nav қалады.
+const nativeHeader = Platform.OS !== 'web';
+
+export function Page({ title, right, action, children, bottom, gap = 10, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; action?: NavAction; children: ReactNode; bottom?: ReactNode; gap?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   // Айналдырғанда (анимация №2, Патша 2026-12-01): тақырып жолағының астында жұқа сызық пайда болады (iOS сияқты «шет» белгісі) — тыныш күйде Figma-дағыдай.
@@ -23,8 +34,24 @@ export function Page({ title, right, children, bottom, gap = 10, testID, scroll 
   const onScroll = useAnimatedScrollHandler((e) => { y.set(e.contentOffset.y); });
   const edge = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [0, 16], [0, 1], Extrapolation.CLAMP) }));
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID={testID}>
-      <Nav title={title} right={right} />
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: nativeHeader ? 0 : ins.top }} testID={testID}>
+      {nativeHeader ? (
+        <Stack.Screen options={{
+          headerShown: true,
+          title,
+          headerTitleAlign: 'center',
+          headerBackButtonDisplayMode: 'minimal',
+          headerTintColor: c.ink,
+          headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17, color: c.ink },
+          headerStyle: { backgroundColor: c.bg },
+          headerShadowVisible: false,
+          headerRight: action ? () => (
+            <Pressable testID={action.testID} accessibilityLabel={action.label} onPress={action.onPress} scaleTo={0.92} hitSlop={10} style={st.navAct}>
+              <Icon name={action.icon} size={22} color="ink" />
+            </Pressable>
+          ) : right ? () => right : undefined,
+        }} />
+      ) : <Nav title={title} right={right ?? (action ? <GlassButton icon={action.icon} label={action.label} onPress={action.onPress} testID={action.testID} /> : undefined)} />}
       <Animated.View pointerEvents="none" style={[{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edge]} />
       {/* 3.7: пернетақта ашылғанда төменгі батырма онымен бірге көтеріледі (Android-та да), мазмұн қысқарады */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -85,6 +112,7 @@ export function Section({ children }: { children: string }) {
 }
 
 export const st = StyleSheet.create({
+  navAct: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   big: { height: 51, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 12 },
   tag: { alignSelf: 'flex-start', maxWidth: '100%', height: 23, borderRadius: 12, paddingLeft: 8, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
