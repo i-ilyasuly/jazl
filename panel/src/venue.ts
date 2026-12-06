@@ -93,6 +93,11 @@ export const V = {
     const r = await api<{ url: string }>(`/v1/venue/${vid}/media?kind=${kind}`, { method: "POST", body: file, headers: { "Content-Type": file.type } });
     return r.url;
   },
+  /** Жазылым суреті: сервер ережелер бойынша тексереді (docs/photo-requirements.md). Қабылданбаса ApiError.body.message {kk, ru} */
+  offerPhoto: (vid: string, file: File, o: { consent: boolean; cover: boolean; title?: string; category?: string }) => {
+    const q = new URLSearchParams({ kind: "offer", own: "1", real: "1", ...(o.consent ? { consent: "1" } : {}), ...(o.cover ? { cover: "1" } : {}), ...(o.title ? { title: o.title } : {}), ...(o.category ? { category: o.category } : {}) });
+    return api<{ url: string; status: "accepted" | "fix" | "review"; warnings: { code: string; kk: string; ru: string }[] }>(`/v1/venue/${vid}/media?${q}`, { method: "POST", body: file, headers: { "Content-Type": file.type } });
+  },
   report: (vid: string, period: Period) => api<{ report: VReportData }>(`/v1/venue/${vid}/report?period=${period}`).then((r) => r.report),
   insights: (vid: string, period: Period) => api<{ insights: VInsights }>(`/v1/venue/${vid}/insights?period=${period}`).then((r) => r.insights),
   qr: (branchId: string, offerId: string, units: number, extra: number) => post<{ session: { id: string; code: string; codeExp: string; expiresAt: string; payload: string; exp: number } }>("/v1/venue/qr", { branchId, offerId, units, extra }).then((r) => r.session),

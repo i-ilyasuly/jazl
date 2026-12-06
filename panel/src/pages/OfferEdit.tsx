@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
-import { errCode } from "../api";
+import { ApiError, errCode } from "../api";
 import { errText, useL } from "../i18n";
 import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Toggle, useAction, useToast } from "../ui";
 import { money, num, useCurrent, useData, V, type OfferFull, type OfferRules } from "../venue";
 import { offerChip } from "./Offers";
 
 const MIN_UNITS = 3;
+const MAX_PHOTOS = 6; // Патша, 2026-12-06: 1–6 сурет; карточкада тек біріншісі, ұсыныс бетінде бәрі
 type Size = { units: number; price: number };
 interface Form {
   title: string; titleRu: string; about: string; aboutRu: string; composition: string; compositionRu: string; packName: string; packNameRu: string;
@@ -72,7 +73,26 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
       else { const r = await V.createOffer(vid, body(publish)); toast(r.status === "review" ? L("Тексеруге жіберілді", "Отправлено на проверку") : r.status === "active" ? L("Жарияланды", "Опубликовано") : L("Жоба сақталды", "Черновик сохранён")); nav(`/offers/${r.id}`, { replace: true }); }
     } catch (e) { setErr(errText(errCode(e))); }
   };
-  const upload = async (file: File) => { const url = await run(() => V.media(vid, file, "offer")); if (url) set("photos", [...f.photos, url].slice(0, 5)); };
+  // Сурет: 1–6, біріншісі — карточкадағы мұқаба. Жүктемес бұрын мекеме белгілерді растайды; сервер ережелер бойынша тексереді.
+  const [own, setOwn] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [notes, setNotes] = useState<{ code: string; text: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const upload = async (file: File) => {
+    if (!own) { setNotes([{ code: "declare_needed", text: L("Алдымен «Сурет менікі, шындыққа сай» белгісін қойыңыз.", "Сначала отметьте «Фото моё и соответствует действительности».") }]); return; }
+    setNotes([]); setUploading(true);
+    try {
+      const r = await V.offerPhoto(vid, file, { consent, cover: f.photos.length === 0, title: f.title.trim() || undefined });
+      set("photos", [...f.photos, r.url].slice(0, MAX_PHOTOS));
+      const list = r.warnings.map((w) => ({ code: w.code, text: L(w.kk, w.ru) }));
+      if (r.status === "review" && !list.length) list.push({ code: "checking", text: L("Сурет тексеріліп жатыр. Нәтижесін жақында хабарлаймыз.", "Фото на проверке. Скоро сообщим результат.") });
+      setNotes(list);
+    } catch (e) {
+      // Сервер себебін екі тілде қайтарады (мысалы, «Сурет тым кішкентай…»); болмаса — жалпы қате
+      const m = e instanceof ApiError ? (e.body.message as { kk: string; ru: string } | undefined) : undefined;
+      setNotes([{ code: errCode(e), text: m ? L(m.kk, m.ru) : errText(errCode(e)) }]);
+    } finally { setUploading(false); }
+  };
 
   return (
     <>
@@ -146,19 +166,28 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
               <Bars values={offer.stats.series.map((x) => x.n)} height={80} />
             </Card>
           )}
-          <Card title={L("Суреттер", "Фото")} extra={<span className="t-cap c3">{f.photos.length}/5</span>}>
+          <Card title={L("Суреттер", "Фото")} extra={<span className="t-cap c3">{f.photos.length}/{MAX_PHOTOS}</span>}>
             <div className="row wrap" style={{ gap: 8 }}>
               {f.photos.map((p, i) => (
                 <div key={p} style={{ position: "relative", width: 84, height: 84, borderRadius: 12, overflow: "hidden", border: "1px solid var(--border)" }}>
                   <img src={p} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  {i === 0
+                    ? <span className="t-cap" style={{ position: "absolute", left: 4, bottom: 4, padding: "1px 6px", borderRadius: 6, background: "rgba(0,0,0,.6)", color: "#fff" }}>{L("Мұқаба", "Обложка")}</span>
+                    : <button className="t-cap" style={{ position: "absolute", left: 4, bottom: 4, padding: "1px 6px", borderRadius: 6, border: 0, background: "rgba(0,0,0,.6)", color: "#fff", cursor: "pointer" }} onClick={() => set("photos", [p, ...f.photos.filter((_, j) => j !== i)])}>{L("Мұқаба ету", "Сделать обложкой")}</button>}
                   <button className="iconbtn" style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24 }} onClick={() => set("photos", f.photos.filter((_, j) => j !== i))} aria-label={L("Өшіру", "Удалить")}><X size={12} /></button>
                 </div>
               ))}
-              {f.photos.length < 5 && (
+              {f.photos.length < MAX_PHOTOS && (
                 <label style={{ width: 84, height: 84, borderRadius: 12, border: "1px dashed var(--border-strong)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--text-3)" }}>
-                  <ImagePlus size={20} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ""; }} />
+                  {uploading ? <span className="t-cap">…</span> : <ImagePlus size={20} />}<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ""; }} />
                 </label>
               )}
+            </div>
+            <div className="col" style={{ gap: 6, marginTop: 10 }}>
+              <label className="row t-s"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} />{L("Сурет менікі (құқығым бар), шындыққа сай: тек жеңіл түзету, жасанды сурет емес", "Фото моё (права есть) и соответствует действительности: только лёгкая коррекция, не сгенерировано")}</label>
+              <label className="row t-s"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{L("Суретте адам болса, оның келісімі бар (шаштараз үшін міндетті)", "Если на фото человек — есть его согласие (для барбершопа обязательно)")}</label>
+              <div className="t-cap c3">{L("Ең кемі 1200×900 px, JPEG/PNG/WebP, 10 МБ-қа дейін. Бірінші сурет — карточкадағы мұқаба: өнім кадрдың ортасында, таза фонда, жазусыз болсын.", "Не меньше 1200×900 px, JPEG/PNG/WebP, до 10 МБ. Первое фото — обложка карточки: продукт в центре кадра, на чистом фоне, без надписей.")}</div>
+              {notes.map((n) => <div key={n.code} className="t-s" role="status" style={{ color: n.code === "checking" ? "var(--text-2)" : "var(--danger, #c0392b)" }}>{n.text}</div>)}
             </div>
           </Card>
           <Card title={L("Ережелер", "Правила")} pad={false}>

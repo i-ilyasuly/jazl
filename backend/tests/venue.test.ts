@@ -155,16 +155,38 @@ d("C мекеме бөлімі", () => {
   it("сурет жүктеу: WebP-ке сығылады, /media арқылы беріледі; кассир жүктей алмайды; сурет емес — 400", async () => {
     const sharp = (await import("sharp")).default;
     const png = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: "#ff9900" } }).png().toBuffer();
-    const up = (id: number, body: Uint8Array, type = "image/png") => app.request(`/v1/venue/${venueId}/media?kind=offer`, { method: "POST", headers: { ...h(id), "Content-Type": type }, body });
+    const FLAGS = "&own=1&real=1&consent=1";
+    const up = (id: number, body: Uint8Array, type = "image/png", q = FLAGS) => app.request(`/v1/venue/${venueId}/media?kind=offer${q}`, { method: "POST", headers: { ...h(id), "Content-Type": type }, body });
     expect((await up(702, png)).status).toBe(403);
     const r = await (await up(701, png)).json();
     expect(r.url).toMatch(/\/media\/venues\/.+\/offer-.+\.webp$/);
+    expect(r.status).toBe("fix"); // бір түсті сурет — «бұлыңғыр» ескертуі, бірақ өтеді
+    expect(r.warnings.map((x: { code: string }) => x.code)).toContain("blurry");
+    expect(r.warnings[0]).toMatchObject({ kk: expect.any(String), ru: expect.any(String) });
     const img = await app.request(r.url.replace(/^https?:\/\/[^/]+/, ""));
     expect(img.headers.get("content-type")).toBe("image/webp");
     const meta = await sharp(Buffer.from(await img.arrayBuffer())).metadata();
     expect([meta.width, meta.height]).toEqual([1600, 1200]);
     expect((await up(701, new TextEncoder().encode("not an image"))).status).toBe(400);
     expect((await up(701, png, "text/plain")).status).toBe(415);
+  });
+  it("сурет талаптары: растау белгілері, кіші өлшем, пропорция, қайталану — нақты себеппен (KZ/RU)", async () => {
+    const sharp = (await import("sharp")).default;
+    const mk = (w: number, h: number, bg: string) => sharp({ create: { width: w, height: h, channels: 3, background: bg } }).png().toBuffer();
+    const up = (body: Uint8Array, q: string) => app.request(`/v1/venue/${venueId}/media?kind=offer${q}`, { method: "POST", headers: { ...h(701), "Content-Type": "image/png" }, body });
+    const ok = await mk(1800, 1350, "#3366cc");
+    // белгісіз — 422 declare_needed
+    const d = await up(ok, ""); expect(d.status).toBe(422);
+    expect(await d.json()).toMatchObject({ ok: false, error: "declare_needed", codes: ["declare_needed"], message: { kk: expect.any(String), ru: expect.any(String) } });
+    // шаштаразда адамның келісімі де керек (мекеме түрі hair болса); басқа түрде own+real жеткілікті — екеуін де сынаймыз
+    const small = await up(await mk(1000, 800, "#fff"), "&own=1&real=1&consent=1"); expect(small.status).toBe(422); expect((await small.json()).error).toBe("too_small");
+    const wide = await up(await mk(3200, 1200, "#fff"), "&own=1&real=1&consent=1"); expect((await wide.json()).error).toBe("bad_ratio");
+    const first = await up(ok, "&own=1&real=1&consent=1&cover=1"); expect(first.status).toBe(200);
+    const url = (await first.json()).url as string;
+    // сол сурет ұсыныста тұрса — қайталану
+    const created = await post(`/v1/venue/${venueId}/offers`, { title: "Фото тесті", titleRu: "Тест фото", category: "Бургер", about: "Сурет қайталануын тексеру", aboutRu: "Описание на русском языке для клиентов", sizes: [{ units: 4, price: 7600 }], regularUnitPrice: 2000, validDays: 30, rules: { carry: true, extend: true, preorder: false, branches: null }, publish: false, photos: [url.startsWith("/") ? "http://localhost" + url : url] }, 701);
+    expect(created.status, JSON.stringify(await created.clone().json())).toBe(200);
+    const dup = await up(ok, "&own=1&real=1&consent=1"); expect(dup.status).toBe(422); expect((await dup.json()).error).toBe("duplicate");
   });
   it("филиалдар: уақытша жабу QR-ды тоқтатады, ашу; кесте мен мереке күні; соңғы филиал өшпейді", async () => {
     const list = await json(get(`/v1/venue/${venueId}/branches`, 701));
