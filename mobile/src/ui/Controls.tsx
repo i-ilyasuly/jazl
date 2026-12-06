@@ -110,7 +110,7 @@ export function Chip({ label, selected, onPress, right }: { label: string; selec
   const on = Boolean(selected);
   const p = useSharedValue(on ? 1 : 0);
   useEffect(() => {
-    p.set(reduce ? withTiming(on ? 1 : 0, { duration: 120 }) : on ? withSpring(1, { damping: 15, stiffness: 260, mass: 0.7 }) : withTiming(0, { duration: 180 }));
+    p.set(reduce ? withTiming(on ? 1 : 0, { duration: 120 }) : on ? withSpring(1, { damping: 22, stiffness: 300, mass: 0.7 }) : withTiming(0, { duration: 180 }));
   }, [on, reduce, p]);
   const fill = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()), transform: [{ scale: 0.6 + Math.min(1.05, p.get()) * 0.4 }] }));
   const inkTxt = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - p.get()) }));

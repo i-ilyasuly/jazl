@@ -142,7 +142,7 @@ function TabIcon({ on, icon, iconOn }: { on: boolean; icon: IconName; iconOn: Ic
     if (first.current) { first.current = false; return; }
     if (reduce) { fill.set(on ? 1 : 0); return; }
     fill.set(withTiming(on ? 1 : 0, { duration: on ? 240 : 180, easing: Easing.out(Easing.cubic) }));
-    if (on) pop.set(withSequence(withTiming(0.82, { duration: 80 }), withSpring(1, { damping: 8, stiffness: 340, mass: 0.6 })));
+    if (on) pop.set(withSequence(withTiming(0.9, { duration: 80 }), withSpring(1, { damping: 18, stiffness: 380, mass: 0.6 }) /* Патша 2026-12-06: «ойыншық» — секіріс 8 → 18 (тек жұмсақ қайту) */));
   }, [on, reduce, fill, pop]);
   const wrap = useAnimatedStyle(() => ({ opacity: 0.55 + fill.get() * 0.45, transform: [{ scale: pop.get() }, { rotate: `${(1 - pop.get()) * -40}deg` }] }));
   const full = useAnimatedStyle(() => ({ opacity: fill.get(), transform: [{ scale: 0.5 + fill.get() * 0.5 }] }));

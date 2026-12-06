@@ -8,7 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -142,7 +142,7 @@ export default function TicketScreen() {
               <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98} style={[s.dark, { backgroundColor: '#121211' }]}>
                 <Text size={14} weight="semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Кассирге айтатын код')}</Text>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                  {o.code.split('').map((d, i) => <Animated.View key={i} entering={reduce ? undefined : ZoomIn.delay(120 + i * 70).springify().damping(14)} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></Animated.View>)}
+                  {o.code.split('').map((d, i) => <Animated.View key={i} entering={reduce ? undefined : FadeInDown.delay(120 + i * 60).duration(260)} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></Animated.View>)}
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="copy" size={16} color="onAccent" /><Text size={13} weight="medium" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Басып көшіру')}</Text></View>
               </Pressable>

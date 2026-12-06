@@ -61,11 +61,13 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
     onClose();
     setTimeout(() => { if (isOpen.get() === 1) y.set(withSpring(0, SPRING)); }, 120);
   };
+  // 3.3 (нативтік сезім): жоғары тартқанда қатты тоқтамайды — iOS парағындағыдай «резеңке» қарсылықпен сәл созылады;
+  // жіберген кезде саусақтың жылдамдығы серіппеге беріледі (орнына тегіс оралады, кенет тоқтамайды).
   const pan = Gesture.Pan()
-    .onUpdate((e) => { y.set(Math.max(0, e.translationY)); })
+    .onUpdate((e) => { const d = e.translationY; y.set(d >= 0 ? d : -Math.min(28, Math.sqrt(-d) * 2.2)); })
     .onEnd((e) => {
-      if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(tryClose);
-      else y.set(withSpring(0, SPRING));
+      if (e.translationY > Math.min(120, h.get() * 0.3) || e.velocityY > 900) scheduleOnRN(tryClose);
+      else y.set(withSpring(0, { ...SPRING, velocity: e.velocityY }));
     });
 
   // Пернетақта ашылса — парақ сонша жоғары көтеріледі (Патша, 2026-12-01: «Код енгізу» өрісін пернетақта жауып қалған).
@@ -83,6 +85,8 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, corner != null ? { borderTopLeftRadius: corner, borderTopRightRadius: corner } : null, sheetStyle]}>
+            {/* Резеңке созылғанда астынан саңылау көрінбеуі үшін — парақ түсімен төмен қарай жалғасы */}
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -40, height: 40, backgroundColor: c[bg] }} />
             {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
             {trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}
           </Animated.View>
