@@ -7,6 +7,8 @@
 #   bash ops/eas.sh status    — соңғы жинаулар және жүктеу сілтемелері
 #   bash ops/eas.sh last      — соңғы Android жинауының күйі (кезектегі орны) не APK сілтемесі
 #   bash ops/eas.sh maps      — Google Maps кілтін (Secret Manager: medeo-google-maps-key) EAS ортасына жазу (Android картасы)
+#   bash ops/eas.sh maps-lock [SHA1 …] — кілтті тек біздің қосымшаға (medeo.app + қолтаңба SHA-1) байлау (H5 · N4).
+#                               SHA-1 соңғы EAS APK-ның өзінен алынады; Play Console қолтаңбасын кейін аргумент етіп қосуға болады.
 set -euo pipefail
 cd "$(dirname "$0")/../mobile"
 EXPO_TOKEN=$(gcloud secrets versions access latest --secret medeo-expo-token 2>/dev/null) || { echo "medeo-expo-token құпиясы табылмады. Алдымен оны Secret Manager-ге қосыңыз."; exit 1; }
@@ -93,5 +95,31 @@ case "${1:-}" in
       $EAS env:create --name GOOGLE_MAPS_API_KEY --value "$K" --environment "$E" --visibility secret --scope project --force --non-interactive >/dev/null && echo "✓ $E"
     done
     unset K ;;
-  *) echo "Қолданылуы: bash ops/eas.sh init | android | last | ios | status | maps"; exit 2 ;;
+  maps-lock)
+    # H5 · N4 (Патша, 2026-12-06): кілт APK ішінде тұрады — оны кез келген адам алып, біздің есептен карта сұрай алады.
+    # Шектеуден кейін Google кілтті тек medeo.app пакеті + біздің қолтаңбамен (SHA-1) келген сұраққа ғана қабылдайды.
+    K=$(gcloud secrets versions access latest --secret medeo-google-maps-key 2>/dev/null) || { echo "medeo-google-maps-key құпиясы табылмады."; exit 1; }
+    NAME=$(gcloud services api-keys lookup "$K" --format='value(name)' 2>/dev/null); unset K
+    [ -n "$NAME" ] || { echo "Кілт Google Cloud-та табылмады (басқа жобада болуы мүмкін: gcloud config set project …)"; exit 1; }
+    OUT=$(mktemp); APK=$(mktemp --suffix=.apk); trap 'rm -f "$OUT" "$APK"' EXIT
+    $EAS build:list --platform android --status finished --limit 1 --json --non-interactive >"$OUT" 2>/dev/null || { echo "Expo-дан жинау тізімі алынбады"; exit 1; }
+    U=$(node -e 'const a=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=Array.isArray(a)?a[0]:a; console.log(x?.artifacts?.buildUrl??"")' "$OUT")
+    [ -n "$U" ] || { echo "Дайын Android жинауы жоқ — алдымен «📦 APK» жинаңыз"; exit 1; }
+    curl -fsSL --retry 3 -o "$APK" "$U" || { echo "APK жүктелмеді"; exit 1; }
+    SHA=$(python3 ../ops/lib/apk_sha1.py "$APK") || exit 1
+    echo "EAS қолтаңбасы (SHA-1): $SHA"
+    # Бұрын қосылғандары (мыс. Play Console қолтаңбасы) сақталады + аргументпен берілгендер қосылады
+    OLD=$(gcloud services api-keys describe "$NAME" --format=json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log((j.restrictions?.androidKeyRestrictions?.allowedApplications??[]).filter(a=>a.packageName==="medeo.app").map(a=>a.sha1Fingerprint).join(" "))})')
+    ARGS=(); SEEN=" "
+    for F in $SHA $OLD "${@:2}"; do
+      F=$(echo "$F" | tr 'a-f' 'A-F' | tr -d ':' | sed -E 's/(..)/\1:/g; s/:$//')
+      [[ "$F" =~ ^([0-9A-F]{2}:){19}[0-9A-F]{2}$ ]] || { echo "SHA-1 дұрыс емес: $F"; exit 1; }
+      case "$SEEN" in *" $F "*) continue ;; esac; SEEN="$SEEN$F "
+      ARGS+=(--allowed-application="sha1_fingerprint=$F,package_name=medeo.app")
+    done
+    gcloud services api-keys update "$NAME" "${ARGS[@]}" --api-target=service=maps-android-backend.googleapis.com >/dev/null || { echo "Шектеу қойылмады"; exit 1; }
+    echo "✅ Кілт шектелді: тек medeo.app қосымшасы ($(( ${#ARGS[@]} )) қолтаңба) және тек «Maps SDK for Android»."
+    echo "   Тексеру: телефондағы Medeo-да картаны ашыңыз — бұрынғыдай көрінуі керек."
+    ;;
+  *) echo "Қолданылуы: bash ops/eas.sh init | android | last | ios | status | maps | maps-lock [SHA1 …]"; exit 2 ;;
 esac
