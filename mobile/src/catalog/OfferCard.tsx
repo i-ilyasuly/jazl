@@ -140,13 +140,13 @@ function InstPill({ months }: { months: number }) {
   );
 }
 
-/** Бюджетке сыймаған белгілер — қарапайым мәтін жолы: «★ 4,8 (96) · 2 белсенді пакет · 0·0·6 · Бөліп төлеу» */
+/** Бюджетке сыймаған белгілер — қарапайым мәтін жолы: «★ 4,8 (96) · 2 белсенді пакет · 0·0·6» */
 function PlainLine({ o, keys }: { o: OfferVM; keys: BadgeKey[] }) {
-  const { t, tt } = useT();
+  const { tt } = useT();
   const bits: string[] = [];
   if (keys.includes('rating') && o.rating != null) bits.push(`★ ${fmtRating(o.rating)} (${o.reviews})`);
   if (keys.includes('active')) bits.push(tt('{0} белсенді пакет', [o.active]));
-  if (keys.includes('inst') && o.installment?.length) bits.push(`0·0·${Math.max(...o.installment)} · ${t('Бөліп төлеу')}`);
+  if (keys.includes('inst') && o.installment?.length) bits.push(`0·0·${Math.max(...o.installment)}`);
   if (!bits.length) return null;
   return <Text size={12} weight="medium" color="ink3">{bits.join(' · ')}</Text>;
 }
