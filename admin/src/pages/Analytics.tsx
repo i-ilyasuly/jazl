@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useL } from "../i18n";
 import { Adm } from "../adm";
 import { dayKey, dayMonth, money, num, short, useData, when } from "../data";
-import { Card, Chip, Delta, Empty, Field, Load, Meter, PageHead, PageSkeleton, Seg, Skeleton, useAction } from "../ui";
+import { Card, Chip, Delta, Empty, Field, Load, Meter, PageHead, PageSkeleton, PinConfirm, Seg, Skeleton, useAction } from "../ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -42,14 +42,15 @@ export default function Analytics() {
             return (
               <div className="grid g2">
                 <Card title={`${L("Воронка", "Воронка")} · ${fd.days} ${L("күн", "дн.")}`}>{s.map(([t, n]) => <div key={t} className="col"><div className="row t-s"><span className="grow">{t}</span><b>{num(n)}</b><span className="t-cap c3" style={{ width: 48, textAlign: "right" }}>{Math.round((n / top) * 1000) / 10}%</span></div><Meter value={n} max={top} tone="blue" /></div>)}</Card>
-                <Card pad={false} title={L("Ең көп қаралған ұсыныстар", "Самые просматриваемые")}>{fd.top.length ? <table className="table"><thead><tr><th>{L("Ұсыныс", "Предложение")}</th><th className="num">{L("Көрді", "Смотрели")}</th><th className="num">{L("Алды", "Купили")}</th></tr></thead><tbody>{fd.top.map((x) => <tr key={x.slug}><td className="t-s">{x.title.split(" · ")[0]}</td><td className="num">{num(x.viewers)}</td><td className="num">{num(x.buyers)} <span className="t-cap c3">{x.viewers ? Math.round((x.buyers / x.viewers) * 100) : 0}%</span></td></tr>)}</tbody></table> : <Empty title={L("Дерек жоқ", "Нет данных")} />}</Card>
+                <Card pad={false} title={L("Ең көп қаралған ұсыныстар", "Самые просматриваемые")} extra={fd.lines && <span className="t-cap c3">{L(`«Тексеру керек»: < ${fd.lines.maxConv}% · ${fd.lines.minViews}+ қарау`, `«Нужна проверка»: < ${fd.lines.maxConv}% · ${fd.lines.minViews}+ просмотров`)}</span>}>{fd.top.length ? <table className="table"><thead><tr><th>{L("Ұсыныс", "Предложение")}</th><th className="num">{L("Көрді", "Смотрели")}</th><th className="num">{L("Алды", "Купили")}</th></tr></thead><tbody>{fd.top.map((x) => <tr key={x.slug}><td className="t-s">{x.title.split(" · ")[0]}{x.check && <> <Chip tone="amber">{L("Тексеру керек", "Нужна проверка")}</Chip></>}</td><td className="num">{num(x.viewers)}</td><td className="num">{num(x.buyers)} <span className="t-cap c3">{x.viewers ? Math.round((x.buyers / x.viewers) * 100) : 0}%</span></td></tr>)}</tbody></table> : <Empty title={L("Дерек жоқ", "Нет данных")} />}</Card>
               </div>
             );
           }}</Load>
         </>
       ); }}</Load>
-      <div className="grid g2"><Pilot /><Errors /></div>
-      <div className="grid g2"><Finance /><Pos /></div>
+      <div className="grid g2"><Pilot /><Channels /></div>
+      <div className="grid g2"><Errors /><Pos /></div>
+      <Finance />
     </>
   );
 }
@@ -73,6 +74,20 @@ function Pilot() {
         </div>
       ); }}</Load>
     </Card>
+  );
+}
+
+// Арналар (ad_<код>): тіркелгеннен сатып алу ≥ 12% → «Жалғастыру», төмен → «Тоқтату?» (Патша, 2026-12-06)
+function Channels() {
+  const L = useL();
+  const q = useData("pilot:30", () => Adm.pilot(30));
+  const v = (x: string) => x === "keep" ? <Chip tone="green">{L("Жалғастыру", "Продолжать")}</Chip> : x === "stop" ? <Chip tone="red">{L("Тоқтату?", "Остановить?")}</Chip> : <Chip>{L("дерек аз", "мало данных")}</Chip>;
+  return (
+    <Load q={q} skeleton={<Card title={L("Арналар · 30 күн", "Каналы · 30 дней")}><Skeleton rows={4} /></Card>}>{(p0) => { const p = p0 as Any; const ch = (p.channels ?? []) as Any[]; const ln = p.analyticsLines?.channel; return (
+      <Card pad={false} title={L("Арналар · 30 күн", "Каналы · 30 дней")} extra={ln && <span className="t-cap c3">{L(`≥ ${ln.keepConv}% · ${ln.minUsers}+ адам`, `≥ ${ln.keepConv}% · ${ln.minUsers}+ чел.`)}</span>}>
+        {ch.length ? <table className="table"><thead><tr><th>{L("Арна", "Канал")}</th><th className="num">{L("Тіркелді", "Пришли")}</th><th className="num">{L("Алды", "Купили")}</th><th></th></tr></thead><tbody>{ch.map((x: Any) => <tr key={x.channel}><td className="t-mono">{x.channel === "белгісіз" ? L("белгісіз", "неизвестно") : x.channel}</td><td className="num">{num(x.users)}</td><td className="num">{num(x.buyers)} <span className="t-cap c3">{pc(x.conv)}</span></td><td>{v(x.verdict)}</td></tr>)}</tbody></table> : <Empty title={L("Дерек жоқ", "Нет данных")} />}
+      </Card>
+    ); }}</Load>
   );
 }
 
@@ -102,7 +117,7 @@ function Finance() {
   const [kind, setKind] = useState("marketing"); const [cat, setCat] = useState(""); const [amount, setAmount] = useState(""); const [day, setDay] = useState(dayKey(new Date()));
   const { busy, run } = useAction();
   const add = () => run(async () => { await Adm.addFinance({ kind, category: cat.trim(), amount: Math.round(Number(amount)), day }); setCat(""); setAmount(""); await q.reload(); }, L("Жазылды", "Записано"));
-  const del = (id: string) => run(async () => { await Adm.delFinance(id); await q.reload(); });
+  const [delId, setDelId] = useState<string | null>(null);
   const kn: Record<string, string> = { marketing: L("Жарнама", "Маркетинг"), cost: L("Шығын", "Расход"), cash: L("Қолдағы ақша", "Остаток денег") };
   return (
     <Card pad={false} title={L("Қаржы жазбалары (CAC, burn, runway)", "Финансовые записи (CAC, burn, runway)")}>
@@ -115,7 +130,9 @@ function Finance() {
         </div>
         <button className="btn secondary s" style={{ alignSelf: "flex-start" }} disabled={busy || !cat.trim() || !amount} onClick={add}><Plus size={14} />{L("Қосу", "Добавить")}</button>
       </div>
-      <Load q={q} skeleton={<Skeleton rows={3} />}>{(rows) => rows.length ? rows.slice(0, 20).map((x) => <div key={x.id} className="li"><Chip tone={x.kind === "marketing" ? "blue" : x.kind === "cash" ? "green" : "amber"}>{kn[x.kind]}</Chip><div className="grow t-s">{x.category}<div className="t-cap c3">{dayMonth(x.day)}</div></div><span className="t-s">{money(x.amount)}</span><button className="iconbtn" style={{ width: 28, height: 28 }} disabled={busy} onClick={() => del(x.id)} aria-label={L("Жою", "Удалить")}><Trash2 size={13} /></button></div>) : <Empty title={L("Жазба жоқ", "Записей нет")} />}</Load>
+      <Load q={q} skeleton={<Skeleton rows={3} />}>{(rows) => rows.length ? rows.slice(0, 20).map((x) => <div key={x.id} className="li"><Chip tone={x.kind === "marketing" ? "blue" : x.kind === "cash" ? "green" : "amber"}>{kn[x.kind]}</Chip><div className="grow t-s">{x.category}<div className="t-cap c3">{dayMonth(x.day)}</div></div><span className="t-s">{money(x.amount)}</span><button className="iconbtn" style={{ width: 28, height: 28 }} disabled={busy} onClick={() => setDelId(x.id)} aria-label={L("Жою", "Удалить")}><Trash2 size={13} /></button></div>) : <Empty title={L("Жазба жоқ", "Записей нет")} />}</Load>
+      {delId && <PinConfirm danger title={L("Қаржы жазбасын жою", "Удалить финансовую запись")} text={L("Жазба CAC, burn және runway есебінен алынады. Әрекет журналға жазылады.", "Запись уберётся из расчёта CAC, burn и runway. Действие попадёт в журнал.")} cta={L("Жою", "Удалить")} onClose={() => setDelId(null)}
+        onConfirm={async (pin) => { await Adm.delFinance(delId, pin); setDelId(null); await q.reload(); }} />}
     </Card>
   );
 }

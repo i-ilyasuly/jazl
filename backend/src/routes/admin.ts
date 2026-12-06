@@ -13,7 +13,7 @@ import type { Db } from "../db/client.js";
 import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues } from "../db/schema.js";
 import { accrued, almatyDayStart, balance, balances, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
-import { pilotReport } from "../pilot.js";
+import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
 import { validateLoginWidget } from "../auth/telegram.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
 import { getSettings, refreshFees, setSetting, SETTING_DEFAULTS, type Settings } from "../settings.js";
@@ -209,7 +209,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       select v.ref as slug, coalesce(o.title, v.ref) as title, v.viewers,
         (select count(distinct p.user_id) from app.packs p where p.offer_id = o.id and p.status <> 'pending_payment' and p.source = 'purchase' and p.created_at > ${from})::int as buyers
       from v left join app.offers o on o.slug = v.ref order by v.viewers desc`);
-    return c.json({ ok: true, days, funnel: f, top });
+    return c.json({ ok: true, days, funnel: f, top: top.map((x) => ({ ...x, check: offerNeedsCheck(x.viewers, x.buyers) })), lines: ANALYTICS_LINES.offerCheck });
   });
   // Пилот көрсеткіштері (Патша, 2026-11-27; 30-құжат): екінші пакет, жаңа клиент үлесі, сыйлық, кассадағы уақыт, арналар — «өтті / өзгерту керек» белгісімен
   r.get("/admin/pilot", async (c) => {
@@ -266,6 +266,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.post("/admin/finance/:id/delete", async (c) => {
     const id = c.req.param("id");
     if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const body = (await c.req.json().catch(() => ({}))) as { pin?: unknown };
+    const bad = await danger(c, body?.pin); if (bad) return bad; // ақшаға қатысты — PIN (Патша, 2026-12-06)
     await db.delete(financeEntries).where(sql`${financeEntries.id} = ${id}`);
     await log(c, "finance_delete", id);
     return c.json({ ok: true });

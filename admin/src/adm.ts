@@ -5,7 +5,7 @@ export type Period = "today" | "7" | "30" | "all";
 export interface Attention { apps: number; oldest: string | null; offers_new: number; offers_changed: number; complaints: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number; tickAt: string | null; fiscalAlert: string | null }
 export interface FeedItem { kind: "buy" | "use" | "plan" | "order" | "gift" | "complaint"; at: string; who: string; title: string; venue: string; amount: number; units: number }
 export interface Pulse { sales: number; salesGrowth: number | null; fee: number; feeGrowth: number | null; packs: number; packsDelta: number; units: number; unitsGrowth: number | null; clients: number; clientsDelta: number; venuesActive: number; venuesTotal: number; venuesPaused: number; week: { d: string; sales: number }[]; weekTotal: number; feed: FeedItem[] }
-export interface Funnel { days: number; funnel: { opened: number; viewed: number; started: number; bought: number; used: number; repeat: number }; top: { slug: string; title: string; viewers: number; buyers: number }[] }
+export interface Funnel { days: number; funnel: { opened: number; viewed: number; started: number; bought: number; used: number; repeat: number }; top: { slug: string; title: string; viewers: number; buyers: number; check?: boolean }[]; lines?: { maxConv: number; minViews: number } }
 export interface Retention { firstUseHours: number | null; firstUseShare: number | null; repeatShare: number | null; buyers: number; ltv: number | null; renewOff: { reason: string; n: number }[] }
 export interface VenueRow { id: string; name: string; kind: string; kindName: string; city: string; status: "active" | "paused" | "closed"; rating: number | null; reviews: number; created_at: string; branches: number; sales30: number }
 export interface AppRow { id: string; name: string; kind: string; kindName: string; bin: string | null; submitted_at: string }
@@ -52,7 +52,7 @@ export const Adm = {
   posStats: () => A<{ total: number; items: { pos: string; name: string; n: number }[] }>("/pos-stats"),
   finance: () => A<{ entries: FinEntry[] }>("/finance").then((r) => r.entries),
   addFinance: (b: { kind: string; category: string; amount: number; day: string; note?: string }) => post("/finance", b),
-  delFinance: (id: string) => post(`/finance/${id}/delete`),
+  delFinance: (id: string, pin: string) => post(`/finance/${id}/delete`, { pin }),
 
   venues: (q = "") => A<{ venues: VenueRow[]; applications: AppRow[] }>(`/venues?q=${encodeURIComponent(q)}`),
   venue: (id: string) => A<{ venue: VenueFull }>(`/venues/${id}`).then((r) => r.venue),
