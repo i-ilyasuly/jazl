@@ -2,6 +2,7 @@
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { Button } from './Button';
 import { Screen } from './Surface';
 import { Text } from './Text';
@@ -13,7 +14,7 @@ export function UpdateRequired({ storeUrl }: { storeUrl: string | null }) {
       <View style={s.box}>
         <Text size={24} weight="bold" align="center">{t('Қосымшаны жаңарту керек')}</Text>
         <Text size={15} color="ink2" align="center">{t('Бұл нұсқа ескірді. Жаңа нұсқасын орнатыңыз.')}</Text>
-        {storeUrl ? <Button title={t('Жаңарту')} onPress={() => void Linking.openURL(storeUrl)} style={{ marginTop: 16 }} /> : null}
+        {storeUrl && isSafeUrl(storeUrl) ? <Button title={t('Жаңарту')} onPress={() => void Linking.openURL(storeUrl)} style={{ marginTop: 16 }} /> : null}
       </View>
     </Screen>
   );

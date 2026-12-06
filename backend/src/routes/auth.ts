@@ -1,7 +1,7 @@
 // Нативті қосымшаның кіру маршруттары (0044). Ашық (кірусіз): /v1/auth/*. Кіргеннен кейін: /v1/me/identities, /v1/me/sessions, /v1/me/push-token.
 // Мини апп бұларды қолданбайды — оның кіруі бұрынғыдай «tma <initData>».
 import { Hono, type Context } from "hono";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
@@ -339,6 +339,17 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     const ok = await revokeSession(db, id, "user", me(c).id);
     if (ok) await db.delete(pushTokens).where(eq(pushTokens.sessionId, id));
     return ok ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
+  });
+
+  // H5 · A2 (2026-12-06): «Басқа құрылғылардан шығу» — осы құрылғыдан басқа барлық сессия жабылады, олардың push токені де өшеді
+  r.post("/me/sessions/revoke-others", async (c) => {
+    const cur = c.get("sessionId");
+    if (!cur) return bad(c, "no_session");
+    const gone = (await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: "user_others" })
+      .where(and(eq(authSessions.userId, me(c).id), isNull(authSessions.revokedAt), ne(authSessions.id, cur)))
+      .returning({ id: authSessions.id })).map((x) => x.id);
+    if (gone.length) await db.delete(pushTokens).where(inArray(pushTokens.sessionId, gone));
+    return c.json({ ok: true, revoked: gone.length });
   });
 
   // ── Push токені (жіберу: src/push.ts) ──

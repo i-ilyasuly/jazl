@@ -25,20 +25,27 @@ const PLATFORM: Record<string, string> = { ios: 'iPhone', android: 'Android', we
 
 export default function Devices() {
   const { c } = useTheme();
-  const { t, lang } = useT();
+  const { t, tt, lang } = useT();
   const { status } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ['sessions'], enabled: status === 'signedIn', queryFn: () => api.get<{ sessions: Session[] }>('/v1/me/sessions').then((r) => r.sessions) });
   const [menu, setMenu] = useState<Session | null>(null);
   const [busy, setBusy] = useState(false);
+  const [allOpen, setAllOpen] = useState(false); // H5 · A2
   const name = (x: Session) => x.device || (x.platform ? PLATFORM[x.platform] ?? x.platform : t('Құрылғы'));
   const drop = async (x: Session) => {
     setBusy(true);
     try { await api.del(`/v1/me/sessions/${encodeURIComponent(x.id)}`); await qc.invalidateQueries({ queryKey: ['sessions'] }); toast(t('Құрылғы шығарылды')); setMenu(null); }
     catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); } finally { setBusy(false); }
   };
+  const dropOthers = async () => {
+    setBusy(true);
+    try { const r = await api.post<{ revoked: number }>('/v1/me/sessions/revoke-others', {}); await qc.invalidateQueries({ queryKey: ['sessions'] }); toast(r.revoked ? tt('{0} құрылғыдан шықтыңыз', [r.revoked]) : t('Басқа құрылғы жоқ')); setAllOpen(false); }
+    catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); } finally { setBusy(false); }
+  };
   const list = q.data ?? [];
+  const others = list.filter((x) => !x.current).length;
   return (
     <Page title={t('Құрылғылар')} testID="devices-page">
       {q.isLoading && !q.data ? <Skeleton height={180} radius={16} />
@@ -58,6 +65,7 @@ export default function Devices() {
               ))}
             </Card>
           )}
+      {others > 0 ? <Button title={t('Басқа құрылғылардың бәрінен шығу')} variant="secondary" onPress={() => setAllOpen(true)} testID="devices-revoke-others" /> : null}
       <Card style={{ padding: 16, gap: 6 }}>
         <Text size={15} weight="bold">{t('Танымайтын құрылғы')}</Text>
         <Text size={13} color="ink2" lineHeight={19}>{t('Танымайтын құрылғыны көрсеңіз — оны шығарып, кіру тәсіліңізді тексеріңіз.')}</Text>
@@ -71,6 +79,14 @@ export default function Devices() {
             <Button title={t('Бас тарту')} variant="secondary" onPress={() => setMenu(null)} />
           </View>
         ) : null}
+      </Sheet>
+      <Sheet open={allOpen} onClose={() => { if (!busy) setAllOpen(false); }}>
+        <View style={{ gap: 12 }} testID="devices-others-sheet">
+          <Text size={22} weight="bold">{t('Басқа құрылғылардан шығу')}</Text>
+          <Text size={15} color="ink2">{tt('Осы телефоннан басқа {0} құрылғыда аккаунттан шығады. Осы телефонда кірген күйіңіз қалады.', [others])}</Text>
+          <HoldButton title={t('Ұстап тұрып шығару')} confirmedTitle={t('Шығарылуда…')} busy={busy} onConfirm={() => void dropOthers()} testID="devices-others-confirm" />
+          <Button title={t('Бас тарту')} variant="secondary" onPress={() => setAllOpen(false)} />
+        </View>
       </Sheet>
     </Page>
   );

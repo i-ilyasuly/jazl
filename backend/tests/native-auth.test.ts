@@ -309,6 +309,19 @@ d("Нативті кіру", () => {
     expect(p.user).toMatchObject({ firstName: "Айгерім", lastName: "Нұрланова" });
   });
 
+  it("H5 · A2: басқа құрылғылардың бәрінен шығу — осы құрылғы қалады", async () => {
+    const ph = "+77019990022";
+    const a = await phoneLogin(ph);
+    for (let i = 0; i < 2; i++) { await q(`update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = '${ph}'`); await phoneLogin(ph); }
+    const ha = bearer(a.session.accessToken);
+    expect((await (await app.request("/v1/me/sessions", { headers: ha })).json()).sessions).toHaveLength(3);
+    const r = await (await app.request("/v1/me/sessions/revoke-others", { method: "POST", headers: ha })).json();
+    expect(r).toMatchObject({ ok: true, revoked: 2 });
+    const left = (await (await app.request("/v1/me/sessions", { headers: ha })).json()).sessions;
+    expect(left).toHaveLength(1);
+    expect(left[0].current).toBe(true);
+  });
+
   it("Telegram ID-сі жоқ клиент: каталог пен пакеттер жұмыс істейді, Telegram хабары жіберілмейді", async () => {
     const l = await phoneLogin("+77011230000");
     const h = bearer(l.session.accessToken);

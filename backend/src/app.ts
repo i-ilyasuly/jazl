@@ -72,7 +72,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
   const lim = (rules: LimitRule[]) => rateLimit(rules, rl);
   // IP шектері жоғары: ұялы байланыста көп адам бір IP-мен шығады (CGNAT)
-  app.use("/admin-web/*", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
+  app.use("/admin-web/login", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
+  // Бот арқылы кіруде сайт 3 секунд сайын сұрайды (5 минутқа дейін); PIN-ді 3 қате → 15 мин құлып қорғайды
+  app.use("/admin-web/link", lim([{ name: "adminlink", max: 40, windowSec: 60, by: "ip" }]));
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
   // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек
@@ -217,6 +219,10 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/gifts/*", lim([{ name: "gift", max: 20, windowSec: 60, by: "user" }]));
   // Нөмір бойынша алушыны іздеу аты мен тегінің әрпін ашады: минутына 5 (тәуліктік 30 шегі — базада, b4.ts) (шолу, 2026-11-30)
   app.use("/v1/gifts/lookup", lim([{ name: "giftlookup", max: 5, windowSec: 60, by: "user" }]));
+  // H5 · BE4 (2026-12-06): сыйлықты қабылдау — алаяқтыққа тартымды; бір аккаунтқа тәулігіне 20 (қалыпты клиентке жетеді)
+  app.use("/v1/gifts/:code/accept", lim([{ name: "giftaccept", max: 20, windowSec: 86400, by: "user" }]));
+  // H5 · BE2: Telegram байлау күйін сұрау (1,5 с сайын) — бір аккаунтқа 5 минутта 300
+  app.use("/v1/me/identities/telegram/poll", lim([{ name: "tgpoll", max: 300, windowSec: 300, by: "user" }]));
   app.use("/v1/admin/pin", lim([{ name: "apin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin", lim([{ name: "upin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin/*", lim([{ name: "upinv", max: 15, windowSec: 60, by: "user" }]));

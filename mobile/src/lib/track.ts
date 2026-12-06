@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { api } from '@/api';
 
-type Ev = { k: 'open' | 'view' | 'buy_start' | 'search' | 'share' | 'gift_start' | 'scan'; ref?: string; m?: Record<string, string | number | boolean> };
+type Ev = { k: 'open' | 'view' | 'buy_start' | 'search' | 'share' | 'gift_start' | 'scan' | 'error'; ref?: string; m?: Record<string, string | number | boolean> };
 const queue: Ev[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -17,9 +17,13 @@ function flush() {
   if (queue.length) timer = setTimeout(flush, 1000);
 }
 
+/** H5 · V4 (2026-12-06): іздеу мәтініндегі телефон нөмірі (5+ цифр) мен email серверге жіберілмейді */
+export const maskPii = (s: string) => s.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/\+?\d[\d\s()-]{3,}\d/g, (x) => (x.replace(/\D/g, '').length >= 5 ? '[phone]' : x));
+
 export function track(k: Ev['k'], ref?: string, m?: Ev['m']) {
   if (__DEV__) return;
-  queue.push({ k, ...(ref ? { ref: ref.slice(0, 80) } : {}), ...(m ? { m } : {}) });
+  const r = ref && k === 'search' ? maskPii(ref) : ref;
+  queue.push({ k, ...(r ? { ref: r.slice(0, 80) } : {}), ...(m ? { m } : {}) });
   if (timer === undefined) timer = setTimeout(flush, 5000);
 }
 

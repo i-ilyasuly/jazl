@@ -18,6 +18,8 @@ import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } fr
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
 import { primeCamera } from '@/lib/camera';
+import { installErrorReporting } from '@/lib/errors';
+import { track } from '@/lib/track';
 import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
@@ -25,6 +27,8 @@ import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { ContextMenuProvider } from '@/ui/ContextMenu';
 import { ToastProvider } from '@/ui/Feedback';
 import { UpdateRequired } from '@/ui/UpdateRequired';
+
+installErrorReporting();
 
 // Түбір стектің негізі әрқашан табтар: кез келген бет (сілтеме, қалпына келтіру) ашылса да, «Артқа» Басты бетке апарады
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -56,6 +60,8 @@ function Shell() {
   useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
+  // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6
+  useEffect(() => { if (status === 'signedIn') track('open', undefined, { platform: Platform.OS }); }, [status]);
   useEffect(() => (booted ? listenPushTaps() : undefined), [booted]);
   if (!booted) return null;
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;

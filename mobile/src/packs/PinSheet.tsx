@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { ApiError } from '@/api';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { useSensitive } from '@/lib/sensitive';
 import { useShake } from '@/ui/motionHooks';
 import { Sheet } from '@/ui/Sheet';
 import { PinField } from '@/ui/PinField';
@@ -41,6 +42,7 @@ function PinSheet({ open, onClose, onOk }: { open: boolean; onClose: () => void;
   const [err, setErr] = useState<string | null>(null);
   const shake = useShake();
   const [busy, setBusy] = useState(false);
+  useSensitive('pin-sheet', open); // H5 · P3
   const submit = async (v: string) => {
     setBusy(true); setErr(null);
     try { await verifyPin(v); setPin(''); haptic.success(); void enrollBio(); onOk(); } catch (e) {

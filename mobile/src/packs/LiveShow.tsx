@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { useT } from '@/i18n';
+import { useSensitive } from '@/lib/sensitive';
 import { Pressable } from '@/ui/Pressable';
 import { Sway } from '@/ui/Sway';
 import { Text } from '@/ui/Text';
@@ -65,6 +66,7 @@ function Body({ at, units, title, venue, left, total, word, onClose }: { at: str
 }
 
 export function LiveShow(p: { open: boolean; at: string; units: number; title: string; venue: string; left: number; total: number; word: string; onClose: () => void }) {
+  useSensitive('live-show', p.open); // H5 · P3: «Кассирге көрсету»
   return (
     <Modal visible={p.open} animationType="slide" onRequestClose={p.onClose} statusBarTranslucent>
       {p.open ? <Body {...p} /> : null}

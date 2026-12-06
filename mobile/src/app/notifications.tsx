@@ -29,6 +29,7 @@ import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
+import { isSafeUrl } from '@/lib/safeUrl';
 
 type Filter = 'all' | 'packs' | 'offers' | 'rate';
 type Look = { icon: IconName; bg: ColorName; fg: ColorName };
@@ -62,7 +63,7 @@ function action(x: InboxItem, t: (k: string) => string): { label: string; go: ()
   if (s === 'p_bonus') return { label: t('Бонусты көру'), go: () => router.push('/bonus') };
   if (s === 'p_savings') return { label: t('Үнемді көру'), go: () => router.push('/savings') };
   if (s === 'p_packs') return { label: t('Пакеттерім'), go: () => router.navigate('/packs') };
-  if (x.url) { const u = x.url; return { label: t('Ашу'), go: () => void WebBrowser.openBrowserAsync(u).catch(() => undefined) }; }
+  if (x.url && isSafeUrl(x.url)) { const u = x.url; /* H5 · P5 */ return { label: t('Ашу'), go: () => void WebBrowser.openBrowserAsync(u).catch(() => undefined) }; }
   return null;
 }
 

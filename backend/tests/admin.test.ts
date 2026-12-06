@@ -212,6 +212,30 @@ d("Medeo Басқару", () => {
     await dbh.pool.query("update app.admins set failed = 0, locked_until = null");
   });
 
+  it("веб-кіру бот арқылы (/admin-web/link): күту, рұқсат тізімі, PIN, бір реттік кілт", async () => {
+    const link = (body: object) => app.request("/admin-web/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const fresh = async () => (await json(app.request("/v1/auth/telegram/link", { method: "POST" }))).token as string;
+    const confirm = (t: string, id: number) => dbh.pool.query("update app.tg_logins set tg_user = $2::jsonb, confirmed_at = now() where token_hash = encode(sha256($1::bytea), 'hex')", [t, JSON.stringify({ id, first_name: "Адам" + id })]);
+    const t1 = await fresh();
+    expect((await link({ token: t1 })).status).toBe(202); // бот әлі растамады
+    expect((await link({ token: "x".repeat(30) })).status).toBe(410);
+    await confirm(t1, OTHER);
+    expect(await json(link({ token: t1 }))).toMatchObject({ error: "forbidden", telegramId: OTHER });
+    const t2 = await fresh(); await confirm(t2, ADMIN);
+    expect(await json(link({ token: t2 }))).toMatchObject({ ok: true, hasPin: true });
+    expect((await json(link({ token: t2, pin: "000000" }))).error).toBe("bad_pin");
+    const ok = await json(link({ token: t2, pin: "582193" })); // қате PIN-нен кейін де кілт жарамды
+    expect(ok.token).toMatch(/^[0-9a-f-]{36}\.\d+\.[0-9a-f]{32}$/);
+    const [, e, sg] = ok.token.split(".");
+    expect((await app.request("/v1/admin/pulse", { headers: { Authorization: "adm " + ok.token, "X-Admin-Token": `${e}.${sg}` } })).status).toBe(200);
+    expect((await link({ token: t2, pin: "582193" })).status).toBe(410); // кілт жұмсалды
+    expect((await app.request("/v1/auth/telegram/link/poll", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: t2, client: { platform: "web" } }) })).status).toBe(410);
+    const t3 = await fresh(); await confirm(t3, ADMIN);
+    await dbh.pool.query("update app.tg_logins set confirmed_at = now() - interval '6 minutes' where token_hash = encode(sha256($1::bytea), 'hex')", [t3]);
+    expect((await link({ token: t3 })).status).toBe(410); // расталғанына 5 минуттан асты
+    await dbh.pool.query("update app.admins set failed = 0, locked_until = null");
+  });
+
   it("Басқаруға бот хабарламалары (Figma 18): шағым — веб-сілтемемен; баптау өшсе келмейді; тыныш уақытта тек шұғыл", async () => {
     const before = sent.length;
     const pk = (await json(post("/v1/purchases", { offerSlug: "doner", idempotencyKey: key() }, CLIENT))).pack.id;
