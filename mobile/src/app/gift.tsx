@@ -6,6 +6,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { fmtNational, nationalDigits } from '@/lib/phone';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
@@ -28,8 +29,7 @@ type Mode = 'phone' | 'user';
 type Look = { state: 'idle' | 'busy' } | { state: 'found'; name: string | null; phone: string } | { state: 'none'; phone: string } | { state: 'error' };
 const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 /** «+7» өрістің сыртында: 11 таңба (7/8 басталған) болса — ел коды алынады; 7xx… жергілікті нөмір өзгеріссіз */
-const digits = (v: string) => { const d = v.replace(/\D/g, ''); return (d.length >= 11 && /^[78]/.test(d) ? d.slice(1) : d).slice(0, 10); };
-const fmt = (d: string) => [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)].filter(Boolean).join(' ');
+const fmt = fmtNational;
 
 export default function Gift() {
   const { slug, units } = useLocalSearchParams<{ slug?: string; units?: string }>();
@@ -121,8 +121,8 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
               <>
                 <Icon name="gPhone" size={18} color="ink3" />
                 <Text size={17} weight="semibold">+7</Text>
-                <TextInput testID="gift-phone" value={fmt(phone)} onChangeText={(v) => setPhone(digits(v))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
-                  accessibilityLabel={t('Телефон нөмірі')} style={[s.input, { color: c.ink }, web]} maxLength={13} />
+                <TextInput testID="gift-phone" value={fmt(phone)} onChangeText={(v) => setPhone(nationalDigits(v, phone))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
+                  accessibilityLabel={t('Телефон нөмірі')} style={[s.input, { color: c.ink }, web]} />
               </>
             ) : (
               <TextInput testID="gift-user" value={user} onChangeText={(v) => setUser(v.trim())} autoCapitalize="none" autoCorrect={false} placeholder="@username" placeholderTextColor={c.ink3}

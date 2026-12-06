@@ -33,14 +33,14 @@ import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
 import { RollNumber } from '@/ui/RollNumber';
 import { isSafeUrl } from '@/lib/safeUrl';
+import { fmtFull, fmtNational, nationalDigits } from '@/lib/phone';
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
 type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string; bank?: { url: string } } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string }
   | { k: 'kaspiPhone' } | { k: 'kaspiWait'; step: number };
 type PayWay = { key: string; id: Method; cardId?: string; title: string; sub: string };
-const digits = (v: string) => { const d = v.replace(/\D/g, ''); return (d.length === 10 ? '7' + d : d.replace(/^8/, '7').replace(/^(?!7)/, '7')).slice(0, 11); };
-const mask = (d: string) => { const x = d.slice(1); return `+7 ${x.slice(0, 3)} ${x.slice(3, 6)} ${x.slice(6, 8)} ${x.slice(8, 10)}`.trim(); };
+const mask = fmtFull;
 
 const KASPI = require('../../assets/images/kaspi.png');
 
@@ -208,8 +208,12 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
             <Text size={15} color="ink2">{t('Шот жіберілетін, Kaspi.kz-ке тіркелген нөмірді көрсетіңіз')}</Text>
             <View style={[s.field, { backgroundColor: c.fill }]}>
               <Text size={12} color="ink2">{t('Kaspi.kz нөмірі')}</Text>
-              <TextInput testID="kaspi-input" autoFocus value={mask(phone)} keyboardType="phone-pad" maxLength={16} onChangeText={(v) => setPhone(digits(v))}
-                style={{ fontSize: 20, fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 20, fontFamily: fonts.semibold, color: c.ink }}>+7</Text>
+                <TextInput testID="kaspi-input" autoFocus value={fmtNational(phone.slice(1))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
+                  onChangeText={(v) => setPhone('7' + nationalDigits(v, phone.slice(1)))}
+                  style={{ flex: 1, fontSize: 20, fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
+              </View>
             </View>
             <Text size={13} color="ink2">{t('Шот Kaspi.kz қосымшасына келеді, төлемді сол жерде растайсыз.')}</Text>
             <Pressable testID="kaspi-keep" accessibilityRole="checkbox" accessibilityState={{ checked: keep }} onPress={() => setKeep(!keep)} scaleTo={1} style={s.agree}>
