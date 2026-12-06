@@ -37,6 +37,7 @@ import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { isSafeUrl } from '@/lib/safeUrl';
 
 const FRAME = 236;
 type Stage =
@@ -87,7 +88,7 @@ export default function Scanner() {
       if (code === 'not_medeo_qr' || code === 'bad_qr') {
         // «Halyk арқылы төлеу»: компьютердегі банк QR-ы — клиенттің өз күтудегі төлемі болса, Homebank ашылады, сосын төлем күйі беті
         const hit = await api.post<{ paymentId: string; confirmUrl: string }>('/v1/payments/qr-lookup', { qr: raw }).catch(() => null);
-        if (hit) {
+        if (hit && isSafeUrl(hit.confirmUrl)) { // H5 · P4: тек банк домені/схемасы
           await Linking.openURL(hit.confirmUrl).catch(() => WebBrowser.openBrowserAsync(hit.confirmUrl));
           router.replace({ pathname: '/pay/[id]', params: { id: hit.paymentId } });
           return;

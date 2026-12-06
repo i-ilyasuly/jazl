@@ -11,6 +11,7 @@ import { api, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { useSensitive } from '@/lib/sensitive';
 import { prefs } from '@/lib/prefs';
 import { bioAvailable, dropBio, enrollBio } from '@/packs/bio';
 import { clearPinToken, verifyPin } from '@/packs/api';
@@ -31,6 +32,7 @@ import { Text } from '@/ui/Text';
 type Flow = { kind: 'on' | 'off' | 'change'; step: number; pins: string[] } | null;
 
 export default function Security() {
+  useSensitive('security'); // H5 · P3: PIN орнату/ауыстыру
   const { c } = useTheme();
   const { t, tt } = useT();
   const toast = useToast();

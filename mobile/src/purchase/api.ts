@@ -2,6 +2,7 @@
 // содан соң GET /v1/payments/:id (банктен оралғанда не қосымша қайта ашылғанда сұраймыз — medeo:// қайтуына сенбейміз).
 // Сынақ провайдерінің 3-D Secure-і («app:/pay/3ds/<id>») — қосымшаның ішінде: POST /v1/payments/:id/test-3ds.
 // Бір әрекетке бір idempotencyKey; тек «өтпеді» жауабынан кейін жаңасы.
+import * as Crypto from 'expo-crypto';
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/api';
@@ -32,7 +33,8 @@ export type PayResult =
   | { status: 'paid'; paymentId: string; pack: PackOut; receipt: Receipt; carried?: number; gift?: { code: string } | null; gifts?: { code: string; expiresAt: string }[] }
   | { status: 'action_required'; paymentId: string; confirmUrl: string | null };
 
-export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+/** Идемпотенттілік кілті — H5 · C3: криптографиялық кездейсоқ (expo-crypto), Math.random емес */
+export const newKey = () => `app-${Date.now().toString(36)}-${Crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
 export type SavedCard = { id: string; brand: string; last4: string; exp: string };
 /** Сақталған карталар (GET /v1/cards): төлем парағында «Visa •• 4417» болып көрінеді */

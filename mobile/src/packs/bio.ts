@@ -1,6 +1,8 @@
 // Биометрия PIN орнына (сервер: /v1/me/pin/bio → құпия; /v1/me/pin/verify { bio } → 10 минуттық PIN токені).
 // Құпия тек құрылғыда — SecureStore (Keychain / Keystore). PIN енгізілгеннен кейін (биометрия қосулы болса) құпия алынады;
 // келесі жолы pin_required болса — алдымен саусақ/бет, сәтсіз болса PIN парағы. Сервер құпияны қабылдамаса (bio_off) — құпия жойылады.
+// H5 · B1 (2026-12-06): құпия `requireAuthentication` арқылы Keychain/Keystore-да биометрияға АППАРАТТЫҚ байланған — оны оқудың
+// жалғыз жолы — жүйелік саусақ/бет терезесі (root/Frida-мен JS тексерісін айналып өту мүмкін емес). Жаңа саусақ қосылса — кілт жарамсыз, PIN сұралады.
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -9,21 +11,28 @@ import { api, ApiError, onSignedOut } from '@/api';
 import { prefs } from '@/lib/prefs';
 import { pinHeaders, setPinToken } from './api';
 
-const KEY = 'medeo.bio';
+const KEY = 'medeo.bio2'; // B1: аппаратқа байланған нұсқа
+const OLD_KEY = 'medeo.bio'; // байланбаған ескі нұсқа — бірінші іске қосуда өшіріледі, клиент келесі PIN енгізгенде қайта тіркеледі
 const web = Platform.OS === 'web';
 let mem: string | null = null; // веб/тест: жадта
 
-async function read(): Promise<string | null> {
+if (!web) void SecureStore.deleteItemAsync(OLD_KEY).catch(() => undefined);
+const OPTS = (authenticationPrompt?: string): SecureStore.SecureStoreOptions => ({ keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY, requireAuthentication: true, authenticationPrompt });
+const cancelled = (e: unknown) => /cancel/i.test(String((e as Error)?.message ?? e));
+
+/** Оқу жүйелік биометрия терезесін ашады. 'cancel' — клиент жапты; null — құпия жоқ не кілт жарамсыз болған */
+async function read(prompt: string): Promise<string | null | 'cancel'> {
   if (web) return mem;
-  try { return await SecureStore.getItemAsync(KEY); } catch { return null; }
+  try { return await SecureStore.getItemAsync(KEY, OPTS(prompt)); } catch (e) { return cancelled(e) ? 'cancel' : null; }
 }
 async function write(v: string) {
-  if (web) { mem = v; return; }
-  try { await SecureStore.setItemAsync(KEY, v, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }); } catch { /* сақталмаса — PIN-мен жалғасады */ }
+  if (web) { mem = v; await prefs.set('bioSet', '1'); return; }
+  try { await SecureStore.setItemAsync(KEY, v, OPTS()); await prefs.set('bioSet', '1'); } catch { /* сақталмаса — PIN-мен жалғасады */ }
 }
 export async function dropBio() {
   mem = null;
-  if (!web) { try { await SecureStore.deleteItemAsync(KEY); } catch { /* жоқ */ } }
+  await prefs.remove('bioSet');
+  if (!web) { try { await SecureStore.deleteItemAsync(KEY, OPTS()); } catch { /* жоқ */ } }
 }
 
 /** Құрылғыда биометрия бар, тіркелген және баптауда өшірілмеген */
@@ -40,10 +49,11 @@ export async function enrollBio(): Promise<void> {
 
 /** 'ok' — PIN токені алынды; 'cancel' — клиент бас тартты; 'none' — биометрия жоқ/өшірулі (PIN парағына көшу) */
 export async function tryBio(promptMessage: string, cancelLabel: string): Promise<'ok' | 'cancel' | 'none'> {
-  const secret = await read();
-  if (!secret || !(await bioAvailable())) return 'none';
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage, cancelLabel, disableDeviceFallback: true }).catch(() => ({ success: false as const, error: 'unknown' }));
-  if (!r.success) return r.error === 'user_cancel' || r.error === 'app_cancel' || r.error === 'system_cancel' ? 'cancel' : 'none';
+  void cancelLabel; // жүйелік терезенің өз «Бас тарту» батырмасы бар
+  if (!(await hasBioSecret()) || !(await bioAvailable())) return 'none';
+  const secret = await read(promptMessage); // мұнда ОЖ саусақ/бетті сұрайды
+  if (secret === 'cancel') return 'cancel';
+  if (!secret) { await dropBio(); return 'none'; } // жаңа саусақ қосылған не кілт жойылған → PIN, кейін қайта тіркеледі
   try {
     const v = await api.post<{ pinToken: string }>('/v1/me/pin/verify', { bio: secret });
     setPinToken(v.pinToken);
@@ -54,7 +64,8 @@ export async function tryBio(promptMessage: string, cancelLabel: string): Promis
   }
 }
 
-export const hasBioSecret = async () => Boolean(await read());
+/** Құпия тіркелген бе (оқымай — биометрия терезесін ашпай) */
+export const hasBioSecret = async () => (await prefs.get('bioSet')) === '1';
 
 // Шыққанда (не сессия жойылғанда) құрылғыдағы құпия да өшеді
 onSignedOut(() => { void dropBio(); });

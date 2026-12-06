@@ -11,6 +11,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { api } from '@/api';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { pathForStart } from './start';
 
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -53,7 +54,7 @@ function open(data: unknown) {
   const d = (data ?? {}) as { start?: string; url?: string };
   const path = pathForStart(d.start);
   if (path) router.push(path as never);
-  else if (d.url && /^https:\/\//.test(d.url)) void WebBrowser.openBrowserAsync(d.url).catch(() => undefined);
+  else if (d.url && isSafeUrl(d.url)) /* H5 · P5 */ void WebBrowser.openBrowserAsync(d.url).catch(() => undefined);
 }
 
 /** Хабарламаны басу: қосымша ашық не фонда болса — тыңдаушы; жабық күйден ашылса — соңғы жауап */

@@ -15,6 +15,7 @@ import Svg, { Path } from 'react-native-svg';
 import { ApiError } from '@/api';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { useSensitive } from '@/lib/sensitive';
 import { actionError, cancelOrder, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
 import { usePinGate } from '@/packs/PinSheet';
 import { cap, dayWord, hhmm, useNow } from '@/packs/time';
@@ -30,6 +31,7 @@ import { Text } from '@/ui/Text';
 const FREE_MS = 2 * 3600_000;
 
 export default function TicketScreen() {
+  useSensitive('ticket'); // H5 · P3: тапсырыс коды
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();

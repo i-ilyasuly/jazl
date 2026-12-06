@@ -16,6 +16,7 @@ import { Pressable } from '@/ui/Pressable';
 import { ReceiptCard, ReceiptRow } from '@/ui/Receipt';
 import { ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
+import { isSafeUrl } from '@/lib/safeUrl';
 
 type Rc = { id: string; no: string; kind: string; total: number; title?: string; status?: string; dateLocal?: string;
   seller?: { name?: string }; item?: { title?: string; units?: number }; payment?: { label?: string; ref?: string | null }; units?: number };
@@ -29,7 +30,7 @@ export default function Receipt() {
   const r = q.data;
   const pdf = async () => {
     if (!r) return;
-    try { const l = await api.post<{ url: string }>(`/v1/receipts/${r.id}/link`, {}); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
+    try { const l = await api.post<{ url: string }>(`/v1/receipts/${r.id}/link`, {}); if (!isSafeUrl(l.url)) throw new Error('unsafe_url'); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
   };
   const use = r && (r.kind === 'use' || r.kind === 'order');
   const units = r?.units ?? r?.item?.units ?? 1;

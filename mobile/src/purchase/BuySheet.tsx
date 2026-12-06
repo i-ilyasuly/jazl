@@ -32,6 +32,7 @@ import { Strike } from '@/ui/Strike';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
 import { RollNumber } from '@/ui/RollNumber';
+import { isSafeUrl } from '@/lib/safeUrl';
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
@@ -149,7 +150,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
       const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
       if (finish(r)) return;
       if (r.status === 'action_required') {
-        const url = r.confirmUrl ?? '';
+        const url = isSafeUrl(r.confirmUrl) || r.confirmUrl?.startsWith('app:/pay/3ds/') ? r.confirmUrl ?? '' : ''; // H5 · P4
         if (url.startsWith('app:/pay/3ds/')) { setStage({ k: 'test3ds', paymentId: r.paymentId }); return; }
         if (cur.id === 'homebank' && url) {
           // Homebank қосымшасы (homebankLink): ашылмаса — банк беті браузерде; оралғанда күйді ұзағырақ күтеміз (клиент қосымшада растайды)
