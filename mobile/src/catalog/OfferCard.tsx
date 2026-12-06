@@ -113,7 +113,7 @@ function RatingPill({ value }: { value: number }) {
   );
 }
 
-/** «6 қалды» / «Соңғы 3»: түс + белгіше (!) + сан — түс жалғыз белгі емес (WCAG 1.4.1). Азы ≤30% ғана көрінеді (badges.ts) */
+/** «6 қалды» / «Соңғы 3»: түс + белгіше (сағат) + сан — түс жалғыз белгі емес (WCAG 1.4.1). Азы ≤30% ғана көрінеді (badges.ts) */
 function ScarcePill({ sc }: { sc: Scarcity }) {
   const { c } = useTheme();
   const { t, tt } = useT();
@@ -123,7 +123,7 @@ function ScarcePill({ sc }: { sc: Scarcity }) {
   const text = sc.left <= 0 ? t('Таусылды') : red ? tt('Соңғы {0}', [sc.left]) : tt('{0} қалды', [sc.left]);
   return (
     <View style={[s.xPill, { backgroundColor: bg }]}>
-      <View style={[s.bang, { backgroundColor: fg }]}><View style={[s.bangBar, { backgroundColor: bg }]} /><View style={[s.bangDot, { backgroundColor: bg }]} /></View>
+      <Icon name="clock" size={14} color={red ? 'dangerText' : 'orangeInk'} />
       <Text size={12} weight="semibold" style={{ color: fg }}>{text}</Text>
     </View>
   );
@@ -285,9 +285,6 @@ const s = StyleSheet.create({
   heartBig: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   heartSm: { width: 29, height: 32, marginTop: -4, marginRight: -2, alignItems: 'flex-start', justifyContent: 'center' },
   xPill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingLeft: 5, paddingRight: 7, paddingVertical: 3 },
-  bang: { width: 12, height: 12, borderRadius: 6, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  bangBar: { width: 2, height: 4, borderRadius: 1 },
-  bangDot: { width: 2, height: 2, borderRadius: 1 },
   photoTL: { position: 'absolute', left: 8, top: 8 },
   photoBottom: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
   heartL: { position: 'absolute', right: 3, top: 3 },
