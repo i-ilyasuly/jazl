@@ -4,8 +4,8 @@
 // КӨМЕК (Сұрақ қою, Қалай жұмыс істейді?, Шарттар және құпиялылық, Мекеме болып қосылу) → Шығу / Аккаунтты жою → нұсқа.
 // Мазмұн аралығы 10, жиегі 12, астында 140 (таб-бар). Тіл, қала, тақырып, шығу, жою — төменгі парақтар (profile/sheets.tsx).
 // Қонақта: аватар орнында «Кіру», баптаулар мен көмек қалады.
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useScrollToTop } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -37,6 +37,8 @@ export default function Profile() {
   const { c, scheme, choice, setChoice } = useTheme();
   const { t, tt, lang, setLang } = useT();
   const ins = useSafeAreaInsets();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef); // 3.17: «Профиль» табын қайта басса — жоғарыға
   const toast = useToast();
   const { status, user, signOut, updateMe, forget, requireAuth } = useAuth();
   const signed = status === 'signedIn';
@@ -109,7 +111,7 @@ export default function Profile() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="profile">
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 12, paddingBottom: ins.bottom + 140, gap: 10 }}
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 12, paddingBottom: ins.bottom + 140, gap: 10 }}
         refreshControl={signed ? <RefreshControl refreshing={false} onRefresh={() => { void savings.refetch(); void bonus.refetch(); void fav.refetch(); }} tintColor={c.ink3} /> : undefined}>
         {/* Бас */}
         <View style={s.head}>

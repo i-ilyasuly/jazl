@@ -5,7 +5,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -41,7 +42,7 @@ export function SplitPanel({ snaps, index, onIndex, bottom, hidden, header, chil
       if (e.velocityY < -900 && k < snaps.length - 1 && snaps[k] < v + 1) k++; // жоғары сілтеу
       else if (e.velocityY > 900 && k > 0 && snaps[k] > v - 1) k--; // төмен сілтеу
       h.set(withSpring(snaps[k], { ...SPRING, velocity: -e.velocityY }));
-      if (k !== index) { runOnJS(haptic.selection)(); runOnJS(onIndex)(k); }
+      if (k !== index) { scheduleOnRN(haptic.selection); scheduleOnRN(onIndex, k); }
     });
 
   const st = useAnimatedStyle(() => ({ height: Math.max(0, h.get()) }));
@@ -60,7 +61,7 @@ export function SplitPanel({ snaps, index, onIndex, bottom, hidden, header, chil
 
 const s = StyleSheet.create({
   panel: { position: 'absolute', left: 0, right: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden',
-    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: -4 }, elevation: 10 },
+    boxShadow: '0 -4px 36px rgba(0,0,0,0.12)' },
   grab: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
   handle: { width: 40, height: 5, borderRadius: 3 },
 });

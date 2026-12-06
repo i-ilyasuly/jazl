@@ -42,7 +42,7 @@ export function ReceiptRow({ k, v }: { k: string; v: string }) {
     <View style={s.row} accessible accessibilityLabel={`${k}: ${v}`}>
       <Text size={14} color="ink2">{k}</Text>
       <Svg height={2} style={s.leader}><Line x1="0" y1="1" x2="100%" y2="1" stroke={c.ink3} strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="1.5 4" strokeLinecap="round" /></Svg>
-      <Text size={14} weight="semibold" style={s.val} numberOfLines={2}>{v}</Text>
+      <Text size={14} weight="semibold" style={s.val} numberOfLines={2} selectable>{v}</Text>
     </View>
   );
 }

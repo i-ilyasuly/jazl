@@ -18,7 +18,7 @@ export function BellBadge({ count, size = 22 }: { count: number; size?: number }
     prev.current = count;
     if (reduce) { pop.set(count > 0 ? 1 : 0); return; }
     if (count <= 0) { pop.set(withTiming(0, { duration: 160 })); return; }
-    pop.set(withSequence(withTiming(0.4, { duration: 60 }), withSpring(1, { damping: 8, stiffness: 320, mass: 0.6 })));
+    pop.set(withSequence(withTiming(0.7, { duration: 60 }), withSpring(1, { damping: 14, stiffness: 320, mass: 0.6 })));
     if (up) rot.set(withSequence(...[16, -14, 10, -7, 4, 0].map((d) => withTiming(d, { duration: 90 }))));
   }, [count, reduce, rot, pop]);
   const bell = useAnimatedStyle(() => ({ transformOrigin: 'top center', transform: [{ rotate: `${rot.get()}deg` }] }));

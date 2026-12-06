@@ -4,7 +4,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable as RNPressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeInDown, runOnJS, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -41,8 +42,8 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
       fade.set(withTiming(1, { duration: reduce ? 150 : 200 }));
       if (reduce) y.set(0); else if (h.get() > 0) { y.set(h.get()); show(); }
     } else {
-      fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) runOnJS(setMounted)(false); }));
-      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => { if (done) runOnJS(setMounted)(false); }));
+      fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) scheduleOnRN(setMounted, false); }));
+      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => { if (done) scheduleOnRN(setMounted, false); }));
     }
   }, [open, reduce, fade, y]); // eslint-disable-line react-hooks/exhaustive-deps
   const onLayout = (e: LayoutChangeEvent) => {
@@ -60,11 +61,13 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
     onClose();
     setTimeout(() => { if (isOpen.get() === 1) y.set(withSpring(0, SPRING)); }, 120);
   };
+  // 3.3 (нативтік сезім): жоғары тартқанда қатты тоқтамайды — iOS парағындағыдай «резеңке» қарсылықпен сәл созылады;
+  // жіберген кезде саусақтың жылдамдығы серіппеге беріледі (орнына тегіс оралады, кенет тоқтамайды).
   const pan = Gesture.Pan()
-    .onUpdate((e) => { y.set(Math.max(0, e.translationY)); })
+    .onUpdate((e) => { const d = e.translationY; y.set(d >= 0 ? d : -Math.min(28, Math.sqrt(-d) * 2.2)); })
     .onEnd((e) => {
-      if (e.translationY > 120 || e.velocityY > 900) runOnJS(tryClose)();
-      else y.set(withSpring(0, SPRING));
+      if (e.translationY > Math.min(120, h.get() * 0.3) || e.velocityY > 900) scheduleOnRN(tryClose);
+      else y.set(withSpring(0, { ...SPRING, velocity: e.velocityY }));
     });
 
   // Пернетақта ашылса — парақ сонша жоғары көтеріледі (Патша, 2026-12-01: «Код енгізу» өрісін пернетақта жауып қалған).
@@ -82,6 +85,8 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, corner != null ? { borderTopLeftRadius: corner, borderTopRightRadius: corner } : null, sheetStyle]}>
+            {/* Резеңке созылғанда астынан саңылау көрінбеуі үшін — парақ түсімен төмен қарай жалғасы */}
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -40, height: 40, backgroundColor: c[bg] }} />
             {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
             {trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}
           </Animated.View>

@@ -56,6 +56,6 @@ export function GiftFly({ source, size = 160 }: { source: ImageSource; size?: nu
 }
 
 const s = StyleSheet.create({
-  env: { position: 'absolute', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  env: { position: 'absolute', boxShadow: '0 6px 20px rgba(0,0,0,0.12)' },
   seal: { position: 'absolute', width: 20, height: 20, borderRadius: 10 },
 });

@@ -172,7 +172,7 @@ const u = StyleSheet.create({
   row: { flexDirection: 'row', gap: 4 },
   seg: { flex: 1, height: 8, borderRadius: 4 },
   pill: { borderRadius: 12, paddingVertical: 4, paddingHorizontal: 9 },
-  card: { borderRadius: 16, padding: 14, gap: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  card: { borderRadius: 16, padding: 14, gap: 10, boxShadow: '0 4px 28px rgba(0,0,0,0.05)' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   count: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },

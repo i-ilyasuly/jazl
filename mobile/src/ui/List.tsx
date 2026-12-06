@@ -1,13 +1,12 @@
 // Тізім (Figma 06 «Профиль · Классикалық тізім»): топ — surface, бұрыш 16; жол — 56 биік, шегініс 11/12/11/14, аралық 12;
 // белгіше-тақта 32×32 (бұрыш 9.6), атауы 15 Medium, түсініктемесі 12 Regular ink3; бөлгіш 1px line, сол жақтан 58.
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Pressable as RNPressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, type ColorName } from '@/theme/tokens';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
-import { Pressable } from './Pressable';
 import { Text } from './Text';
 
 export function ListGroup({ children, title }: { children: ReactNode; title?: string }) {
@@ -57,11 +56,14 @@ export function ListRow({ title, subtitle, icon, iconBg = 'ink', value, danger, 
       </View>
       {value ? <Text size={15} weight="semibold" tabular>{value}</Text> : null}
       {badge ? <View style={[s.badge, { backgroundColor: c.danger }]}><Text size={12} weight="bold" color="onAccent">{String(badge)}</Text></View> : null}
-      {right ?? (onPress ? <Icon name="chev" size={18} color="chev" /> : null)}
+      {/* 3.11: «›» — iPhone белгісі; Android (Material) тізімінде болмайды */}
+      {right ?? (onPress && Platform.OS !== 'android' ? <Icon name="chev" size={18} color="chev" /> : null)}
     </View>
   );
   return onPress ? (
-    <Pressable testID={testID} onPress={onPress} scaleTo={0.985} feedback="selection" accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title} style={{ backgroundColor: c.surface }}>{body}</Pressable>
+    // 3.9 (Expo «The Squish Reflex»): толық енді жол сығылмайды — iOS баптауларындағыдай фоны сұрланады, Android-та толқын (ripple)
+    <RNPressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      android_ripple={{ color: c.line }} style={({ pressed }) => ({ backgroundColor: pressed && Platform.OS !== 'android' ? c.fill : c.surface })}>{body}</RNPressable>
   ) : body;
 }
 

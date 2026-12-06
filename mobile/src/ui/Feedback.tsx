@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, Easing, FadeIn, makeMutable, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, makeMutable, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
@@ -51,7 +52,7 @@ function ToastView({ msg, index, onDone }: { msg: ToastMsg; index: number; onDon
   const depth = useSharedValue(index);
   useEffect(() => { depth.set(reduce ? index : withTiming(index, { duration: 220, easing: Easing.out(Easing.cubic) })); }, [index, reduce, depth]);
   const hide = useCallback(() => {
-    o.set(withTiming(0, { duration: 160 }, (d) => { if (d) runOnJS(onDone)(); }));
+    o.set(withTiming(0, { duration: 160 }, (d) => { if (d) scheduleOnRN(onDone); }));
     if (!reduce) y.set(withTiming(-8, { duration: 160 }));
   }, [onDone, o, y, reduce]);
   useEffect(() => {
@@ -63,8 +64,8 @@ function ToastView({ msg, index, onDone }: { msg: ToastMsg; index: number; onDon
   const pan = Gesture.Pan()
     .onUpdate((e) => { y.set(Math.min(0, e.translationY)); x.set(Math.abs(e.translationX) > Math.abs(e.translationY) ? e.translationX : 0); })
     .onEnd((e) => {
-      if (Math.abs(e.translationX) > 80 || Math.abs(e.velocityX) > 800) { x.set(withTiming(Math.sign(e.translationX || 1) * 420, { duration: 180 })); runOnJS(hide)(); }
-      else if (e.translationY < -20) runOnJS(hide)();
+      if (Math.abs(e.translationX) > 80 || Math.abs(e.velocityX) > 800) { x.set(withTiming(Math.sign(e.translationX || 1) * 420, { duration: 180 })); scheduleOnRN(hide); }
+      else if (e.translationY < -20) scheduleOnRN(hide);
       else { y.set(withTiming(0, { duration: 160 })); x.set(withTiming(0, { duration: 160 })); }
     });
   const a = useAnimatedStyle(() => {
@@ -87,7 +88,7 @@ function ToastView({ msg, index, onDone }: { msg: ToastMsg; index: number; onDon
   );
 }
 const t = StyleSheet.create({
-  wrap: { position: 'absolute', alignSelf: 'center', maxWidth: 361, minHeight: 48, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  wrap: { position: 'absolute', alignSelf: 'center', maxWidth: 361, minHeight: 48, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, boxShadow: '0 6px 32px rgba(0,0,0,0.15)' },
 });
 
 // Жылтыр (shimmer): ашық жолақ солдан оңға жүгіреді. Барлық скелетон бір ортақ сағатпен — синхронды (iOS/Facebook стилі).

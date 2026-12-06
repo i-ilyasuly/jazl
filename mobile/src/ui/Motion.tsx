@@ -15,7 +15,7 @@ import { Text, type TxtProps } from './Text';
 // ─── 2.1 Bouncy Accordion ─────────────────────────────────────────────────────────────────────────────────────────────
 // Мазмұн биіктігі серіппемен ашылады: сәл асып барып (≈8%), орнына қайтады — Reacticx bouncy-accordion сезімі.
 // Мазмұн жасырын өлшенеді (absolute), сондықтан ашылмай тұрып-ақ биіктігі белгілі.
-const OPEN = { damping: 14, stiffness: 190, mass: 0.8 };
+const OPEN = { damping: 20, stiffness: 210, mass: 0.8 }; // Патша 2026-12-06: «тым қатты» — асып кету ≈8% → ≈1%
 const CLOSE = { damping: 22, stiffness: 260, mass: 0.8 };
 export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   const reduce = useReducedMotion();
@@ -121,7 +121,7 @@ export function StaggerTitle({ text, delay = 120, style, size = 24, weight = 'bo
           {[...w, ...(wi < text.split(' ').length - 1 ? [' '] : [])].map((ch, i) => {
             const d = delay + (n++) * 22;
             return (
-              <Animated.View key={i} entering={FadeInDown.delay(d).springify().damping(14).stiffness(180).withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] })}>
+              <Animated.View key={i} entering={FadeInDown.delay(d).springify().damping(22).stiffness(200).withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] })}>
                 <Text size={size} weight={weight} style={style}>{ch}</Text>
               </Animated.View>
             );

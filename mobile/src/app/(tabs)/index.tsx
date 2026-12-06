@@ -4,8 +4,8 @@
 // Барлық ұсыныстар осы бетте: төмен жылжыған сайын 10-нан қосылады. «Ұсыныстар» астында сұрыптау чиптері (Жақын / Арзан / Тиімді / Жаңа):
 // басқанда чип бірден боялады, тізім содан кейін (startTransition) ауысады. Карточкалар экран жиегінен 8 px (ені 377), арасы 8 (Патша, 2026-11-30).
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, useTransition } from 'react';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip } from '@/catalog/Filters';
-import { sortOffers, spacePromos, type SortKey } from '@/catalog/model';
+import { sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
@@ -31,6 +31,9 @@ import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
 
 const PAGE = 10;
+/* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
+   Бұрын тізімді жоғары-төмен айналдырғанда не сұрыптауды ауыстырғанда әр жолы қайта «билейтін». */
+let entranceDone = false;
 const BOOT = Date.now(); // үлгі сақиналар мерзімі үшін (рендерде Date.now() шақырылмайды)
 const SORTS: SortKey[] = ['near', 'cheap', 'best', 'new'];
 const SORT_CHIP: Record<string, string> = { near: 'Жақын', cheap: 'Арзан', best: 'Тиімді', new: 'Жаңа' };
@@ -63,6 +66,10 @@ export default function Home() {
     for (const o of model?.offers ?? []) r[o.kind]++;
     return r;
   }, [model]);
+  // 3.17: «Басты» табты қайта басқанда тізім жоғарыға оралады (туған қосымшалардағыдай)
+  const listRef = useRef<FlatList<OfferVM>>(null);
+  useScrollToTop(listRef);
+  useEffect(() => { if (!model) return; const id = setTimeout(() => { entranceDone = true; }, 800); return () => clearTimeout(id); }, [model]);
   const feed = useMemo(() => {
     const list = model ? spacePromos(sortOffers(model.offers, sort)) : [];
     // Демо/сынақ нұсқасы (Патша №14): ленивті жүктеуді тексеру үшін лента ~1000 карточкаға дейін қайталанады. Өнімде — нақты тізім.
@@ -95,12 +102,13 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <FlatList
+        ref={listRef}
         testID="home"
         data={model ? feed.slice(0, count) : []}
         keyExtractor={__DEV__ ? (o, i) => `${o.slug}-${i}` : (o) => o.slug}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
-          <Animated.View entering={reduce || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
+          <Animated.View entering={reduce || entranceDone || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
             {/* Сынақ (Патша, 2026-12-01): әр 3-карточка 1В нұсқасында — салыстыру үшін */}
             <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
           </Animated.View>

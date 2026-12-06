@@ -152,6 +152,6 @@ export const hasLiquidGlass = liquid;
 
 const s = StyleSheet.create({
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  shadow: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  shadow: { boxShadow: '0 4px 20px rgba(0,0,0,0.12)' },
   seg: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });
