@@ -11,6 +11,7 @@ import { makeDynamicQr } from "../src/qr.js";
 import { makeTestCryptogram } from "../src/payments/test.js";
 import { autoRenewTick } from "../src/autoRenew.js";
 import { refreshVenueScores, tierFee } from "../src/venueScore.js";
+import { SETTING_DEFAULTS } from "../src/settings.js";
 import { inOffPeak, offPeakPrice } from "../src/offpeak.js";
 
 const URL = process.env.TEST_DATABASE_URL;
@@ -28,10 +29,11 @@ describe("offpeak.ts", () => {
     expect(offPeakPrice(6000, 10)).toBe(5400);
     expect(offPeakPrice(1999, 15)).toBe(1700);
   });
-  it("комиссия деңгейі: 4,7★ + 20 пікір → 9%, 4,9★ + 50 → 8%, аз пікір → жоқ", () => {
-    const t = [{ rating: 4.7, reviews: 20, minus: 1 }, { rating: 4.9, reviews: 50, minus: 2 }];
-    expect(tierFee(10, 4.8, 25, t)).toBe(9);
+  it("комиссия деңгейі (Патша, 2026-12-06): 4,7★ + 20 пікір → 8%, 4,6★ → жоқ, аз пікір → жоқ", () => {
+    const t = SETTING_DEFAULTS.feeTiers;
+    expect(tierFee(10, 4.7, 20, t)).toBe(8);
     expect(tierFee(10, 4.95, 60, t)).toBe(8);
+    expect(tierFee(10, 4.6, 100, t)).toBe(null);
     expect(tierFee(10, 4.95, 10, t)).toBe(null);
     expect(tierFee(10, null, 100, t)).toBe(null);
   });
@@ -164,14 +166,14 @@ d("Жаңа мүмкіндіктер", () => {
     await q("update app.offers set price = price - 500 where slug='doner'");
   });
 
-  it("комиссия деңгейі: рейтинг 4,8 + 25 пікір → 9%; жаңа қолдану 9%-бен, ескісі өзгермейді; Басқару қойғаны басым", async () => {
+  it("комиссия деңгейі: рейтинг 4,8 + 25 пікір → 8%; жаңа қолдану 8%-бен, ескісі өзгермейді; Басқару қойғаны басым", async () => {
     const p = (await buy({}, 906)).pack.id;
     await pj("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 906);
     await q("update app.venues set rating = 4.8, reviews_count = 25, fee_pct = null where slug='damdi'");
     await refreshVenueScores(dbh.db, cfg);
-    expect((await q("select auto_fee_pct from app.venues where slug='damdi'"))[0].auto_fee_pct).toBe(9);
+    expect((await q("select auto_fee_pct from app.venues where slug='damdi'"))[0].auto_fee_pct).toBe(8);
     await pj("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 906);
-    expect((await q("select fee_pct from app.redemptions where pack_id=$1 order by created_at", [p])).map((x) => x.fee_pct)).toEqual([10, 9]);
+    expect((await q("select fee_pct from app.redemptions where pack_id=$1 order by created_at", [p])).map((x) => x.fee_pct)).toEqual([10, 8]);
     await q("update app.venues set fee_pct = 7 where slug='damdi'");
     await pj("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 906);
     expect((await q("select fee_pct from app.redemptions where pack_id=$1 order by created_at desc limit 1", [p]))[0].fee_pct).toBe(7);

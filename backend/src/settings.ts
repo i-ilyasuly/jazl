@@ -37,7 +37,8 @@ export const SETTING_DEFAULTS = {
   /** Бос сағат жеңілдігімен бірге жалпы жеңілдіктің жоғарғы шегі, % (негізгі шек maxDiscount — бос сағатсыз пакеттерге) */
   offPeakMaxDiscount: 40,
   /** Комиссия деңгейлері (Патша, 2026-11-18): рейтинг пен пікір саны жетсе комиссия азаяды. Басқару мекемеге қолмен комиссия қойса — сол басым */
-  feeTiers: [{ rating: 4.7, reviews: 20, minus: 1 }, { rating: 4.9, reviews: 50, minus: 2 }] as { rating: number; reviews: number; minus: number }[],
+  // Патша, 2026-12-06: бір деңгей — 4,7★ (кемінде 20 пікір) → 8% (бұрын 4,7★ → 9%, 4,9★ → 8% еді)
+  feeTiers: [{ rating: 4.7, reviews: 20, minus: 2 }] as { rating: number; reviews: number; minus: number }[],
   /** Сенімділік белгісі: соңғы 90 күнде кемінде осынша тапсырыс/шағым болса және үлес осыдан жоғары болса көрсетіледі */
   reliabilityMinN: 20,
   reliabilityBadgeAt: 90,
