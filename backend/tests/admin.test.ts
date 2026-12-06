@@ -57,6 +57,27 @@ d("Medeo Басқару", () => {
     expect((await app.request("/v1/admin/pulse", { headers: h(OTHER, { "X-Admin-Token": tok }) })).status).toBe(403);
   });
 
+  it("сурет тексеру кезегі: тізім, мақұлдау, алып тастау (ұсыныстан да шығады), қайта шешуге болмайды", async () => {
+    const pool = dbh.pool;
+    const off = (await pool.query("select id from app.offers where venue_id = $1 limit 1", [venueId])).rows[0].id as string;
+    const url = "https://example.test/media/venues/x/offer-aaa.webp", url2 = "https://example.test/media/venues/x/offer-bbb.webp";
+    await pool.query("update app.offers set photos = array[$2::text, $3::text] where id = $1", [off, url, url2]);
+    const a = (await pool.query("insert into app.photo_reviews (venue_id, url, codes) values ($1, $2, array['synthetic']) returning id", [venueId, url])).rows[0].id as string;
+    const b = (await pool.query("insert into app.photo_reviews (venue_id, url, codes) values ($1, $2, array['checking','restricted']) returning id", [venueId, url2])).rows[0].id as string;
+    const list = await json(get("/v1/admin/photo-reviews?tab=pending"));
+    expect(list.counts.pending).toBeGreaterThanOrEqual(2);
+    const row = list.photos.find((x: { id: string }) => x.id === a);
+    expect(row).toMatchObject({ url, reasons: [{ code: "synthetic", kk: expect.any(String), ru: expect.any(String) }] });
+    expect((await json(get("/v1/admin/attention"))).attention.photos).toBeGreaterThanOrEqual(2);
+    expect((await post(`/v1/admin/photo-reviews/${a}/decide`, { action: "approve" })).status).toBe(200);
+    expect((await pool.query("select photos from app.offers where id = $1", [off])).rows[0].photos).toEqual([url, url2]); // мақұлдау — сурет қалады
+    expect((await post(`/v1/admin/photo-reviews/${b}/decide`, { action: "remove" })).status).toBe(200);
+    expect((await pool.query("select photos from app.offers where id = $1", [off])).rows[0].photos).toEqual([url]); // алып тастау — ұсыныстан да кетті
+    expect((await post(`/v1/admin/photo-reviews/${b}/decide`, { action: "approve" })).status).toBe(409);
+    expect((await post(`/v1/admin/photo-reviews/${a}/decide`, { action: "bad" })).status).toBe(400);
+    expect((await json(get("/v1/admin/photo-reviews?tab=done"))).photos.map((x: { status: string }) => x.status).sort()).toEqual(["approved", "removed"]);
+    expect((await get("/v1/admin/photo-reviews", OTHER)).status).toBe(403);
+  });
   it("пульс: сатылым, комиссия, қолданылған бірлік, назар керек, тірі лента", async () => {
     const pk = (await json(post("/v1/purchases", { offerSlug: "doner", idempotencyKey: key() }, CLIENT))).pack;
     await post("/v1/redeem", { packId: pk.id, qr: "MDB1:" + branchId, idempotencyKey: key() }, CLIENT);

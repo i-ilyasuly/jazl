@@ -32,7 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const here = items.find((x) => x.path === seg);
   const badge = (b?: Badge) => {
     if (!b || !att) return b === "venues" ? venues.data?.venues.length ?? 0 : 0;
-    return { venues: venues.data?.venues.length ?? 0, apps: att.apps, offers: att.offers_new + att.offers_changed, complaints: att.complaints, money: att.failed + att.refund_failed }[b];
+    return { venues: venues.data?.venues.length ?? 0, apps: att.apps, offers: att.offers_new + att.offers_changed, photos: att.photos, complaints: att.complaints, money: att.failed + att.refund_failed }[b];
   };
 
   const link = (x: NavItem) => {
@@ -78,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </button>
           <span className={`chip ${prod ? "red" : "amber"}`} title={API_BASE}>{prod ? "PROD" : "DEV"}</span>
           <div style={{ position: "relative" }}>
-            <button className="iconbtn" onClick={() => setBell((x) => !x)} aria-label={L("Хабарландырулар", "Уведомления")} aria-expanded={bell}><Bell size={16} />{att && (att.apps || att.complaints || att.failed || att.refund_failed || att.offers_new) ? <i className="badge" /> : null}</button>
+            <button className="iconbtn" onClick={() => setBell((x) => !x)} aria-label={L("Хабарландырулар", "Уведомления")} aria-expanded={bell}><Bell size={16} />{att && (att.apps || att.complaints || att.failed || att.refund_failed || att.offers_new || att.photos) ? <i className="badge" /> : null}</button>
             {bell && <Bells att={att} onGo={(p) => nav(p)} />}
           </div>
           <button className="iconbtn" onClick={toggleTheme} aria-label={L("Тақырып", "Тема")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
@@ -121,6 +121,7 @@ function Bells({ att, onGo }: { att: Attention | null | undefined; onGo: (p: str
   const rows = att ? [
     { n: att.apps, kk: "өтінім тексеруде", ru: "заявок на проверке", to: "/applications" },
     { n: att.offers_new + att.offers_changed, kk: "ұсыныс модерацияда", ru: "предложений на модерации", to: "/offers" },
+    { n: att.photos, kk: "сурет тексеруде", ru: "фото на проверке", to: "/photos" },
     { n: att.complaints, kk: "жаңа шағым", ru: "новых жалоб", to: "/complaints" },
     { n: att.failed, kk: "сәтсіз төлем (24 сағ)", ru: "неудачных оплат (24 ч)", to: "/money" },
     { n: att.refund_failed, kk: "сәтсіз қайтару", ru: "неудачных возвратов", to: "/money" },

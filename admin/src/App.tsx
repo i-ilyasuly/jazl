@@ -15,6 +15,7 @@ const VenuePage = lazy(() => import("./pages/VenuePage"));
 const Applications = lazy(() => import("./pages/Applications"));
 const ApplicationPage = lazy(() => import("./pages/ApplicationPage"));
 const Offers = lazy(() => import("./pages/Offers"));
+const Photos = lazy(() => import("./pages/Photos"));
 const OfferPage = lazy(() => import("./pages/OfferPage"));
 const Clients = lazy(() => import("./pages/Clients"));
 const PackPage = lazy(() => import("./pages/PackPage"));
@@ -51,6 +52,7 @@ function Gate() {
           <Route path="/applications" element={<Applications />} />
           <Route path="/applications/:id" element={<ApplicationPage />} />
           <Route path="/offers" element={<Offers />} />
+          <Route path="/photos" element={<Photos />} />
           <Route path="/offers/:id" element={<OfferPage />} />
           <Route path="/clients" element={<Clients />} />
           <Route path="/clients/:id" element={<PackPage />} />
