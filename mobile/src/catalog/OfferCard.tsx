@@ -155,7 +155,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const toggle = useToggleFavorite();
   // 35-құжат 3.3: ұзақ басқанда — iOS контекст мәзірі (карточка көтеріледі, жанында әрекеттер)
   const onLong = preview ? undefined : () => {
-    haptic.medium();
+    haptic.light(); // iOS мәзіріндегідей жұмсақ «тық» (бұрын medium — тым қатты)
     const fav = Boolean(qc.getQueryData<Set<string>>(['favorites'])?.has(o.slug)); // карточка ♥ күйіне жазылмаймыз — тізім қайта салынбасын
     menu(box.current, <OfferCard o={o} variant={variant} inVenue={inVenue} preview />, [
       { label: t('Ашу'), icon: 'arrow', onPress: () => open(o), testID: 'ctx-open' },
