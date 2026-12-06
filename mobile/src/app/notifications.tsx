@@ -23,7 +23,6 @@ import { Chip } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
 import { prefs } from '@/lib/prefs';
 import { SwipeRow } from '@/ui/SwipeRow';
-import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
@@ -92,9 +91,9 @@ export default function Notifications() {
     return () => clearTimeout(id);
   }, [unread, qc]);
 
-  const gear = <GlassButton icon="gGear" label={t('Баптаулар')} onPress={() => router.push('/notify-settings')} testID="inbox-settings" />;
+  const gear = { icon: 'gGear' as const, label: t('Баптаулар'), onPress: () => router.push('/notify-settings'), testID: 'inbox-settings' };
   return (
-    <Page title={t('Хабарландырулар')} right={gear} gap={10} testID="inbox-page"
+    <Page title={t('Хабарландырулар')} action={gear} gap={10} testID="inbox-page"
       onScroll={(e) => { const n = e.nativeEvent; if (q.hasNextPage && !q.isFetchingNextPage && n.contentOffset.y + n.layoutMeasurement.height > n.contentSize.height - 400) void q.fetchNextPage(); }} scrollEventThrottle={200}>
       {q.isLoading && !q.data ? <><Skeleton height={33} width={200} radius={16} /><Skeleton height={154} radius={18} /><Skeleton height={154} radius={18} /></>
         : q.isError && !q.data ? <ErrorBlock onRetry={() => void q.refetch()} />
