@@ -22,6 +22,8 @@ export type OfferVM = {
   promo: Promo; photo: string | null; sold: number; active: number; km: number | null; createdAt: string; order: number; validDays: number;
   /** Айлық лимиттен қалғаны (null — лимитсіз) және бөліп төлеу айлары (Figma 03 1Б/2Б белгілері, Патша 2026-12-01) */
   left: number | null; monthly: number | null; installment: number[] | null;
+  /** Мекеменің рейтингі мен пікір саны (карточкадағы ★ белгісі — тек 4,7+ және ≥10 пікір, catalog/badges.ts) */
+  rating: number | null; reviews: number;
   search: { name: string; title: string; cat: string; comp: string; venue: string };
 };
 export type VenueVM = {
@@ -108,6 +110,7 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): Offe
       promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
       photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km: vv.km, validDays: o.validDays, createdAt: o.createdAt, order: i,
       left: o.limit?.monthly != null ? (o.limit.left ?? 0) : null, monthly: o.limit?.monthly ?? null, installment: o.rules?.installment?.length ? o.rules.installment : null,
+      rating: vv.v.rating, reviews: vv.v.reviewsCount,
       search: {
         name: [pkKk, pkRu].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base)].filter(Boolean).join(' '),
         cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),

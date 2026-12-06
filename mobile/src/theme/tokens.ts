@@ -35,7 +35,7 @@ export const palette = {
     telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
     chev: '#9A9A9F', // тізімдегі › белгісі
     photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
-    hotCard: '#FEF5CA', topCard: '#DEEBFC', // ақылы карточка фоны: «Ыстық» (сары), «ТОП» (көк) — Figma 03
+    hotCard: '#FFE9DC', topCard: '#DEEBFC', // ақылы карточка фоны: «Ыстық» (ақшыл қызғылт; сары тек «0·0·6» үшін, Figma 03 3Д ереже 7), «ТОП» (көк)
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
@@ -71,7 +71,7 @@ export const palette = {
     telegramBrand: '#2AABEE',
     chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
-    hotCard: '#3A321A', topCard: '#17253F',
+    hotCard: '#3A1D10', topCard: '#17253F',
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
