@@ -6,7 +6,8 @@
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -39,9 +40,9 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
       const x = Math.min(Math.max(e.x - 4 - seg / 2, 0), (n - 1) * step);
       drag.set(x);
       const k = Math.round(x / step);
-      if (k !== hover.get()) { hover.set(k); runOnJS(haptic.selection)(); }
+      if (k !== hover.get()) { hover.set(k); scheduleOnRN(haptic.selection); }
     })
-    .onEnd(() => { runOnJS(pick)(hover.get()); })
+    .onEnd(() => { scheduleOnRN(pick, hover.get()); })
     .onFinalize(() => {
       press.set(withSpring(0, { damping: 20, stiffness: 400 }));
       drag.set(-1); // жібергенде пішін саусақ тұрған жерден жаңа орнына серіппемен сырғиды (withSpring ағымдағы мәннен бастайды)
@@ -97,7 +98,7 @@ function SegLabel({ pos, x, w, label }: { pos: SharedValue<number>; x: number; w
 const sg = StyleSheet.create({
   labelTop: { position: 'absolute', left: -8, right: -8, top: 0, alignItems: 'center' },
   track: { flexDirection: 'row', borderRadius: 16, padding: 4, gap: 4 },
-  thumb: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  thumb: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.06)' },
   item: { flex: 1, height: 35, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });
 

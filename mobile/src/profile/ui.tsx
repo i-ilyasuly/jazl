@@ -3,6 +3,7 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Nav } from '@/packs/parts';
@@ -25,10 +26,13 @@ export function Page({ title, right, children, bottom, gap = 10, testID, scroll 
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID={testID}>
       <Nav title={title} right={right} />
       <Animated.View pointerEvents="none" style={[{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edge]} />
-      {scroll ? (
-        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: bottom ? 24 : ins.bottom + 30, gap }} keyboardShouldPersistTaps="handled" {...rest}>{children}</Animated.ScrollView>
-      ) : <View style={{ flex: 1, paddingHorizontal: 8, paddingTop: 8, gap }}>{children}</View>}
-      {bottom ? <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(ins.bottom, 16) + 10, backgroundColor: c.bg }}>{bottom}</View> : null}
+      {/* 3.7: пернетақта ашылғанда төменгі батырма онымен бірге көтеріледі (Android-та да), мазмұн қысқарады */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        {scroll ? (
+          <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: bottom ? 24 : ins.bottom + 30, gap }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" {...rest}>{children}</Animated.ScrollView>
+        ) : <View style={{ flex: 1, paddingHorizontal: 8, paddingTop: 8, gap }}>{children}</View>}
+        {bottom ? <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(ins.bottom, 16) + 10, backgroundColor: c.bg }}>{bottom}</View> : null}
+      </KeyboardAvoidingView>
     </View>
   );
 }

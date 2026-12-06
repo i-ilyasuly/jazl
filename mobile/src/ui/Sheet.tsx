@@ -4,7 +4,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable as RNPressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, FadeInDown, runOnJS, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -41,8 +42,8 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
       fade.set(withTiming(1, { duration: reduce ? 150 : 200 }));
       if (reduce) y.set(0); else if (h.get() > 0) { y.set(h.get()); show(); }
     } else {
-      fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) runOnJS(setMounted)(false); }));
-      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => { if (done) runOnJS(setMounted)(false); }));
+      fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) scheduleOnRN(setMounted, false); }));
+      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => { if (done) scheduleOnRN(setMounted, false); }));
     }
   }, [open, reduce, fade, y]); // eslint-disable-line react-hooks/exhaustive-deps
   const onLayout = (e: LayoutChangeEvent) => {
@@ -63,7 +64,7 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
   const pan = Gesture.Pan()
     .onUpdate((e) => { y.set(Math.max(0, e.translationY)); })
     .onEnd((e) => {
-      if (e.translationY > 120 || e.velocityY > 900) runOnJS(tryClose)();
+      if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(tryClose);
       else y.set(withSpring(0, SPRING));
     });
 

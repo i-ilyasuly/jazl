@@ -6,7 +6,8 @@ import { StyleSheet, View, useWindowDimensions, type View as RNView } from 'reac
 import type { ComponentRef, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -54,7 +55,7 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
     if (!e.defaultPrevented) navigateToTab(r.key);
   };
   // Сырғыту (Патша, 2026-12-01: «сырғытқанда қосымшадан шығарып жібереді»): гест UI-ағында (worklet) орындалады,
-  // сондықтан ішінде JS функциясы (xOf) шақырылмайды — тек сандар. JS-ке тек навигация runOnJS арқылы.
+  // сондықтан ішінде JS функциясы (xOf) шақырылмайды — тек сандар. JS-ке тек навигация scheduleOnRN арқылы.
   const minX = CAP_PAD, maxX = CAP_PAD + Math.max(0, routes.length - 1) * TAB_W, tabW = TAB_W;
   const pan = Gesture.Pan().activeOffsetX([-10, 10]).failOffsetY([-14, 14])
     .onBegin(() => { startX.set(px.get()); })
@@ -64,7 +65,7 @@ export function TabBar({ state, emitter, navigateToTab, onScan, blurTarget }: Bo
       const i = Math.round((px.get() - minX) / tabW);
       px.set(withSpring(minX + i * tabW, SNAP));
       drag.set(withTiming(0, { duration: 160 }));
-      runOnJS(goTo)(i);
+      scheduleOnRN(goTo, i);
     })
     .onFinalize(() => { if (drag.get() > 0) drag.set(withTiming(0, { duration: 160 })); });
   const pill = useAnimatedStyle(() => ({

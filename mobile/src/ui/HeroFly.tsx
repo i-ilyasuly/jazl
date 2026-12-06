@@ -6,7 +6,8 @@
 // Reduce Motion не 900 мс-тан ескі дерек — ұшу жоқ (бет қалыпты ашылады).
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 type Src = { slug: string; uri: string; x: number; y: number; w: number; h: number; r: number; at: number };
 let pending: Src | null = null;
@@ -27,7 +28,7 @@ export function HeroFly({ slug, width, height }: { slug: string; width: number; 
   useEffect(() => {
     if (!src) return;
     k.set(withSpring(1, { damping: 22, stiffness: 190, mass: 0.9 }));
-    o.set(withDelay(380, withTiming(0, { duration: 180, easing: Easing.out(Easing.quad) }, (f) => { if (f) runOnJS(setDone)(true); })));
+    o.set(withDelay(380, withTiming(0, { duration: 180, easing: Easing.out(Easing.quad) }, (f) => { if (f) scheduleOnRN(setDone, true); })));
   }, [src, k, o]);
   const st = useAnimatedStyle(() => {
     if (!src) return {};

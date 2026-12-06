@@ -6,7 +6,8 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
-import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -59,7 +60,7 @@ export default function PacksScreen() {
     const p = e.contentOffset.x / Math.max(1, width);
     progress.set(p);
     const i = Math.round(p);
-    if (i !== last.get()) { last.set(i); runOnJS(setIdx)(i); }
+    if (i !== last.get()) { last.set(i); scheduleOnRN(setIdx, i); }
   });
 
   // «… қалай болды?» — соңғы 3 күнде қолданылған, бағаланбаған, жабылмаған пакет

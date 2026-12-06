@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
@@ -127,6 +128,8 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        {/* Пернетақтаның нақты қозғалысы (3.7): бет пернетақтамен бірге, бір қозғалыспен жылжиды — Android-та да */}
+        <KeyboardProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <LangProvider>
@@ -142,6 +145,7 @@ export default function RootLayout() {
             </LangProvider>
           </ThemeProvider>
         </QueryClientProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

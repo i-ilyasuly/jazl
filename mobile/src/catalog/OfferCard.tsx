@@ -219,7 +219,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
 });
 
 const s = StyleSheet.create({
-  card: { borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  card: { borderRadius: 16, boxShadow: '0 4px 16px rgba(0,0,0,0.04)' },
   large: { padding: 12, gap: 12 },
   largePhoto: { height: 176, borderRadius: 12 },
   row: { padding: 12, gap: 10 },

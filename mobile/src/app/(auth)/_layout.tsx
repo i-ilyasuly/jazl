@@ -2,8 +2,9 @@
 import { Stack } from 'expo-router';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { Platform } from 'react-native';
 
 export default function AuthLayout() {
   const { c } = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'ios_from_right', fullScreenGestureEnabled: true }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: Platform.OS === 'android' ? 'slide_from_right' : 'default', animationDuration: 220, fullScreenGestureEnabled: true }} />;
 }
