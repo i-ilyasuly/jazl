@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { api } from '@/api';
 
-type Ev = { k: 'open' | 'view' | 'buy_start' | 'search' | 'share' | 'gift_start' | 'scan'; ref?: string; m?: Record<string, string | number | boolean> };
+type Ev = { k: 'open' | 'view' | 'buy_start' | 'search' | 'share' | 'gift_start' | 'scan' | 'error'; ref?: string; m?: Record<string, string | number | boolean> };
 const queue: Ev[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
