@@ -14,7 +14,7 @@ import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip, SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { score, sortOffers, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
-import { track } from '@/lib/track';
+import { maskPii, track } from '@/lib/track';
 import type { Kind } from '@/catalog/types';
 import { CategoryTiles, KIND_LABEL } from '@/home/parts';
 import { useT } from '@/i18n';
@@ -204,7 +204,7 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
     if (!requireAuth()) { onClose(); return; }
     setBusy(true);
     try {
-      await api.post('/v1/events', { events: [{ k: 'search', ref: v.slice(0, 80), m: { n: 0, via: 'suggest' } }] });
+      await api.post('/v1/events', { events: [{ k: 'search', ref: maskPii(v).slice(0, 80), m: { n: 0, via: 'suggest' } }] });
       toast(t('Рақмет! Ұсынысыңызды алдық'));
       onClose();
     } catch { toast(t('Жіберілмеді. Қайталап көріңіз'), 'error'); } finally { setBusy(false); }
