@@ -18,6 +18,7 @@ import { makeDynamicQr, makeSessionQr, parseQr } from "../qr.js";
 import { branchStatus, todayHours } from "../hours.js";
 import { inOffPeak, type OffPeakT } from "../offpeak.js";
 import { takeValue, unitPrice as unitPriceOf } from "../value.js";
+import { iikoCancel, iikoEnqueue, kickIiko } from "../iiko/index.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type User = typeof users.$inferSelect;
@@ -178,6 +179,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       });
       const { rid, ...res } = out;
       await notify?.used(rid, res.receipt.no);
+      await iikoEnqueue(db, cfg, "redemption", rid); kickIiko(db, cfg); // мекемеде iiko қосулы болса — кассаға тапсырыс
       void onPackChanged(b.data.packId); // пакет картасындағы санақ жаңарады
       return c.json({ ok: true, repeated: false, ...res });
     } catch (e) { return fail(c, e); }
@@ -241,6 +243,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         return { order: orderDto(o), left: p.left, receipt: { id: rc.id, no: "MD-" + rc.no } };
       });
       await notify?.order(out.order.id);
+      await iikoEnqueue(db, cfg, "order", out.order.id); kickIiko(db, cfg);
       void onPackChanged(d.packId);
       return c.json({ ok: true, repeated: false, ...out });
     } catch (e) { return fail(c, e); }
@@ -284,6 +287,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now())) where internal->>'orderId' = ${o.id}`);
         return { returned: 1 };
       });
+      await iikoCancel(db, cfg, "order", id); kickIiko(db, cfg);
       return c.json({ ok: true, ...out });
     } catch (e) { return fail(c, e); }
   });
@@ -368,6 +372,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${staff.id}::text)) where internal->>'redemptionId' = ${rd.id}`);
         return { returned: rd.units };
       });
+      await iikoCancel(db, cfg, "redemption", c.req.param("id")); kickIiko(db, cfg);
       return c.json({ ok: true, ...out });
     } catch (e) { return fail(c, e); }
   });
