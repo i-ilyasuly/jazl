@@ -664,3 +664,14 @@ export const venuePayees = app.table("venue_payees", {
   isMain: boolean("is_main").notNull().default(false),
   createdAt: created(),
 }, (t) => [index("venue_payees_venue").on(t.venueId)]);
+
+/** Сурет тексеру кезегі (Патша, 2026-12-06): күмәнді суреттерді адам қарайды. Сурет бұған дейін де қолданылады. */
+export const photoReviews = app.table("photo_reviews", {
+  id: id(),
+  venueId: uuid("venue_id").references(() => venues.id, { onDelete: "cascade" }),
+  url: text("url").notNull(),
+  codes: text("codes").array().notNull().default(sql`'{}'::text[]`),
+  status: text("status").notNull().default("pending"),
+  createdAt: created(),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});

@@ -4,10 +4,10 @@ import { Hono } from "hono";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import type { Config } from "../config.js";
+import { devToolsFor, type Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { paymentCards, payments } from "../db/schema.js";
-import { hostedProviders, paymentProvider, providerByName, type PaymentProvider, type WebhookEvent } from "../payments/index.js";
+import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type PaymentProvider, type WebhookEvent } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
 import { finalizePurchase, paymentReply, saveCard } from "./purchases.js";
 import { finalizeExtend } from "./b4.js";
@@ -73,7 +73,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
   });
 
   // Банк бетіндегі төлем тәсілдері (кілттері бапталған провайдерлер): мини апп «Банк картасы · Halyk» тәсілін осыдан біледі
-  r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr) })) }));
+  r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr) })) }));
 
   // «Halyk арқылы төлеу»: компьютерде көрсетілген QR-ды клиент телефондағы мини апп сканерімен оқыса — сол клиенттің
   // күтудегі төлемін QR мәтіні бойынша табамыз, мини апп Homebank-ті ашады (2026-11-24, Патша). Тек өз төлемі, 25 минут ішінде.
@@ -116,6 +116,19 @@ export function paymentRoutes(cfg: Config, db: Db) {
     }
     const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
     return c.json(...(await paymentReply(db, c.get("user").id, fresh)));
+  });
+
+  // Kaspi сынақ ортасы (xapi_test_ кілті) ғана: нақты Kaspi қосымшасы жоқ, сондықтан төлемнің нәтижесін қолмен береміз (paid | declined | expired | failed).
+  // Тек сынақ режимінде және тек басқару иелеріне (devToolsFor) — нақты режимде бұл жол жабық.
+  r.post("/payments/:id/kaspi-simulate", async (c) => {
+    if (!devToolsFor(cfg, c.get("user").telegramId)) return c.json({ ok: false, error: "not_found" }, 404);
+    const b = z.object({ outcome: z.enum(["paid", "declined", "expired", "failed"]) }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id), eq(payments.provider, "xpayment"))).limit(1);
+    const p = kaspiProvider(cfg);
+    if (!pay?.externalId || !p || !("simulate" in p)) return c.json({ ok: false, error: "not_found" }, 404);
+    if (!(await (p as { simulate(id: string, o: string): Promise<boolean> }).simulate(pay.externalId, b.data.outcome))) return c.json({ ok: false, error: "simulate_failed" }, 409);
+    return c.json({ ok: true });
   });
   return r;
 }

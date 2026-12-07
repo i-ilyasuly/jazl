@@ -115,10 +115,11 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   // Банкте күту кезінде клиент бас тарта алады (Патша, 2026-12-01: «Halyk-ке лақтырғаннан кейін төленбейінше артқа қайтпай жатыр»):
   // «Бас тарту» не парақты жабу — сұрау тоқтайды, келесі әрекет жаңа төлем болады (төленбеген төлем серверде өз мерзімімен жабылады).
   const run = useRef(0);
+  const kaspiWaiting = useRef(false); // шот Kaspi-ге кетті, клиент растауын күтеміз — осы кезде парақты жабуға болады
   const cancelWait = () => { run.current++; key.current = newKey(); setStage({ k: 'form' }); onClose(); };
-  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }) => {
+  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }, keepStage = false) => {
     const me = ++run.current;
-    setStage({ k: 'busy', text, bank });
+    if (!keepStage) setStage({ k: 'busy', text, bank });
     for (let i = 0; i < tries; i++) {
       if (me !== run.current) return;
       try { const r = await paymentStatus(id); if (me !== run.current) return; if (finish(r)) return; } catch (e) { if (e instanceof ApiError && e.code === 'payment_failed') return fail(e); }
@@ -133,14 +134,17 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
     if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
     setStage({ k: 'kaspiWait', step: 0 });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, kaspiPhone: num });
       if (r.status === 'paid') {
         setStage({ k: 'kaspiWait', step: 1 }); await sleep(900);
         setStage({ k: 'kaspiWait', step: 2 }); await sleep(700);
         finish(r); return;
       }
-      await poll(r.paymentId);
-    } catch (e) { fail(e); }
+      // Шот Kaspi-ге жіберілді: клиент қосымшаны ашып растағанша (шамамен 2 минут) «күту» экранында қаламыз
+      setStage({ k: 'kaspiWait', step: 1 });
+      kaspiWaiting.current = true;
+      await poll(r.paymentId, 60, undefined, undefined, true);
+    } catch (e) { fail(e); } finally { kaspiWaiting.current = false; }
   };
   const pay = async () => {
     if (!agree) { haptic.error(); return; }
@@ -169,7 +173,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   };
 
   return (
-    <Sheet corner={16} trayKey={stage.k === 'busy' ? 'form' : stage.k} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+    <Sheet corner={16} trayKey={stage.k === 'busy' ? 'form' : stage.k} open={open} onClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current)) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 2, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">

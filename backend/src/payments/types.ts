@@ -26,6 +26,8 @@ export interface ChargeInput {
   installment?: number[];
   /** Клиент «Бөліп төлеу» тәсілін таңдады — банк беті рассрочка қойындысымен ашылады */
   preferInstallment?: boolean;
+  /** Kaspi Pay: клиенттің Kaspi.kz нөмірі (+77…) — берілсе, шот тікелей Kaspi қосымшасына жіберіледі; берілмесе — төлем сілтемесі/QR */
+  payerPhone?: string;
   /** 3-D Secure біткен соң клиент оралатын мекенжай */
   returnUrl: string;
 }
@@ -34,11 +36,11 @@ export type ChargeResult =
   /** Бірден өтті (3-D Secure керек болмады не токенмен) */
   | { status: "paid"; externalId: string; card?: CardInfo }
   /** Банк растауы керек: клиент confirmUrl-ды ашады; нәтиже вебхукпен (не confirm сұрауымен) келеді */
-  | { status: "action_required"; externalId: string; confirmUrl: string; /** QR төлемі: компьютерде көрсетілетін QR мәтіні */ qr?: string }
+  | { status: "action_required"; externalId: string; /** null — сілтеме жоқ: клиент өз қосымшасында (Kaspi) растайды */ confirmUrl: string | null; /** QR төлемі: компьютерде көрсетілетін QR мәтіні */ qr?: string }
   /** Өтпеді: себебі клиентке түсінікті мәтінге айналдырылады */
   | { status: "failed"; externalId?: string; reason: FailReason };
 
-export type FailReason = "3ds_required" | "declined" | "insufficient_funds" | "expired_card" | "3ds_failed" | "limit" | "fraud" | "provider_error";
+export type FailReason = "3ds_required" | "declined" | "insufficient_funds" | "expired_card" | "3ds_failed" | "limit" | "fraud" | "provider_error" | "no_kaspi_client";
 
 /** Вебхуктан алынған нәтиже: externalId не paymentId арқылы төлемді табамыз */
 export interface WebhookEvent { paymentId?: string; externalId: string; status: "paid" | "failed" | "pending"; reason?: FailReason; card?: CardInfo;

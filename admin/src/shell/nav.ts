@@ -1,7 +1,7 @@
 // Бүйір мәзір (Figma «Басқару»): Пульс · ЖЕЛІ · АДАМДАР · АҚША · ТАЛДАУ · ЖҮЙЕ
-import { Activity, BarChart3, FileCheck2, ScrollText, Settings, Store, Tag, Users, Wallet, MessageSquareWarning, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, FileCheck2, Images, ScrollText, Settings, Store, Tag, Users, Wallet, MessageSquareWarning, type LucideIcon } from "lucide-react";
 
-export type Badge = "venues" | "apps" | "offers" | "complaints" | "money";
+export type Badge = "venues" | "apps" | "offers" | "photos" | "complaints" | "money";
 export interface NavItem { key: string; path: string; icon: LucideIcon; kk: string; ru: string; badge?: Badge; dot?: boolean }
 export interface NavGroup { kk?: string; ru?: string; items: NavItem[] }
 
@@ -11,6 +11,7 @@ export const NAV: NavGroup[] = [
     { key: "venues", path: "venues", icon: Store, kk: "Мекемелер", ru: "Заведения", badge: "venues" },
     { key: "apps", path: "applications", icon: FileCheck2, kk: "Өтінімдер · KYC", ru: "Заявки · KYC", badge: "apps" },
     { key: "offers", path: "offers", icon: Tag, kk: "Ұсыныстар", ru: "Предложения", badge: "offers" },
+    { key: "photos", path: "photos", icon: Images, kk: "Суреттер", ru: "Фото", badge: "photos" },
   ] },
   { kk: "Адамдар", ru: "Люди", items: [
     { key: "clients", path: "clients", icon: Users, kk: "Клиенттер", ru: "Клиенты" },

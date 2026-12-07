@@ -22,6 +22,8 @@ import { pushRefund } from "../refund.js";
 import { admission, approve, bankOf, posName, validBin, validIban, type AppData } from "./apply.js";
 import { decideComplaint } from "./complaints.js";
 import { stickerUrl } from "./sticker.js";
+import { photoMessage } from "../photoMessages.js";
+import type { PhotoCode } from "../photoCheck.js";
 
 type Row = Record<string, unknown>;
 /** Мекемеге төленетін тапсырыс күйлері: орындалды не клиент келмеді (бірлік жұмсалды, мекеме уақытын бөлді) */
@@ -150,12 +152,13 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       + (select count(*) from app.orders where status not in ('cancelled','failed') and created_at >= ${from} and created_at < ${to}))::int as units`))[0].units;
   const attention = async () => {
     const s = await getSettings(db);
-    const [x] = await rows<{ apps: number; oldest: Date | null; offers_new: number; offers_changed: number; complaints: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number }>(sql`select
+    const [x] = await rows<{ apps: number; oldest: Date | null; offers_new: number; offers_changed: number; complaints: number; photos: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number }>(sql`select
       (select count(*) from app.venue_applications where status = 'review')::int as apps,
       (select min(submitted_at) from app.venue_applications where status = 'review') as oldest,
       (select count(*) from app.offers o where o.status = 'review' and not exists (select 1 from app.packs p where p.offer_id = o.id))::int as offers_new,
       (select count(*) from app.offers o where o.status = 'review' and exists (select 1 from app.packs p where p.offer_id = o.id))::int as offers_changed,
       (select count(*) from app.complaints where status = 'new')::int as complaints,
+      (select count(*) from app.photo_reviews where status = 'pending')::int as photos,
       (select count(*) from app.complaints where status = 'new' and created_at + make_interval(hours => ${s.complaintHours}) < now() + interval '1 day')::int as due_today,
       (select count(*) from app.payments where status = 'failed' and created_at > now() - interval '1 day')::int as failed,
       (select count(*) from app.packs where units_left > 0 and valid_until < now() and valid_until > now() - make_interval(days => ${s.graceDays}) and valid_until + make_interval(days => ${s.graceDays}) < now() + interval '1 day')::int as grace,
@@ -826,6 +829,36 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       const due = new Date(new Date(x.created_at as string).getTime() + s.complaintHours * 3600_000);
       return { id: x.id, no: x.no, status: x.status, reason: x.reason, at: x.created_at, customer: short(String(x.first_name), x.last_name as string | null), offer: head(String(x.title)), venue: x.venue, hoursLeft: Math.round((due.getTime() - Date.now()) / 3600_000) };
     }) });
+  });
+  // Сурет тексеру кезегі (Патша, 2026-12-06): Gemini күмәнданған суреттер. Сурет бұған дейін де қолданылады; «Алып тастау» ұсыныстардан да шығарады.
+  r.get("/admin/photo-reviews", async (c) => {
+    const tab = c.req.query("tab") === "done" ? "done" : "pending";
+    const list = await rows<Row>(sql`select p.id, p.url, p.codes, p.status, p.created_at, p.decided_at, v.id as venue_id, v.name as venue, v.kind,
+        (select o.title from app.offers o where o.venue_id = p.venue_id and p.url = any(o.photos) limit 1) as offer
+      from app.photo_reviews p left join app.venues v on v.id = p.venue_id
+      where ${tab === "pending" ? sql`p.status = 'pending'` : sql`p.status <> 'pending'`} order by p.created_at ${tab === "pending" ? sql`asc` : sql`desc`} limit 100`);
+    const [n] = await rows<{ pending: number }>(sql`select count(*)::int as pending from app.photo_reviews where status = 'pending'`);
+    return c.json({ ok: true, counts: { pending: n.pending }, photos: list.map((x) => ({
+      id: x.id, url: x.url, status: x.status, at: x.created_at, decidedAt: x.decided_at, venueId: x.venue_id, venue: x.venue, kind: x.kind, offer: x.offer ? head(String(x.offer)) : null,
+      reasons: (x.codes as string[]).map((code) => ({ code, ...photoMessage(code as PhotoCode) })),
+    })) });
+  });
+  r.post("/admin/photo-reviews/:id/decide", async (c) => {
+    const b = z.object({ action: z.enum(["approve", "remove"]) }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const id = c.req.param("id");
+    const done = await db.transaction(async (tx) => {
+      const x = (await tx.execute(sql`select id, url, venue_id, status from app.photo_reviews where id = ${id} for update`)).rows[0] as { id: string; url: string; venue_id: string | null; status: string } | undefined;
+      if (!x) return "not_found" as const;
+      if (x.status !== "pending") return "already_decided" as const;
+      if (b.data.action === "remove" && x.venue_id) await tx.execute(sql`update app.offers set photos = array_remove(photos, ${x.url}) where venue_id = ${x.venue_id} and ${x.url} = any(photos)`);
+      await tx.execute(sql`update app.photo_reviews set status = ${b.data.action === "approve" ? "approved" : "removed"}, decided_at = now() where id = ${id}`);
+      return "ok" as const;
+    });
+    if (done === "not_found") return c.json({ ok: false, error: "not_found" }, 404);
+    if (done === "already_decided") return c.json({ ok: false, error: "already_decided" }, 409);
+    await log(c, b.data.action === "approve" ? "Сурет мақұлданды" : "Сурет алынып тасталды", `№${id.slice(0, 6)}`);
+    return c.json({ ok: true });
   });
   r.get("/admin/complaints/:id", async (c) => {
     const [x] = await rows<Row>(sql`select c.*, u.first_name, u.last_name, o.title, v.name as venue, r.created_at as used_at, r.units as used_units, cu.first_name as cashier, cu.last_name as cashier_last,

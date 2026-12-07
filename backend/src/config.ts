@@ -33,6 +33,13 @@ const Env = z.object({
   /** Бөліп төлеу (Halyk ePay төлем беті: installmentConditions): Halyk терминалда рассрочканы қосқан соң ғана on.
    *  Өшірулі болса мекеменің баптауы сақталады, бірақ клиентке «0-0-12» көрсетілмейді және банкке жіберілмейді. */
   HALYK_INSTALLMENT: z.enum(["on", "off"]).default("off"),
+  /** Kaspi Pay — xPayment арқылы (src/payments/xpayment.ts, xpayment.kz). Кілт берілсе — Kaspi тәсілі нақты Kaspi арқылы өтеді.
+   *  XPAY_API_KEY: xapi_test_… (сынақ, ақша жүрмейді; PAYMENTS_MODE=test) не xapi_… (нақты; PAYMENTS_MODE=live) — режим мен кілт сәйкес болмаса өшірулі.
+   *  XPAY_DEVICE: Kaspi кассасының «Имя для API» (нақты кілтпен). XPAY_WEBHOOK_SECRET: вебхук құпиясы (үтірмен бірнешеу — ауыстыру кезінде).
+   *  Бәрі — Secret Manager/орта айнымалысы, репоға емес. */
+  XPAY_API_KEY: z.string().min(20).optional(),
+  XPAY_DEVICE: z.string().regex(/^[A-Za-z0-9]{1,32}$/).default("test"),
+  XPAY_WEBHOOK_SECRET: z.string().optional(),
   /** Gemini Decision 1 (ai.ts): ұсыныс санатын ұсыну. Secret Manager: medeo-gemini-api-key. Жоқ болса — мүмкіндік өшірулі */
   GEMINI_API_KEY: z.string().min(20).optional(),
   /** Medeo комиссиясы, % (ішкі есеп: мекемеге төленетін соманы есептеу) */

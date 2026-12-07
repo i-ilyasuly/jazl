@@ -2,7 +2,7 @@
 import { A, post, put } from "./api";
 
 export type Period = "today" | "7" | "30" | "all";
-export interface Attention { apps: number; oldest: string | null; offers_new: number; offers_changed: number; complaints: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number; tickAt: string | null; fiscalAlert: string | null }
+export interface Attention { apps: number; oldest: string | null; offers_new: number; offers_changed: number; complaints: number; photos: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number; tickAt: string | null; fiscalAlert: string | null }
 export interface FeedItem { kind: "buy" | "use" | "plan" | "order" | "gift" | "complaint"; at: string; who: string; title: string; venue: string; amount: number; units: number }
 export interface Pulse { sales: number; salesGrowth: number | null; fee: number; feeGrowth: number | null; packs: number; packsDelta: number; units: number; unitsGrowth: number | null; clients: number; clientsDelta: number; venuesActive: number; venuesTotal: number; venuesPaused: number; week: { d: string; sales: number }[]; weekTotal: number; feed: FeedItem[] }
 export interface Funnel { days: number; funnel: { opened: number; viewed: number; started: number; bought: number; used: number; repeat: number }; top: { slug: string; title: string; viewers: number; buyers: number; check?: boolean }[]; lines?: { maxConv: number; minViews: number } }
@@ -41,6 +41,7 @@ export interface LogRow { id: string; action: string; target: string; at: string
 export interface FinEntry { id: string; kind: "marketing" | "cost" | "cash"; category: string; amount: number; day: string; note: string | null; at: string }
 export interface AppError { msg: string; n: number; users: number; last_at: string; route: string | null; ver: string | null; platform: string | null }
 
+export interface PhotoReview { id: string; url: string; status: string; at: string; decidedAt: string | null; venueId: string | null; venue: string | null; kind: string | null; offer: string | null; reasons: { code: string; kk: string; ru: string }[] }
 export const Adm = {
   pulse: (p: Period) => A<{ pulse: Pulse; attention: Attention }>(`/pulse?period=${p}`),
   attention: () => A<{ attention: Attention }>("/attention").then((r) => r.attention),
@@ -98,6 +99,8 @@ export const Adm = {
   failedRefunds: () => A<{ refunds: FailedRefund[] }>("/refunds/failed").then((r) => r.refunds),
   retryRefund: (id: string, pin: string) => post<{ ok: boolean; refundStatus: string }>(`/payments/${id}/refund-retry`, { pin }),
 
+  photoReviews: (tab: string) => A<{ counts: { pending: number }; photos: PhotoReview[] }>(`/photo-reviews?tab=${tab}`),
+  decidePhoto: (id: string, action: "approve" | "remove") => post<{ ok: true }>(`/photo-reviews/${id}/decide`, { action }),
   complaints: (tab: string, venue = "") => A<{ counts: { new: number; review: number; avgMin: number | null; repeat: number }; complaints: ComplaintRow[] }>(`/complaints?tab=${tab}&venue=${venue}`),
   complaint: (id: string) => A<{ complaint: ComplaintFull }>(`/complaints/${id}`).then((r) => r.complaint),
   decide: (id: string, side: "client" | "venue" | "partial", reply: string) => post<{ ok: true; returned: number }>(`/complaints/${id}/decide`, { side, reply }),

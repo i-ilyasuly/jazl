@@ -17,12 +17,13 @@ import { venuePrefDefaults } from "../notify.js";
 import { feeFor, getSettings } from "../settings.js";
 import { OffPeak, offPeakPrice } from "../offpeak.js";
 import { limitsOf, soldThisMonth } from "../limits.js";
-import { branches, offers, packs, qrSessions, redemptions, staffInvites, users, venueStaff, venues } from "../db/schema.js";
+import { branches, offers, packs, photoReviews, qrSessions, redemptions, staffInvites, users, venueStaff, venues } from "../db/schema.js";
 import { makeSessionQr } from "../qr.js";
 import { accrued, almatyDayStart, balance, balances, dayPaid, payoutsOf } from "../venueMoney.js";
 import { leftValueSql } from "../value.js";
 import { branchStatus } from "../hours.js";
 import { MAX_BYTES, MediaError, mediaStore, type MediaKind } from "../media.js";
+import { photoMessage } from "../photoMessages.js";
 
 type Role = "owner" | "manager" | "cashier";
 const INVITE_MS = 24 * 3600_000;
@@ -331,7 +332,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     bonus: z.string().trim().max(80).optional(), bonusRu: z.string().trim().max(80).optional(),
     perk: z.string().trim().max(80).optional(), perkRu: z.string().trim().max(80).optional(),
     portion: Portion.nullable().optional(),
-    photos: z.array(z.string().url().max(500)).max(5).default([]),
+    photos: z.array(z.string().url().max(500)).max(6).default([]), // 1–6 сурет (Патша, 2026-12-06); карточкада біріншісі ғана
   }).strict();
   /** Жеңілдік кемінде 10% (Figma «Ұсыныс: жеңілдік 10%-дан аз»): әр көлем бағасы бөлек алғандағы сомадан ≤ 90% */
   const lowDiscount = (sizes: { units: number; price: number }[], regular: number) => sizes.find((x) => x.price > Math.floor(x.units * regular * 0.9));
@@ -484,11 +485,23 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!(await guard(c, venueId, ["owner", "manager"]))) return deny(c);
     const kind = (["offer", "logo", "cover"].includes(c.req.query("kind") ?? "") ? c.req.query("kind") : "offer") as MediaKind;
     const len = Number(c.req.header("content-length") ?? 0);
-    if (len > MAX_BYTES) return c.json({ ok: false, error: "too_large" }, 413);
+    if (len > MAX_BYTES) return c.json({ ok: false, error: "too_large", codes: ["too_large"], message: photoMessage("too_large") }, 413);
+    const type = (c.req.header("content-type") ?? "").split(";")[0];
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    const fail = (e: MediaError) => c.json({ ok: false, error: e.code, codes: e.codes, ...(e.codes[0] ? { message: photoMessage(e.codes[0]) } : {}) }, e.status);
     try {
-      const url = await media.put(new Uint8Array(await c.req.arrayBuffer()), (c.req.header("content-type") ?? "").split(";")[0], kind, `venues/${venueId}`);
-      return c.json({ ok: true, url });
-    } catch (e) { if (e instanceof MediaError) return c.json({ ok: false, error: e.code }, e.status); throw e; }
+      // Логотип пен мұқаба: бұрынғыдай. Жазылым суреті (offer): ережелер бойынша тексеріледі (docs/photo-requirements.md)
+      if (kind !== "offer") return c.json({ ok: true, url: await media.put(bytes, type, kind, `venues/${venueId}`) });
+      const [v] = await db.select({ kind: venues.kind }).from(venues).where(eq(venues.id, venueId)).limit(1);
+      if (!v) return deny(c);
+      const q = (k: string) => c.req.query(k) === "1";
+      if (!q("own") || !q("real") || (v.kind === "hair" && !q("consent"))) return fail(new MediaError("declare_needed", 422, ["declare_needed"]));
+      const existing = (await db.select({ photos: offers.photos }).from(offers).where(eq(offers.venueId, venueId))).flatMap((r) => r.photos ?? []);
+      const { url, result } = await media.putOffer(bytes, type, `venues/${venueId}`, {
+        kind: v.kind, cover: q("cover"), existing, title: c.req.query("title")?.slice(0, 120) || undefined, category: c.req.query("category")?.slice(0, 60) || undefined,
+      }, undefined, async (u, codes) => { await db.insert(photoReviews).values({ venueId, url: u, codes }); });
+      return c.json({ ok: true, url, status: result.status, warnings: result.codes.map((code) => ({ code, ...photoMessage(code) })) });
+    } catch (e) { if (e instanceof MediaError) return fail(e); throw e; }
   });
 
   // ── 07 · Филиалдар (Figma 14009:8007, 14019:*): тізім, өңдеу (24/7, апта күндері, мереке күндері), уақытша жабу ──
