@@ -88,7 +88,7 @@ export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number
 }
 
 // Сақина — тыныш (Патша, 2026-12-01: басты беттегі блоктың анимациясы алынды).
-// Жұмсалған бөлігі (фон) қанық жасыл — greenTrack (Патша, 2026-12-10: бұрынғы greenSoft тым көмескі еді)
+// Жұмсалған бөлігі (фон) қанық жасыл/қызыл — greenTrack/redTrack (Патша, 2026-12-10: екі рет қанықтатылды)
 function Ring({ left, total, soon }: { left: number; total: number; soon: boolean }) {
   const { c } = useTheme();
   const r = 18, len = 2 * Math.PI * r, p = total > 0 ? left / total : 0;
