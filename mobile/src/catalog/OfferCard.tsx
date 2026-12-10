@@ -83,16 +83,16 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
-  // Фонсыз, тек белгіше (Патша, 2026-12-02): үлкенірек — 24
-  const icon = <HeartPop on={on} size={small ? 24 : 24} offColor={big ? 'ink' : 'ink2'} />;
+  // Фонсыз, тек белгіше (Патша, 2026-12-02): үлкенірек — 24. Көмескі емес, анық (Патша, 2026-12-10): мөлдірлік жоқ, толық қара түс
+  const icon = <HeartPop on={on} size={24} offColor="ink" />;
   return (
     <Pressable
       testID={`fav-${o.slug}`}
       accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
       feedback="selection" hitSlop={12} onPress={() => toggle(o.slug, !on)}
-      style={big ? (small ? s.heartSm : s.heartBig) : { opacity: on ? 1 : 0.45 }}
+      style={big ? (small ? s.heartSm : s.heartBig) : undefined}
     >
-      <View style={big && !on ? { opacity: 0.6 } : null}>{icon}</View>
+      {icon}
     </Pressable>
   );
 }

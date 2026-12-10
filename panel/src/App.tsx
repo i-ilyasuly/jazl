@@ -18,6 +18,7 @@ const History = lazy(() => import("./pages/History"));
 const Reviews = lazy(() => import("./pages/Reviews"));
 const Complaints = lazy(() => import("./pages/Complaints"));
 const Money = lazy(() => import("./pages/Money"));
+const Iiko = lazy(() => import("./pages/Iiko"));
 const Reports = lazy(() => import("./pages/Reports"));
 const Branches = lazy(() => import("./pages/Branches"));
 const Staff = lazy(() => import("./pages/Staff"));
@@ -76,6 +77,7 @@ function Gate() {
             <Route path="/money" element={<Only roles={["owner"]}><Money /></Only>} />
             <Route path="/reports" element={<Only roles={["owner", "manager"]}><Reports /></Only>} />
             <Route path="/branches" element={<Only roles={["owner", "manager"]}><Branches /></Only>} />
+            <Route path="/iiko" element={<Only roles={["owner"]}><Iiko /></Only>} />
             <Route path="/staff" element={<Only roles={["owner", "manager"]}><Staff /></Only>} />
             <Route path="/qr" element={<Cashier />} />
             <Route path="/settings" element={<Settings />} />

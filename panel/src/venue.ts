@@ -47,6 +47,11 @@ export interface VInsights {
   offers: { id: string; title: string; packs: number; prepaid: number; uses: number; utilization: number | null; repeatRate: number | null }[];
   load: { hours: number[]; weekdays: number[]; total: number };
 }
+export interface IikoState { connected: boolean; keyOk: boolean; enabled: boolean; organizationId: string | null; paymentTypeId: string | null; paymentTypeKind: "External" | "Card";
+  branches: { id: string; address: string; terminalGroupId: string | null }[]; offers: { id: string; title: string; status: string; productId: string | null; sizeId: string | null }[];
+  queue: { kind: "order" | "redemption"; status: string; iikoStatus: string | null; lastError: string | null; createdAt: string }[] }
+export interface IikoCatalog { organizationId?: string; organizations: { id: string; name: string }[]; terminalGroups: { id: string; name: string; address: string | null }[];
+  paymentTypes: { id: string; name: string; kind: string }[]; menus: { id: string | number; name: string }[]; products: { productId: string; name: string; group: string; sizes: { sizeId: string | null; price: number | null }[] }[] }
 export type Period = "week" | "month" | "all";
 
 export const roleName = (r: Role) => (r === "owner" ? L("Иесі", "Владелец") : r === "manager" ? L("Басқарушы", "Управляющий") : L("Кассир", "Кассир"));
@@ -124,6 +129,12 @@ export const V = {
   saveProfile: (vid: string, p: Omit<Profile, "name">) => put(`/v1/venue/${vid}/profile`, p),
   prefs: (vid: string) => api<{ prefs: Prefs }>(`/v1/venue/${vid}/prefs`).then((r) => r.prefs),
   savePrefs: (vid: string, p: Prefs) => put(`/v1/venue/${vid}/prefs`, p),
+  iiko: (vid: string) => api<IikoState>(`/v1/venue/${vid}/iiko`),
+  iikoKey: (vid: string, apiKey: string) => post<{ organizations: { id: string; name: string }[] }>(`/v1/venue/${vid}/iiko/key`, { apiKey }),
+  iikoCatalog: (vid: string, org?: string, menu?: string) => api<IikoCatalog>(`/v1/venue/${vid}/iiko/catalog${q({ org, menu })}`),
+  iikoSave: (vid: string, body: object) => post(`/v1/venue/${vid}/iiko/settings`, body),
+  iikoRetry: (vid: string) => post<{ requeued: number }>(`/v1/venue/${vid}/iiko/retry`),
+  iikoDisconnect: (vid: string) => post(`/v1/venue/${vid}/iiko/disconnect`),
   pause: (vid: string, on: boolean) => post<{ paused: boolean; offers: number }>(`/v1/venue/${vid}/pause`, { on }),
 };
 export const apiBase = API_BASE;

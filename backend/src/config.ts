@@ -40,6 +40,13 @@ const Env = z.object({
   XPAY_API_KEY: z.string().min(20).optional(),
   XPAY_DEVICE: z.string().regex(/^[A-Za-z0-9]{1,32}$/).default("test"),
   XPAY_WEBHOOK_SECRET: z.string().optional(),
+  /** iiko (src/iiko): Medeo-ның iiko Developer Portal қосымшасы (public-api.iikoweb.ru/portal). Екеуі берілсе — мекеме панелінде «iiko» бөлімі ашылады.
+   *  Мекеменің өз кілті (iikoWeb → API Keys) базада шифрланып сақталады. Бәрі Secret Manager арқылы, репоға емес. */
+  IIKO_APP_ID: z.string().min(4).optional(),
+  IIKO_CLIENT_SECRET: z.string().min(8).optional(),
+  IIKO_BASE: z.string().url().default("https://api-ru.iiko.services"),
+  /** iiko тапсырысында телефон міндетті («+» және кемінде 8 сан). Клиенттің нөмірін мекемеге бермейміз — Medeo-ның байланыс нөмірі */
+  IIKO_ORDER_PHONE: z.string().regex(/^\+\d{8,15}$/).default("+77000000000"),
   /** Gemini Decision 1 (ai.ts): ұсыныс санатын ұсыну. Secret Manager: medeo-gemini-api-key. Жоқ болса — мүмкіндік өшірулі */
   GEMINI_API_KEY: z.string().min(20).optional(),
   /** Medeo комиссиясы, % (ішкі есеп: мекемеге төленетін соманы есептеу) */

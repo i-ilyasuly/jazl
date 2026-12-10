@@ -9,7 +9,7 @@
 export const palette = {
   light: {
     bg: '#F4F4F2', surface: '#FFFFFF', ink: '#121211', ink2: '#606065', ink3: '#636368', line: '#ECECEA', fill: '#F4F4F2', // ink3: ТОП (көк) карточкада 4,5:1 (контраст аудиті 2026-12-02)
-    green: '#22C55E', greenSoft: '#E7F8EE', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
+    green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
     blue: '#2457D6', blueSoft: '#E9F0FD',
@@ -40,11 +40,13 @@ export const palette = {
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
     glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
+    // Навигация 2-раунд + Яндекс логикасындағы іздеу (Патша, 2026-12-10, Figma 02 «Навигация — 2-раунд»)
+    tabPill: '#F0F0EC', tabOff: '#9A9A9E', searchFill: '#EFEFEC',
     shadow: '#000000',
   },
   dark: {
     bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F2F2F2', ink2: '#B4B4B8', ink3: '#A0A0A5', line: '#2C2C2E', fill: '#2A2A2C',
-    green: '#30D158', greenSoft: '#15301F', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
+    green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
     blue: '#4C8DFF', blueSoft: '#17253F',
@@ -76,6 +78,7 @@ export const palette = {
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
     glassFlat: 'rgba(28,28,30,0.94)',
+    tabPill: '#2E2E30', tabOff: '#8A8A8F', searchFill: '#2A2A2C',
     shadow: '#000000',
   },
 } as const;

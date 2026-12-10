@@ -164,6 +164,8 @@ export const branches = app.table("branches", {
   stickerCode: text("sticker_code").default(sql`upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6))`),
   /** Ақша алушы (0034): франшиза филиалы — өз заңды тұлғасы. Бос — мекеменің негізгі алушысы */
   payeeId: uuid("payee_id"),
+  /** iiko (0055): осы филиалдың кассалар тобы — Medeo тапсырысы сол кассаға түседі */
+  iikoTerminalGroupId: uuid("iiko_terminal_group_id"),
   createdAt: created(),
 }, (t) => [index("branches_venue").on(t.venueId), uniqueIndex("branches_sticker_code").on(t.stickerCode)]);
 
@@ -221,6 +223,9 @@ export const offers = app.table("offers", {
   status: offerStatus("status").notNull().default("draft"),
   /** Medeo тексерушісінің ескертуі (Figma «Ұсыныс: түзету сұралды»): { text, field, at } */
   reviewNote: jsonb("review_note"),
+  /** iiko (0055): iiko мәзіріндегі тағам (және өлшемі) — бір бірлік = осы тағамның бір данасы */
+  iikoProductId: uuid("iiko_product_id"),
+  iikoSizeId: uuid("iiko_size_id"),
   createdAt: created(),
 }, (t) => [uniqueIndex("offers_slug").on(t.slug), index("offers_venue").on(t.venueId)]);
 
@@ -675,3 +680,32 @@ export const photoReviews = app.table("photo_reviews", {
   createdAt: created(),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
 });
+
+/** iiko (0055): мекеменің iiko баптауы. API-кілт шифрланған күйде ғана сақталады. */
+export const venueIiko = app.table("venue_iiko", {
+  venueId: uuid("venue_id").primaryKey().references(() => venues.id, { onDelete: "cascade" }),
+  apiKeyEnc: text("api_key_enc").notNull(),
+  organizationId: uuid("organization_id"),
+  paymentTypeId: uuid("payment_type_id"),
+  paymentTypeKind: text("payment_type_kind").notNull().default("External"),
+  enabled: boolean("enabled").notNull().default(false),
+  webhookToken: text("webhook_token").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** iiko-ға жіберілетін тапсырыстар кезегі (0055): order | redemption */
+export const iikoOrders = app.table("iiko_orders", {
+  id: id(),
+  venueId: uuid("venue_id").notNull().references(() => venues.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  refId: uuid("ref_id").notNull(),
+  status: text("status").notNull().default("queued"),
+  iikoOrderId: uuid("iiko_order_id"),
+  correlationId: text("correlation_id"),
+  iikoStatus: text("iiko_status"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  nextAt: timestamp("next_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("iiko_orders_ref").on(t.kind, t.refId), index("iiko_orders_due").on(t.status, t.nextAt)]);

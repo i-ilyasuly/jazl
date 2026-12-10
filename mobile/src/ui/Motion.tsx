@@ -165,7 +165,7 @@ export function SaveLabel({ state, title, doneTitle, color }: { state: 'idle' | 
 
 // ─── 2.12 Rotating Placeholder ───────────────────────────────────────────────────────────────────────────────────────
 // Іздеу жолындағы мысал ауысып тұрады: ескісі жоғары жылжып ериді, жаңасы төменнен шығады (2,8 с сайын).
-export function RotatingHint({ items, prefix = '', size = 16, color = 'ink3' }: { items: string[]; prefix?: string; size?: TxtProps['size']; color?: ColorName }) {
+export function RotatingHint({ items, prefix = '', size = 16, color = 'ink3', weight }: { items: string[]; prefix?: string; size?: TxtProps['size']; color?: ColorName; weight?: TxtProps['weight'] }) {
   const reduce = useReducedMotion();
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -178,7 +178,7 @@ export function RotatingHint({ items, prefix = '', size = 16, color = 'ink3' }: 
   const st = useAnimatedStyle(() => ({ opacity: p.get(), transform: [{ translateY: (1 - p.get()) * 10 }] }));
   return (
     <View style={{ flex: 1, overflow: 'hidden' }}>
-      <Animated.View style={st}><Text size={size} color={color} numberOfLines={1}>{prefix + (items[i] ?? '')}</Text></Animated.View>
+      <Animated.View style={st}><Text size={size} weight={weight} color={color} numberOfLines={1}>{prefix + (items[i] ?? '')}</Text></Animated.View>
     </View>
   );
 }

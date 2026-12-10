@@ -1,5 +1,5 @@
 // Бүйір мәзір (Figma 20 «Мекеме панелі»): топтар, белгішелер, кімге көрінеді (рөл — серверде де тексеріледі).
-import { BarChart3, ClipboardList, FileText, HelpCircle, History, Home, MessageSquareWarning, QrCode, Settings, Star, Store, Tag, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BarChart3, Plug, ClipboardList, FileText, HelpCircle, History, Home, MessageSquareWarning, QrCode, Settings, Star, Store, Tag, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Role } from "../venue";
 
 export interface NavItem { key: string; path: string; icon: LucideIcon; kk: string; ru: string; roles: Role[]; badge?: "orders" | "reviews" | "complaints" }
@@ -29,6 +29,7 @@ export const NAV: NavGroup[] = [
   { kk: "Мекеме", ru: "Заведение", items: [
     { key: "branches", path: "branches", icon: Store, kk: "Филиалдар", ru: "Филиалы", roles: OM },
     { key: "staff", path: "staff", icon: Users, kk: "Қызметкерлер", ru: "Сотрудники", roles: OM },
+    { key: "iiko", path: "iiko", icon: Plug, kk: "iiko касса", ru: "Касса iiko", roles: O },
     { key: "qr", path: "qr", icon: QrCode, kk: "Касса QR", ru: "QR кассы", roles: ALL },
     { key: "settings", path: "settings", icon: Settings, kk: "Баптаулар", ru: "Настройки", roles: ALL },
   ] },

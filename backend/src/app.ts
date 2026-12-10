@@ -28,6 +28,8 @@ import { venueRoutes } from "./routes/venue.js";
 import { applyRoutes } from "./routes/apply.js";
 import { complaintRoutes } from "./routes/complaints.js";
 import { paymentRoutes, paymentWebhookRoutes } from "./routes/payments.js";
+import { iikoRoutes, iikoWebhookRoutes } from "./iiko/routes.js";
+import { iikoTick } from "./iiko/index.js";
 import { adminFileRoutes, adminRoutes, adminSigOk, adminWebRoutes } from "./routes/admin.js";
 import { safeEqual } from "./secret.js";
 import { clientIp, rateLimit, type LimitRule } from "./rateLimit.js";
@@ -98,7 +100,8 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/files", adminFileRoutes(cfg, db));
   app.route("/admin-web", adminWebRoutes(cfg, db));
   app.route("/bot", botRoutes(cfg, db)); // Medeo боты: Telegram вебхугы (құпия тақырыпшамен)
-  app.route("/payments/webhook", paymentWebhookRoutes(cfg, db)); // төлем провайдерінің вебхугы (қолтаңбамен) // Басқаруға веб арқылы кіру (Telegram Login Widget + PIN)
+  app.route("/payments/webhook", paymentWebhookRoutes(cfg, db));
+  app.route("/iiko", iikoWebhookRoutes(cfg, db, notify)); // iiko кассасының вебхугы (мекеменің токенімен) // төлем провайдерінің вебхугы (қолтаңбамен) // Басқаруға веб арқылы кіру (Telegram Login Widget + PIN)
   void refreshFees(db).catch(() => null); // мекеме комиссиялары (Medeo Басқару «Комиссия»)
   app.route("/media", localMediaRoutes(cfg)); // тек MEDIA_DIR болғанда (жергілікті)
   // «Кассаға нұсқау» PDF (ашық: ішінде тек мекеме атауы мен мини апп сілтемесі бар)
@@ -131,9 +134,10 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     const cardsDone = await cards?.sweep().catch((e) => { console.error("packCards", e); return null; }); // пакет карталары: жаңалары және өзгерген күйлер
     await snapshot(db).catch((e) => console.error("metrics snapshot", e)); // күндік сурет (метрикалар)
     const fiscal = await fiscalTick(db, cfg).catch((e) => { console.error("fiscal", e); return null; }); // фискалдық чектер (re:Kassa)
+    const iiko = await iikoTick(db, cfg).catch((e) => { console.error("iiko", e); return null; }); // iiko кассасына тапсырыстар
     const reviewAi = await moderatePending(db, cfg).catch((e) => { console.error("review ai", e); return null; }); // пікірлердің Gemini тексерісі
     await setSetting(db, "lastTick", new Date().toISOString()).catch(() => null);
-    return c.json({ ok: true, sent, renewed, cards: cardsDone ?? null, fiscal, reviewAi });
+    return c.json({ ok: true, sent, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
   });
   // IP тақырыбын тексеру (аудит 2026-11-25): Cloud Run X-Forwarded-For-ды қалай құратынын көру үшін. Тек CRON_KEY-мен.
   app.get("/cron/ip", (c) => {
@@ -263,6 +267,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/v1", complaintRoutes(cfg, db, notify));
   app.route("/v1", venueRoutes(cfg, db, notify));
   app.route("/v1", usageRoutes(cfg, db, notify));
+  app.route("/v1", iikoRoutes(cfg, db)); // мекеме панелі: iiko баптауы (тек иесі)
   app.route("/v1", b4Routes(cfg, db, notify));
 
   app.notFound((c) => c.json({ ok: false, error: "not_found" }, 404));
