@@ -40,6 +40,8 @@ export const palette = {
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
     glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
+    // Навигация 2-раунд + Яндекс логикасындағы іздеу (Патша, 2026-12-10, Figma 02 «Навигация — 2-раунд»)
+    tabPill: '#F0F0EC', tabOff: '#9A9A9E', searchFill: '#EFEFEC',
     shadow: '#000000',
   },
   dark: {
@@ -76,6 +78,7 @@ export const palette = {
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
     glassFlat: 'rgba(28,28,30,0.94)',
+    tabPill: '#2E2E30', tabOff: '#8A8A8F', searchFill: '#2A2A2C',
     shadow: '#000000',
   },
 } as const;

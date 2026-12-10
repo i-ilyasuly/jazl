@@ -23,8 +23,6 @@ import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
-import { Glass, hasLiquidGlass } from '@/ui/Glass';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '@/ui/Icon';
 import { RotatingHint } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
@@ -39,7 +37,7 @@ const SORTS: SortKey[] = ['near', 'cheap', 'best', 'new'];
 const SORT_CHIP: Record<string, string> = { near: 'Жақын', cheap: 'Арзан', best: 'Тиімді', new: 'Жаңа' };
 
 export default function Home() {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -122,25 +120,20 @@ export default function Home() {
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 18, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 12 + 12, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
-      {/* Іздеу жолағының астындағы баяу өшетін фон (ұсыныс №1): баннер мәтіні шыны артынан шатастырмасын */}
-      <LinearGradient pointerEvents="none" colors={[c.bg, c.bg, `${c.bg}00`]} locations={[0, 0.72, 1]} style={[s.fade, { height: ins.top + 6 + 44 + 22 }]} />
-      {/* Іздеу жолағы мен қоңырау — тұрақты, шыны (таб-бардағыдай): тізім астынан өтеді (Патша, 2026-12-01) */}
-      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
+      {/* Іздеу тақтасы — Яндекс логикасы (Figma 02, Патша 2026-12-10): бұлдыр да, шыны да жоқ. Тұтас ақ тақта (қараңғыда — surface),
+          асты дөңгеленген, жұмсақ көлеңке; ішінде сұр іздеу жолағы, қара мәтін мен белгіше, қасында сұр қоңырау. Тізім астынан өтеді. */}
+      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>
         <View style={s.top}>
-          <Glass radius={26} interactive style={[s.search, { borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>
-            <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={s.searchIn}>
-              <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
-              {/* 35-құжат 2.12: кеңес 2,8 с сайын жұмсақ ауысады (төменнен шығады) — не іздеуге болатынын көрсетеді */}
-              <RotatingHint items={[t('Донер, кофе, шаштараз…'), t('Тауық донері, лаваш…'), t('Американо, латте…'), t('Шаштараз, барбершоп…')]} />
-            </Pressable>
-          </Glass>
-          <Glass radius={22} interactive style={[s.bell, { borderColor: hasLiquidGlass ? 'transparent' : c.line }]}>
-            <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={s.bellIn}>
-              <BellBadge count={unread} />
-            </Pressable>
-          </Glass>
+          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.searchFill }]}>
+            <Icon name="search" size={20} color="ink" />
+            {/* 35-құжат 2.12: кеңес 2,8 с сайын жұмсақ ауысады (төменнен шығады) — не іздеуге болатынын көрсетеді */}
+            <RotatingHint color="ink" weight="medium" items={[t('Донер, кофе, шаштараз…'), t('Тауық донері, лаваш…'), t('Американо, латте…'), t('Шаштараз, барбершоп…')]} />
+          </Pressable>
+          <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.searchFill }]}>
+            <BellBadge count={unread} />
+          </Pressable>
         </View>
       </View>
     </View>
@@ -151,10 +144,7 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  fade: { position: 'absolute', top: 0, left: 0, right: 0 },
-  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
-  search: { flex: 1, height: 44, borderWidth: StyleSheet.hairlineWidth },
-  searchIn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  bell: { width: 44, height: 44, borderWidth: StyleSheet.hairlineWidth },
-  bellIn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  search: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
