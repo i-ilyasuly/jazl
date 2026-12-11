@@ -106,6 +106,8 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   const qs = useSharedValue(1); // QR масштабы
   const qrot = useSharedValue(0); // QR белгішесінің бұрылуы (°)
   const dragging = useSharedValue(false);
+  // QR-ға жақындағанда индикатор сөнеді (0 — QR үстінде, 1 — көрші табта); белгішелердің қоюлығы да соған еседі
+  const offQr = useDerivedValue(() => Math.max(0, Math.min(1, (Math.abs(px.get() - scanX) - QR_D / 2) / (slot / 2))));
   const hover = useSharedValue(-1); // сырғыту кезіндегі слот (0..4, 2 — QR)
   const [tip, setTip] = useState(-1); // атауы көрсетіліп тұрған: −1 — жоқ, 4 — QR
   const [focus, setFocus] = useState(active); // қимылын ойнайтын белгіше
@@ -122,7 +124,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   const fade = (i: number) => {
     const from = at.get();
     at.set(i);
-    if (from >= 0 && vis.get() > 0.01) { gx.set(px.get()); gop.set(vis.get()); gop.set(withTiming(0, { duration: reduce ? 80 : 220, easing: Easing.out(Easing.quad) })); }
+    if (from >= 0 && vis.get() > 0.01) { gx.set(px.get()); gop.set(vis.get() * offQr.get()); /* QR үстінде елес болмайды */ gop.set(withTiming(0, { duration: reduce ? 80 : 220, easing: Easing.out(Easing.quad) })); }
     px.set(xOf(i));
     vis.set(0);
     vis.set(withTiming(1, { duration: reduce ? 80 : 200, easing: Easing.out(Easing.quad) }));
@@ -177,7 +179,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       lift.set(withTiming(1, { duration: 120 }));
       const x = Math.min(maxX, Math.max(minX, e.x - 1)); // 1 — капсула жиегі
       // Саусақ басқа жерде болса — индикатор ескі орнында сөніп, саусақ астында пайда болады
-      if (Math.abs(x - px.get()) > 4) { gx.set(px.get()); gop.set(vis.get()); gop.set(withTiming(0, { duration: 180 })); }
+      if (Math.abs(x - px.get()) > 4) { gx.set(px.get()); gop.set(vis.get() * offQr.get()); gop.set(withTiming(0, { duration: 180 })); }
       px.set(x);
       vis.set(withTiming(1, { duration: 120 }));
       const sl = nearest(x); hover.set(sl);
@@ -216,8 +218,6 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   function dropOn(i: number) { at.set(i); goTo(i); }
   function dropOnScan() { openScan(); moveTo(active); }
 
-  // QR-ға жақындағанда индикатор сөнеді (0 — QR үстінде, 1 — көрші табта); белгішелердің қоюлығы да соған еседі
-  const offQr = useDerivedValue(() => Math.max(0, Math.min(1, (Math.abs(px.get() - scanX) - QR_D / 2) / (slot / 2))));
   // Индикатор: ені мен орны QR-ға қарай кесіледі (QR шетінен GAP-тен жақын бармайды), QR үстінде сөнеді
   const pill = useAnimatedStyle(() => {
     const l = lift.get(), j = stretch.get(), g = grow.get(), x = px.get();
@@ -346,7 +346,8 @@ function TabIcon({ x, vis, offQr, gx, gop, lift, cx, slot, play, kind, icon, ico
   }, [play, reduce, kind, a]);
   // Shared value-ларды стиль worklet-інің өзінде оқимыз — сонда ғана индикатор жылжығанда стиль қайта есептеледі
   const near = (xv: number, wk: number) => { 'worklet'; return Math.max(0, Math.min(1, 1 - Math.abs(xv - cx) / (slot * (1 + 0.45 * wk)))); };
-  const kOf = () => { 'worklet'; const l = lift.get(); return Math.max(near(x.get(), l) * vis.get() * offQr.get(), near(gx.get(), 0) * gop.get()); };
+  // Қоюлық: барлық shared value стиль worklet-інің ӨЗІНДЕ оқылады (ішкі функцияда оқылса, Reanimated тәуелділікті көрмей, стиль жаңармайды)
+  const kOf = (xv: number, l: number, v: number, q: number, g: number, go: number) => { 'worklet'; return Math.max(near(xv, l) * v * q, near(g, 0) * go); };
   const move = useAnimatedStyle(() => {
     const v = a.get();
     if (kind === 'home') return { transform: [{ translateY: -v * 10 }, { scaleY: 1 + v }, { scaleX: 1 - v * 0.5 }] };
@@ -354,9 +355,9 @@ function TabIcon({ x, vis, offQr, gx, gop, lift, cx, slot, play, kind, icon, ico
     if (kind === 'cards') return { transform: [{ translateX: v * 2.5 }, { translateY: -v * 2.5 }] };
     return { transform: [{ rotate: `${v}deg` }] };
   });
-  const line = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, kOf() * 2.5) }));
-  const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, kOf() * 2.5) }));
-  const ink = useAnimatedStyle(() => { const k = kOf(); return { opacity: k * k * (3 - 2 * k) }; });
+  const line = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get()) * 2.5) }));
+  const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get()) * 2.5) }));
+  const ink = useAnimatedStyle(() => { const k = kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get()); return { opacity: k * k * (3 - 2 * k) }; });
   return (
     <Animated.View style={[{ width: ICON, height: ICON }, move]}>
       <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={ICON} color="tabOff" /></Animated.View>
