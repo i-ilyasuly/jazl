@@ -1,6 +1,7 @@
 // Басты беттің бөліктері (Figma 02-1 «пакеті бар», 02-2 «пакеті жоқ»):
-// • CategoryMosaic — басты бет (Патша, 2026-11-30: mini app-тағыдай): Тағам — сол жақта үлкен (152×244), Кофе мен Шаштараз — оң жақта
-//   бір-бірінің астында (216×116, аралық 12), бұрыш 22, ашық градиент, атау 20 SemiBold (18/16), үлкен 3D-сурет төменгі оң жақта.
+// • CategoryShelf — басты бет (Figma 02 «1г», Патша 2026-12-11: Лавка үлгісі, 3 тақтайша): сол бағанда Кофе мен Шаштараз (159×57),
+//   оң жақта биік Тағам (159×158); бағандар арасы 43, қатар қадамы 101, бұрыш 18, түсі catTile. Сурет тақтайшаның астыңғы жиегімен
+//   кесіледі, ал үстінен шығып тұрады (Кофе, Шаштараз — 13 pt). Атауы тақтайшаның астында, ортада, 13 Medium. Блок биіктігі 191.
 // • CategoryTiles — 3 тең санат (114×125, бұрыш 24, сурет 90×64, атау 15 SemiBold, «N ұсыныс» 12) — іздеу бетінде (14-A).
 // • PackRings — белсенді пакеттер сақинасы (62 биік, бұрыш 22, жиек line): сақина 40 (4 px), ішінде қалған бірлік;
 //   мерзімі ≤ 3 күн — қызыл сақина және «N күн қалды!» қызғылт сары. Басқанда — пакет беті.
@@ -9,9 +10,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { fmtKm, type OfferVM } from '@/catalog/model';
@@ -49,40 +50,47 @@ export function CategoryTiles({ counts, onPick }: { counts: Record<Kind, number>
   );
 }
 
-// mini app Home.module.css: градиент 165°, күндізгі / түнгі түстер; сурет өлшемі мен орны плиткаға қатысты
-const MOSAIC: Record<Kind, { light: [string, string]; dark: [string, string]; art: { width: number; height: number; right: number; bottom: number; rotate?: string } }> = {
-  // Сурет атаудың астында, плиткаға толық сыяды (Патша, 2026-12-02; Figma 02 «Санаттар» 10:19)
-  food: { light: ['#FBF3EE', '#F3E6DE'], dark: ['#3A3330', '#2C2826'], art: { width: 130, height: 105, right: 7, bottom: 12 } },
-  coffee: { light: ['#F8F3EE', '#EFE5DB'], dark: ['#38322D', '#2B2724'], art: { width: 84, height: 70, right: 12, bottom: 6 } },
-  hair: { light: ['#EEF2F9', '#E2E8F3'], dark: ['#2F3A4A', '#26303D'], art: { width: 61, height: 70, right: 14, bottom: 6 } },
+// Санат суреттері 1г (Figma 548:5088, мөлдір фон): мөлдір шеттері кесілген, ені/биіктігі — экрандағы өлшемнің 3 есесі
+export const CAT_ART: Record<Kind, number> = {
+  food: require('../../assets/cats/food.webp'),
+  coffee: require('../../assets/cats/coffee.webp'),
+  hair: require('../../assets/cats/hair.webp'),
 };
-const MOSAIC_H = 244, MOSAIC_GAP = 12;
+// Figma 547:5773 (ені 361): тақтайшаның орны (x, y), биіктігі (h) және суреттің тақтайшаға қатысты орны мен өлшемі
+const SHELF: Record<Kind, { x: number; y: number; h: number; art: { left: number; top: number; width: number; height: number } }> = {
+  coffee: { x: 0, y: 0, h: 57, art: { left: 24.52, top: -13, width: 104.96, height: 71.03 } },
+  hair: { x: 0, y: 101, h: 57, art: { left: 37.78, top: -13.07, width: 78.5, height: 70.44 } },
+  food: { x: 202, y: 0, h: 158, art: { left: -3.97, top: 13, width: 156.64, height: 148.66 } },
+};
+const SHELF_W = 361, SHELF_TILE_W = 159, SHELF_TOP = 14, SHELF_LABEL = 19; // үстіңгі орын — сурет шығатын жер; атау: 3 + 16
+const SHELF_OUT = 40; // сурет тақтайшадан шыға алатын шек (Figma «Сурет (астынан кесіледі)» жақтауы)
 
-function MosaicTile({ k, count, onPick, style }: { k: Kind; count: number; onPick: (k: Kind) => void; style: StyleProp<ViewStyle> }) {
-  const { scheme } = useTheme();
+function ShelfTile({ kind, k, count, onPick }: { kind: Kind; k: number; count: number; onPick: (k: Kind) => void }) {
+  const { c } = useTheme();
   const { t, tt } = useT();
-  const m = MOSAIC[k];
-  const [a, b] = scheme === 'dark' ? m.dark : m.light;
+  const m = SHELF[kind];
+  const h = m.h * k;
   return (
-    <Pressable testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(k)} scaleTo={0.97} style={[s.mTile, style]}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs><LinearGradient id={`g-${k}`} x1="0.37" y1="0" x2="0.63" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs>
-        <Rect width="100%" height="100%" fill={`url(#g-${k})`} />
-      </Svg>
-      <Image source={TILE_ART[k]} style={[s.mArt, { width: m.art.width, height: m.art.height, right: m.art.right, bottom: m.art.bottom }, m.art.rotate ? { transform: [{ rotate: m.art.rotate }] } : null]} contentFit="contain" />
-      <Text size={20} weight="semibold" lineHeight={25} numberOfLines={1} style={s.mTitle}>{t(KIND_LABEL[k])}</Text>
+    <Pressable testID={`cat-${kind}`} accessibilityRole="button" accessibilityLabel={`${t(KIND_LABEL[kind])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(kind)} scaleTo={0.97}
+      style={{ position: 'absolute', left: m.x * k, top: (SHELF_TOP + m.y) * k, width: SHELF_TILE_W * k }}>
+      <View style={{ height: h, borderRadius: 18 * k, borderCurve: 'continuous', backgroundColor: c.catTile }} />
+      {/* Тек астынан кеседі: жақтау тақтайшадан үстіне және екі жағына 40 шығады, асты — тақтайша жиегі */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: -SHELF_OUT, right: -SHELF_OUT, top: -SHELF_OUT, height: h + SHELF_OUT, overflow: 'hidden' }}>
+        <Image source={CAT_ART[kind]} contentFit="fill"
+          style={{ position: 'absolute', left: SHELF_OUT + m.art.left * k, top: SHELF_OUT + m.art.top * k, width: m.art.width * k, height: m.art.height * k }} />
+      </View>
+      <Text size={13} weight="medium" align="center" numberOfLines={1} style={{ marginTop: 3 }}>{t(KIND_LABEL[kind])}</Text>
     </Pressable>
   );
 }
 
-export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
+/** Басты беттің санаттары (1г). Экран ені 393-тен өзгеше болса, бәрі k = (ені − 32) / 361 есе өзгереді (атау 13 қалады). */
+export function CategoryShelf({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
+  const { width } = useWindowDimensions();
+  const k = (width - 32) / SHELF_W;
   return (
-    <View style={s.mosaic}>
-      <MosaicTile k="food" count={counts.food} onPick={onPick} style={{ flex: 152, height: MOSAIC_H }} />
-      <View style={{ flex: 216, gap: MOSAIC_GAP }}>
-        <MosaicTile k="coffee" count={counts.coffee} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
-        <MosaicTile k="hair" count={counts.hair} onPick={onPick} style={{ height: (MOSAIC_H - MOSAIC_GAP) / 2 }} />
-      </View>
+    <View style={{ height: (SHELF_TOP + SHELF.food.h) * k + SHELF_LABEL }} testID="home-cats">
+      {(['coffee', 'hair', 'food'] as Kind[]).map((kind) => <ShelfTile key={kind} kind={kind} k={k} count={counts[kind]} onPick={onPick} />)}
     </View>
   );
 }
@@ -273,10 +281,6 @@ const s = StyleSheet.create({
   slideArt: { position: 'absolute', left: 214, top: 12, width: 96, height: 96 },
   slideTitle: { position: 'absolute', left: 18, top: 16, width: 186 },
   slideCta: { position: 'absolute', left: 18, top: 76, height: 30, borderRadius: 16, paddingLeft: 12, paddingRight: 10, justifyContent: 'center' },
-  mosaic: { flexDirection: 'row', gap: MOSAIC_GAP },
-  mTile: { borderRadius: 16, overflow: 'hidden' },
-  mArt: { position: 'absolute' },
-  mTitle: { position: 'absolute', left: 18, top: 16, right: 12 },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
   dot: { height: 6, borderRadius: 3 },
   week: { borderRadius: 16, overflow: 'hidden' },

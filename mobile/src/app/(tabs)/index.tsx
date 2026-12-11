@@ -1,5 +1,5 @@
 // Басты бет (Figma 02 «1 — Басты бет · пакеті бар», жалғыз нұсқа — Патша 2026-11-30: «Қалай жұмыс істейді» және Дүкен беті алынды).
-// Тік реті (Figma «Мазмұн», аралық 18): іздеу + 🔔 (50) → 3 санат (125) → пакет сақиналары (62; тек белсенді пакет болса) →
+// Тік реті (Figma «Мазмұн», аралық 18): іздеу + 🔔 (50) → 3 санат (Лавка үлгісі «1г», 191) → пакет сақиналары (62; тек белсенді пакет болса) →
 // ауыспалы жарнама (156 + нүктелер) → «Апта ұсынысы» (24) + жарнама орны (238) → «Ұсыныстар» (24) → карточкалар (аралық 12, әр 3-сі үлкен фото).
 // Барлық ұсыныстар осы бетте: төмен жылжыған сайын 10-нан қосылады. Сұрыптау — «Ұсыныстар» оң жағындағы сүзгі белгішесінде (Figma 02 «1б»,
 // Патша 2026-12-11): басқанда парақ ашылады (Қашықтық / Бағасы төмен / Үнемі көп / Жаңа, әрқайсысының астында түсіндірмесі), тізім
@@ -18,7 +18,7 @@ import { SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
-import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
+import { Banners, CategoryShelf, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -89,7 +89,7 @@ export default function Home() {
     <View style={{ gap: 18, paddingBottom: 18, paddingHorizontal: 8 }}>
       {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock onRetry={() => void refetch()} /> : (
         <>
-          <CategoryMosaic counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
+          <CategoryShelf counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
           {hasPacks ? <PackRings packs={mine} nameOf={nameOf} /> : demo.length ? <PackRings packs={demo} nameOf={nameOf} /> : null}
           <Banners />
           <SectionHead title={t('Ұсыныстар')} filter={{ on: sort !== 'near', onPress: () => setSheet(true), label: tt('Сұрыптау: {0}', [t(SORT_LABEL[sort].sheet)]), testID: 'home-sort' }} />

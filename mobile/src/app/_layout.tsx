@@ -1,10 +1,5 @@
 // Түбір: қаріп (Inter), тақырып, тіл, деректер (TanStack Query), қимылдар, хабарлама, «жаңарту керек» экраны.
 import { Platform } from 'react-native';
-// Тек қолданылатын 4 салмақ: пакет индексінен импорт 18 салмақтың бәрін (≈6 МБ) APK-ға салады
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -25,6 +20,7 @@ import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 import { ContextMenuProvider } from '@/ui/ContextMenu';
 import { ToastProvider } from '@/ui/Feedback';
 import { UpdateRequired } from '@/ui/UpdateRequired';
@@ -123,7 +119,14 @@ function Shell() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  // Inter 3.19 — Figma-дағы қаріптің дәл өзі (Патша, 2026-12-11): Google Fonts-тағы Inter 4.0 цифрлары мен кириллицасы басқаша (жол 2%-ға дейін тар).
+  // Тек қолданылатын 4 салмақ, assets/fonts/ ішінде (OFL лицензиясы қасында).
+  const [fontsLoaded, fontError] = useFonts({
+    [fonts.regular]: require('../../assets/fonts/Inter-Regular.ttf'),
+    [fonts.medium]: require('../../assets/fonts/Inter-Medium.ttf'),
+    [fonts.semibold]: require('../../assets/fonts/Inter-SemiBold.ttf'),
+    [fonts.bold]: require('../../assets/fonts/Inter-Bold.ttf'),
+  });
   if (!fontsLoaded && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

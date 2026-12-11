@@ -21,6 +21,7 @@ export const palette = {
     segment: '#E9E9E6', // қойындылар (сегмент) жолағы
     track: '#E4E4E0', // прогресс жолағы, бөлгіш
     fillAlt: '#EDEDEA', // екінші деңгейлі фон
+    catTile: '#E7E6E4', // басты беттің санат тақтайшасы (Figma 1г, Лавка үлгісі)
     fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
     danger: '#DC2626', // жою әрекеті (белгіше, батырма)
     dangerText: '#D70015',
@@ -59,6 +60,7 @@ export const palette = {
     segment: '#2C2C2E',
     track: '#383D3B',
     fillAlt: '#2C2C2E',
+    catTile: '#252527',
     fillWeak: '#222224',
     danger: '#EF4444',
     dangerText: '#FF5A5A',
@@ -87,12 +89,12 @@ export type ColorName = keyof typeof palette.light;
 export type Colors = { readonly [K in ColorName]: string };
 export type Scheme = 'light' | 'dark';
 
-/** Inter статикалық салмақтары: fontFamily атауы = useFonts кілті */
+/** Inter 3.19 статикалық салмақтары (Figma-дағы нұсқа; assets/fonts/): fontFamily атауы = useFonts кілті */
 export const fonts = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  regular: 'Inter-Regular',
+  medium: 'Inter-Medium',
+  semibold: 'Inter-SemiBold',
+  bold: 'Inter-Bold',
 } as const;
 export type Weight = keyof typeof fonts;
 /** Салмақ ережесі (Патша, 2026-12-04): 20 және одан үлкен мәтін — тақырып не сан, әрқашан Bold (бұрын бір деңгейде SemiBold пен Bold аралас еді);
@@ -118,6 +120,8 @@ export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26
 export type FontSize = (typeof fontSizes)[number];
 /** Figma Inter «auto» жол биіктігі */
 export const lineHeightFor = (size: number) => Math.round(size * 1.21);
+/** Әріп аралығы Figma-дағыдай (Патша, 2026-12-11): мәтін (12–20) −0,6%, тақырып пен дисплей сандары (26+) −2,5% — өлшемге пропорционал */
+export const trackingFor = (size: number, rendered = size) => Math.round(rendered * (size >= 26 ? -0.025 : -0.006) * 100) / 100;
 
 /** Бұрыштар — 3 деңгей (Патша, 2026-12-02): кіші элемент 8, блок/батырма 12, парақ/үлкен карточка 16. Шеңбер мен таблетка — өлшемнің жартысы. */
 export const radius = { xs: 4, sm: 8, md: 12, lg: 12, xl: 12, card: 16, cardLg: 16, sheetRow: 16, chip: 20, panel: 16, sheet: 16, pill: 999 } as const;

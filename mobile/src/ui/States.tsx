@@ -14,9 +14,10 @@ import { Text } from './Text';
 export function HomeSkeleton() {
   return (
     <View style={{ gap: 18 }} accessibilityLabel="…" accessibilityState={{ busy: true }}>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <View style={{ flex: 152 }}><Skeleton height={244} radius={22} /></View>
-        <View style={{ flex: 216, gap: 12 }}><Skeleton height={116} radius={22} /><Skeleton height={116} radius={22} /></View>
+      {/* Санаттар 1г: сол жақта 2 аласа тақтайша, оң жақта биік — атаулары астында (блок 191) */}
+      <View style={{ flexDirection: 'row', gap: 43, paddingTop: 14, paddingBottom: 19 }}>
+        <View style={{ flex: 1, gap: 44 }}><Skeleton height={57} radius={18} /><Skeleton height={57} radius={18} /></View>
+        <View style={{ flex: 1 }}><Skeleton height={158} radius={18} /></View>
       </View>
       <Skeleton height={120} radius={24} />
       <Skeleton height={156} radius={28} />
