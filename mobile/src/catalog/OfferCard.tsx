@@ -16,7 +16,7 @@ import { Share, StyleSheet, View, useWindowDimensions, type StyleProp, type Text
 import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { trackingFor, type ColorName } from '@/theme/tokens';
+import type { ColorName } from '@/theme/tokens';
 import { useContextMenu } from '@/ui/ContextMenu';
 import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
@@ -43,8 +43,9 @@ export function useCardScale() {
   const { width } = useWindowDimensions();
   return Math.min(1, width / 393);
 }
-/** Figma мәтін өлшемі → нақты fontSize/lineHeight (Text компонентінің 6 өлшемді шкаласын айналып өтеміз — масштаб бұзылмасын) */
-const fz = (size: number, k: number): TextStyle => ({ fontSize: size * k, lineHeight: Math.round(size * 1.21) * k, letterSpacing: trackingFor(size, size * k) });
+/** Figma мәтін өлшемі → нақты fontSize/lineHeight (Text компонентінің 6 өлшемді шкаласын айналып өтеміз — масштаб бұзылмасын).
+ *  Әріп аралығы 0: Figma 03 «1Д / 2Д / 3Д» карточкаларында барлық мәтін 0% (беттердегі жалпы −0,6% мұнда қолданылмайды). */
+const fz = (size: number, k: number): TextStyle => ({ fontSize: size * k, lineHeight: Math.round(size * 1.21) * k, letterSpacing: 0 });
 
 const cache = new Map<number, ReturnType<typeof makeStyles>>();
 function useS() {
@@ -73,7 +74,7 @@ export function DiscountPill({ pct }: { pct: number }) {
   if (pct <= 0) return null;
   return (
     <Shine style={[S.pill, { backgroundColor: c.greenSoft }]}>
-      <Text size={12} weight="bold" color="greenInk" style={S.f12}>{`−${pct}%`}</Text>
+      <Text size={12} weight="semibold" color="greenInk" style={S.f12}>{`−${pct}%`}</Text>
     </Shine>
   );
 }
@@ -276,7 +277,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
         <View style={S.titleLine}>
           <View style={S.titleRow}>
             {has('hero') ? <View style={S.heroBox}><PromoTag promo={o.promo} /></View> : null}
-            <Text size={15} weight="semibold" numberOfLines={3} style={[S.f15, { flexShrink: 1 }]}>{o.name}</Text>
+            <Text size={17} weight="semibold" numberOfLines={3} style={[S.f17, { flexShrink: 1 }]}>{o.name}</Text>
           </View>
           <Heart o={o} />
         </View>
@@ -291,7 +292,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
           <View style={S.prices}>
             {o.oldPrice > o.price || has('discount') ? (
               <View style={S.priceSmall}>
-                {o.oldPrice > o.price ? <Strike size={12} textStyle={S.f12}>{money(o.oldPrice)}</Strike> : null}
+                {o.oldPrice > o.price ? <Strike size={13} textStyle={S.f13}>{money(o.oldPrice)}</Strike> : null}
                 {has('discount') ? <DiscountPill pct={o.discount} /> : null}
               </View>
             ) : null}
@@ -336,7 +337,7 @@ function makeStyles(k: number) {
     photoTL: { position: 'absolute', left: z(8, k), top: z(8, k) },
     photoBottom: { position: 'absolute', left: z(8, k), bottom: z(8, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
   });
-  return { ...st, k, f12: fz(12, k), f13: fz(13, k), f15: fz(15, k), f17: fz(17, k), f20: fz(20, k) };
+  return { ...st, k, f12: fz(12, k), f13: fz(13, k), f17: fz(17, k), f20: fz(20, k) };
 }
 
 const s = StyleSheet.create({
