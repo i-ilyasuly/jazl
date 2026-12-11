@@ -13,6 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
+import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
 export type Review = { name: string; stars: number; tags: string[]; text: string | null; reply: string | null; at: string };
@@ -39,26 +40,28 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
   const texts = data?.reviews.filter((r) => r.text?.trim()).length ?? 0;
   const pics = photos.slice(0, 3);
   const more = Math.max(0, (data?.count ?? 0) - pics.length - 8);
+  const k = usePageScale();
+  const S = useScaled(s);
   return (
     <>
-      <Pressable testID="offer-reviews" disabled={!has} onPress={() => setOpen(true)} scaleTo={0.99} style={[s.card, { backgroundColor: c.surface }]}>
-        <View style={{ gap: 4, flex: 1 }}>
+      <Pressable testID="offer-reviews" disabled={!has} onPress={() => setOpen(true)} scaleTo={0.99} style={[S.card, { backgroundColor: c.surface }]}>
+        <View style={{ gap: sc(4, k), flex: 1 }}>
           <Text size={14} weight="medium" color="ink2">{t('Пікірлер')}</Text>
           {has ? (
             <>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                <View style={{ alignSelf: 'center' }}><Icon name="star" size={22} /></View>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: sc(6, k) }}>
+                <View style={{ alignSelf: 'center' }}><Icon name="star" size={sc(22, k)} /></View>
                 <Text size={32} weight="bold">{String(data!.avg).replace('.', ',')}</Text>
                 <Text size={15} color="ink3">/5</Text>
               </View>
               <Text size={13} color="ink3" lineHeight={18}>{`${tt('{0} бағалау', [data!.count])}\n${tt('{0} пікір', [texts])}`}</Text>
             </>
           ) : (
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: sc(8, k) }}>
               <Text size={15} color="ink3">{rateFrom ? t('Әлі пікір жоқ — бірінші болып бағалаңыз') : t('Әлі пікір жоқ. Пакетті пайдаланған соң бірінші болып бағалай аласыз')}</Text>
               {rateFrom ? (
-                <Pressable testID="reviews-first" onPress={() => router.push({ pathname: '/pack/[id]', params: { id: rateFrom, rate: '1' } })} style={[s.first, { backgroundColor: c.ink }]} accessibilityRole="button">
-                  <Icon name="starFill" size={16} color="yellow" />
+                <Pressable testID="reviews-first" onPress={() => router.push({ pathname: '/pack/[id]', params: { id: rateFrom, rate: '1' } })} style={[S.first, { backgroundColor: c.ink }]} accessibilityRole="button">
+                  <Icon name="starFill" size={sc(16, k)} color="yellow" />
                   <Text size={14} weight="semibold" color="bg">{t('Бағалау')}</Text>
                 </Pressable>
               ) : null}
@@ -66,9 +69,9 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
           )}
         </View>
         {has && pics.length ? (
-          <View style={s.pics}>
-            {pics.map((u, i) => <Image key={u + i} source={{ uri: u }} style={[s.pic, { marginLeft: i ? -26 : 0, borderColor: c.surface }]} contentFit="cover" />)}
-            {more > 0 ? <View style={[s.pic, s.more, { marginLeft: -26, borderColor: c.surface }]}><Text size={17} weight="bold" style={{ color: '#FFFFFF' }}>{`+${more}`}</Text></View> : null}
+          <View style={S.pics}>
+            {pics.map((u, i) => <Image key={u + i} source={{ uri: u }} style={[S.pic, { marginLeft: i ? sc(-26, k) : 0, borderColor: c.surface }]} contentFit="cover" />)}
+            {more > 0 ? <View style={[S.pic, S.more, { marginLeft: sc(-26, k), borderColor: c.surface }]}><Text size={17} weight="bold" style={{ color: '#FFFFFF' }}>{`+${more}`}</Text></View> : null}
           </View>
         ) : null}
       </Pressable>

@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, type ColorName } from '@/theme/tokens';
+import { TextScale } from '@/ui/Text';
 
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
@@ -88,7 +89,7 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
             {/* Резеңке созылғанда астынан саңылау көрінбеуі үшін — парақ түсімен төмен қарай жалғасы */}
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -40, height: 40, backgroundColor: c[bg] }} />
             {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
-            {trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}
+            <TextScale.Provider value={1}>{trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}</TextScale.Provider>
           </Animated.View>
         </GestureDetector>
       </GestureHandlerRootView>
