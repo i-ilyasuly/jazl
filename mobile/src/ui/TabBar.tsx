@@ -5,8 +5,10 @@
 //   «желе» созылуы QR жағына қарай кесіледі, ал QR үстінде индикатор сөнеді.
 // • Басқанда (TAP_MODE = 'fade') индикатор жүгірмейді: ескі орнында сөніп, жаңасында пайда болады — белгішелер де жайлап
 //   ағарып/қараяды (Claude-тағыдай). Бұрынғы «жүгіретін» нұсқа сақталды: TAP_MODE = 'run'.
-// • Сырғытқанда индикатор саусақпен жүреді, белгішелер жақындыққа қарай біртіндеп боялады. QR-ға әкелсе — үстінде «QR»
-//   көпіршігі, QR батырмасы үлкейіп, белгішесі сәл бұрылады; жіберсе — сканер ашылады.
+// • Сырғытқанда индикатор саусақпен жүреді. Белгішелер мен атау көпіршігі саусақты ҚУМАЙДЫ (Патша 2026-12-11, Claude үлгісі —
+//   «threshold / snap»): индикатор келесі слоттың жартысынан өткенде ғана қара күй сол табқа 0,15 с-та секіріп ауысады, көпіршік те
+//   сол табтың үстіне түзу секіреді; кері қайтса — сол шекарадан кері. QR-ға әкелсе — үстінде «QR» көпіршігі, QR батырмасы үлкейіп,
+//   белгішесі сәл бұрылады; жіберсе — сканер ашылады.
 // • Сканер ашық кезде де осы навигация тұрады (ScannerTabBar): QR «таңдалған» — сыртында жұқа сақина.
 // • Атау көпіршігі: биіктігі 32, жазу 13 semibold, екі жағынан 14. Діріл жоқ (Патша 2026-12-11).
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
@@ -106,6 +108,10 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   const qs = useSharedValue(1); // QR масштабы
   const qrot = useSharedValue(0); // QR белгішесінің бұрылуы (°)
   const dragging = useSharedValue(false);
+  // Сырғыту кезіндегі «секіретін» таңдау: hx — белгішелер мен көпіршік қарайтын слот ортасы (шекарадан өткенде 0,15 с-та ауысады),
+  // snapMix — 1: белгішелер hx-ке қарайды (сырғыту), 0: индикатордың өзіне (басу, сөніп-пайда болу). Жібергенде 0-ге жайлап қайтады.
+  const hx = useSharedValue(xOf(active));
+  const snapMix = useSharedValue(0);
   // QR-ға жақындағанда индикатор сөнеді (0 — QR үстінде, 1 — көрші табта); белгішелердің қоюлығы да соған еседі
   const offQr = useDerivedValue(() => Math.max(0, Math.min(1, (Math.abs(px.get() - scanX) - QR_D / 2) / (slot / 2))));
   const hover = useSharedValue(-1); // сырғыту кезіндегі слот (0..4, 2 — QR)
@@ -151,6 +157,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
     qrot.set(withSequence(withTiming(-10, { duration: 90 }), withSpring(0, POP)));
   };
   const openScan = () => { setTip(-1); if (!scanOn) onScan(); };
+  const HOP = { duration: 150, easing: Easing.out(Easing.quad) };
   const onHover = (sl: number) => {
     if (sl === SCAN) { setTip(4); return; }
     const i = sl > SCAN ? sl - 1 : sl;
@@ -183,6 +190,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       px.set(x);
       vis.set(withTiming(1, { duration: 120 }));
       const sl = nearest(x); hover.set(sl);
+      hx.set(slots[sl]); snapMix.set(1); // бірден: әйтпесе бастапқы сәтте көрші белгіше сұрғылт жыпылықтайды
       if (sl === SCAN) { qs.set(withSpring(1.12, POP)); qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP))); }
       scheduleOnRN(onHover, sl);
     })
@@ -194,6 +202,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
         if (sl === SCAN) { qs.set(withSpring(1.12, POP)); qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP))); }
         else if (hover.get() === SCAN) qs.set(withSpring(1, POP));
         hover.set(sl);
+        hx.set(reduce ? slots[sl] : withTiming(slots[sl], HOP)); // шекарадан өтті — қара күй мен көпіршік жаңа табқа секіреді
         scheduleOnRN(onHover, sl);
       }
     })
@@ -211,6 +220,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
     .onFinalize(() => {
       dragging.set(false);
       hover.set(-1);
+      snapMix.set(withTiming(0, { duration: 260 })); // индикатор слотқа отырғанда екі есеп бірдей — ауысу білінбейді
       lift.set(withTiming(0, { duration: 180 }));
       stretch.set(withSpring(0, JELLY));
       scheduleOnRN(setTip, -1);
@@ -252,12 +262,12 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
         scaleTo={0.94}
         delayLongPress={350}
         onPressIn={() => { if (TAP_MODE === 'run') { run(i); press(1); } else if (at.get() === i) press(1); }}
-        onLongPress={() => { held.current = i; setTip(i); setFocus(i); }}
+        onLongPress={() => { held.current = i; hx.set(xOf(i)); setTip(i); setFocus(i); }}
         onPressOut={() => { if (!dragging.get()) press(0); if (held.current === i) { held.current = -1; tapTab(i); } }}
         onPress={() => tapTab(i)}
         style={[s.tab, { width: slot }]}
       >
-        <TabIcon x={px} vis={vis} offQr={offQr} gx={gx} gop={gop} lift={lift} cx={xOf(i)} slot={slot} play={focus === i} kind={meta.kind} icon={meta.icon} iconOn={meta.iconOn} />
+        <TabIcon x={px} vis={vis} offQr={offQr} gx={gx} gop={gop} lift={lift} hx={hx} mix={snapMix} cx={xOf(i)} slot={slot} play={focus === i} kind={meta.kind} icon={meta.icon} iconOn={meta.iconOn} />
       </Pressable>
     );
   };
@@ -284,7 +294,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
             {tabBtn(2)}
             {tabBtn(3)}
             {tip >= 0 && (tip === 4 || names[tip]) ? (
-              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={tip === 4 ? undefined : px} fixedX={scanX}
+              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={tip === 4 ? undefined : hx} fixedX={scanX}
                 lo={EDGE - capLeft} hi={width - EDGE - capLeft} />
             ) : null}
           </View>
@@ -328,8 +338,9 @@ function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<n
 
 // Таб белгішесі: үш қабат — сұр сызық, толған сұр, толған қара. Қоюлығы (k) — негізгі индикатордың жақындығы × көрінуі
 // және сөніп бара жатқан елестің жақындығы × мөлдірлігі (қайсысы үлкен). Сондықтан басқанда ескі белгіше жайлап ағарады.
-function TabIcon({ x, vis, offQr, gx, gop, lift, cx, slot, play, kind, icon, iconOn }: {
+function TabIcon({ x, vis, offQr, gx, gop, lift, hx, mix, cx, slot, play, kind, icon, iconOn }: {
   x: SharedValue<number>; vis: SharedValue<number>; offQr: SharedValue<number>; gx: SharedValue<number>; gop: SharedValue<number>; lift: SharedValue<number>;
+  hx: SharedValue<number>; mix: SharedValue<number>;
   cx: number; slot: number; play: boolean; kind: Kind; icon: IconName; iconOn: IconName;
 }) {
   const reduce = useReducedMotion();
@@ -347,7 +358,12 @@ function TabIcon({ x, vis, offQr, gx, gop, lift, cx, slot, play, kind, icon, ico
   // Shared value-ларды стиль worklet-інің өзінде оқимыз — сонда ғана индикатор жылжығанда стиль қайта есептеледі
   const near = (xv: number, wk: number) => { 'worklet'; return Math.max(0, Math.min(1, 1 - Math.abs(xv - cx) / (slot * (1 + 0.45 * wk)))); };
   // Қоюлық: барлық shared value стиль worklet-інің ӨЗІНДЕ оқылады (ішкі функцияда оқылса, Reanimated тәуелділікті көрмей, стиль жаңармайды)
-  const kOf = (xv: number, l: number, v: number, q: number, g: number, go: number) => { 'worklet'; return Math.max(near(xv, l) * v * q, near(g, 0) * go); };
+  // Сырғытқанда (m → 1) қоюлық индикатордың нақты орнына емес, «секіретін» hx-ке қарайды — белгіше саусақты қумайды
+  const kOf = (xv: number, l: number, v: number, q: number, g: number, go: number, h: number, m: number) => {
+    'worklet';
+    const free = Math.max(near(xv, l) * v * q, near(g, 0) * go);
+    return m <= 0 ? free : free * (1 - m) + near(h, 0) * m;
+  };
   const move = useAnimatedStyle(() => {
     const v = a.get();
     if (kind === 'home') return { transform: [{ translateY: -v * 10 }, { scaleY: 1 + v }, { scaleX: 1 - v * 0.5 }] };
@@ -355,9 +371,9 @@ function TabIcon({ x, vis, offQr, gx, gop, lift, cx, slot, play, kind, icon, ico
     if (kind === 'cards') return { transform: [{ translateX: v * 2.5 }, { translateY: -v * 2.5 }] };
     return { transform: [{ rotate: `${v}deg` }] };
   });
-  const line = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get()) * 2.5) }));
-  const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get()) * 2.5) }));
-  const ink = useAnimatedStyle(() => { const k = kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get()); return { opacity: k * k * (3 - 2 * k) }; });
+  const line = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get(), hx.get(), mix.get()) * 2.5) }));
+  const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get(), hx.get(), mix.get()) * 2.5) }));
+  const ink = useAnimatedStyle(() => { const k = kOf(x.get(), lift.get(), vis.get(), offQr.get(), gx.get(), gop.get(), hx.get(), mix.get()); return { opacity: k * k * (3 - 2 * k) }; });
   return (
     <Animated.View style={[{ width: ICON, height: ICON }, move]}>
       <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={ICON} color="tabOff" /></Animated.View>
