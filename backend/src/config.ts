@@ -11,6 +11,8 @@ const Env = z.object({
   APP_SECRET: z.string().min(32).optional(),
   /** Өтпелі кезең: осы уақытқа дейін (ISO, мысалы 2026-11-23T00:00:00Z) ескі бот-токен қолтаңбалары да қабылданады */
   LEGACY_SIG_UNTIL: z.string().optional(),
+  /** APP_SECRET ауыстырылғанда — ескісі (Secret Manager). Тек сақталған iiko кілттерін ашу үшін: олар ашылғанда жаңа кілтпен қайта шифрланады. */
+  APP_SECRET_PREV: z.string().min(32).optional(),
   /** Мини апп басқа ботта ашылса (мысалы @Mmedeo_bot) — сол боттың токені. initData екеуінің кез келгенімен тексеріледі. */
   MINIAPP_BOT_TOKEN: z.string().optional(),
   /** Мини апп мекенжайлары (CORS), үтірмен: https://a.vercel.app,https://b.vercel.app */

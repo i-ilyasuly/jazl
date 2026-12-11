@@ -17,8 +17,8 @@ function flush() {
   if (queue.length) timer = setTimeout(flush, 1000);
 }
 
-/** H5 · V4 (2026-12-06): іздеу мәтініндегі телефон нөмірі (5+ цифр) мен email серверге жіберілмейді */
-export const maskPii = (s: string) => s.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/\+?\d[\d\s()-]{3,}\d/g, (x) => (x.replace(/\D/g, '').length >= 5 ? '[phone]' : x));
+/** H5 · V4 (2026-12-06): іздеу мәтініндегі телефон нөмірі (9+ цифр; мекеме атауындағы қысқа сандар — «Кофейня 58353» — қалады, 2026-12-11) мен email серверге жіберілмейді */
+export const maskPii = (s: string) => s.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/\+?\d[\d\s()-]{3,}\d/g, (x) => (x.replace(/\D/g, '').length >= 9 ? '[phone]' : x));
 
 export function track(k: Ev['k'], ref?: string, m?: Ev['m']) {
   if (__DEV__) return;

@@ -13,6 +13,7 @@ import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { providerByName } from "./payments/index.js";
+import type { RefundResult } from "./payments/types.js";
 
 export const REFUND_DAYS = 14;
 const BONUS_GRACE_DAYS = 30;
@@ -105,7 +106,7 @@ export async function pushRefund(db: Db, cfg: Config, paymentId: string, amount?
   const sum = amount ?? pay.meta?.lastRefund ?? Number(pay.refunded);
   // Төлем қай провайдер арқылы өтсе — қайтару да сол арқылы (кейін банк ауысса да)
   const provider = pay.provider === "bonus" ? null : providerByName(cfg, pay.provider);
-  let res: { ok: boolean; reason?: string };
+  let res: RefundResult;
   if (pay.provider === "bonus") res = { ok: true };
   else if (!provider) res = { ok: false, reason: "provider_unavailable" };
   else if (!provider.refund) res = { ok: false, reason: "refund_not_supported" };
@@ -119,6 +120,12 @@ export async function pushRefund(db: Db, cfg: Config, paymentId: string, amount?
           meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date(), refundUnknown: true })}::jsonb where id = ${pay.id}`);
       return "unknown";
     }
+  }
+  if (res.pending) {
+    // Провайдер қабылдады, нәтижесі кейін (вебхук): «күтуде» қалады, қайта жіберілмейді (екі рет қайтармау үшін)
+    await db.execute(sql`update app.payments set refund_status = 'pending', refund_failure = null,
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date(), refundPending: true })}::jsonb where id = ${pay.id}`);
+    return "unknown";
   }
   await db.execute(sql`update app.payments set refund_status = ${res.ok ? "done" : "failed"}, refund_failure = ${res.ok ? null : res.reason ?? "provider_error"},
       meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date() })}::jsonb where id = ${pay.id}`);

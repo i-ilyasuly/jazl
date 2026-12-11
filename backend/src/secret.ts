@@ -13,6 +13,9 @@ export function verifyKeys(cfg: Config, now = Date.now()): string[] {
   const until = cfg.LEGACY_SIG_UNTIL ? Date.parse(cfg.LEGACY_SIG_UNTIL) : NaN;
   return Number.isFinite(until) && now < until ? [cfg.APP_SECRET, cfg.BOT_TOKEN] : [cfg.APP_SECRET];
 }
+/** Сақталған құпияларды (iiko кілті) ашуға болатын кілттер: ағымдағы, APP_SECRET ауысқанда ескісі, APP_SECRET-ке дейінгі бот токені.
+ *  Ашылған құпия жаңа кілтпен қайта шифрланады (iiko/index.ts → openVenueKey), сондықтан ауысу мекемелерге білінбейді. */
+export const openKeys = (cfg: Config): string[] => [...new Set([signKey(cfg), cfg.APP_SECRET_PREV, cfg.BOT_TOKEN].filter((k): k is string => Boolean(k)))];
 /** Уақыт бойынша ақпарат бермейтін салыстыру */
 export function safeEqual(a: string, b: string) {
   const x = Buffer.from(a), y = Buffer.from(b);

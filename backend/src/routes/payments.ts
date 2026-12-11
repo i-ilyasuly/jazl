@@ -11,7 +11,7 @@ import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type P
 import { PaymentError } from "../payments/types.js";
 import { finalizePurchase, paymentReply, saveCard } from "./purchases.js";
 import { finalizeExtend } from "./b4.js";
-import { kickFiscal } from "../fiscal/index.js";
+import { kickFiscal, settleFiscal } from "../fiscal/index.js";
 
 /** Төлем түріне қарай аяқтау: сатып алу (пакет, сыйлық, қайта алу) не мерзімді ұзарту */
 const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferSelect) =>
@@ -35,7 +35,7 @@ async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: typeof p
   // автоматты қайтарамыз, Басқару көруі үшін белгі қоямыз. Ақша алынып, пакетсіз қалмауы тиіс.
   if (ev.status === "paid" && pay.status === "failed") {
     let refunded = false;
-    try { refunded = Boolean(pay.externalId && p.refund && (await p.refund(pay.externalId, Number(ev.amount ?? pay.amount))).ok); } catch (e) { console.error("late paid refund", pay.id, (e as Error).message); }
+    try { const rr = pay.externalId && p.refund ? await p.refund(pay.externalId, Number(ev.amount ?? pay.amount)) : null; refunded = Boolean(rr && (rr.ok || rr.pending)); } catch (e) { console.error("late paid refund", pay.id, (e as Error).message); }
     console.error("payment paid after failed", pay.id, refunded ? "refunded" : "REFUND NEEDED");
     await db.update(payments).set({ meta: sql`coalesce(${payments.meta}, '{}'::jsonb) || ${JSON.stringify({ paidAfterFail: true, autoRefunded: refunded })}::jsonb` }).where(eq(payments.id, pay.id));
     return { ok: true };
@@ -150,6 +150,14 @@ export function paymentWebhookRoutes(cfg: Config, db: Db) {
       ? await db.select().from(payments).where(and(eq(payments.id, ev.paymentId), eq(payments.provider, p.name))).limit(1)
       : await db.select().from(payments).where(and(eq(payments.externalId, ev.externalId), eq(payments.provider, p.name))).limit(1);
     if (!pay) return c.json({ ok: true, ignored: true }); // бізде жоқ төлем — 200, провайдер қайта жібермесін
+    if (ev.refund) {
+      // Қайтарудың соңғы нәтижесі: тек біз бастаған қайтаруға (refund_status бар). «done» кейін «failed»-ке ауыспайды.
+      const st = ev.refund.status;
+      await db.execute(sql`update app.payments set refund_status = ${st}, refund_failure = ${st === "failed" ? ev.refund.reason ?? "declined" : null}
+          where id = ${pay.id} and refund_status is not null and (refund_status <> 'done' or ${st} = 'done')`);
+      if (st === "done") await settleFiscal(db, cfg);
+      return c.json({ ok: true });
+    }
     const res = await applyEvent(db, cfg, p, pay, ev);
     return res.ok ? c.json({ ok: true }) : c.json({ ok: false, error: res.error }, res.status);
   });

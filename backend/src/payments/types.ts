@@ -47,7 +47,9 @@ export interface WebhookEvent { paymentId?: string; externalId: string; status: 
   /** Провайдер растаған сома (теңге). Берілсе — біздегі сомамен сәйкес келуі міндетті, әйтпесе төлем қабылданбайды */
   amount?: number;
   /** Провайдердегі клиент белгісі (біз жіберген users.id). Берілсе — төлем иесімен сәйкес келуі міндетті */
-  accountId?: string }
+  accountId?: string;
+  /** Қайтарудың соңғы нәтижесі (асинхронды қайтаратын провайдер, мысалы xPayment): төлемнің күйі өзгермейді, тек refund_status */
+  refund?: { status: "done" | "failed"; reason?: string } }
 
 export interface PaymentProvider {
   /** payments.provider бағанына жазылады */
@@ -67,7 +69,10 @@ export interface PaymentProvider {
   /** Провайдердің вебхугын тексеру (қолтаңба!) және оқу. Жарамсыз болса — null */
   webhook(req: { headers: Record<string, string>; body: string; /** postLink сілтемесінің параметрлері (Halyk QR: inv, h) */ query?: Record<string, string> }): Promise<WebhookEvent | null>;
   /** Қайтару (толық не жартылай): клиенттің картасына/Kaspi-іне ақшаны қайтару. Нақты провайдер міндетті түрде жүзеге асырады. */
-  refund?(externalId: string, amount: number): Promise<{ ok: boolean; reason?: string }>;
+  refund?(externalId: string, amount: number): Promise<RefundResult>;
 }
+
+/** pending — провайдер қайтаруды қабылдады, бірақ нәтижесі әлі жоқ (кейін вебхукпен келеді). Ақша қайтты деп САНАЛМАЙДЫ. */
+export type RefundResult = { ok: boolean; reason?: string; pending?: boolean };
 
 export class PaymentError extends Error { constructor(public code: string) { super(code); } }

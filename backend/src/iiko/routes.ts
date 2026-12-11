@@ -11,7 +11,7 @@ import { branches, iikoOrders, offers, venueIiko, venueStaff } from "../db/schem
 import type { Notifier } from "../notify.js";
 import { safeEqual, signKey } from "../secret.js";
 import { IikoRejected, IikoTemporary, iikoClient, sealKey } from "./client.js";
-import { clientFor, iikoEnabled, iikoWebhook, kickIiko, newWebhookToken } from "./index.js";
+import { clientFor, iikoEnabled, iikoWebhook, kickIiko, newWebhookToken, resealVenueKey } from "./index.js";
 
 const uuid = z.string().uuid();
 const Settings = z.object({
@@ -56,7 +56,9 @@ export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch } =
     const ofs = await db.select({ id: offers.id, title: offers.title, status: offers.status, productId: offers.iikoProductId, sizeId: offers.iikoSizeId }).from(offers).where(eq(offers.venueId, venueId));
     const queue = await db.select({ kind: iikoOrders.kind, status: iikoOrders.status, iikoStatus: iikoOrders.iikoStatus, lastError: iikoOrders.lastError, createdAt: iikoOrders.createdAt })
       .from(iikoOrders).where(eq(iikoOrders.venueId, venueId)).orderBy(desc(iikoOrders.createdAt)).limit(20);
-    return c.json({ ok: true, connected: Boolean(vc), keyOk: vc ? Boolean(clientFor(cfg, vc.apiKeyEnc)) : false, enabled: vc?.enabled ?? false, organizationId: vc?.organizationId ?? null,
+    const keyOk = vc ? Boolean(clientFor(cfg, vc.apiKeyEnc)) : false;
+    if (vc && keyOk) await resealVenueKey(db, cfg, venueId, vc.apiKeyEnc);
+    return c.json({ ok: true, connected: Boolean(vc), keyOk, enabled: vc?.enabled ?? false, organizationId: vc?.organizationId ?? null,
       paymentTypeId: vc?.paymentTypeId ?? null, paymentTypeKind: vc?.paymentTypeKind ?? "External", branches: brs, offers: ofs, queue });
   });
 

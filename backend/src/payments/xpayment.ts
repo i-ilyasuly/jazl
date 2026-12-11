@@ -7,7 +7,11 @@
 //   2) Нәтиже: вебхук (payment.completed т.б.) — бірақ вебхук денесінде СОМА МЕН КҮЙ ЖОҚ, тек payment_id. Сондықтан вебхук келгенде
 //      қолтаңбаны (X-xPayment-Signature = hex HMAC-SHA256(secret, сұраудың шикі денесі)) тексеріп, күйді GET /v2/payments/{id} арқылы өзіміз аламыз.
 //      Вебхук кешіксе — мини апп күту бетінде check() шақырады (GET /payments/:id).
-//   3) Қайтару: POST /v2/payments/{id}/refund — асинхронды (202); қысқа күтіп, нәтижесін көреміз.
+//   3) Қайтару: POST /v2/payments/{id}/refund — асинхронды (202); қысқа күтіп, нәтижесін көреміз. Біткен жоқ болса — «күтуде»,
+//      соңғы нәтиже вебхукпен (payment.refunded / payment.refund_failed) payments.refund_status-қа жазылады.
+//   Сілтеме (POST /payments/link) X-Idempotency-Key қабылдамайды (OpenAPI v2): қайталаудан біздің жақ қорғайды — бір төлем жолына
+//   charge бір рет шақырылады (payments.idempotency_key бірегей), уақыт біткенде төлем «өтпеді» болады, ал ескі сілтемемен кейін
+//   төленсе — «өтпегеннен кейін төленді» жолы ақшаны автоматты қайтарады (routes/payments.ts).
 // Сынақ: кілт xapi_test_… және құрылғы «test» (ақша жүрмейді). Нақты: xapi_… және Kaspi кассасының «Имя для API».
 // Кілттер мен вебхук құпиясы — тек орта айнымалысы/Secret Manager, репоға ЕШҚАШАН жазылмайды.
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -121,9 +125,11 @@ export function xpaymentProvider(c: XPaymentConfig): PaymentProvider & { simulat
       if (!j.payment_id) return null;
       // Сынақ ортасының оқиғасы нақты кілтпен келмейді, бірақ екі жақ та сәйкес болуын тексереміз
       if (j.environment && (j.environment === "sandbox") !== sandbox) return { externalId: j.payment_id, status: "pending" };
-      if (j.event === "payment.refund_failed") console.error("xpayment refund failed", j.payment_id); // Басқару қолмен қарауы үшін журналға
+      // Қайтарудың соңғы нәтижесі: төлем күйі өзгермейді, тек refund_status (failed — Басқару «Пульсінде» шығады, қайта жіберуге болады)
+      if (j.event === "payment.refunded") return { externalId: j.payment_id, status: "pending", refund: { status: "done" } };
+      if (j.event === "payment.refund_failed") { console.error("xpayment refund failed", j.payment_id); return { externalId: j.payment_id, status: "pending", refund: { status: "failed", reason: "declined" } }; }
       // Тек төлем оқиғалары күйді өзгертеді; күйді оқиға атынан емес, API-ден аламыз (денеде сома мен күй жоқ)
-      if (!j.event?.startsWith("payment.") || j.event === "payment.refunded" || j.event === "payment.refund_failed") return { externalId: j.payment_id, status: "pending" };
+      if (!j.event?.startsWith("payment.")) return { externalId: j.payment_id, status: "pending" };
       const p = await getPayment(j.payment_id); // желі/5xx → қате лақтырады → 500 → xPayment қайта жібереді (3 рет)
       return p ? eventOf(p) : { externalId: j.payment_id, status: "pending" };
     },
@@ -132,7 +138,8 @@ export function xpaymentProvider(c: XPaymentConfig): PaymentProvider & { simulat
       try { r = await call("/payments/" + encodeURIComponent(externalId) + "/refund", { method: "POST", body: { amount, reason: "Medeo refund" } }); }
       catch (e) { console.error("xpayment refund", (e as Error).message); return { ok: false, reason: "provider_no_answer" }; }
       if (!r.ok) return { ok: false, reason: r.status === 409 ? "not_refundable" : r.status === 404 ? "not_found" : "declined" };
-      // Қайтару асинхронды: бірнеше секунд күтіп, нәтижесін көреміз. Әлі біткен жоқ болса — қабылданды деп санаймыз
+      // Қайтару асинхронды: бірнеше секунд күтіп, нәтижесін көреміз. Әлі біткен жоқ болса — «күтуде» (pending): ақша қайтты деп
+      // белгіленбейді, соңғы нәтиже вебхукпен келеді (payment.refunded / payment.refund_failed), келмесе Пульсте «ескірген қайтару»
       const id = (r.body as unknown as XRefund).refund_id;
       for (let n = 0; id && n < 5; n++) {
         await sleep(1500);
@@ -141,7 +148,7 @@ export function xpaymentProvider(c: XPaymentConfig): PaymentProvider & { simulat
         if (st?.status === "COMPLETED") return { ok: true };
         if (st?.status === "FAILED") return { ok: false, reason: st.fail_reason || "declined" };
       }
-      return { ok: true };
+      return { ok: false, pending: true, reason: "refund_pending" };
     },
     /** Тек сынақ кілтінде: төлемнің нәтижесін қолмен беру (клиент шын Kaspi-де төлей алмайды) */
     async simulate(externalId, outcome) {

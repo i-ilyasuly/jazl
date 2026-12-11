@@ -8,9 +8,10 @@ import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { signKey } from "../secret.js";
-import { IikoRejected, IikoTemporary, iikoClient, iikoTime, openKey, type IikoClient, type IikoOrderInfo } from "./client.js";
+import { openKeys, signKey } from "../secret.js";
+import { IikoRejected, IikoTemporary, iikoClient, iikoTime, openKey, sealKey, type IikoClient, type IikoOrderInfo } from "./client.js";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const iikoEnabled = (cfg: Config) => Boolean(cfg.IIKO_APP_ID && cfg.IIKO_CLIENT_SECRET);
 export const newWebhookToken = () => randomBytes(24).toString("hex");
 const PLAN_LEAD_MS = 45 * 60_000;
@@ -20,10 +21,22 @@ const backoff = (n: number) => [1, 2, 5, 10, 20, 30, 60, 120, 240, 480][Math.min
 type Row = { id: string; venue_id: string; kind: "order" | "redemption"; ref_id: string; status: string; iiko_order_id: string | null; attempts: number };
 type Cfg = { api_key_enc: string; organization_id: string | null; payment_type_id: string | null; payment_type_kind: string; enabled: boolean };
 
-/** Мекеменің iiko клиенті (кілт ашылмаса — null: APP_SECRET ауысқан, мекеме кілтті қайта енгізуі керек) */
+/** Сақталған iiko кілтін ашу: ағымдағы кілтпен, болмаса ескісімен (APP_SECRET_PREV / бот токені). stale — ескі кілтпен шифрланған. */
+export function openVenueKey(cfg: Config, enc: string): { apiKey: string; stale: boolean } | null {
+  const keys = openKeys(cfg);
+  for (let i = 0; i < keys.length; i++) { const apiKey = openKey(keys[i], enc); if (apiKey) return { apiKey, stale: i > 0 }; }
+  return null;
+}
+/** Ескі кілтпен шифрланған iiko кілтін жаңа APP_SECRET-пен қайта шифрлау (APP_SECRET ауысқаннан кейін бірінші қолданғанда) */
+export async function resealVenueKey(db: Db, cfg: Config, venueId: string, enc: string) {
+  const o = openVenueKey(cfg, enc);
+  if (o?.stale) await db.execute(sql`update app.venue_iiko set api_key_enc = ${sealKey(signKey(cfg), o.apiKey)} where venue_id = ${venueId} and api_key_enc = ${enc}`);
+}
+
+/** Мекеменің iiko клиенті (кілт ешбір кілтпен ашылмаса — null: мекеме кілтті қайта енгізуі керек) */
 export function clientFor(cfg: Config, enc: string, fetchFn?: typeof fetch): IikoClient | null {
   if (!iikoEnabled(cfg)) return null;
-  const apiKey = openKey(signKey(cfg), enc);
+  const apiKey = openVenueKey(cfg, enc)?.apiKey;
   return apiKey ? iikoClient({ base: cfg.IIKO_BASE, appId: cfg.IIKO_APP_ID!, clientSecret: cfg.IIKO_CLIENT_SECRET!, apiKey, fetch: fetchFn }) : null;
 }
 
@@ -103,6 +116,7 @@ const errText = (i: IikoOrderInfo) => (i.errorInfo?.message || i.errorInfo?.desc
 async function step(db: Db, cfg: Config, r: Row, fetchFn?: typeof fetch) {
   const [vc] = (await db.execute(sql`select api_key_enc, organization_id, payment_type_id, payment_type_kind, enabled from app.venue_iiko where venue_id = ${r.venue_id}`)).rows as Cfg[];
   const cl = vc ? clientFor(cfg, vc.api_key_enc, fetchFn) : null;
+  if (vc && cl) await resealVenueKey(db, cfg, r.venue_id, vc.api_key_enc);
   if (!vc || !cl) return set(db, r.id, { status: "error", last_error: "no_key", attempts: MAX_ATTEMPTS });
   try {
     if (r.status === "cancel_queued") {
@@ -157,7 +171,8 @@ export async function iikoWebhook(db: Db, venueId: string, body: unknown): Promi
   const readyOrders: string[] = [];
   for (const ev of events) {
     const info = ev?.eventInfo;
-    if (!info?.id || (ev.eventType !== "DeliveryOrderUpdate" && ev.eventType !== "DeliveryOrderError")) continue;
+    // id — uuid (iiko да, біз де): басқа пішін келсе SQL қатесі (500) емес, елемейміз
+    if (typeof info?.id !== "string" || !UUID.test(info.id) || (ev.eventType !== "DeliveryOrderUpdate" && ev.eventType !== "DeliveryOrderError")) continue;
     const [row] = (await db.execute(sql`select id, kind, ref_id, status from app.iiko_orders where venue_id = ${venueId} and (iiko_order_id = ${info.id} or id = ${info.id}) limit 1`)).rows as { id: string; kind: string; ref_id: string; status: string }[];
     if (!row) continue;
     if (ev.eventType === "DeliveryOrderError" || info.creationStatus === "Error") { await set(db, row.id, { status: "error", last_error: errText(info), attempts: MAX_ATTEMPTS }); continue; }

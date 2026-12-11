@@ -10,7 +10,7 @@ import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { iikoTime, openKey, sealKey } from "../src/iiko/client.js";
-import { iikoTick } from "../src/iiko/index.js";
+import { iikoTick, openVenueKey, resealVenueKey } from "../src/iiko/index.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -146,6 +146,26 @@ d("iiko · Medeo тапсырысы кассаға түседі", () => {
     expect((await hook(ev("Closed"), "Bearer " + token)).status).toBe(200);
     expect((await dbh.pool.query("select status, done_at from app.orders where id = $1", [o.order.id])).rows[0]).toMatchObject({ status: "done" });
     expect((await row("order", o.order.id)).iiko_status).toBe("Closed");
+  });
+
+  it("iiko вебхугы: uuid емес id — 500 емес, елемейді", async () => {
+    const token = (await dbh.pool.query("select webhook_token from app.venue_iiko where venue_id = $1", [venueId])).rows[0].webhook_token;
+    expect((await hook([{ eventType: "DeliveryOrderUpdate", eventInfo: { id: "not-a-uuid", creationStatus: "Success", order: { status: "Closed" } } }], token)).status).toBe(200);
+  });
+
+  it("APP_SECRET ауысса: ескі кілт APP_SECRET_PREV арқылы ашылып, жаңасымен қайта шифрланады (мекеме кілтті қайта енгізбейді)", async () => {
+    const enc = (await dbh.pool.query("select api_key_enc from app.venue_iiko where venue_id = $1", [venueId])).rows[0].api_key_enc;
+    const NEW = "n".repeat(40);
+    const rotated = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", IIKO_APP_ID: "medeo-app", IIKO_CLIENT_SECRET: "medeo-secret-1", APP_SECRET: NEW, APP_SECRET_PREV: cfg.APP_SECRET ?? undefined });
+    expect(openVenueKey(rotated, enc)).toEqual({ apiKey: API_KEY, stale: true });
+    await resealVenueKey(dbh.db, rotated, venueId, enc);
+    const enc2 = (await dbh.pool.query("select api_key_enc from app.venue_iiko where venue_id = $1", [venueId])).rows[0].api_key_enc;
+    expect(enc2).not.toBe(enc);
+    expect(openKey(NEW, enc2)).toBe(API_KEY);
+    expect(openVenueKey(rotated, enc2)).toEqual({ apiKey: API_KEY, stale: false });
+    // Ескі кілт белгісіз болса — ашылмайды (мекеме қайта енгізеді)
+    expect(openVenueKey(loadConfig({ DATABASE_URL: URL, BOT_TOKEN: "other:token", DB_SSL: "disable", NODE_ENV: "test", APP_SECRET: "z".repeat(40) }), enc)).toBeNull();
+    await dbh.pool.query("update app.venue_iiko set api_key_enc = $2 where venue_id = $1", [venueId, enc]); // келесі сынақтарға бастапқы күй
   });
 
   it("мекемедегі QR-мен жұмсау да iiko-ға түседі (дана саны, «клиентке берілді»)", async () => {

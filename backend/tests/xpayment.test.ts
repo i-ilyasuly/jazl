@@ -9,6 +9,7 @@ import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { eventOf, xpaymentProvider, xpaySignature } from "../src/payments/xpayment.js";
+import { pushRefund } from "../src/refund.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -64,16 +65,20 @@ describe("xPayment · қолтаңба және күй", () => {
     expect(ok).toMatchObject({ status: "paid", amount: 2000, externalId: id, paymentId: oid });
     const unknown = JSON.stringify({ event: "payment.completed", payment_id: randomUUID() });
     expect((await p.webhook({ headers: { "x-xpayment-signature": xpaySignature(SECRET, unknown) }, body: unknown }))?.status).toBe("pending");
+    const rf = (event: string) => JSON.stringify({ event, payment_id: id });
+    expect(await p.webhook({ headers: { "x-xpayment-signature": xpaySignature(SECRET, rf("payment.refunded")) }, body: rf("payment.refunded") })).toMatchObject({ status: "pending", refund: { status: "done" } });
+    expect(await p.webhook({ headers: { "x-xpayment-signature": xpaySignature(SECRET, rf("payment.refund_failed")) }, body: rf("payment.refund_failed") })).toMatchObject({ status: "pending", refund: { status: "failed" } });
     const noSecret = xpaymentProvider({ apiKey: KEY, device: "test", fetch: x.fetch });
     expect(await noSecret.webhook({ headers: { "x-xpayment-signature": xpaySignature(SECRET, body) }, body })).toBeNull();
   });
-  it("қайтару: COMPLETED — ok; FAILED — себебімен; 409 — not_refundable; асинхронды әлі біткен жоқ — қабылданды", async () => {
+  it("қайтару: COMPLETED — ok; FAILED — себебімен; 409 — not_refundable; асинхронды әлі біткен жоқ — «күтуде» (ақша қайтты деп саналмайды)", async () => {
     const x = fakeXpay(); const id = randomUUID(); x.pays.set(id, { payment_id: id, amount: 2000, status: "COMPLETED" });
     const p = xpaymentProvider({ apiKey: KEY, device: "test", fetch: x.fetch, sleep: async () => {} });
     expect(await p.refund!(id, 2000)).toEqual({ ok: true });
     expect(x.calls.find((c) => c.path.endsWith("/refund"))!.body).toMatchObject({ amount: 2000 });
     x.setRefund("FAILED"); expect(await p.refund!(id, 13.13)).toEqual({ ok: false, reason: "KASPI_DECLINED" });
-    x.setRefund("PROCESSING"); expect((await p.refund!(id, 100)).ok).toBe(true);
+    x.setRefund("PROCESSING"); expect(await p.refund!(id, 100)).toEqual({ ok: false, pending: true, reason: "refund_pending" });
+    x.setRefund("COMPLETED");
     expect(await p.refund!(randomUUID(), 100)).toEqual({ ok: false, reason: "not_found" });
   });
   it("сынақ кілті — құрылғы әрқашан «test»; нақты кілтте simulate жоқ", async () => {
@@ -188,5 +193,23 @@ d("Kaspi Pay · сатып алу (xPayment)", () => {
     const live = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "production", PAYMENTS_MODE: "live", XPAY_API_KEY: KEY });
     const app3 = createApp(live, dbh.db);
     expect((await app3.request(`/v1/payments/${j.paymentId}/kaspi-simulate`, { method: "POST", headers: h(), body: JSON.stringify({ outcome: "paid" }) })).status).toBe(404);
+  });
+
+  it("қайтару «күтуде» қалады, соңғы нәтиже вебхукпен: refund_failed → Пульсте «сәтсіз»; refunded → «өтті»; өткені кейін сәтсізге ауыспайды", async () => {
+    const j = await (await buy({ kaspiPhone: "+77771234567" })).json();
+    const ext = await extId(j.paymentId);
+    x.pays.get(ext)!.status = "COMPLETED"; await hook("payment.completed", ext);
+    x.setRefund("PROCESSING");
+    expect(await pushRefund(dbh.db, cfg, j.paymentId, 2000)).toBe("unknown");
+    const st = async () => (await dbh.pool.query("select refund_status, refund_failure from app.payments where id = $1", [j.paymentId])).rows[0];
+    expect(await st()).toEqual({ refund_status: "pending", refund_failure: null });
+    expect((await hook("payment.refund_failed", ext)).status).toBe(200);
+    expect(await st()).toEqual({ refund_status: "failed", refund_failure: "declined" });
+    expect((await hook("payment.refunded", ext)).status).toBe(200);
+    expect(await st()).toEqual({ refund_status: "done", refund_failure: null });
+    expect((await hook("payment.refund_failed", ext)).status).toBe(200);
+    expect((await st()).refund_status).toBe("done");
+    expect((await (await get(`/v1/payments/${j.paymentId}`)).json()).status).toBe("paid"); // төлем күйі өзгермейді
+    x.setRefund("COMPLETED");
   });
 });
