@@ -24,11 +24,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
 import { Icon } from '@/ui/Icon';
-import { RotatingHint } from '@/ui/Motion';
+import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
+import { searchHint } from '@/ui/searchHint';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
 import { MapFab } from '@/ui/MapFab';
 import { tabBarSpace } from '@/ui/TabBar';
+import { Text } from '@/ui/Text';
 
 const PAGE = 10;
 /* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
@@ -122,7 +124,7 @@ export default function Home() {
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 12 + 12, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + 6 + 48 + 12 + 12, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
       {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
@@ -132,8 +134,8 @@ export default function Home() {
         <View style={s.top}>
           <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.searchFill }]}>
             <Icon name="search" size={20} color="ink" />
-            {/* 35-құжат 2.12: кеңес 2,8 с сайын жұмсақ ауысады (төменнен шығады) — не іздеуге болатынын көрсетеді */}
-            <RotatingHint color="ink" weight="medium" items={[t('Донер, кофе, шаштараз…'), t('Тауық донері, лаваш…'), t('Американо, латте…'), t('Шаштараз, барбершоп…')]} />
+            {/* B (Патша, 2026-12-11): кеңес сұр (ink2, 5,1:1) — енгізілген сөз деп ойламайды; бір ашылуға бір кеңес, ауыспайды (WCAG 2.2.2) */}
+            <Text size={SEARCH_TEXT} color="ink2" numberOfLines={1} style={{ flex: 1 }}>{t(searchHint())}</Text>
           </Pressable>
           <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.searchFill }]}>
             <BellBadge count={unread} />
@@ -147,8 +149,9 @@ export default function Home() {
 const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
-  top: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  top: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  search: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  // Бірыңғай өріс (48, толық дөңгелек) және қоңырау да 48 — бір қолмен, бас бармақпен қатесіз басылады (Android 48 dp, ≈7,6 мм)
+  search: { flex: 1, ...SEARCH_FIELD },
+  bell: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

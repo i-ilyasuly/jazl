@@ -1,6 +1,7 @@
 // Іздеу (Figma 14): A — бастапқы (соңғы іздеулер ×, санаттар, танымал); B — нәтиже (сұрыптау чиптері, «N ұсыныс · «сұрау»»,
 // сәйкестері жоғарыда, астында «Басқа ұсыныстар»); D — ештеңе табылмады («Сүзгіні тазалау», «Бізге ұсыныңыз»); E — сұрыптау парағы.
-// Өріс: фокуста 2 px ink жиек, «×» тазалау (басу аймағы 44), «Болдырмау» — артқа. Іздеу каталогтың өзінен, әр әріп басылған сайын.
+// Өріс (Патша, C, 2026-12-11): басты беттегі сол сұр өріс — пішіні, түсі, кеңесі өзгермейді, тек курсор пайда болады; «×» тазалау
+// (басу аймағы 44), қоңырау орнына «Болдырмау» — артқа. Іздеу каталогтың өзінен, әр әріп басылған сайын.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -27,6 +28,8 @@ import { Field } from '@/ui/Controls';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
+import { searchHint } from '@/ui/searchHint';
 import { Sheet } from '@/ui/Sheet';
 import { Empty } from '@/ui/States';
 import { Text } from '@/ui/Text';
@@ -39,7 +42,7 @@ async function readRecent(): Promise<string[]> { try { return JSON.parse((await 
 function writeRecent(v: string[]) { void AsyncStorage.setItem(RECENT_KEY, JSON.stringify(v)).catch(() => undefined); }
 
 export default function Search() {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
@@ -51,7 +54,6 @@ export default function Search() {
   const [kind, setKind] = useState<Kind | null>(p.kind === 'food' || p.kind === 'coffee' || p.kind === 'hair' ? p.kind : null);
   const [browse, setBrowse] = useState(Boolean(kind) || p.sort === 'best');
   const [q, setQ] = useState('');
-  const [focus, setFocus] = useState(true);
   const [sort, setSort] = useState<SortKey>(p.sort === 'best' ? 'best' : 'relevance');
   const [sheet, setSheet] = useState(false);
   const [suggest, setSuggest] = useState(false);
@@ -84,17 +86,17 @@ export default function Search() {
   // 16 радиусқа ауысады, оң жақта «Болдырмау» ені 0-ден ашылады (басты беттегі қоңырау орны), төмендегі мазмұн жоғары қарай шығады.
   const morph = useSharedValue(reduceMotion ? 1 : 0);
   useEffect(() => { if (!reduceMotion) morph.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) })); }, [morph, reduceMotion]);
-  const fieldSt = useAnimatedStyle(() => ({ borderRadius: 16 - morph.get() * 10 }));
-  const cancelSt = useAnimatedStyle(() => ({ maxWidth: 44 + morph.get() * 100, opacity: morph.get() }));
+  const cancelSt = useAnimatedStyle(() => ({ maxWidth: 48 + morph.get() * 100, opacity: morph.get() }));
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }}>
-      <View style={s.bar}>
-        <Animated.View style={[s.field, { backgroundColor: c.surface, borderColor: focus ? c.ink : 'transparent' }, fieldSt]}>
-          <Icon name="search" size={20} color="ink3" />
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {/* Басты беттегідей ақ тақта: өріс сол орында, сол түсте қалады — «басқа өріске түстім» деген сезім болмайды */}
+      <View style={[s.bar, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>
+        <View style={[s.field, { backgroundColor: c.searchFill }]}>
+          <Icon name="search" size={20} color="ink" />
           <TextInput
             ref={input} testID="search-input" autoFocus value={q} onChangeText={setQ}
-            onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onSubmitEditing={() => remember(q)}
-            placeholder={t('Тағам, кофе, мекеме')} placeholderTextColor={c.ink3} returnKeyType="search" autoCorrect={false}
+            onSubmitEditing={() => remember(q)}
+            placeholder={t(searchHint())} placeholderTextColor={c.ink2} returnKeyType="search" autoCorrect={false}
             selectionColor={c.green} cursorColor={c.green} accessibilityLabel={t('Іздеу')}
             style={[s.input, { color: c.ink, fontFamily: fonts.regular }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null]}
           />
@@ -103,7 +105,7 @@ export default function Search() {
               <Icon name="clear" size={20} color="ink3" on="onAccent" />
             </Pressable>
           ) : null}
-        </Animated.View>
+        </View>
         <Animated.View style={[{ overflow: 'hidden', alignItems: 'flex-end' }, cancelSt]}>
           <Pressable testID="search-cancel" onPress={goBack} hitSlop={8} scaleTo={0.96}>
             <Text size={15} weight="semibold" color="ink2" numberOfLines={1}>{t('Болдырмау')}</Text>
@@ -222,9 +224,9 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
-  field: { flex: 1, height: 46, borderRadius: 16, borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, padding: 0 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4, zIndex: 1 },
+  field: { flex: 1, ...SEARCH_FIELD },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: SEARCH_TEXT, padding: 0 },
   head: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   recent: { height: 35, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 12 },

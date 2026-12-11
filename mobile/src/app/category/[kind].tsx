@@ -23,6 +23,7 @@ import { fonts } from '@/theme/tokens';
 import { Sway } from '@/ui/Sway';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
@@ -85,11 +86,13 @@ export default function CategoryScreen() {
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
       <Text size={34} weight="bold" accessibilityRole="header" style={{ paddingHorizontal: 8 }}>{t(TITLE[kind])}</Text>
+      {/* Бірыңғай өріс (Патша, C, 2026-12-11): басты беттегідей 48, толық дөңгелек, қара белгіше, сұр кеңес. Бет фоны сұр болғандықтан
+          толтыру ақ (сұр фонда сұр өріс көрінбей қалады) — картадағыдай. */}
       <View style={[s.search, { backgroundColor: c.surface }]}>
-        <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
-        <TextInput testID="cat-search" value={q} onChangeText={setQ} placeholder={t(HINT[kind])} placeholderTextColor={c.ink3} returnKeyType="search"
+        <Icon name="search" size={20} color="ink" />
+        <TextInput testID="cat-search" value={q} onChangeText={setQ} placeholder={t(HINT[kind])} placeholderTextColor={c.ink2} returnKeyType="search"
           style={[s.input, { color: c.ink, fontFamily: fonts.regular }]} />
-        {q ? <Pressable accessibilityLabel={t('Тазалау')} hitSlop={10} onPress={() => setQ('')}><Icon name="clear" size={18} color="ink3" /></Pressable> : null}
+        {q ? <Pressable accessibilityLabel={t('Тазалау')} hitSlop={12} onPress={() => setQ('')}><Icon name="clear" size={20} color="ink3" on="onAccent" /></Pressable> : null}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -8 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
         {SUBS[kind].map((x) => {
@@ -193,8 +196,8 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
 const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
-  search: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, paddingVertical: 0 },
+  search: SEARCH_FIELD,
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: SEARCH_TEXT, paddingVertical: 0 },
   tile: { width: 84, height: 84, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
