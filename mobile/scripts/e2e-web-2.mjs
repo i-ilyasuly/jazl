@@ -146,7 +146,8 @@ async function run({ scheme, lang, full }) {
 
   await shot('02-1-home-packs');
   // ── 3-кезең: ұсыныс беті → төлем парағы → «Пакет сіздікі!»
-  await page.locator('[data-testid^="offer-"]').locator('visible=true').first().click();
+  // Пакеті жоқ ұсыныс (донер): тізім реті базадағы сатылым санына қарай өзгереді, ал пакеті бар ұсыныста «Төлеу» емес, «Қолдану» тұрады
+  await page.locator('[data-testid="offer-doner"]').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('offer-pay')), `[${tag}] ұсыныс беті ашылды («Төлеу» батырмасы)`);
   ok(await vis(page.getByTestId('offer-terms')), `[${tag}] «Пакет шарттары» блогы`);
   await page.getByTestId('offer-pay').locator('visible=true').first().click();
