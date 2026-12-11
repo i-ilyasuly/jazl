@@ -289,12 +289,18 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // Ең кіші пакет — 3 бірлік, «Starter» (Патша, 2026-11-27; founder-skill панелі: 10 бірлікті пакетті 5% алды, 3 бірліктіні 30%)
   const Size = z.object({ units: z.number().int().min(MIN_PACK_UNITS).max(100), price: z.number().int().min(100).max(10_000_000) });
   const Portion = z.object({ value: z.number().positive().max(100_000), unit: z.enum(["g", "kg", "ml", "l", "cm", "pcs", "min"]) }).strict();
+  /** Клиент тапсырыста таңдайтын нәрсе (H10, Патша 2026-12-03): соус, сусын, сүт… — әр топтан біреу. RU нұсқалары болса — саны тең */
+  const Choice = z.object({ key: z.string().regex(/^[a-z0-9_-]{1,24}$/), title: z.string().trim().min(1).max(30), titleRu: z.string().trim().min(1).max(30).nullish(),
+    items: z.array(z.string().trim().min(1).max(40)).min(2).max(8), itemsRu: z.array(z.string().trim().min(1).max(40)).max(8).nullish() }).strict()
+    .refine((x) => !x.itemsRu?.length || x.itemsRu.length === x.items.length, { message: "itemsRu_length" })
+    .refine((x) => new Set(x.items).size === x.items.length, { message: "items_unique" });
   /** Ұсыныстың details ішіне жазылатын құрам/порция (бос жол — жоқ) */
-  const extraDetails = (d: { keywords?: string[]; composition?: string; compositionRu?: string; portion?: { value: number; unit: string } | null; packName?: string; packNameRu?: string; bonus?: string; bonusRu?: string; perk?: string; perkRu?: string }) => ({
+  const extraDetails = (d: { choices?: z.infer<typeof Choice>[] | null; keywords?: string[]; composition?: string; compositionRu?: string; portion?: { value: number; unit: string } | null; packName?: string; packNameRu?: string; bonus?: string; bonusRu?: string; perk?: string; perkRu?: string }) => ({
     ...Object.fromEntries((["bonus", "bonusRu", "perk", "perkRu"] as const).filter((k) => d[k] !== undefined).map((k) => [k, d[k] || null])),
     ...(d.packName !== undefined ? { packName: d.packName || null } : {}), ...(d.packNameRu !== undefined ? { packNameRu: d.packNameRu || null } : {}),
     ...(d.composition !== undefined ? { composition: d.composition || null } : {}), ...(d.compositionRu !== undefined ? { compositionRu: d.compositionRu || null } : {}),
     ...(d.portion !== undefined ? { portion: d.portion } : {}),
+    ...(d.choices !== undefined ? { choices: d.choices?.length ? d.choices : null } : {}),
     // Іздеу сөздері (Патша, 2026-11-25): «ролл, сет, жапон» — клиент «ролл» деп іздесе де табады. Бос тізім — жоқ
     ...(d.keywords !== undefined ? { keywords: [...new Set(d.keywords.map((k) => k.trim().toLowerCase()).filter((k) => k.length >= 2))].slice(0, 8) } : {}) });
   // Атау ұзындығы (Патша, 2026-12-02): карточкада 2 жолға сыяды (17 pt, ~170 px). Ескі ұзын атаулар өзгертілмесе — сақталады
@@ -332,6 +338,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     bonus: z.string().trim().max(80).optional(), bonusRu: z.string().trim().max(80).optional(),
     perk: z.string().trim().max(80).optional(), perkRu: z.string().trim().max(80).optional(),
     portion: Portion.nullable().optional(),
+    choices: z.array(Choice).max(3).nullable().optional()
+      .refine((l) => !l || new Set(l.map((x) => x.key)).size === l.length, { message: "choice_keys_unique" }),
     photos: z.array(z.string().url().max(500)).max(6).default([]), // 1–6 сурет (Патша, 2026-12-06); карточкада біріншісі ғана
   }).strict();
   /** Жеңілдік кемінде 10% (Figma «Ұсыныс: жеңілдік 10%-дан аз»): әр көлем бағасы бөлек алғандағы сомадан ≤ 90% */
@@ -439,6 +447,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
       packName: (o.details as { packName?: string } | null)?.packName ?? "", packNameRu: (o.details as { packNameRu?: string } | null)?.packNameRu ?? "",
       ...Object.fromEntries((["bonus", "bonusRu", "perk", "perkRu"] as const).map((k) => [k, (o.details as Record<string, string | undefined> | null)?.[k] ?? ""])),
       keywords: (o.details as { keywords?: string[] } | null)?.keywords ?? [],
+      choices: (o.details as { choices?: unknown[] } | null)?.choices ?? [],
       composition: (o.details as { composition?: string } | null)?.composition ?? "", compositionRu: (o.details as { compositionRu?: string } | null)?.compositionRu ?? "", portion: (o.details as { portion?: unknown } | null)?.portion ?? null,
       soldMonth: (await soldThisMonth(db, [o.id])).get(o.id) ?? 0,
       regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, photos: o.photos, rules: o.rules ?? { carry: true, extend: true, preorder: true, branches: null },

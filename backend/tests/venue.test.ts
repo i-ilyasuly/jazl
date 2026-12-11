@@ -138,6 +138,13 @@ d("C мекеме бөлімі", () => {
     await dbh.pool.query("update app.offers set status = 'active' where id = $1", [d.offer.id]); // Басқару бекітті
     const o = (await json(get(`/v1/venue/${venueId}/offers/${d.offer.id}`, 701))).offer;
     expect(o).toMatchObject({ status: "active", category: "Бургер", about: "Тауық еті, *соус*" });
+    // H10: мекеме «клиент таңдайтыны» тобын сақтайды; RU нұсқа саны сәйкес болмаса — 400
+    const putC = (choices: unknown) => app.request(`/v1/venue/${venueId}/offers/${d.offer.id}`, { method: "PUT", headers: h(701), body: JSON.stringify({ ...body, sizes: [{ units: 4, price: 6000 }, { units: 8, price: 11200 }], choices }) });
+    expect((await putC([{ key: "sauce", title: "Соус", titleRu: "Соус", items: ["Сырлы", "Ащы"], itemsRu: ["Сырный"] }])).status).toBe(400);
+    expect((await putC([{ key: "sauce", title: "Соус", titleRu: "Соус", items: ["Сырлы", "Ащы"], itemsRu: ["Сырный", "Острый"] }])).status).toBe(200);
+    expect((await json(get(`/v1/venue/${venueId}/offers/${d.offer.id}`, 701))).offer.choices).toEqual([{ key: "sauce", title: "Соус", titleRu: "Соус", items: ["Сырлы", "Ащы"], itemsRu: ["Сырный", "Острый"] }]);
+    expect((await putC([])).status).toBe(200);
+    expect((await json(get(`/v1/venue/${venueId}/offers/${d.offer.id}`, 701))).offer.choices).toEqual([]);
     expect(o.sizes.map((x: { units: number }) => x.units)).toEqual([4, 8]);
     expect(o.stats.series).toHaveLength(7);
     const big = await post(`/v1/venue/${venueId}/offers/${d.offer.id}/price`, { units: 8, price: 5000 }, 701);

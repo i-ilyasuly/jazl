@@ -30,9 +30,15 @@ const MIN_PACK_UNITS = 3;
 // Атау шегі (Патша, 2026-12-02): карточкада екі жолға сыюы керек — сервердегі TITLE_MAX-пен бірдей
 const TITLE_MAX = 32;
 type PortionUnit = "g" | "kg" | "ml" | "l" | "cm" | "pcs" | "min";
-interface Draft { keywords: string[]; title: string; titleRu: string; packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; category: string; about: string; aboutRu: string; composition: string; compositionRu: string; portion: { value: number; unit: PortionUnit } | null; photos: string[]; sizes: Size[]; regularUnitPrice: number; validDays: number;
+/** Клиент тапсырыста таңдайтын топ (H10): нұсқалар үтірмен жазылады */
+interface ChoiceEdit { key: string; title: string; titleRu: string; items: string; itemsRu: string }
+interface ApiChoice { key: string; title: string; titleRu?: string | null; items: string[]; itemsRu?: string[] | null }
+const splitList = (x: string) => x.split(",").map((v) => v.trim()).filter(Boolean);
+const toApiChoices = (l: ChoiceEdit[]): ApiChoice[] => l.map((c) => ({ key: c.key, title: c.title.trim(), titleRu: c.titleRu.trim() || null, items: splitList(c.items), itemsRu: splitList(c.itemsRu).length ? splitList(c.itemsRu) : null })).filter((c) => c.title && c.items.length >= 2);
+const toEditChoices = (l: ApiChoice[]): ChoiceEdit[] => l.map((c) => ({ key: c.key, title: c.title, titleRu: c.titleRu ?? "", items: c.items.join(", "), itemsRu: (c.itemsRu ?? []).join(", ") }));
+interface Draft { choices: ChoiceEdit[]; keywords: string[]; title: string; titleRu: string; packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; category: string; about: string; aboutRu: string; composition: string; compositionRu: string; portion: { value: number; unit: PortionUnit } | null; photos: string[]; sizes: Size[]; regularUnitPrice: number; validDays: number;
   rules: { carry: boolean; extend: boolean; preorder: boolean; planOnly?: boolean; offPeak?: OffPeak | null; installment?: number[] | null; branches: string[] | null; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null } }
-interface OfferFull extends Omit<Draft, "keywords" | "titleRu" | "aboutRu" | "composition" | "compositionRu" | "portion" | "packName" | "packNameRu" | "bonus" | "bonusRu" | "perk" | "perkRu"> { keywords?: string[]; packName?: string; packNameRu?: string; bonus?: string; bonusRu?: string; perk?: string; perkRu?: string; titleRu?: string | null; aboutRu?: string | null; composition?: string; compositionRu?: string; portion?: Draft["portion"]; soldMonth?: number; id: string; slug: string; kind: "food" | "coffee" | "hair"; status: string; reviewNote?: { text: string; field?: string; at?: string } | null; sizes: (Size & { sold: number })[]; stats: { sold: number; active: number; used: number; revenue: number; series: { date: string; n: number }[]; growth: number | null } }
+interface OfferFull extends Omit<Draft, "choices" | "keywords" | "titleRu" | "aboutRu" | "composition" | "compositionRu" | "portion" | "packName" | "packNameRu" | "bonus" | "bonusRu" | "perk" | "perkRu"> { choices?: ApiChoice[]; keywords?: string[]; packName?: string; packNameRu?: string; bonus?: string; bonusRu?: string; perk?: string; perkRu?: string; titleRu?: string | null; aboutRu?: string | null; composition?: string; compositionRu?: string; portion?: Draft["portion"]; soldMonth?: number; id: string; slug: string; kind: "food" | "coffee" | "hair"; status: string; reviewNote?: { text: string; field?: string; at?: string } | null; sizes: (Size & { sold: number })[]; stats: { sold: number; active: number; used: number; revenue: number; series: { date: string; n: number }[]; growth: number | null } }
 
 // Санат серверге қазақша сақталады (тілге тәуелсіз мән), ал экранда таңдалған тілде көрінеді: __t(c)
 const DAYS = [7, 14, 30, 60, 90];
@@ -130,7 +136,7 @@ function draftOffer(d: Draft, venue: { name: string; kind: "food" | "coffee" | "
   return previewOffer({ slug: "draft-preview", title: `${d.title.trim() || __t("Атауы")} · ${z.units} дана`, titleRu: t(d.titleRu), kind: venue.kind, unitName: "дана", units: z.units, price: z.price,
     regularUnitPrice: d.regularUnitPrice, validDays: d.validDays, photos: d.photos, status: "active", category: t(d.category),
     details: { about: d.about, aboutRu: d.aboutRu, composition: t(d.composition), compositionRu: t(d.compositionRu), packName: t(d.packName), packNameRu: t(d.packNameRu),
-      bonus: t(d.bonus), bonusRu: t(d.bonusRu), perk: t(d.perk), perkRu: t(d.perkRu), portion: d.portion, keywords: d.keywords },
+      bonus: t(d.bonus), bonusRu: t(d.bonusRu), perk: t(d.perk), perkRu: t(d.perkRu), portion: d.portion, keywords: d.keywords, choices: toApiChoices(d.choices) },
     rules: { planOnly: d.rules.planOnly, offPeak: d.rules.offPeak ?? undefined, installment: d.rules.installment ?? undefined },
     sizes: d.sizes.length > 1 ? d.sizes : null, saleUntil: d.rules.saleUntil ?? null,
     limit: d.rules.monthlyLimit || d.rules.perUserLimit ? { monthly: d.rules.monthlyLimit ?? null, left: d.rules.monthlyLimit ?? null, perUser: d.rules.perUserLimit ?? null } : null }, venue.name, { address });
@@ -172,7 +178,7 @@ export function VOfferWizard() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("draft");
   const [photoState, setPhotoState] = useState<"" | "loading" | "error">("");
-  const [d, setD] = useState<Draft>({ keywords: [], title: "", titleRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "", category: "", about: "", aboutRu: "", composition: "", compositionRu: "", portion: null, photos: [], sizes: [{ units: MIN_PACK_UNITS, price: 5100 }], regularUnitPrice: 2000, validDays: 30, rules: { carry: true, extend: true, preorder: true, branches: null } });
+  const [d, setD] = useState<Draft>({ choices: [], keywords: [], title: "", titleRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "", category: "", about: "", aboutRu: "", composition: "", compositionRu: "", portion: null, photos: [], sizes: [{ units: MIN_PACK_UNITS, price: 5100 }], regularUnitPrice: 2000, validDays: 30, rules: { carry: true, extend: true, preorder: true, branches: null } });
   // Іздеу сөздері мен санат ұсынысы (2-кезең)
   const [kw, setKw] = useState("");
   const addKw = () => { const v = kw.trim().toLowerCase().replace(/,$/, ""); if (v.length >= 2 && !d.keywords.includes(v) && d.keywords.length < 8) { haptic.select(); setD((x) => ({ ...x, keywords: [...x.keywords, v] })); } setKw(""); };
@@ -189,8 +195,9 @@ export function VOfferWizard() {
     } catch (e) { const code = (e as { body?: { error?: string } }).body?.error; if (code === "ai_off") setAiCat("off"); else { haptic.error(); setAiNote("Қазір ұсына алмадым — өзіңіз таңдаңыз"); setAiCat("idle"); } }
   };
   const hadExtra = useRef(false);
+  const hadChoices = useRef(false);
   const orig = useRef({ title: "", titleRu: "" }); // бұрынғы ұзын атау өзгертілмесе — сақтауға рұқсат
-  useEffect(() => { if (id && me) api<{ offer: OfferFull }>(`/v1/venue/${me.venue.id}/offers/${id}`).then(({ offer: o }) => { setStatus(o.status); orig.current = { title: o.title, titleRu: o.titleRu ?? "" }; hadExtra.current = Boolean(o.composition || o.compositionRu || o.portion || o.packName || o.packNameRu || o.bonus || o.bonusRu || o.perk || o.perkRu); setD({ keywords: o.keywords ?? [], title: o.title, titleRu: o.titleRu ?? ruOf(o.title) ?? "", packName: o.packName ?? "", packNameRu: o.packNameRu ?? "", bonus: o.bonus ?? "", bonusRu: o.bonusRu ?? "", perk: o.perk ?? "", perkRu: o.perkRu ?? "", category: o.category ?? "", about: o.about, aboutRu: o.aboutRu ?? "", composition: o.composition ?? "", compositionRu: o.compositionRu ?? "", portion: o.portion ?? null, photos: o.photos ?? [], sizes: o.sizes.map(({ units, price }) => ({ units, price })), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, rules: o.rules }); }).catch(() => null); }, [id, me?.venue.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (id && me) api<{ offer: OfferFull }>(`/v1/venue/${me.venue.id}/offers/${id}`).then(({ offer: o }) => { setStatus(o.status); orig.current = { title: o.title, titleRu: o.titleRu ?? "" }; hadExtra.current = Boolean(o.composition || o.compositionRu || o.portion || o.packName || o.packNameRu || o.bonus || o.bonusRu || o.perk || o.perkRu); hadChoices.current = Boolean(o.choices?.length); setD({ choices: toEditChoices(o.choices ?? []), keywords: o.keywords ?? [], title: o.title, titleRu: o.titleRu ?? ruOf(o.title) ?? "", packName: o.packName ?? "", packNameRu: o.packNameRu ?? "", bonus: o.bonus ?? "", bonusRu: o.bonusRu ?? "", perk: o.perk ?? "", perkRu: o.perkRu ?? "", category: o.category ?? "", about: o.about, aboutRu: o.aboutRu ?? "", composition: o.composition ?? "", compositionRu: o.compositionRu ?? "", portion: o.portion ?? null, photos: o.photos ?? [], sizes: o.sizes.map(({ units, price }) => ({ units, price })), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, rules: o.rules }); }).catch(() => null); }, [id, me?.venue.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const up = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   // Бір тілде жазса, екіншісі сөздіктен өзі толады (бос не бұрын өзі толтырылған болса ғана — мекеме жазғанын баспаймыз)
   const setTitle = (v: string) => setD((x) => { const auto = !x.titleRu || x.titleRu === ruOf(x.title); return { ...x, title: v, titleRu: auto ? ruOf(v) ?? (auto && x.titleRu ? "" : x.titleRu) : x.titleRu }; });
@@ -212,11 +219,12 @@ export function VOfferWizard() {
     if (publish && status === "draft" && !accepted && !(await kv.get("medeo_offer_terms"))) { setTerms(true); return; }
     setBusy(true); haptic.medium();
     // Құрамы/порция тек толтырылса не бұрын сақталған болса жіберіледі (бос болса — кілт жоқ: ескі сервер нұсқасы да қабылдайды)
-    const { composition, compositionRu, portion, packName, packNameRu, bonus, bonusRu, perk, perkRu, ...rest } = d;
+    const { composition, compositionRu, portion, packName, packNameRu, bonus, bonusRu, perk, perkRu, choices, ...rest } = d;
     const texts = { composition, compositionRu, packName, packNameRu, bonus, bonusRu, perk, perkRu };
     const extra = Object.values(texts).some((x) => x.trim()) || portion || hadExtra.current
       ? { ...Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, v.trim()])), portion: portion && portion.value > 0 ? portion : null } : {};
-    const body = { ...rest, ...extra, titleRu: d.titleRu.trim() || undefined, aboutRu: d.aboutRu.trim() || undefined, category: d.category || undefined, publish };
+    const ch = toApiChoices(choices);
+    const body = { ...rest, ...extra, ...(ch.length || hadChoices.current ? { choices: ch } : {}), titleRu: d.titleRu.trim() || undefined, aboutRu: d.aboutRu.trim() || undefined, category: d.category || undefined, publish };
     try {
       const st = id ? (await api<{ status: string }>(`/v1/venue/${me.venue.id}/offers/${id}`, { method: "PUT", body: JSON.stringify(body) })).status
         : (await api<{ offer: { status: string } }>(`/v1/venue/${me.venue.id}/offers`, { method: "POST", body: JSON.stringify(body) })).offer.status;
@@ -304,6 +312,26 @@ export function VOfferWizard() {
             style={{ display: "block", width: "100%", border: 0, outline: 0, background: "none", font: "inherit", fontSize: 17, padding: "4px 0 6px", color: "var(--text-strong)", borderBottom: "2px solid #229af0" }} />}
         </div>
         <p className={`t-cap1 ${s.muted}`} style={{ marginTop: -6 }}>Клиент іздеуде осы сөздерді жазса да ұсынысыңызды көреді. 8-ге дейін, екі тілде араласа береді.</p>
+        {/* Клиент таңдайтыны (H10, Патша 2026-12-03): «соус таңдауға болады» деп жазылса — клиент тапсырыста шынымен таңдай алсын */}
+        <h2 className={s.blueHead}>Клиент таңдайтыны · міндетті емес</h2>
+        {d.choices.map((c, i) => {
+          const setC = (p: Partial<ChoiceEdit>) => up({ choices: d.choices.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+          const inp = { display: "block", width: "100%", border: 0, outline: 0, background: "none", font: "inherit", fontSize: 17, padding: "6px 0", color: "var(--text-strong)", borderBottom: "1px solid var(--line, #e5e5e0)" } as const;
+          return (
+            <div key={c.key} className={s.card} style={{ padding: "10px 16px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className={`t-cap1 ${s.muted}`}>{`Таңдау ${i + 1}`}</span>
+                <button className={s.link} onClick={() => up({ choices: d.choices.filter((_, j) => j !== i) })}>Өшіру</button>
+              </div>
+              <input style={inp} value={c.title} maxLength={30} placeholder="Атауы: Соус" onChange={(e) => setC({ title: e.target.value })} />
+              <input style={inp} value={c.items} maxLength={300} placeholder="Нұсқалар үтірмен: Сырлы, Барбекю, Ащы" onChange={(e) => setC({ items: e.target.value })} />
+              <input style={inp} value={c.titleRu} maxLength={30} placeholder="Орысша атауы: Соус" onChange={(e) => setC({ titleRu: e.target.value })} />
+              <input style={{ ...inp, borderBottom: 0 }} value={c.itemsRu} maxLength={300} placeholder="Орысша нұсқалар: Сырный, Барбекю, Острый" onChange={(e) => setC({ itemsRu: e.target.value })} />
+            </div>
+          );
+        })}
+        {d.choices.length < 3 && <button className={s.link} style={{ alignSelf: "flex-start" }} onClick={() => up({ choices: [...d.choices, { key: `c${Date.now().toString(36).slice(-6)}`, title: "", titleRu: "", items: "", itemsRu: "" }] })}>+ Таңдау қосу</button>}
+        <p className={`t-cap1 ${s.muted}`} style={{ marginTop: -6 }}>Мысалы, соус не сусын. Клиент тапсырыс бергенде біреуін таңдайды, кассир тапсырыста көреді. Кемінде 2 нұсқа, орысша нұсқалар саны тең болсын.</p>
         {/* Сипаттама екі тілде (Патша, 2026-11-18): клиент өз тілінде оқиды */}
         <div className={s.card} style={{ padding: "12px 16px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}><span className={`t-cap1 ${s.muted}`}>Сипаттама (қазақша)</span><button className={s.link} onClick={() => setEditAbout("kk")}>Өңдеу</button></div>
