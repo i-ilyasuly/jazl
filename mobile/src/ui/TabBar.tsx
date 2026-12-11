@@ -1,17 +1,20 @@
 // Таб-бар — «Навигация 4-раунд» (Figma 02 «Навигация — 4-раунд», Патша 2026-12-11):
 // • Бір қалқымалы капсула (64 биік, бұрыш 32, ені ≤ 360, шетінен 12): Басты · Таңдаулы · [QR] · Пакеттерім · Профиль.
 //   Карта табы алынды — карта басты бет пен санат беттеріндегі «Картада» батырмасынан ашылады.
-// • QR — ортада, қара дөңгелек 48 (A нұсқасы). Индикатор 56×48 оған ешқашан тимейді: шеті QR-дан кемі 4 нүкте алыс,
-//   «желе» созылуы QR жағына қарай кесіледі, ал QR үстінде индикатор сөнеді.
+// • QR — ортада, қара дөңгелек 48 (A нұсқасы). Индикатор 64×46 (Claude пішіні, Патша 2026-12-11) оған ешқашан тимейді:
+//   шеті QR-дан кемі 4 нүкте алыс, созылуы QR жағына қарай кесіледі, ал QR үстінде индикатор сөнеді.
 // • Басқанда (TAP_MODE = 'fade') индикатор жүгірмейді: ескі орнында сөніп, жаңасында пайда болады — белгішелер де жайлап
 //   ағарып/қараяды (Claude-тағыдай). Бұрынғы «жүгіретін» нұсқа сақталды: TAP_MODE = 'run'.
-// • Сырғытқанда индикатор саусақпен жүреді. Белгішелер мен атау көпіршігі саусақты ҚУМАЙДЫ (Патша 2026-12-11, Claude үлгісі —
+// • Сырғытқанда индикатор саусақтың артынан серіппемен ереді: баяу жүргізсе — дәл астында, жылдам сілтесе — кешігіп қуады
+//   және жылдамдығына қарай ұзарады (биіктігі өзгермейді, ені 1,8 есеге дейін) — Claude видеосынан өлшенді (Патша 2026-12-11). Белгішелер мен атау көпіршігі саусақты ҚУМАЙДЫ (Патша 2026-12-11, Claude үлгісі —
 //   «threshold / snap»): индикатор келесі слоттың жартысынан өткенде ғана қара күй сол табқа 0,3 с-та ауысады (Material 3 стандарты;
 //   саусақ жақындағанда көрші белгіше алдын ала сәл ғана қараяды), саусақ астындағы белгіше ×1,15 үлкейеді, көпіршік те
 //   сол табтың үстіне түзу секіреді; кері қайтса — сол шекарадан кері. QR-ға әкелсе — үстінде «QR» көпіршігі, QR батырмасы үлкейіп,
 //   белгішесі сәл бұрылады; жіберсе — сканер ашылады. Белгішенің өз қимылы сырғыту кезінде ойнамайды — тек жібергенде (Claude).
 // • Сканер ашық кезде де осы навигация тұрады (ScannerTabBar): QR «таңдалған» — сыртында жұқа сақина.
 // • Атау көпіршігі: биіктігі 32, жазу 13 semibold, екі жағынан 14. Діріл жоқ (Патша 2026-12-11).
+//   Пайда болғанда белгішеден «шығып» келеді: 0,72 → 1 үлкейіп, 10 нүкте төменнен көтеріліп, 170 мс-та айқындалады.
+//   Табтан табқа асықпай сырғиды (серіппе, ~0,4 с) — бұрынғыдай жалт етпейді (Claude үлгісі).
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -43,12 +46,19 @@ const TABS: Record<string, { label: string; kind: Kind; icon: IconName; iconOn: 
 };
 /** Таб-бар реті (сканер экранындағы көшірмесі де осыны қолданады) */
 export const TAB_ORDER = ['index', 'favorites', 'packs', 'profile'] as const;
-const EDGE = 12, PAD = 8, MAX_W = 360, PILL_W = 56, PILL_H = 48, ICON = 22, SCAN = 2, QR_D = 48, GAP = 4;
+const EDGE = 12, PAD = 8, MAX_W = 360, PILL_W = 64, PILL_H = 46, ICON = 22, SCAN = 2, QR_D = 48, GAP = 4;
 export const TAB_BAR_HEIGHT = 64;
 /** Экран астынан таб-бардың үстіңгі шетіне дейін (тізімдердің астыңғы шегінісі, «Картада» батырмасы үшін) */
 export const tabBarSpace = (bottomInset: number) => Math.max(bottomInset, 12) + TAB_BAR_HEIGHT;
 const SNAP = { damping: 14, stiffness: 300, mass: 0.7 }; // индикатор: сәл серпіліп отырады
-const JELLY = { damping: 14, stiffness: 300 };
+const JELLY = { damping: 22, stiffness: 260 }; // ұзаруы: тербелмей жайлап қайтады
+// Сырғытқанда индикатор саусақты осы серіппемен қуады: кешігуі ≈ 50 мс × жылдамдық (баяуда білінбейді, жылдам сілтесе 1–2 таб артта)
+const FOLLOW = { stiffness: 900, damping: 48, mass: 1 };
+// Атау көпіршігінің табтан табқа сырғуы: кризистік сөндірілген серіппе — асықпай бастап, ~0,4 с-та тоқтайды (Claude)
+const GLIDE = { stiffness: 180, damping: 27, mass: 1 };
+const STRETCH_MAX = 0.8; // жылдам сырғытқанда ені +80%-ке дейін
+const PILL_INSET = 6; // индикатор капсула ішкі шетіне осыдан жақын бармайды
+const TAB_H = 48; // басу аймағы (индикатордан тәуелсіз)
 const BOUNCE = { damping: 9, stiffness: 260, mass: 0.6 }; // белгіше қимылы: тербеліп барып тоқтайды
 const POP = { damping: 10, stiffness: 320, mass: 0.6 }; // QR батырмасы
 const PREVIEW = 0.3; // сырғытқанда көрші белгішенің алдын ала қараюы (ең көбі)
@@ -100,6 +110,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   const n = names.length;
   const xOf = (i: number) => PAD + slotOf(Math.max(0, i)) * slot + slot / 2; // таб ортасы
   const scanX = PAD + SCAN * slot + slot / 2;
+  const innerW = capW - 2; // капсула іші (жиексіз)
   const at = useSharedValue(active); // индикатор қазір тұрған таб
   const px = useSharedValue(xOf(active));
   const vis = useSharedValue(active >= 0 ? 1 : 0); // негізгі индикатордың көрінуі
@@ -118,6 +129,8 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   // QR-ға жақындағанда индикатор сөнеді (0 — QR үстінде, 1 — көрші табта); белгішелердің қоюлығы да соған еседі
   const offQr = useDerivedValue(() => Math.max(0, Math.min(1, (Math.abs(px.get() - scanX) - QR_D / 2) / (slot / 2))));
   const hover = useSharedValue(-1); // сырғыту кезіндегі слот (0..4, 2 — QR)
+  const fx = useSharedValue(0); // саусақтың нақты орны (индикатор оны серіппемен қуады; таңдау осыған қарай)
+  const bx = useSharedValue(xOf(active)); // атау көпіршігінің ортасы (табтан табқа GLIDE серіппесімен сырғиды)
   const [tip, setTip] = useState(-1); // атауы көрсетіліп тұрған: −1 — жоқ, 4 — QR
   const [focus, setFocus] = useState(active); // қимылын ойнайтын белгіше
   const [tick, setTick] = useState(0); // әр өсу — focus белгішесі қимылын бір рет ойнайды (тек басқанда / жібергенде)
@@ -170,10 +183,11 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
     setTip(sl > SCAN ? sl - 1 : sl);
   };
 
-  // «Желе»: индикатор жылдам жылжыса, жылдамдығына қарай созылады (ені +25%-ке дейін, биіктігі −8%)
-  useAnimatedReaction(() => px.get(), (cur, prev) => {
-    if (reduce || prev == null || !dragging.get()) return;
-    stretch.set(withSpring(Math.min(0.25, Math.abs(cur - prev) / 40), JELLY));
+  // Ұзаруы: индикатор саусақтан қаншалық қалып қойса, соншалық ұзарады (тек ені, биіктігі тұрақты — Claude). Кешігу ≈ 0,053 с × жылдамдық:
+  // ~300 нүкте/с-қа дейін (кешігу 16-ға дейін) ұзармайды, ~1400 нүкте/с-та +80%. Саусақ кенет тоқтаса да индикатор жеткен сайын қысқарады.
+  useAnimatedReaction(() => (dragging.get() ? Math.abs(fx.get() - px.get()) : -1), (lag) => {
+    if (reduce || lag < 0) return;
+    stretch.set(Math.min(STRETCH_MAX, Math.max(0, lag - 16) / 75));
   });
 
   // Сырғыту UI-ағында (worklet): ішінде тек сандар, JS-ке — scheduleOnRN арқылы. 5 слот: табтар + ортада QR.
@@ -193,27 +207,30 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       const x = Math.min(maxX, Math.max(minX, e.x - 1)); // 1 — капсула жиегі
       // Саусақ басқа жерде болса — индикатор ескі орнында сөніп, саусақ астында пайда болады
       if (Math.abs(x - px.get()) > 4) { gx.set(px.get()); gop.set(vis.get() * offQr.get()); gop.set(withTiming(0, { duration: 180 })); }
-      px.set(x);
+      px.set(x); fx.set(x);
       vis.set(withTiming(1, { duration: 120 }));
       const sl = nearest(x); hover.set(sl);
-      hx.set(slots[sl]); snapMix.set(1); // бірден: әйтпесе бастапқы сәтте көрші белгіше сұрғылт жыпылықтайды
+      hx.set(slots[sl]); bx.set(slots[sl]); snapMix.set(1); // бірден: әйтпесе бастапқы сәтте көрші белгіше сұрғылт жыпылықтайды
       if (sl === SCAN) { qs.set(withSpring(1.12, POP)); qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP))); }
       scheduleOnRN(onHover, sl);
     })
     .onUpdate((e) => {
       const x = Math.min(maxX, Math.max(minX, e.x - 1));
-      px.set(x);
+      fx.set(x);
+      // Индикатор саусақты серіппемен қуады: жылдам сілтесе кешігеді, баяуда астында тұрады; жылдамдыққа қарай ұзарады
+      px.set(reduce ? x : withSpring(x, FOLLOW));
       const sl = nearest(x);
       if (sl !== hover.get()) {
         if (sl === SCAN) { qs.set(withSpring(1.12, POP)); qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP))); }
         else if (hover.get() === SCAN) qs.set(withSpring(1, POP));
         hover.set(sl);
-        hx.set(reduce ? slots[sl] : withTiming(slots[sl], HOP)); // шекарадан өтті — қара күй мен көпіршік жаңа табқа секіреді
+        hx.set(reduce ? slots[sl] : withTiming(slots[sl], HOP)); // шекарадан өтті — қара күй жаңа табқа ауысады
+        bx.set(reduce ? slots[sl] : withSpring(slots[sl], GLIDE)); // көпіршік асықпай сырғиды
         scheduleOnRN(onHover, sl);
       }
     })
     .onEnd(() => {
-      const sl = nearest(px.get());
+      const sl = nearest(fx.get()); // таңдау — саусақ қай жерде жіберілсе, сол (индикатор кешігіп келе жатса да)
       if (sl === SCAN) {
         // QR-да жіберді: сканер ашылады, индикатор бұрынғы табына оралады
         qs.set(withSpring(1, POP));
@@ -234,16 +251,18 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   function dropOn(i: number) { at.set(i); goTo(i); }
   function dropOnScan() { openScan(); moveTo(active); }
 
-  // Индикатор: ені мен орны QR-ға қарай кесіледі (QR шетінен GAP-тен жақын бармайды), QR үстінде сөнеді
+  // Индикатор: ені мен орны QR-ға қарай кесіледі (QR шетінен GAP-тен жақын бармайды), QR үстінде сөнеді.
+  // Басқанда ені +10%, биіктігі +5%; сырғытқанда тек ені ұзарады, ұзарған сайын сәл ағарады (Claude)
   const pill = useAnimatedStyle(() => {
     const l = lift.get(), j = stretch.get(), g = grow.get(), x = px.get();
     const w = PILL_W * (1 + l * 0.1 + j) * g;
-    const h = PILL_H * (1 + l * 0.08 - j * 0.32) * g;
+    const h = PILL_H * (1 + l * 0.05) * g;
     let left = x - w / 2, right = x + w / 2;
     const r = (QR_D / 2) * qs.get() + GAP;
     if (x < scanX) right = Math.min(right, scanX - r); else left = Math.max(left, scanX + r);
+    left = Math.max(left, PILL_INSET); right = Math.min(right, innerW - PILL_INSET); // ұзарғанда капсула шетінен шықпайды
     return {
-      opacity: vis.get() * offQr.get(),
+      opacity: vis.get() * offQr.get() * (1 - 0.2 * j),
       width: Math.max(0, right - left),
       height: h,
       transform: [{ translateX: left }, { translateY: (PILL_H - h) / 2 }],
@@ -268,7 +287,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
         scaleTo={0.94}
         delayLongPress={350}
         onPressIn={() => { if (TAP_MODE === 'run') { run(i); press(1); } else if (at.get() === i) press(1); }}
-        onLongPress={() => { held.current = i; hx.set(xOf(i)); setTip(i); }}
+        onLongPress={() => { held.current = i; hx.set(xOf(i)); bx.set(xOf(i)); setTip(i); }}
         onPressOut={() => { if (!dragging.get()) press(0); if (held.current === i) { held.current = -1; tapTab(i); } }}
         onPress={() => tapTab(i)}
         style={[s.tab, { width: slot }]}
@@ -300,7 +319,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
             {tabBtn(2)}
             {tabBtn(3)}
             {tip >= 0 && (tip === 4 || names[tip]) ? (
-              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={tip === 4 ? undefined : hx} fixedX={scanX}
+              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={tip === 4 ? undefined : bx} fixedX={scanX}
                 lo={EDGE - capLeft} hi={width - EDGE - capLeft} />
             ) : null}
           </View>
@@ -311,10 +330,15 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
 }
 
 // Атау көпіршігі: капсуладан 12 жоғары, ортасы индикатордың үстінде. Ені жазуына қарай серіппемен өзгереді.
+// Пайда болуы (Claude видеосынан, Патша 2026-12-11): белгішеден «шығып» келгендей — 0,72 өлшемнен, 10 нүкте төменнен,
+// мөлдірден басталып, 170 мс-та (баяулай тоқтайтын қисық) толық орнына келеді. Бұрын бірден «БАЦ» етіп шығатын.
+const APPEAR = { duration: 170, easing: Easing.out(Easing.cubic) };
 function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<number>; fixedX: number; lo: number; hi: number }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const w = useSharedValue(0);
+  const appear = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => { if (!reduce) appear.set(withTiming(1, APPEAR)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [textW, setTextW] = useState(0);
   const onMeasure = (e: LayoutChangeEvent) => {
     const tw = Math.ceil(e.nativeEvent.layout.width);
@@ -327,13 +351,18 @@ function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<n
     const cx = x ? x.get() : fixedX;
     const half = bw / 2;
     const center = Math.min(hi - half, Math.max(lo + half, cx));
-    return { width: bw, transform: [{ translateX: center - half }] };
+    const p = appear.get();
+    return {
+      width: bw,
+      opacity: Math.min(1, p * 1.25),
+      transform: [{ translateX: center - half }, { translateY: (1 - p) * 10 }, { scale: 0.72 + 0.28 * p }],
+    };
   });
   return (
     <View pointerEvents="none" style={s.tipAnchor}>
       {/* Өлшеу үшін көрінбейтін жазу */}
       <View style={s.measure}><Text size={13} weight="semibold" numberOfLines={1} onLayout={onMeasure}>{label}</Text></View>
-      <Animated.View entering={FadeIn.duration(120)} exiting={FadeOut.duration(150)} style={[s.bubble, { backgroundColor: c.ink }, st]}>
+      <Animated.View exiting={FadeOut.duration(150)} style={[s.bubble, { backgroundColor: c.ink, transformOrigin: 'center bottom' }, st]}>
         <Animated.View key={label} entering={reduce ? undefined : FadeIn.duration(160)} style={{ width: textW + 4 }}>
           <Text size={13} weight="semibold" color="bg" numberOfLines={1} align="center">{label}</Text>
         </Animated.View>
@@ -396,7 +425,7 @@ const s = StyleSheet.create({
   shadow: { borderRadius: 32, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   capsule: { height: TAB_BAR_HEIGHT, borderRadius: 32, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD },
   pill: { position: 'absolute', left: 0, top: (TAB_BAR_HEIGHT - 2 - PILL_H) / 2, height: PILL_H, borderRadius: PILL_H / 2 },
-  tab: { height: PILL_H, alignItems: 'center', justifyContent: 'center' },
+  tab: { height: TAB_H, alignItems: 'center', justifyContent: 'center' },
   scan: { width: QR_D, height: QR_D, borderRadius: QR_D / 2, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: QR_D + 8, height: QR_D + 8, borderRadius: (QR_D + 8) / 2, borderWidth: 2 },
   tipAnchor: { position: 'absolute', left: 0, right: 0, bottom: TAB_BAR_HEIGHT + 12, height: 32 },

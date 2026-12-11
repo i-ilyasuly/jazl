@@ -54,12 +54,14 @@ async function run({ scheme, lang, full }) {
   // басты беттегі барлық ұсыныстар (төмен жылжыған сайын жүктеледі)
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 3000); await page.waitForTimeout(250); }
   ok(await page.locator('[data-testid^="offer-"]').count() >= active.length, `[${tag}] басты бетте барлық ${active.length} ұсыныс`);
-  // «Ұсыныстар» астындағы сұрыптау: «Арзан» → ең арзаны бірінші
+  // «Ұсыныстар» қасындағы сүзгі белгішесі → парақ → «Бағасы төмен» → Көрсету: ең арзаны бірінші (Патша 2026-12-11)
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
-  await page.getByTestId('home-sort-cheap').locator('visible=true').first().click();
+  await page.getByTestId('home-sort').locator('visible=true').first().click();
+  await page.getByTestId('sort-cheap').locator('visible=true').first().click();
+  await page.getByTestId('sort-apply').locator('visible=true').first().click();
   await page.waitForTimeout(500);
   const cheapAll = [...active].sort((a, b) => a.price - b.price)[0];
-  ok((await page.locator('[data-testid^="offer-"]').locator('visible=true').first().getAttribute('data-testid')) === `offer-${cheapAll.slug}`, `[${tag}] басты бет «Арзан» — ең арзаны бірінші (${cheapAll.slug})`);
+  ok((await page.locator('[data-testid^="offer-"]').locator('visible=true').first().getAttribute('data-testid')) === `offer-${cheapAll.slug}`, `[${tag}] басты бет «Бағасы төмен» — ең арзаны бірінші (${cheapAll.slug})`);
   // санат → іздеу (Тағам сүзгісімен)
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.getByTestId('cat-food').locator('visible=true').first().click();

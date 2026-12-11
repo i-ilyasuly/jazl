@@ -1,8 +1,9 @@
 // Басты бет (Figma 02 «1 — Басты бет · пакеті бар», жалғыз нұсқа — Патша 2026-11-30: «Қалай жұмыс істейді» және Дүкен беті алынды).
 // Тік реті (Figma «Мазмұн», аралық 18): іздеу + 🔔 (50) → 3 санат (125) → пакет сақиналары (62; тек белсенді пакет болса) →
 // ауыспалы жарнама (156 + нүктелер) → «Апта ұсынысы» (24) + жарнама орны (238) → «Ұсыныстар» (24) → карточкалар (аралық 12, әр 3-сі үлкен фото).
-// Барлық ұсыныстар осы бетте: төмен жылжыған сайын 10-нан қосылады. «Ұсыныстар» астында сұрыптау чиптері (Жақын / Арзан / Тиімді / Жаңа):
-// басқанда чип бірден боялады, тізім содан кейін (startTransition) ауысады. Карточкалар экран жиегінен 8 px (ені 377), арасы 8 (Патша, 2026-11-30).
+// Барлық ұсыныстар осы бетте: төмен жылжыған сайын 10-нан қосылады. Сұрыптау — «Ұсыныстар» оң жағындағы сүзгі белгішесінде (Figma 02 «1б»,
+// Патша 2026-12-11): басқанда парақ ашылады (Қашықтық / Бағасы төмен / Үнемі көп / Жаңа, әрқайсысының астында түсіндірмесі), тізім
+// «Көрсету»-ден кейін (startTransition) ауысады. Бұрынғы чиптер (Жақын / Арзан / Тиімді / Жаңа) параққа көшті. Карточкалар экран жиегінен 8 px (ені 377), арасы 8 (Патша, 2026-11-30).
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
 import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
@@ -13,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
-import { ChipRow, FilterChip } from '@/catalog/Filters';
+import { SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
@@ -38,11 +39,10 @@ const PAGE = 10;
 let entranceDone = false;
 const BOOT = Date.now(); // үлгі сақиналар мерзімі үшін (рендерде Date.now() шақырылмайды)
 const SORTS: SortKey[] = ['near', 'cheap', 'best', 'new'];
-const SORT_CHIP: Record<string, string> = { near: 'Жақын', cheap: 'Арзан', best: 'Тиімді', new: 'Жаңа' };
 
 export default function Home() {
   const { c, scheme } = useTheme();
-  const { t } = useT();
+  const { t, tt } = useT();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { status, requireAuth } = useAuth();
@@ -50,12 +50,12 @@ export default function Home() {
   const packsQ = usePacks();
   const mine = activePacks(packsQ.data);
   const hasPacks = status === 'signedIn' && mine.length > 0;
-  const [chip, setChip] = useState<SortKey>('near'); // бірден боялады
-  const [sort, setSort] = useState<SortKey>('near'); // тізім — кейін
+  const [sheet, setSheet] = useState(false); // сұрыптау парағы
+  const [sort, setSort] = useState<SortKey>('near');
   const [, startTransition] = useTransition();
   const { perm, asked } = useLocation();
   // «Жақын»: орналасу әлі сұралмаған болса — алдымен түсіндірме (Figma 21-C)
-  const pickSort = (k: SortKey) => { if (k === 'near' && perm !== 'granted' && !asked) router.push('/location'); setChip(k); startTransition(() => { setSort(k); setCount(PAGE); }); };
+  const pickSort = (k: SortKey) => { if (k === 'near' && perm !== 'granted' && !asked) router.push('/location'); startTransition(() => { setSort(k); setCount(PAGE); }); };
   const [count, setCount] = useState(PAGE);
   const unread = useUnread();
   // Басты бетке оралғанда (сатып алудан, пакет бетінен) пакеттер жаңарады
@@ -92,10 +92,7 @@ export default function Home() {
           <CategoryMosaic counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
           {hasPacks ? <PackRings packs={mine} nameOf={nameOf} /> : demo.length ? <PackRings packs={demo} nameOf={nameOf} /> : null}
           <Banners />
-          <SectionHead title={t('Ұсыныстар')} />
-          <ChipRow label={t('Сұрыптау')}>
-            {SORTS.map((k) => <FilterChip key={k} testID={`home-sort-${k}`} label={t(SORT_CHIP[k])} on={chip === k} onPress={() => pickSort(k)} />)}
-          </ChipRow>
+          <SectionHead title={t('Ұсыныстар')} filter={{ on: sort !== 'near', onPress: () => setSheet(true), label: tt('Сұрыптау: {0}', [t(SORT_LABEL[sort].sheet)]), testID: 'home-sort' }} />
         </>
       )}
     </View>
@@ -128,6 +125,7 @@ export default function Home() {
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
       {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
+      <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} onApply={pickSort} countFor={() => model?.offers.length ?? 0} />
       {/* Іздеу тақтасы — Яндекс логикасы (Figma 02, Патша 2026-12-10): бұлдыр да, шыны да жоқ. Тұтас ақ тақта (қараңғыда — surface),
           асты дөңгеленген, жұмсақ көлеңке; ішінде сұр іздеу жолағы, қара мәтін мен белгіше, қасында сұр қоңырау. Тізім астынан өтеді. */}
       <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>

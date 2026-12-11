@@ -239,11 +239,21 @@ export function WeekCard({ o }: { o: OfferVM }) {
   );
 }
 
-export function SectionHead({ title, action, onAction, testID }: { title: string; action?: string; onAction?: () => void; testID?: string }) {
+/** Тақырыптың оң жағындағы сүзгі белгішесі (Figma 02 «1б», Патша 2026-12-11): 36 дөңгелек, белгіше 20, басу аймағы 44.
+ *  Әдепкі сұрыптау — ақ дөңгелек; басқа сұрыптау таңдалса — қара дөңгелек, ақ белгіше (чиптің таңдалған күйіндей). */
+export type HeadFilter = { on: boolean; onPress: () => void; label: string; testID?: string };
+
+export function SectionHead({ title, action, onAction, testID, filter }: { title: string; action?: string; onAction?: () => void; testID?: string; filter?: HeadFilter }) {
   const { c } = useTheme();
   return (
     <View style={s.head}>
       <Text size={20} weight="semibold" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
+      {filter ? (
+        <Pressable testID={filter.testID} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.on }}
+          hitSlop={4} feedback="selection" onPress={filter.onPress} style={[s.filterBtn, { backgroundColor: filter.on ? c.ink : c.surface }]}>
+          <Icon name="filter" size={20} color={filter.on ? 'bg' : 'ink'} />
+        </Pressable>
+      ) : null}
       {action ? (
         <Pressable testID={testID} onPress={onAction} style={[s.headBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
           <Text size={13} weight="medium">{action}</Text>
@@ -274,4 +284,5 @@ const s = StyleSheet.create({
   weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
   headBtn: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
+  filterBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

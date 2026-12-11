@@ -2,6 +2,7 @@
 // • Chip: 35 биік, бұрыш 20, шегініс 16, мәтін 14 Medium; таңдалғаны — ink фон. Басу аймағы 44 (hitSlop).
 // • ChipRow: көлденең сырғиды, экран жиегіне дейін.
 // • SortSheet: радио тізім (таңдалғаны — жасыл ✓), «Көрсету · N ұсыныс» — нәтиже саны батырмада бірден көрінеді.
+//   Әр нұсқаның астында қысқа түсіндірме (Патша 2026-12-11: «Арзан мен Тиімдінің айырмасы бар ма?» — бар: бірі баға, бірі жеңілдік).
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -43,6 +44,15 @@ export const SORT_LABEL: Record<SortKey, { chip: string; sheet: string }> = {
   new: { chip: 'Жаңа', sheet: 'Жаңа ұсыныстар' },
 };
 
+/** Нұсқа астындағы түсіндірме — «Бағасы төмен» мен «Үнемі көп» шатаспасын */
+export const SORT_HINT: Record<SortKey, string> = {
+  relevance: 'Ең сәйкесі алдымен',
+  near: 'Ең жақын мекемелер алдымен',
+  cheap: 'Пакет бағасы ең арзаны алдымен',
+  best: 'Жеңілдігі ең үлкені алдымен',
+  new: 'Соңғы қосылғандар алдымен',
+};
+
 export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
   open: boolean; onClose: () => void; keys: SortKey[]; value: SortKey; onApply: (k: SortKey) => void; countFor: (k: SortKey) => number;
 }) {
@@ -61,7 +71,10 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
             return (
               <Pressable key={k} testID={`sort-${k}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={1} onPress={() => setPick(k)}
                 style={[s.row, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null]}>
-                <Text size={16} weight={on ? 'semibold' : 'regular'} style={{ flex: 1 }}>{t(SORT_LABEL[k].sheet)}</Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text size={16} weight={on ? 'semibold' : 'regular'}>{t(SORT_LABEL[k].sheet)}</Text>
+                  <Text size={13} color="ink2">{t(SORT_HINT[k])}</Text>
+                </View>
                 {on ? (
                   <View style={[s.radioOn, { backgroundColor: c.greenInk }]}><Icon name="check" size={14} color="onAccent" /></View>
                 ) : <View style={[s.radio, { borderColor: c.radio }]} />}
@@ -78,7 +91,7 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
 const s = StyleSheet.create({
   chip: { height: 35, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
   list: { borderRadius: 16, paddingHorizontal: 16 },
-  row: { minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { minHeight: 64, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 12 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5 },
   radioOn: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });
