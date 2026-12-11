@@ -1,4 +1,4 @@
-// Төрт таб + сканер батырмасы (Figma TabBar).
+// Төрт таб (Басты · Таңдаулы · Пакеттерім · Профиль) + ортада QR (Figma 02 «Навигация — 4-раунд»).
 // Табтар арасы — анимациясыз, бірден (iOS қосымшаларындағыдай; Патша 2026-11-30: «баяу өтіп жатыр»).
 // Таб-бар (2-раунд, 2026-12-10) — тұтас қалқымалы капсула, бұлдыр жоқ. Tabs-тың өз таб-бары бос, TabBar экрандардың үстінде (қасиеттері көпір арқылы).
 import { Redirect, router } from 'expo-router';
@@ -25,8 +25,8 @@ export default function TabsLayout() {
       <View style={{ flex: 1 }}>
         <Tabs screenOptions={{ headerShown: false, animation: 'none', lazy: false }} tabBar={(p) => <Bridge p={p} set={setBar} />}>
           <Tabs.Screen name="index" />
-          {/* Карта құрылғыда әлі расталмаған — алдын ала жүктемейміз (ашылғанда ғана) */}
-          <Tabs.Screen name="map" options={{ lazy: true }} />
+          {/* Навигация 4-раунд (2026-12-11): Карта табы алынды (карта — «Картада» батырмасынан), орнына Таңдаулы */}
+          <Tabs.Screen name="favorites" />
           <Tabs.Screen name="packs" />
           <Tabs.Screen name="profile" />
         </Tabs>

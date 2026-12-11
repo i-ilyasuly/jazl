@@ -136,7 +136,7 @@ async function run({ scheme, lang, full }) {
   await page.getByTestId('search-cancel').locator('visible=true').first().click();
   await page.waitForTimeout(400);
 
-  await page.getByRole('tab', { name: T('Карта', 'Карта') }).click();
+  await page.getByRole('tab', { name: T('Таңдаулы', 'Избранное') }).click();
   await page.waitForTimeout(500);
   await page.getByRole('tab', { name: T('Басты', 'Главная') }).click();
   await page.waitForTimeout(1200);

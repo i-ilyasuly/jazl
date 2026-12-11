@@ -1,19 +1,21 @@
-// Таб-бар — «Навигация 3-раунд» (Figma 02, Патша 2026-12-11; Claude қосымшасының скриншоттарымен өлшенді):
-// • Бір қалқымалы капсула (64 биік, бұрыш 32, ені ≤ 360, шетінен 12): Басты · Карта · [Сканер] · Пакеттерім · Профиль.
-//   Сканер — ортада, қара капсула 64×48 (бұрыш 24). Индикатор оның үстінде тоқтамайды — секіріп өтеді.
-// • Индикатор (tabPill) 64×48, жан-жағынан 8 бос орын. Жылдам жылжығанда «желе» сияқты созылады, тоқтағанда орнына отырады.
-// • Түс — индикатордың ЖАҚЫНДЫҒЫНА қарай біртіндеп: алыс — сұр сызық, жақындаған сайын толған сұр → қап-қара.
-//   Алдыңғы батырма сол уақытта біртіндеп ағарады. Басып ұстағанда индикатор сәл үлкейіп, көршілері де аздап қоюланады.
-// • Діріл жоқ (сырғытқанда да, басқанда да — Патша 2026-12-11).
-// • Атау көпіршігі: биіктігі 32, жазу 13 semibold, екі жағынан 14 (Claude-пен бірдей). Атау ауысқанда ені серіппемен
-//   жаңа өлшемге жайлап ыңғайланады, жазуы жұмсақ ауысады. Экран шетінен 12-ден жақын шықпайды.
-// • Белгіше 22 (Claude-тағыдай). Әр белгіше индикатор келгенде (сырғыту кезінде де) өз қимылын бір рет серіппелі ойнайды.
+// Таб-бар — «Навигация 4-раунд» (Figma 02 «Навигация — 4-раунд», Патша 2026-12-11):
+// • Бір қалқымалы капсула (64 биік, бұрыш 32, ені ≤ 360, шетінен 12): Басты · Таңдаулы · [QR] · Пакеттерім · Профиль.
+//   Карта табы алынды — карта басты бет пен санат беттеріндегі «Картада» батырмасынан ашылады.
+// • QR — ортада, қара дөңгелек 48 (A нұсқасы). Индикатор 56×48 оған ешқашан тимейді: шеті QR-дан кемі 4 нүкте алыс,
+//   «желе» созылуы QR жағына қарай кесіледі, ал QR үстінде индикатор сөнеді.
+// • Басқанда (TAP_MODE = 'fade') индикатор жүгірмейді: ескі орнында сөніп, жаңасында пайда болады — белгішелер де жайлап
+//   ағарып/қараяды (Claude-тағыдай). Бұрынғы «жүгіретін» нұсқа сақталды: TAP_MODE = 'run'.
+// • Сырғытқанда индикатор саусақпен жүреді, белгішелер жақындыққа қарай біртіндеп боялады. QR-ға әкелсе — үстінде «QR»
+//   көпіршігі, QR батырмасы үлкейіп, белгішесі сәл бұрылады; жіберсе — сканер ашылады.
+// • Сканер ашық кезде де осы навигация тұрады (ScannerTabBar): QR «таңдалған» — сыртында жұқа сақина.
+// • Атау көпіршігі: биіктігі 32, жазу 13 semibold, екі жағынан 14. Діріл жоқ (Патша 2026-12-11).
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  Easing, FadeIn, FadeOut, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue,
+  Easing, FadeIn, FadeOut, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue,
   withSequence, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,23 +28,62 @@ import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 
-type Kind = 'home' | 'map' | 'cards' | 'profile';
-const TABS: Record<string, { label: string; kind: Kind; icon: IconName; iconOn: IconName }> = {
-  index: { label: 'Басты', kind: 'home', icon: 'tabHome', iconOn: 'tabHomeOn' },
-  map: { label: 'Карта', kind: 'map', icon: 'tabMap', iconOn: 'tabMapOn' },
-  packs: { label: 'Пакеттерім', kind: 'cards', icon: 'tabCards', iconOn: 'tabCardsOn' },
-  profile: { label: 'Профиль', kind: 'profile', icon: 'tabProfile', iconOn: 'tabProfileOn' },
+/** Басқандағы ауысу: 'fade' — ескі орнында сөніп, жаңасында пайда болады (Патша 2026-12-11); 'run' — бұрынғы жүгіретін индикатор */
+export const TAP_MODE: 'fade' | 'run' = 'fade';
+
+type Kind = 'home' | 'fav' | 'cards' | 'profile';
+const TABS: Record<string, { label: string; kind: Kind; icon: IconName; iconOn: IconName; href: string }> = {
+  index: { label: 'Басты', kind: 'home', icon: 'tabHome', iconOn: 'tabHomeOn', href: '/' },
+  favorites: { label: 'Таңдаулы', kind: 'fav', icon: 'tabHeart', iconOn: 'tabHeartOn', href: '/favorites' },
+  packs: { label: 'Пакеттерім', kind: 'cards', icon: 'tabCards', iconOn: 'tabCardsOn', href: '/packs' },
+  profile: { label: 'Профиль', kind: 'profile', icon: 'tabProfile', iconOn: 'tabProfileOn', href: '/profile' },
 };
-const EDGE = 12, PAD = 8, MAX_W = 360, PILL_W = 64, PILL_H = 48, ICON = 22, SCAN = 2;
+/** Таб-бар реті (сканер экранындағы көшірмесі де осыны қолданады) */
+export const TAB_ORDER = ['index', 'favorites', 'packs', 'profile'] as const;
+const EDGE = 12, PAD = 8, MAX_W = 360, PILL_W = 56, PILL_H = 48, ICON = 22, SCAN = 2, QR_D = 48, GAP = 4;
 export const TAB_BAR_HEIGHT = 64;
+/** Экран астынан таб-бардың үстіңгі шетіне дейін (тізімдердің астыңғы шегінісі, «Картада» батырмасы үшін) */
+export const tabBarSpace = (bottomInset: number) => Math.max(bottomInset, 12) + TAB_BAR_HEIGHT;
 const SNAP = { damping: 14, stiffness: 300, mass: 0.7 }; // индикатор: сәл серпіліп отырады
 const JELLY = { damping: 14, stiffness: 300 };
 const BOUNCE = { damping: 9, stiffness: 260, mass: 0.6 }; // белгіше қимылы: тербеліп барып тоқтайды
+const POP = { damping: 10, stiffness: 320, mass: 0.6 }; // QR батырмасы
 
-/** Таб нөмірі → капсуладағы орын (ортаңғы 2-орын — сканер) */
+/** Таб нөмірі → капсуладағы орын (ортаңғы 2-орын — QR) */
 const slotOf = (i: number) => (i >= SCAN ? i + 1 : i);
 
+type ViewProps = {
+  names: string[]; // табтар (route name)
+  active: number; // таңдалған таб; −1 — ешқайсысы (мыс. сканер ашық)
+  scanOn?: boolean; // сканер ашық — QR «таңдалған»
+  onTab: (i: number) => void;
+  onScan: () => void;
+};
+
+/** Expo Router табтарына көпір */
 export function TabBar({ state, emitter, navigateToTab, onScan }: BottomTabBarProps & { onScan: () => void }) {
+  const routes = state.routes.filter((r) => TABS[r.name]);
+  const active = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
+  const onTab = (i: number) => {
+    const r = routes[i];
+    if (!r) return;
+    const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
+    if (i !== active && !e.defaultPrevented) navigateToTab(r.key);
+  };
+  return <TabBarView names={routes.map((r) => r.name)} active={active} onTab={onTab} onScan={onScan} />;
+}
+
+/** Сканер экранындағы навигация: QR таңдалған; басқа таб басылса — сканер жабылып, сол табқа өтеміз */
+export function ScannerTabBar() {
+  const onTab = (i: number) => {
+    const href = TABS[TAB_ORDER[i]].href;
+    if (router.canDismiss()) router.dismiss();
+    router.navigate(href as never);
+  };
+  return <TabBarView names={[...TAB_ORDER]} active={-1} scanOn onTab={onTab} onScan={() => undefined} />;
+}
+
+export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) {
   const { c, scheme } = useTheme();
   const { t } = useT();
   const { width } = useWindowDimensions();
@@ -51,102 +92,172 @@ export function TabBar({ state, emitter, navigateToTab, onScan }: BottomTabBarPr
   const capW = Math.min(MAX_W, width - 2 * EDGE);
   const capLeft = (width - capW) / 2;
   const slot = (capW - 2 * PAD - 2) / 5; // 2 — жиек
-  const routes = state.routes.filter((r) => TABS[r.name]);
-  const active = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
-  const xOf = (i: number) => PAD + slotOf(Math.max(0, i)) * slot + slot / 2; // индикатор ортасы
+  const n = names.length;
+  const xOf = (i: number) => PAD + slotOf(Math.max(0, i)) * slot + slot / 2; // таб ортасы
   const scanX = PAD + SCAN * slot + slot / 2;
+  const at = useSharedValue(active); // индикатор қазір тұрған таб
   const px = useSharedValue(xOf(active));
+  const vis = useSharedValue(active >= 0 ? 1 : 0); // негізгі индикатордың көрінуі
+  const gx = useSharedValue(0); // сөніп бара жатқан «елес» индикатор (fade)
+  const gop = useSharedValue(0);
+  const grow = useSharedValue(1); // пайда болғанда 0,86 → 1
   const lift = useSharedValue(0);
   const stretch = useSharedValue(0);
-  const startX = useSharedValue(0);
-  const hover = useSharedValue(active);
+  const qs = useSharedValue(1); // QR масштабы
+  const qrot = useSharedValue(0); // QR белгішесінің бұрылуы (°)
   const dragging = useSharedValue(false);
-  const [tip, setTip] = useState(-1); // атауы көрсетіліп тұрған: -1 — жоқ, 4 — сканер
-  const [focus, setFocus] = useState(active); // қимылын ойнайтын белгіше (сырғытқанда — индикатор астындағы)
+  const hover = useSharedValue(-1); // сырғыту кезіндегі слот (0..4, 2 — QR)
+  const [tip, setTip] = useState(-1); // атауы көрсетіліп тұрған: −1 — жоқ, 4 — QR
+  const [focus, setFocus] = useState(active); // қимылын ойнайтын белгіше
   const held = useRef(-1); // ұзақ басылған таб: жібергенде сол бетке өтеміз
   const [seen, setSeen] = useState(active); // бет ауысса — қимыл жаңа бетте (рендер кезінде түзетеміз, эффектісіз)
-  if (seen !== active) { setSeen(active); setFocus(active); }
-  const moveTo = (i: number) => { px.set(reduce ? withTiming(xOf(i), { duration: 120 }) : withSpring(xOf(i), SNAP)); };
-  useEffect(() => { if (!dragging.get()) moveTo(active); }, [active, slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (seen !== active) { setSeen(active); if (active >= 0) setFocus(active); }
+
+  const run = (i: number) => {
+    at.set(i);
+    px.set(reduce ? withTiming(xOf(i), { duration: 120 }) : withSpring(xOf(i), SNAP));
+    vis.set(withTiming(1, { duration: 120 }));
+  };
+  // Ескі орнында сөніп, жаңасында пайда болу (Claude): екеуі бір уақытта — елес сөнеді, жаңасы өседі
+  const fade = (i: number) => {
+    const from = at.get();
+    at.set(i);
+    if (from >= 0 && vis.get() > 0.01) { gx.set(px.get()); gop.set(vis.get()); gop.set(withTiming(0, { duration: reduce ? 80 : 220, easing: Easing.out(Easing.quad) })); }
+    px.set(xOf(i));
+    vis.set(0);
+    vis.set(withTiming(1, { duration: reduce ? 80 : 200, easing: Easing.out(Easing.quad) }));
+    grow.set(reduce ? 1 : 0.86);
+    if (!reduce) grow.set(withSpring(1, SNAP));
+  };
+  const hide = () => { at.set(-1); vis.set(withTiming(0, { duration: 160 })); };
+  const moveTo = (i: number) => { if (i < 0) hide(); else if (TAP_MODE === 'fade') fade(i); else run(i); };
+  // Сырттан ауысса (мыс. «Ұсыныстарды көру» → Басты) — сол бетке; басқанда бұрын қозғалған болсақ — ештеңе істемейміз
+  useEffect(() => { if (!dragging.get() && at.get() !== active) moveTo(active); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (at.get() >= 0) px.set(xOf(at.get())); }, [slot]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const press = (v: number) => { lift.set(withTiming(v, { duration: v ? 120 : 180 })); };
   const goTo = (i: number) => {
-    const r = routes[i];
     setTip(-1);
-    if (!r) return;
+    if (i < 0 || i >= n) return;
     setFocus(i);
-    const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
-    if (i !== active && !e.defaultPrevented) navigateToTab(r.key);
+    onTab(i);
   };
-  const onHover = (i: number) => { setTip(i); setFocus(i); };
+  const tapTab = (i: number) => { if (at.get() !== i) moveTo(i); goTo(i); };
+  const qrPop = () => {
+    if (reduce) return;
+    qs.set(withSequence(withTiming(1.12, { duration: 90 }), withSpring(1, POP)));
+    qrot.set(withSequence(withTiming(-10, { duration: 90 }), withSpring(0, POP)));
+  };
+  const openScan = () => { setTip(-1); if (!scanOn) onScan(); };
+  const onHover = (sl: number) => {
+    if (sl === SCAN) { setTip(4); return; }
+    const i = sl > SCAN ? sl - 1 : sl;
+    setTip(i); setFocus(i);
+  };
 
   // «Желе»: индикатор жылдам жылжыса, жылдамдығына қарай созылады (ені +25%-ке дейін, биіктігі −8%)
   useAnimatedReaction(() => px.get(), (cur, prev) => {
-    if (reduce || prev == null) return;
+    if (reduce || prev == null || !dragging.get()) return;
     stretch.set(withSpring(Math.min(0.25, Math.abs(cur - prev) / 40), JELLY));
   });
 
-  // Сырғыту UI-ағында (worklet): ішінде тек сандар, JS-ке — scheduleOnRN арқылы.
-  const n = routes.length;
-  const centers = routes.map((_, i) => xOf(i));
-  const minX = centers[0] ?? 0, maxX = centers[n - 1] ?? 0;
+  // Сырғыту UI-ағында (worklet): ішінде тек сандар, JS-ке — scheduleOnRN арқылы. 5 слот: табтар + ортада QR.
+  const slots = [0, 1, 2, 3, 4].map((k) => PAD + k * slot + slot / 2);
+  const minX = slots[0], maxX = slots[4];
   const nearest = (x: number) => {
     'worklet';
     let best = 0, d = Infinity;
-    for (let i = 0; i < centers.length; i++) { const v = Math.abs(centers[i] - x); if (v < d) { d = v; best = i; } }
+    for (let k = 0; k < slots.length; k++) { const v = Math.abs(slots[k] - x); if (v < d) { d = v; best = k; } }
     return best;
   };
+  const tabOfSlot = (sl: number) => { 'worklet'; return sl > SCAN ? sl - 1 : sl; };
   const pan = Gesture.Pan().activeOffsetX([-10, 10]).failOffsetY([-14, 14])
-    .onBegin(() => { startX.set(px.get()); })
-    .onStart(() => {
+    .onStart((e) => {
       dragging.set(true);
       lift.set(withTiming(1, { duration: 120 }));
-      const i = nearest(px.get()); hover.set(i); scheduleOnRN(onHover, i);
+      const x = Math.min(maxX, Math.max(minX, e.x - 1)); // 1 — капсула жиегі
+      // Саусақ басқа жерде болса — индикатор ескі орнында сөніп, саусақ астында пайда болады
+      if (Math.abs(x - px.get()) > 4) { gx.set(px.get()); gop.set(vis.get()); gop.set(withTiming(0, { duration: 180 })); }
+      px.set(x);
+      vis.set(withTiming(1, { duration: 120 }));
+      const sl = nearest(x); hover.set(sl);
+      if (sl === SCAN) { qs.set(withSpring(1.12, POP)); qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP))); }
+      scheduleOnRN(onHover, sl);
     })
     .onUpdate((e) => {
-      const x = Math.min(maxX, Math.max(minX, startX.get() + e.translationX));
+      const x = Math.min(maxX, Math.max(minX, e.x - 1));
       px.set(x);
-      const i = nearest(x);
-      if (i !== hover.get()) { hover.set(i); scheduleOnRN(onHover, i); }
+      const sl = nearest(x);
+      if (sl !== hover.get()) {
+        if (sl === SCAN) { qs.set(withSpring(1.12, POP)); qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP))); }
+        else if (hover.get() === SCAN) qs.set(withSpring(1, POP));
+        hover.set(sl);
+        scheduleOnRN(onHover, sl);
+      }
     })
     .onEnd(() => {
-      const i = nearest(px.get());
-      px.set(withSpring(centers[i], SNAP));
-      scheduleOnRN(goTo, i);
+      const sl = nearest(px.get());
+      if (sl === SCAN) {
+        // QR-да жіберді: сканер ашылады, индикатор бұрынғы табына оралады
+        qs.set(withSpring(1, POP));
+        scheduleOnRN(dropOnScan);
+      } else {
+        px.set(withSpring(slots[sl], SNAP));
+        scheduleOnRN(dropOn, tabOfSlot(sl));
+      }
     })
     .onFinalize(() => {
       dragging.set(false);
+      hover.set(-1);
       lift.set(withTiming(0, { duration: 180 }));
+      stretch.set(withSpring(0, JELLY));
       scheduleOnRN(setTip, -1);
     });
+  function dropOn(i: number) { at.set(i); goTo(i); }
+  function dropOnScan() { openScan(); moveTo(active); }
+
+  // QR-ға жақындағанда индикатор сөнеді (0 — QR үстінде, 1 — көрші табта); белгішелердің қоюлығы да соған еседі
+  const offQr = useDerivedValue(() => Math.max(0, Math.min(1, (Math.abs(px.get() - scanX) - QR_D / 2) / (slot / 2))));
+  // Индикатор: ені мен орны QR-ға қарай кесіледі (QR шетінен GAP-тен жақын бармайды), QR үстінде сөнеді
   const pill = useAnimatedStyle(() => {
-    const l = lift.get(), j = stretch.get();
+    const l = lift.get(), j = stretch.get(), g = grow.get(), x = px.get();
+    const w = PILL_W * (1 + l * 0.1 + j) * g;
+    const h = PILL_H * (1 + l * 0.08 - j * 0.32) * g;
+    let left = x - w / 2, right = x + w / 2;
+    const r = (QR_D / 2) * qs.get() + GAP;
+    if (x < scanX) right = Math.min(right, scanX - r); else left = Math.max(left, scanX + r);
     return {
-      opacity: active < 0 ? 0 : 1,
-      transform: [{ translateX: px.get() - PILL_W / 2 }, { scaleX: 1 + l * 0.1 + j }, { scaleY: 1 + l * 0.08 - j * 0.32 }],
+      opacity: vis.get() * offQr.get(),
+      width: Math.max(0, right - left),
+      height: h,
+      transform: [{ translateX: left }, { translateY: (PILL_H - h) / 2 }],
     };
   });
+  const ghost = useAnimatedStyle(() => ({ opacity: gop.get(), transform: [{ translateX: gx.get() - PILL_W / 2 }] }));
+  const qrSt = useAnimatedStyle(() => ({ transform: [{ scale: qs.get() }] }));
+  const qrIconSt = useAnimatedStyle(() => ({ transform: [{ rotate: `${qrot.get()}deg` }] }));
   const dark = scheme === 'dark';
 
   const tabBtn = (i: number) => {
-    const r = routes[i];
-    if (!r) return null;
-    const meta = TABS[r.name];
+    const name = names[i];
+    const meta = name ? TABS[name] : undefined;
+    if (!meta) return null;
     return (
       <Pressable
-        key={r.key}
-        testID={`tab-${r.name}`}
+        key={name}
+        testID={`tab-${name}`}
         accessibilityRole="tab"
         accessibilityState={{ selected: i === active }}
         accessibilityLabel={t(meta.label)}
         scaleTo={0.94}
         delayLongPress={350}
-        onPressIn={() => { moveTo(i); press(1); }}
+        onPressIn={() => { if (TAP_MODE === 'run') { run(i); press(1); } else if (at.get() === i) press(1); }}
         onLongPress={() => { held.current = i; setTip(i); setFocus(i); }}
-        onPressOut={() => { if (!dragging.get()) press(0); if (held.current === i) { held.current = -1; goTo(i); } }}
-        onPress={() => goTo(i)}
+        onPressOut={() => { if (!dragging.get()) press(0); if (held.current === i) { held.current = -1; tapTab(i); } }}
+        onPress={() => tapTab(i)}
         style={[s.tab, { width: slot }]}
       >
-        <TabIcon x={px} lift={lift} cx={xOf(i)} slot={slot} play={focus === i} kind={meta.kind} icon={meta.icon} iconOn={meta.iconOn} />
+        <TabIcon x={px} vis={vis} offQr={offQr} gx={gx} gop={gop} lift={lift} cx={xOf(i)} slot={slot} play={focus === i} kind={meta.kind} icon={meta.icon} iconOn={meta.iconOn} />
       </Pressable>
     );
   };
@@ -156,19 +267,24 @@ export function TabBar({ state, emitter, navigateToTab, onScan }: BottomTabBarPr
       <View style={[s.shadow, { shadowOpacity: dark ? 0.5 : 0.1, shadowColor: c.shadow }]}>
         <GestureDetector gesture={pan}>
           <View style={[s.capsule, { width: capW, backgroundColor: c.surface, borderColor: c.line }]}>
+            <Animated.View style={[s.pill, { width: PILL_W, backgroundColor: c.tabPill }, ghost]} />
             <Animated.View style={[s.pill, { backgroundColor: c.tabPill }, pill]} />
             {tabBtn(0)}
             {tabBtn(1)}
-            {/* Сканер — ортада, басты әрекет. Индикатордың үстінде тұрады: индикатор оның астынан «секіріп» өтеді */}
-            <Pressable testID="tab-scan" accessibilityLabel={t('Сканер')} onPress={onScan} delayLongPress={350} scaleTo={0.94}
+            {/* QR — ортада, басты әрекет: қара дөңгелек 48. Сканер ашық — сыртында сақина */}
+            <Pressable testID="tab-scan" accessibilityRole="button" accessibilityState={{ selected: !!scanOn }} accessibilityLabel={t('Сканер')}
+              onPress={() => { qrPop(); openScan(); }} delayLongPress={350} scaleTo={0.94}
               onLongPress={() => setTip(4)} onPressOut={() => setTip((v) => (v === 4 ? -1 : v))}
               style={[s.tab, { width: slot }]}>
-              <View style={[s.scan, { backgroundColor: c.ink }]}><Icon name="qr" size={24} color="bg" /></View>
+              {scanOn ? <View pointerEvents="none" style={[s.ring, { borderColor: c.ink }]} /> : null}
+              <Animated.View style={[s.scan, { backgroundColor: c.ink }, qrSt]}>
+                <Animated.View style={qrIconSt}><Icon name="qr" size={22} color="bg" /></Animated.View>
+              </Animated.View>
             </Pressable>
             {tabBtn(2)}
             {tabBtn(3)}
-            {tip >= 0 && (tip === 4 || routes[tip]) ? (
-              <Bubble label={tip === 4 ? t('Сканер') : t(TABS[routes[tip].name].label)} x={tip === 4 ? undefined : px} fixedX={scanX}
+            {tip >= 0 && (tip === 4 || names[tip]) ? (
+              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={tip === 4 ? undefined : px} fixedX={scanX}
                 lo={EDGE - capLeft} hi={width - EDGE - capLeft} />
             ) : null}
           </View>
@@ -210,10 +326,11 @@ function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<n
   );
 }
 
-// Таб белгішесі: үш қабат — сұр сызық, толған сұр, толған қара. Мөлдірлігі индикатордың жақындығынан (k) есептеледі:
-// k = 1 − қашықтық / (слот × (1 + 0,45 × басу)). Басып тұрғанда радиус үлкейеді — көршілер аздап қоюланады.
-function TabIcon({ x, lift, cx, slot, play, kind, icon, iconOn }: {
-  x: SharedValue<number>; lift: SharedValue<number>; cx: number; slot: number; play: boolean; kind: Kind; icon: IconName; iconOn: IconName;
+// Таб белгішесі: үш қабат — сұр сызық, толған сұр, толған қара. Қоюлығы (k) — негізгі индикатордың жақындығы × көрінуі
+// және сөніп бара жатқан елестің жақындығы × мөлдірлігі (қайсысы үлкен). Сондықтан басқанда ескі белгіше жайлап ағарады.
+function TabIcon({ x, vis, offQr, gx, gop, lift, cx, slot, play, kind, icon, iconOn }: {
+  x: SharedValue<number>; vis: SharedValue<number>; offQr: SharedValue<number>; gx: SharedValue<number>; gop: SharedValue<number>; lift: SharedValue<number>;
+  cx: number; slot: number; play: boolean; kind: Kind; icon: IconName; iconOn: IconName;
 }) {
   const reduce = useReducedMotion();
   const a = useSharedValue(0); // қимыл: 0 — тыныш
@@ -223,22 +340,23 @@ function TabIcon({ x, lift, cx, slot, play, kind, icon, iconOn }: {
     if (!play || reduce) return;
     const e = Easing.out(Easing.quad);
     if (kind === 'home') a.set(withSequence(withTiming(-0.16, { duration: 90, easing: e }), withSpring(0, BOUNCE)));
-    else if (kind === 'map') a.set(withSequence(withTiming(-0.28, { duration: 100, easing: e }), withSpring(0, BOUNCE)));
+    else if (kind === 'fav') a.set(withSequence(withTiming(0.25, { duration: 110, easing: e }), withSpring(0, BOUNCE))); // жүрек «соғады»
     else if (kind === 'cards') a.set(withSequence(withTiming(1, { duration: 120, easing: e }), withSpring(0, BOUNCE)));
     else a.set(withSequence(withTiming(-14, { duration: 100, easing: e }), withSpring(0, { ...BOUNCE, damping: 6 })));
   }, [play, reduce, kind, a]);
   // Shared value-ларды стиль worklet-інің өзінде оқимыз — сонда ғана индикатор жылжығанда стиль қайта есептеледі
   const near = (xv: number, wk: number) => { 'worklet'; return Math.max(0, Math.min(1, 1 - Math.abs(xv - cx) / (slot * (1 + 0.45 * wk)))); };
+  const kOf = () => { 'worklet'; const l = lift.get(); return Math.max(near(x.get(), l) * vis.get() * offQr.get(), near(gx.get(), 0) * gop.get()); };
   const move = useAnimatedStyle(() => {
     const v = a.get();
     if (kind === 'home') return { transform: [{ translateY: -v * 10 }, { scaleY: 1 + v }, { scaleX: 1 - v * 0.5 }] };
-    if (kind === 'map') return { transform: [{ scaleX: 1 + v }, { scaleY: 1 - v * 0.3 }] };
+    if (kind === 'fav') return { transform: [{ scale: 1 + v }] };
     if (kind === 'cards') return { transform: [{ translateX: v * 2.5 }, { translateY: -v * 2.5 }] };
     return { transform: [{ rotate: `${v}deg` }] };
   });
-  const line = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, near(x.get(), lift.get()) * 2.5) }));
-  const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, near(x.get(), lift.get()) * 2.5) }));
-  const ink = useAnimatedStyle(() => { const k = near(x.get(), lift.get()); return { opacity: k * k * (3 - 2 * k) }; });
+  const line = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, kOf() * 2.5) }));
+  const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, kOf() * 2.5) }));
+  const ink = useAnimatedStyle(() => { const k = kOf(); return { opacity: k * k * (3 - 2 * k) }; });
   return (
     <Animated.View style={[{ width: ICON, height: ICON }, move]}>
       <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={ICON} color="tabOff" /></Animated.View>
@@ -252,9 +370,10 @@ const s = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
   shadow: { borderRadius: 32, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   capsule: { height: TAB_BAR_HEIGHT, borderRadius: 32, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD },
-  pill: { position: 'absolute', left: 0, top: (TAB_BAR_HEIGHT - 2 - PILL_H) / 2, width: PILL_W, height: PILL_H, borderRadius: PILL_H / 2 },
+  pill: { position: 'absolute', left: 0, top: (TAB_BAR_HEIGHT - 2 - PILL_H) / 2, height: PILL_H, borderRadius: PILL_H / 2 },
   tab: { height: PILL_H, alignItems: 'center', justifyContent: 'center' },
-  scan: { width: PILL_W, height: PILL_H, borderRadius: PILL_H / 2, alignItems: 'center', justifyContent: 'center' },
+  scan: { width: QR_D, height: QR_D, borderRadius: QR_D / 2, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: QR_D + 8, height: QR_D + 8, borderRadius: (QR_D + 8) / 2, borderWidth: 2 },
   tipAnchor: { position: 'absolute', left: 0, right: 0, bottom: TAB_BAR_HEIGHT + 12, height: 32 },
   measure: { position: 'absolute', left: 0, top: 0, opacity: 0, flexDirection: 'row', width: 400 },
   bubble: { position: 'absolute', left: 0, top: 0, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

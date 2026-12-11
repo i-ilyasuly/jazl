@@ -29,7 +29,6 @@ import { Pressable } from '@/ui/Pressable';
 import { SearchField } from '@/ui/SearchField';
 import { Sheet } from '@/ui/Sheet';
 import { SplitPanel } from '@/ui/SplitPanel';
-import { TAB_BAR_HEIGHT } from '@/ui/TabBar';
 import { Text } from '@/ui/Text';
 
 const KIND_DOT: Record<Kind, ColorName> = { food: 'orange', coffee: 'green', hair: 'violet' };
@@ -65,7 +64,8 @@ export default function MapScreen() {
   const sortByName = byName || !coords;
   const list = useMemo(() => [...pins].sort((a, b) => (sortByName ? a.name.localeCompare(b.name) : (a.km ?? 99) - (b.km ?? 99))), [pins, sortByName]);
   const picked = pins.find((p) => p.slug === sel) ?? null;
-  const tabSpace = ins.bottom + TAB_BAR_HEIGHT + 14;
+  // Карта енді жеке бет (таб емес, Навигация 4-раунд): астында таб-бар жоқ — тек жүйелік шегініс
+  const tabSpace = Math.max(ins.bottom, 12) + 14;
 
   const directions = (p: Pin) => {
     const ll = `${p.lat},${p.lng}`;

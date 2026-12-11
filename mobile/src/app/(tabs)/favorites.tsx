@@ -1,5 +1,6 @@
 // 18-A — Таңдаулылар (Figma 97:3): сол жақта ‹ + «Таңдаулы» 30 Bold + саны (ink3), қойындылар «Қолжетімді · N / Аяқталған · N»,
 // чиптер «Жуырдағы / Арзан / Жақын», астында басты беттегі жазылым карточкалары (♥ қызыл). Аяқталғаны — API деректерімен қарапайым жол.
+// Навигация 4-раунд (2026-12-11): бет енді таб — артқа батырмасы жоқ, астында таб-бар орны; кірмеген қонаққа — «Кіру».
 // 18-E — бос: қызыл жүрек (redSoft дөңгелек), «Әзірге таңдаулы жоқ», «Ұсыныстарды көру».
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -12,7 +13,8 @@ import { useCatalogModel } from '@/catalog/api';
 import { OfferCard, photoBg } from '@/catalog/OfferCard';
 import type { OfferVM } from '@/catalog/model';
 import { money, useT } from '@/i18n';
-import { goBack } from '@/lib/nav';
+import { useAuth } from '@/auth/AuthProvider';
+import { tabBarSpace } from '@/ui/TabBar';
 import { useFavorites } from '@/profile/api';
 import { useToggleFavorite } from '@/catalog/favorites';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -34,6 +36,7 @@ export default function Favorites() {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
+  const { status, requireAuth } = useAuth();
   const q = useFavorites();
   const toggleFav = useToggleFavorite();
   const { model } = useCatalogModel();
@@ -58,7 +61,6 @@ export default function Favorites() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="favorites-page">
       <View style={s.head}>
-        <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" />
         <Animated.View style={[{ transformOrigin: 'left center' }, titleSt]}><Text size={30} weight="bold" accessibilityRole="header">{t('Таңдаулы')}</Text></Animated.View>
         <View style={{ flex: 1 }} />
         <GlassButton icon="search" label={t('Іздеу')} onPress={() => router.push('/search')} />
@@ -66,6 +68,13 @@ export default function Favorites() {
       <Animated.View pointerEvents="none" style={[{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edgeSt]} />
       {q.isLoading && !q.data ? (
         <View style={{ padding: 12, gap: 12 }}><Skeleton height={45} radius={14} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></View>
+      ) : status !== 'signedIn' ? (
+        <View style={s.empty} testID="favorites-guest">
+          <Halo size={96} color={c.redSoft} style={{ marginBottom: 6 }}><Sway style={[s.heart, { backgroundColor: c.redSoft }]}><Icon name="heartFill" size={34} color="red" /></Sway></Halo>
+          <Text size={22} weight="bold" style={{ textAlign: 'center' }}>{t('Таңдаулыларыңыз осында')}</Text>
+          <Text size={15} color="ink2" style={{ textAlign: 'center' }}>{t('Ұнаған ұсыныстарды сақтау үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} width="auto" onPress={() => requireAuth('/favorites')} style={{ marginTop: 4, paddingHorizontal: 22 }} />
+        </View>
       ) : !total ? (
         <View style={s.empty} testID="favorites-empty">
           <Halo size={96} color={c.redSoft} style={{ marginBottom: 6 }}><Sway style={[s.heart, { backgroundColor: c.redSoft }]}><Icon name="heartFill" size={34} color="red" /></Sway></Halo>
@@ -74,7 +83,7 @@ export default function Favorites() {
           <Button title={t('Ұсыныстарды көру')} width="auto" onPress={() => router.navigate('/')} style={{ marginTop: 4, paddingHorizontal: 22 }} />
         </View>
       ) : (
-        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: ins.bottom + 30, gap: 12 }}>
+        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: tabBarSpace(ins.bottom) + 24, gap: 12 }}>
           <Segmented<Tab> value={tab} onChange={setTab} items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />
           <FadeSwap k={tab} style={{ gap: 12 }}>
           {tab === 'on' ? (
@@ -108,9 +117,9 @@ export default function Favorites() {
 }
 
 const s = StyleSheet.create({
-  head: { height: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 },
+  head: { height: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 40, paddingBottom: 120 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 40, paddingBottom: 160 },
   heart: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   ended: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pic: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', opacity: 0.6 },

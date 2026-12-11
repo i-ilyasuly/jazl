@@ -13,6 +13,7 @@ import { SUB_KEYS } from '@/catalog/dict';
 import { useFavorites } from '@/catalog/favorites';
 import { sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
+import { MapFab } from '@/ui/MapFab';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useLocation } from '@/location/LocationProvider';
@@ -133,10 +134,7 @@ export default function CategoryScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: ins.bottom + 100 }}
       />
-      <Pressable testID="cat-map" onPress={() => router.push('/map')} style={[s.map, { bottom: ins.bottom + 24, backgroundColor: c.ink }]}>
-        <Icon name="mapLine" size={18} color="bg" />
-        <Text size={14} weight="semibold" style={{ color: c.bg }}>{t('Картада')}</Text>
-      </Pressable>
+      <MapFab bottom={ins.bottom + 24} testID="cat-map" />
       <FilterSheet open={sheet} value={f} onClose={() => setSheet(false)} onApply={(x) => { setF(x); setSheet(false); }} countFor={(x) => base.filter((o) => pass(o, x)).length} />
     </View>
   );
@@ -201,7 +199,6 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
   reset: { borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16 },
-  map: { position: 'absolute', right: 16, height: 40, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, boxShadow: '0 3px 24px rgba(0,0,0,0.16)' },
   opt: { borderRadius: 12, paddingVertical: 9, paddingHorizontal: 14 },
   apply: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

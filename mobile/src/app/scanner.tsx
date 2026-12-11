@@ -36,6 +36,7 @@ import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
+import { ScannerTabBar, tabBarSpace } from '@/ui/TabBar';
 import { Text } from '@/ui/Text';
 import { isSafeUrl } from '@/lib/safeUrl';
 
@@ -173,12 +174,14 @@ export default function Scanner() {
         <Text size={22} weight="bold" align="center" style={{ color: '#FFFFFF' }}>{t('Кассадағы QR-ды сканерлеңіз')}</Text>
         <Text size={14} align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>{t('Кассир сома енгізген соң экранда QR шығады')}</Text>
       </View>
-      <View style={[s.actions, { bottom: ins.bottom + 40 }]}>
+      {/* Навигация 4-раунд (Патша 2026-12-11): сканер ашық кезде де астыңғы навигация тұрады — әрекеттер оның үстінде */}
+      <View style={[s.actions, { bottom: tabBarSpace(ins.bottom) + 24 }]}>
         <Action icon="flash" label={t('Фонарь')} on={torch} onPress={() => setTorch((x) => !x)} testID="scan-torch" />
         <Action icon="gallery" label={t('Галерея')} onPress={() => void fromGallery()} testID="scan-gallery" />
         <Action icon="keyboard" label={t('Код енгізу')} onPress={() => { lock.current = true; setStage({ k: 'code' }); }} testID="scan-code" />
       </View>
 
+      <ScannerTabBar />
       {/* Растау парағы */}
       <Sheet open={stage.k === 'confirm'} onClose={again}>
         {stage.k === 'confirm' ? <ConfirmBody s={stage} bio={bio} onOk={() => void confirm(stage)} onCancel={again} /> : null}

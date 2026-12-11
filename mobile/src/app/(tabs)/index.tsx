@@ -27,6 +27,8 @@ import { Icon } from '@/ui/Icon';
 import { RotatingHint } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
+import { MapFab } from '@/ui/MapFab';
+import { tabBarSpace } from '@/ui/TabBar';
 
 const PAGE = 10;
 /* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
@@ -122,6 +124,8 @@ export default function Home() {
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
         contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 12 + 12, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
+      {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
+      {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
       {/* Іздеу тақтасы — Яндекс логикасы (Figma 02, Патша 2026-12-10): бұлдыр да, шыны да жоқ. Тұтас ақ тақта (қараңғыда — surface),
           асты дөңгеленген, жұмсақ көлеңке; ішінде сұр іздеу жолағы, қара мәтін мен белгіше, қасында сұр қоңырау. Тізім астынан өтеді. */}
       <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>

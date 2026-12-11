@@ -100,7 +100,7 @@ function Shell() {
         <Stack.Screen name="terms" />
         <Stack.Screen name="savings" />
         <Stack.Screen name="bonus" />
-        <Stack.Screen name="favorites" />
+        <Stack.Screen name="map" />
         <Stack.Screen name="notify-settings" />
         <Stack.Screen name="security" />
         <Stack.Screen name="help" />
