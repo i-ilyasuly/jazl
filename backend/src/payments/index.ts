@@ -7,6 +7,7 @@ import { signKey, verifyKeys } from "../secret.js";
 import type { PaymentProvider } from "./types.js";
 import { testProvider } from "./test.js";
 import { halykProvider } from "./halyk.js";
+import { isSandboxKey, xpaymentProvider } from "./xpayment.js";
 
 const cache = new WeakMap<Config, Map<string, PaymentProvider>>();
 /** Аты бойынша провайдер (жоқ не бапталмаған болса — null). Ескі төлемнің қайтаруы мен вебхугы — СОЛ төлемнің провайдері арқылы:
@@ -18,12 +19,23 @@ export function providerByName(cfg: Config, name: string): PaymentProvider | nul
     const p = name === "test" ? testProvider(signKey(cfg), verifyKeys(cfg))
       : name === "halyk" && cfg.HALYK_CLIENT_ID && cfg.HALYK_CLIENT_SECRET && cfg.HALYK_TERMINAL_ID
         ? halykProvider({ env: cfg.HALYK_ENV, clientId: cfg.HALYK_CLIENT_ID, clientSecret: cfg.HALYK_CLIENT_SECRET, terminalId: cfg.HALYK_TERMINAL_ID, publicUrl: cfg.PUBLIC_URL, qr: cfg.HALYK_QR === "on", hashKey: signKey(cfg), hashKeys: verifyKeys(cfg) })
+        : name === "xpayment" ? xpayProvider(cfg)
         : null;
     if (!p) return null;
     m.set(name, p);
   }
   return m.get(name)!;
 }
+/** Kaspi Pay (xPayment): кілт бар және режимге сәйкес болса. Сынақ кілті нақты режимде жұмыс істемейді (клиент ешқашан төлей алмас еді),
+ *  нақты кілт сынақ режимінде жұмыс істемейді (сынақта нақты ақша алынып кетпеуі үшін). */
+function xpayProvider(cfg: Config) {
+  const key = cfg.XPAY_API_KEY;
+  if (!key) return null;
+  if (isSandboxKey(key) !== (cfg.PAYMENTS_MODE === "test")) { console.error("xpayment: кілт пен PAYMENTS_MODE сәйкес емес — Kaspi өшірулі"); return null; }
+  return xpaymentProvider({ apiKey: key, device: cfg.XPAY_DEVICE, webhookSecrets: (cfg.XPAY_WEBHOOK_SECRET ?? "").split(",").map((x) => x.trim()).filter(Boolean) });
+}
+/** Нақты Kaspi төлемі қосулы ма */
+export const kaspiProvider = (cfg: Config) => providerByName(cfg, "xpayment");
 /** Банк бетіндегі (hosted) қосымша провайдерлер: кілттері берілгені мини аппта «Банк картасы · …» болып шығады */
 export const hostedProviders = (cfg: Config) => ["halyk"].map((n) => providerByName(cfg, n)).filter((p): p is PaymentProvider => Boolean(p?.hosted));
 /** Жаңа төлемдерге қолданылатын провайдер (PAYMENTS_PROVIDER) */

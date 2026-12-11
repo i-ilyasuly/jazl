@@ -4,6 +4,8 @@ import { tgApi, type TgCall } from "./bot/api.js";
 import { botRoutes } from "./bot/handler.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { compress } from "hono/compress";
+import { etag } from "hono/etag";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
@@ -26,6 +28,8 @@ import { venueRoutes } from "./routes/venue.js";
 import { applyRoutes } from "./routes/apply.js";
 import { complaintRoutes } from "./routes/complaints.js";
 import { paymentRoutes, paymentWebhookRoutes } from "./routes/payments.js";
+import { iikoRoutes, iikoWebhookRoutes } from "./iiko/routes.js";
+import { iikoTick } from "./iiko/index.js";
 import { adminFileRoutes, adminRoutes, adminSigOk, adminWebRoutes } from "./routes/admin.js";
 import { safeEqual } from "./secret.js";
 import { clientIp, rateLimit, type LimitRule } from "./rateLimit.js";
@@ -60,11 +64,19 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
   app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
 
+  // Жылдамдық (H11, 2026-12-04): JSON жауаптар gzip-пен сығылады (каталог 26 КБ → ~5 КБ; ұялы желіде сезіледі),
+  // каталогқа ETag — өзгермесе 304, дене қайта жүктелмейді. Cloud Run өзі сықпайды.
+  app.use("/v1/*", compress({ threshold: 1024 }));
+  app.use("/v1/catalog", etag());
+  app.use("/v1/catalog/*", etag());
+
   // Сұраныс шегі (аудит, 2026-11-21): автосынақтарда өшірулі (RATE_LIMIT=1 болса қосулы)
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
   const lim = (rules: LimitRule[]) => rateLimit(rules, rl);
   // IP шектері жоғары: ұялы байланыста көп адам бір IP-мен шығады (CGNAT)
-  app.use("/admin-web/*", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
+  app.use("/admin-web/login", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
+  // Бот арқылы кіруде сайт 3 секунд сайын сұрайды (5 минутқа дейін); PIN-ді 3 қате → 15 мин құлып қорғайды
+  app.use("/admin-web/link", lim([{ name: "adminlink", max: 40, windowSec: 60, by: "ip" }]));
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
   // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек
@@ -88,7 +100,8 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/files", adminFileRoutes(cfg, db));
   app.route("/admin-web", adminWebRoutes(cfg, db));
   app.route("/bot", botRoutes(cfg, db)); // Medeo боты: Telegram вебхугы (құпия тақырыпшамен)
-  app.route("/payments/webhook", paymentWebhookRoutes(cfg, db)); // төлем провайдерінің вебхугы (қолтаңбамен) // Басқаруға веб арқылы кіру (Telegram Login Widget + PIN)
+  app.route("/payments/webhook", paymentWebhookRoutes(cfg, db));
+  app.route("/iiko", iikoWebhookRoutes(cfg, db, notify)); // iiko кассасының вебхугы (мекеменің токенімен) // төлем провайдерінің вебхугы (қолтаңбамен) // Басқаруға веб арқылы кіру (Telegram Login Widget + PIN)
   void refreshFees(db).catch(() => null); // мекеме комиссиялары (Medeo Басқару «Комиссия»)
   app.route("/media", localMediaRoutes(cfg)); // тек MEDIA_DIR болғанда (жергілікті)
   // «Кассаға нұсқау» PDF (ашық: ішінде тек мекеме атауы мен мини апп сілтемесі бар)
@@ -121,9 +134,10 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     const cardsDone = await cards?.sweep().catch((e) => { console.error("packCards", e); return null; }); // пакет карталары: жаңалары және өзгерген күйлер
     await snapshot(db).catch((e) => console.error("metrics snapshot", e)); // күндік сурет (метрикалар)
     const fiscal = await fiscalTick(db, cfg).catch((e) => { console.error("fiscal", e); return null; }); // фискалдық чектер (re:Kassa)
+    const iiko = await iikoTick(db, cfg).catch((e) => { console.error("iiko", e); return null; }); // iiko кассасына тапсырыстар
     const reviewAi = await moderatePending(db, cfg).catch((e) => { console.error("review ai", e); return null; }); // пікірлердің Gemini тексерісі
     await setSetting(db, "lastTick", new Date().toISOString()).catch(() => null);
-    return c.json({ ok: true, sent, renewed, cards: cardsDone ?? null, fiscal, reviewAi });
+    return c.json({ ok: true, sent, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
   });
   // IP тақырыбын тексеру (аудит 2026-11-25): Cloud Run X-Forwarded-For-ды қалай құратынын көру үшін. Тек CRON_KEY-мен.
   app.get("/cron/ip", (c) => {
@@ -209,6 +223,10 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/gifts/*", lim([{ name: "gift", max: 20, windowSec: 60, by: "user" }]));
   // Нөмір бойынша алушыны іздеу аты мен тегінің әрпін ашады: минутына 5 (тәуліктік 30 шегі — базада, b4.ts) (шолу, 2026-11-30)
   app.use("/v1/gifts/lookup", lim([{ name: "giftlookup", max: 5, windowSec: 60, by: "user" }]));
+  // H5 · BE4 (2026-12-06): сыйлықты қабылдау — алаяқтыққа тартымды; бір аккаунтқа тәулігіне 20 (қалыпты клиентке жетеді)
+  app.use("/v1/gifts/:code/accept", lim([{ name: "giftaccept", max: 20, windowSec: 86400, by: "user" }]));
+  // H5 · BE2: Telegram байлау күйін сұрау (1,5 с сайын) — бір аккаунтқа 5 минутта 300
+  app.use("/v1/me/identities/telegram/poll", lim([{ name: "tgpoll", max: 300, windowSec: 300, by: "user" }]));
   app.use("/v1/admin/pin", lim([{ name: "apin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin", lim([{ name: "upin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin/*", lim([{ name: "upinv", max: 15, windowSec: 60, by: "user" }]));
@@ -249,6 +267,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/v1", complaintRoutes(cfg, db, notify));
   app.route("/v1", venueRoutes(cfg, db, notify));
   app.route("/v1", usageRoutes(cfg, db, notify));
+  app.route("/v1", iikoRoutes(cfg, db)); // мекеме панелі: iiko баптауы (тек иесі)
   app.route("/v1", b4Routes(cfg, db, notify));
 
   app.notFound((c) => c.json({ ok: false, error: "not_found" }, 404));

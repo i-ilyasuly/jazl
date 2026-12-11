@@ -2,6 +2,7 @@
 // 1) Хабарламалар жәшігі — Figma 19-B «Хабарламалар · карточкалар», 06 профильдегі «Хабарлар» белгісі (оқылмағаны).
 //    GET  /v1/me/inbox?before=<ISO>&limit=20 → { items, unread, next }
 //    POST /v1/me/inbox/read { ids?: uuid[], all?: true } → { unread }
+//    POST /v1/me/inbox/hide { ids: uuid[] } → { unread }   (жасыру: жәшікте көрінбейді, экспортта қалады)
 // 2) Үнем — Figma 17-B «Айлар бағаны»: әр ай бағаны санат түсіне бөлінген (Тағам / Кофе / Шаштараз) + санат блоктары.
 //    GET  /v1/me/savings?months=6 → { months: [{ month, total, byKind }], current: { month, total, byKind, units, activePacks, avgPerUnit, deltaPrev } }
 //    Үнем = (бөлек баға × бірлік) − пакеттен жұмсалған құн. QR қолдану (болдырылмаған) + берілген тапсырыстар есептеледі.
@@ -33,9 +34,9 @@ export function meExtraRoutes(db: Db) {
     const lang = u.lang === "ru" ? "ru" : "kk";
     const list = await rows<{ id: string; text_kk: string; text_ru: string; start: string | null; url: string | null; read_at: Date | null; created_at: Date }>(sql`
       select id, text_kk, text_ru, start, url, read_at, created_at from app.user_inbox
-      where user_id = ${u.id} ${before ? sql`and created_at < ${before}` : sql``}
+      where user_id = ${u.id} and hidden_at is null ${before ? sql`and created_at < ${before}` : sql``}
       order by created_at desc, id desc limit ${limit + 1}`);
-    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null`);
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
     const page = list.slice(0, limit);
     return c.json({
       ok: true, unread: n,
@@ -52,7 +53,18 @@ export function meExtraRoutes(db: Db) {
     if ("all" in b.data) await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null`);
     else await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null
       and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
-    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null`);
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
+    return c.json({ ok: true, unread: n });
+  });
+
+  const Hide = z.object({ ids: z.array(z.string().uuid()).min(1).max(100) }).strict();
+  r.post("/me/inbox/hide", async (c) => {
+    const u = c.get("user");
+    const b = Hide.safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    await db.execute(sql`update app.user_inbox set hidden_at = now(), read_at = coalesce(read_at, now()) where user_id = ${u.id} and hidden_at is null
+      and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
     return c.json({ ok: true, unread: n });
   });
 

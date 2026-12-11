@@ -1,0 +1,251 @@
+// Ұсыныс құру / өңдеу (Figma 21 «Ұсыныс»): екі тілде атау мен сипаттама, көлемдер мен бағалар, ережелер, суреттер.
+// Жарияланған ұсыныстың бағасын тек иесі «Бағаны өзгерту» арқылы өзгертеді (сервер ережесі) — көлемдер сол кезде құлыпталады.
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ApiError, errCode } from "../api";
+import { errText, useL } from "../i18n";
+import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Toggle, useAction, useToast } from "../ui";
+import { money, num, useCurrent, useData, V, type OfferFull, type OfferRules } from "../venue";
+import { offerChip } from "./Offers";
+
+const MIN_UNITS = 3;
+const MAX_PHOTOS = 6; // Патша, 2026-12-06: 1–6 сурет; карточкада тек біріншісі, ұсыныс бетінде бәрі
+type Size = { units: number; price: number };
+interface Form {
+  title: string; titleRu: string; about: string; aboutRu: string; composition: string; compositionRu: string; packName: string; packNameRu: string;
+  bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string; regularUnitPrice: number; validDays: number; sizes: Size[]; photos: string[]; rules: OfferRules;
+}
+const empty: Form = { title: "", titleRu: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "", keywords: "",
+  regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
+/** Ескі сид-деректерде сипаттама мәтін емес, бөліктер тізімі болуы мүмкін ([«мәтін», {g: «қалың»}]) — қарапайым мәтінге айналдырамыз */
+const plain = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? Object.values(x).join("") : "")).join("") : "");
+const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu ?? "", about: plain(o.about).slice(0, 500), aboutRu: plain(o.aboutRu).slice(0, 500), composition: o.composition, compositionRu: o.compositionRu, packName: o.packName, packNameRu: o.packNameRu,
+  bonus: o.bonus, bonusRu: o.bonusRu, perk: o.perk, perkRu: o.perkRu, keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
+  sizes: o.sizes.map((s) => ({ units: s.units, price: s.price })), photos: o.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null, ...(o.rules as Partial<OfferRules>) } }); // сервер әдепкісі: жоқ ереже — қосулы
+
+export default function OfferEdit() {
+  const { id } = useParams();
+  const vid = useCurrent()!.venue.id;
+  const q = useData(id ? `offer:${vid}:${id}` : null, () => V.offer(vid, id!));
+  if (!id) return <Editor vid={vid} />;
+  if (q.error) return <div className="card"><ErrorState error={q.error} retry={q.reload} /></div>;
+  if (!q.data) return <PageSkeleton />;
+  return <Editor key={q.data.id} vid={vid} offer={q.data} reload={q.reload} />;
+}
+
+function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload?: () => Promise<void> }) {
+  const L = useL(); const nav = useNavigate(); const toast = useToast();
+  const cur = useCurrent()!;
+  const [f, setF] = useState<Form>(() => (offer ? fromOffer(offer) : empty));
+  const [err, setErr] = useState<string | null>(null);
+  const [price, setPrice] = useState<Size | null>(null);
+  const [del, setDel] = useState(false);
+  const { busy, run } = useAction();
+  const draft = !offer || offer.status === "draft";
+  const lockSizes = !draft;
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const rule = <K extends keyof OfferRules>(k: K, v: OfferRules[K]) => setF((x) => ({ ...x, rules: { ...x.rules, [k]: v } }));
+  useEffect(() => { document.title = (offer ? offer.title : L("Жаңа ұсыныс", "Новое предложение")) + " · Medeo Бизнес"; }, [offer, L]);
+
+  const disc = (s: Size) => (f.regularUnitPrice && s.units ? Math.round((1 - s.price / (s.units * f.regularUnitPrice)) * 100) : 0);
+  const problems = useMemo(() => {
+    const p: string[] = [];
+    if (f.title.trim().length < 2) p.push(L("Атауын жазыңыз", "Укажите название"));
+    if (f.title.length > 32) p.push(errText("title_long"));
+    if (!f.regularUnitPrice) p.push(L("Бір бірліктің әдеттегі бағасын жазыңыз", "Укажите обычную цену за единицу"));
+    if (f.sizes.some((s) => s.units < MIN_UNITS || s.price < 100)) p.push(L(`Әр көлем кемінде ${MIN_UNITS} бірлік, бағасы кемінде 100 ₸`, `Каждый объём — от ${MIN_UNITS} ед., цена от 100 ₸`));
+    if (draft && f.sizes.some((s) => disc(s) < 10)) p.push(errText("low_discount"));
+    return p;
+  }, [f, draft, L]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const body = (publish: boolean) => ({
+    title: f.title.trim(), ...(f.titleRu.trim() ? { titleRu: f.titleRu.trim() } : {}), about: f.about, ...(f.aboutRu ? { aboutRu: f.aboutRu } : {}),
+    composition: f.composition, compositionRu: f.compositionRu, packName: f.packName, packNameRu: f.packNameRu, bonus: f.bonus, bonusRu: f.bonusRu, perk: f.perk, perkRu: f.perkRu,
+    keywords: f.keywords.split(",").map((k) => k.trim()).filter((k) => k.length >= 2 && k.length <= 24).slice(0, 8),
+    sizes: f.sizes, regularUnitPrice: f.regularUnitPrice, validDays: f.validDays, photos: f.photos, publish,
+    rules: { ...f.rules, monthlyLimit: f.rules.monthlyLimit || null, perUserLimit: f.rules.perUserLimit || null, saleUntil: f.rules.saleUntil || null },
+  });
+  const save = async (publish: boolean) => {
+    setErr(null);
+    try {
+      if (offer) { const r = await V.updateOffer(vid, offer.id, body(publish)); toast(publish && r.status === "review" ? L("Тексеруге жіберілді", "Отправлено на проверку") : publish && r.status === "active" ? L("Жарияланды", "Опубликовано") : L("Сақталды", "Сохранено")); await reload?.(); }
+      else { const r = await V.createOffer(vid, body(publish)); toast(r.status === "review" ? L("Тексеруге жіберілді", "Отправлено на проверку") : r.status === "active" ? L("Жарияланды", "Опубликовано") : L("Жоба сақталды", "Черновик сохранён")); nav(`/offers/${r.id}`, { replace: true }); }
+    } catch (e) { setErr(errText(errCode(e))); }
+  };
+  // Сурет: 1–6, біріншісі — карточкадағы мұқаба. Жүктемес бұрын мекеме белгілерді растайды; сервер ережелер бойынша тексереді.
+  const [own, setOwn] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [notes, setNotes] = useState<{ code: string; text: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const upload = async (file: File) => {
+    if (!own) { setNotes([{ code: "declare_needed", text: L("Алдымен «Сурет менікі, шындыққа сай» белгісін қойыңыз.", "Сначала отметьте «Фото моё и соответствует действительности».") }]); return; }
+    setNotes([]); setUploading(true);
+    try {
+      const r = await V.offerPhoto(vid, file, { consent, cover: f.photos.length === 0, title: f.title.trim() || undefined });
+      set("photos", [...f.photos, r.url].slice(0, MAX_PHOTOS));
+      const list = r.warnings.map((w) => ({ code: w.code, text: L(w.kk, w.ru) }));
+      if (r.status === "review" && !list.length) list.push({ code: "checking", text: L("Сурет тексеріліп жатыр. Нәтижесін жақында хабарлаймыз.", "Фото на проверке. Скоро сообщим результат.") });
+      setNotes(list);
+    } catch (e) {
+      // Сервер себебін екі тілде қайтарады (мысалы, «Сурет тым кішкентай…»); болмаса — жалпы қате
+      const m = e instanceof ApiError ? (e.body.message as { kk: string; ru: string } | undefined) : undefined;
+      setNotes([{ code: errCode(e), text: m ? L(m.kk, m.ru) : errText(errCode(e)) }]);
+    } finally { setUploading(false); }
+  };
+
+  return (
+    <>
+      <Link to="/offers" className="btn ghost s" style={{ alignSelf: "flex-start", marginLeft: -8 }}><ArrowLeft size={14} />{L("Ұсыныстар", "Предложения")}</Link>
+      <PageHead title={offer ? offer.title : L("Жаңа ұсыныс", "Новое предложение")} sub={offer ? offerChip(offer.status, L) : L("Клиент екі тілде көреді — орысшасын да толтырыңыз.", "Клиент видит на двух языках — заполните и русскую версию.")}>
+        {offer && offer.status !== "ended" && <button className="btn danger" onClick={() => setDel(true)}><Trash2 size={16} />{draft ? L("Өшіру", "Удалить") : L("Аяқтау", "Завершить")}</button>}
+        {offer && (offer.status === "active" || offer.status === "paused") && <button className="btn secondary" disabled={busy} onClick={() => run(async () => { await V.offerStatus(vid, offer.id, offer.status === "active" ? "paused" : "active"); await reload?.(); })}>{offer.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}</button>}
+        {draft && <button className="btn secondary" disabled={busy || f.title.trim().length < 2} onClick={() => run(() => save(false))}>{L("Жобаны сақтау", "Сохранить черновик")}</button>}
+        <button className="btn primary" disabled={busy || problems.length > 0} onClick={() => run(() => save(draft))}>{draft ? L("Жариялау", "Опубликовать") : L("Сақтау", "Сохранить")}</button>
+      </PageHead>
+      {offer?.reviewNote && <div className="banner amber t-s"><b>{L("Модератор ескертпесі:", "Замечание модератора:")}</b> {offer.reviewNote}</div>}
+      {err && <div className="banner red t-s" role="alert">{err}</div>}
+
+      <div className="grid side-r-wide">
+        <div className="col" style={{ gap: 20 }}>
+          <Card title={L("Атауы және сипаттамасы", "Название и описание")}>
+            <div className="grid g2" style={{ gap: 12 }}>
+              <Field label={L("Атауы (қазақша)", "Название (каз.)")} hint={`${f.title.length}/32`}><input value={f.title} maxLength={60} onChange={(e) => set("title", e.target.value)} placeholder={L("Капучино", "Капучино")} /></Field>
+              <Field label={L("Атауы (орысша)", "Название (рус.)")} hint={`${f.titleRu.length}/32`}><input value={f.titleRu} maxLength={60} onChange={(e) => set("titleRu", e.target.value)} /></Field>
+              <Field label={L("Пакет атауы (міндетті емес)", "Название пакета (необязательно)")}><input value={f.packName} maxLength={40} onChange={(e) => set("packName", e.target.value)} placeholder={L("Таңғы кофе абонементі", "Абонемент на утренний кофе")} /></Field>
+              <Field label={L("Пакет атауы (орысша)", "Название пакета (рус.)")}><input value={f.packNameRu} maxLength={40} onChange={(e) => set("packNameRu", e.target.value)} /></Field>
+              <Field label={L("Сипаттама (қазақша)", "Описание (каз.)")}><textarea rows={3} maxLength={500} value={f.about} onChange={(e) => set("about", e.target.value)} /></Field>
+              <Field label={L("Сипаттама (орысша)", "Описание (рус.)")}><textarea rows={3} maxLength={500} value={f.aboutRu} onChange={(e) => set("aboutRu", e.target.value)} /></Field>
+              <Field label={L("Құрамы (қазақша)", "Состав (каз.)")}><textarea rows={2} maxLength={300} value={f.composition} onChange={(e) => set("composition", e.target.value)} /></Field>
+              <Field label={L("Құрамы (орысша)", "Состав (рус.)")}><textarea rows={2} maxLength={300} value={f.compositionRu} onChange={(e) => set("compositionRu", e.target.value)} /></Field>
+            </div>
+            <Field label={L("Іздеу сөздері (үтірмен, 8-ге дейін)", "Ключевые слова (через запятую, до 8)")}><input value={f.keywords} onChange={(e) => set("keywords", e.target.value)} placeholder={L("кофе, латте, таңғы ас", "кофе, латте, завтрак")} /></Field>
+          </Card>
+
+          <Card title={L("Көлемдер мен бағалар", "Объёмы и цены")} extra={lockSizes && cur.role === "owner" ? <span className="t-cap c3">{L("Бағаны жолдан өзгертіңіз", "Цену меняйте в строке")}</span> : null}>
+            <Field label={L("Бір бірліктің әдеттегі бағасы, ₸", "Обычная цена за единицу, ₸")} hint={L("Пакетсіз алғандағы баға — жеңілдік осыдан есептеледі.", "Цена без пакета — от неё считается скидка.")}>
+              <input inputMode="numeric" disabled={lockSizes} value={f.regularUnitPrice || ""} onChange={(e) => set("regularUnitPrice", Number(e.target.value.replace(/\D/g, "")) || 0)} />
+            </Field>
+            <table className="table" style={{ border: "1px solid var(--border)", borderRadius: 12, overflow: "hidden" }}>
+              <thead><tr><th>{L("Бірлік", "Единиц")}</th><th>{L("Пакет бағасы, ₸", "Цена пакета, ₸")}</th><th className="num">{L("Жеңілдік", "Скидка")}</th><th /></tr></thead>
+              <tbody>{f.sizes.map((s, i) => (
+                <tr key={i}>
+                  <td><input className="t-mono" style={{ width: 70, border: 0, background: "none", outline: 0 }} inputMode="numeric" disabled={lockSizes} value={s.units || ""} aria-label={L("Бірлік", "Единиц")} onChange={(e) => set("sizes", f.sizes.map((x, j) => (j === i ? { ...x, units: Number(e.target.value.replace(/\D/g, "")) || 0 } : x)))} /></td>
+                  <td><input className="t-mono" style={{ width: 120, border: 0, background: "none", outline: 0 }} inputMode="numeric" disabled={lockSizes} value={s.price || ""} aria-label={L("Бағасы", "Цена")} onChange={(e) => set("sizes", f.sizes.map((x, j) => (j === i ? { ...x, price: Number(e.target.value.replace(/\D/g, "")) || 0 } : x)))} />
+                    {f.regularUnitPrice > 0 && <div className="t-cap c3">{L("Пакетсіз", "Без пакета")}: {money(s.units * f.regularUnitPrice)}</div>}</td>
+                  <td className={`num ${disc(s) < 10 ? "cr" : "cg"}`}>{s.price ? `${disc(s)}%` : "—"}</td>
+                  <td className="num">{lockSizes ? (cur.role === "owner" && <button className="btn ghost s" onClick={() => setPrice(s)} aria-label={L("Бағаны өзгерту", "Изменить цену")}><Pencil size={14} /></button>)
+                    : f.sizes.length > 1 && <button className="btn ghost s" onClick={() => set("sizes", f.sizes.filter((_, j) => j !== i))} aria-label={L("Өшіру", "Удалить")}><X size={14} /></button>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+            {!lockSizes && f.sizes.length < 5 && <button className="btn secondary s" style={{ alignSelf: "flex-start" }} onClick={() => set("sizes", [...f.sizes, { units: (f.sizes.at(-1)?.units ?? 5) * 2, price: 0 }])}><Plus size={14} />{L("Көлем қосу", "Добавить объём")}</button>}
+            <div className="hint">{L("Жеңілдік кемінде 10%. Тым үлкен жеңілдікке Medeo шек қояды.", "Скидка не меньше 10%. Слишком большую скидку Medeo ограничивает.")}</div>
+          </Card>
+
+          <Card title={L("Сыйлық және артықшылық (міндетті емес)", "Подарок и привилегия (необязательно)")}>
+            <div className="grid g2" style={{ gap: 12 }}>
+              <Field label={L("Сыйлық (қазақша)", "Подарок (каз.)")}><input maxLength={80} value={f.bonus} onChange={(e) => set("bonus", e.target.value)} placeholder={L("Әр 5-ші кофеге печенье", "Печенье к каждому 5-му кофе")} /></Field>
+              <Field label={L("Сыйлық (орысша)", "Подарок (рус.)")}><input maxLength={80} value={f.bonusRu} onChange={(e) => set("bonusRu", e.target.value)} /></Field>
+              <Field label={L("Артықшылық (қазақша)", "Привилегия (каз.)")}><input maxLength={80} value={f.perk} onChange={(e) => set("perk", e.target.value)} placeholder={L("Десертке 20%", "20% на десерты")} /></Field>
+              <Field label={L("Артықшылық (орысша)", "Привилегия (рус.)")}><input maxLength={80} value={f.perkRu} onChange={(e) => set("perkRu", e.target.value)} /></Field>
+            </div>
+          </Card>
+        </div>
+
+        <div className="col" style={{ gap: 20 }}>
+          {offer && (
+            <Card title={L("Көрсеткіштер", "Показатели")}>
+              <div className="grid g2" style={{ gap: 12 }}>
+                <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Сатылды", "Продано")}</span><span className="t-num">{num(offer.stats.sold)}</span></div>
+                <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Белсенді", "Активных")}</span><span className="t-num">{num(offer.stats.active)}</span></div>
+                <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Қолданылды", "Использовано")}</span><span className="t-num">{num(offer.stats.used)}</span></div>
+                <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Мекемеге", "Заведению")}</span><span className="t-num">{money(offer.stats.revenue)}</span></div>
+              </div>
+              <div className="t-cap c3">{L("7 күндегі сатылым", "Продажи за 7 дней")}{offer.stats.growth != null && ` · ${offer.stats.growth >= 0 ? "+" : ""}${offer.stats.growth}%`}</div>
+              <Bars values={offer.stats.series.map((x) => x.n)} height={80} />
+            </Card>
+          )}
+          <Card title={L("Суреттер", "Фото")} extra={<span className="t-cap c3">{f.photos.length}/{MAX_PHOTOS}</span>}>
+            <div className="row wrap" style={{ gap: 8 }}>
+              {f.photos.map((p, i) => (
+                <div key={p} style={{ position: "relative", width: 84, height: 84, borderRadius: 12, overflow: "hidden", border: "1px solid var(--border)" }}>
+                  <img src={p} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  {i === 0
+                    ? <span className="t-cap" style={{ position: "absolute", left: 4, bottom: 4, padding: "1px 6px", borderRadius: 6, background: "rgba(0,0,0,.6)", color: "#fff" }}>{L("Мұқаба", "Обложка")}</span>
+                    : <button className="t-cap" style={{ position: "absolute", left: 4, bottom: 4, padding: "1px 6px", borderRadius: 6, border: 0, background: "rgba(0,0,0,.6)", color: "#fff", cursor: "pointer" }} onClick={() => set("photos", [p, ...f.photos.filter((_, j) => j !== i)])}>{L("Мұқаба ету", "Сделать обложкой")}</button>}
+                  <button className="iconbtn" style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24 }} onClick={() => set("photos", f.photos.filter((_, j) => j !== i))} aria-label={L("Өшіру", "Удалить")}><X size={12} /></button>
+                </div>
+              ))}
+              {f.photos.length < MAX_PHOTOS && (
+                <label style={{ width: 84, height: 84, borderRadius: 12, border: "1px dashed var(--border-strong)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--text-3)" }}>
+                  {uploading ? <span className="t-cap">…</span> : <ImagePlus size={20} />}<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ""; }} />
+                </label>
+              )}
+            </div>
+            <div className="col" style={{ gap: 6, marginTop: 10 }}>
+              <label className="row t-s"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} />{L("Сурет менікі (құқығым бар), шындыққа сай: тек жеңіл түзету, жасанды сурет емес", "Фото моё (права есть) и соответствует действительности: только лёгкая коррекция, не сгенерировано")}</label>
+              <label className="row t-s"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{L("Суретте адам болса, оның келісімі бар (шаштараз үшін міндетті)", "Если на фото человек — есть его согласие (для барбершопа обязательно)")}</label>
+              <div className="t-cap c3">{L("Ең кемі 1200×900 px, JPEG/PNG/WebP, 10 МБ-қа дейін. Бірінші сурет — карточкадағы мұқаба: өнім кадрдың ортасында, таза фонда, жазусыз болсын.", "Не меньше 1200×900 px, JPEG/PNG/WebP, до 10 МБ. Первое фото — обложка карточки: продукт в центре кадра, на чистом фоне, без надписей.")}</div>
+              {notes.map((n) => <div key={n.code} className="t-s" role="status" style={{ color: n.code === "checking" ? "var(--text-2)" : "var(--danger, #c0392b)" }}>{n.text}</div>)}
+            </div>
+          </Card>
+          <Card title={L("Ережелер", "Правила")} pad={false}>
+            <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Жарамдылық мерзімі", "Срок действия")}</div><div className="t-cap c3">{L("7–365 күн", "7–365 дней")}</div></div>
+              <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.validDays || ""} onChange={(e) => set("validDays", Math.min(365, Number(e.target.value.replace(/\D/g, "")) || 0))} aria-label={L("Күн", "Дней")} /><span className="t-cap c3">{L("күн", "дн.")}</span></div></div>
+            {([["carry", "Қалғанын келесі пакетке көшіру", "Перенос остатка в следующий пакет", "Мерзімі біткенде клиент жаңа пакет алса", "Если клиент купит новый пакет после окончания срока"],
+              ["extend", "Мерзімін ұзартуға рұқсат", "Разрешить продление срока", "Клиент сұрауымен", "По запросу клиента"],
+              ["preorder", "Алдын ала тапсырыс", "Предзаказ", "Клиент уақытты таңдап тапсырыс береді", "Клиент заказывает на выбранное время"],
+              ["planOnly", "Тек жоспар бойынша", "Только по записи", "QR мен «қазір» тапсырыс жабық", "QR и заказ «сейчас» закрыты"]] as const).map(([k, kk, ru, hk, hr]) => (
+              <div key={k} className="setting"><div className="grow"><div className="t-s t-strong">{L(kk, ru)}</div><div className="t-cap c3">{L(hk, hr)}</div></div><Toggle on={!!f.rules[k]} onChange={(v) => rule(k, v)} label={L(kk, ru)} /></div>
+            ))}
+            <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Айлық сату шегі", "Лимит продаж в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>
+              <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.monthlyLimit ?? ""} onChange={(e) => rule("monthlyLimit", Number(e.target.value.replace(/\D/g, "")) || null)} aria-label={L("Айлық шек", "Лимит в месяц")} /></div></div>
+            <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бір адамға айына", "На одного в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>
+              <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.perUserLimit ?? ""} onChange={(e) => rule("perUserLimit", Math.min(100, Number(e.target.value.replace(/\D/g, "")) || 0) || null)} aria-label={L("Бір адамға", "На одного")} /></div></div>
+            <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Сатылым соңы", "Окончание продаж")}</div><div className="t-cap c3">{L("Бос — мерзімсіз", "Пусто — бессрочно")}</div></div>
+              <div className="input" style={{ width: 160, minHeight: 34 }}><input type="date" value={f.rules.saleUntil ?? ""} onChange={(e) => rule("saleUntil", e.target.value || null)} aria-label={L("Сатылым соңы", "Окончание продаж")} /></div></div>
+            {cur.branches.length > 1 && (
+              <div className="setting" style={{ alignItems: "flex-start" }}><div className="grow col" style={{ gap: 8 }}><div className="t-s t-strong">{L("Филиалдар", "Филиалы")}</div>
+                <label className="row t-s"><input type="checkbox" checked={!f.rules.branches} onChange={(e) => rule("branches", e.target.checked ? null : cur.branches.map((b) => b.id))} />{L("Барлық филиалда", "Во всех филиалах")}</label>
+                {f.rules.branches && cur.branches.map((b) => <label key={b.id} className="row t-s"><input type="checkbox" checked={f.rules.branches!.includes(b.id)} onChange={(e) => rule("branches", e.target.checked ? [...f.rules.branches!, b.id] : f.rules.branches!.filter((x) => x !== b.id))} />{b.address}</label>)}
+              </div></div>
+            )}
+          </Card>
+          {problems.length > 0 && <div className="banner amber t-s col" style={{ alignItems: "flex-start", gap: 4 }}>{problems.map((p) => <div key={p}>• {p}</div>)}</div>}
+        </div>
+      </div>
+
+      {price && offer && <PriceModal vid={vid} offerId={offer.id} size={price} regular={f.regularUnitPrice} onClose={() => setPrice(null)} onDone={async () => { setPrice(null); await reload?.(); }} />}
+      {del && offer && (
+        <Modal title={draft ? L("Жобаны өшіру?", "Удалить черновик?") : L("Ұсынысты аяқтау?", "Завершить предложение?")} onClose={() => setDel(false)}
+          footer={<><button className="btn ghost" onClick={() => setDel(false)}>{L("Болдырмау", "Отмена")}</button><button className="btn danger" disabled={busy} onClick={async () => { const ok = await run(() => V.offerRemove(vid, offer.id), draft ? L("Өшірілді", "Удалено") : L("Аяқталды", "Завершено")); if (ok !== undefined) nav("/offers"); }}>{draft ? L("Өшіру", "Удалить") : L("Аяқтау", "Завершить")}</button></>}>
+          <div className="t-s c2">{draft ? L("Жоба біржола өшеді.", "Черновик удалится навсегда.") : L("Жаңа сатылым тоқтайды. Сатылған пакеттер мерзімі біткенше жарамды.", "Новые продажи прекратятся. Проданные пакеты действуют до конца срока.")}</div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function PriceModal({ vid, offerId, size, regular, onClose, onDone }: { vid: string; offerId: string; size: Size; regular: number; onClose: () => void; onDone: () => void }) {
+  const L = useL();
+  const [v, setV] = useState(String(size.price));
+  const [confirm, setConfirm] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const { busy, run } = useAction();
+  const p = Number(v) || 0;
+  const go = () => run(async () => {
+    setErr(null);
+    try { await V.offerPrice(vid, offerId, size.units, p, confirm); onDone(); }
+    catch (e) { const c = errCode(e); if (c === "big_drop") setConfirm(true); setErr(errText(c)); }
+  });
+  return (
+    <Modal title={L(`Бағаны өзгерту · ${size.units} бірлік`, `Изменить цену · ${size.units} ед.`)} onClose={onClose}
+      footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || p < 100} onClick={go}>{confirm ? L("Растап, сақтау", "Подтвердить и сохранить") : L("Сақтау", "Сохранить")}</button></>}>
+      <div className="t-s c2">{L("Жаңа баға тек жаңа пакеттерге қолданылады. Бұрын сатылғандары өзгермейді.", "Новая цена действует только для новых пакетов. Проданные не меняются.")}</div>
+      <Field label={L("Жаңа баға, ₸", "Новая цена, ₸")} hint={regular ? L(`Жеңілдік: ${Math.round((1 - p / (size.units * regular)) * 100)}%`, `Скидка: ${Math.round((1 - p / (size.units * regular)) * 100)}%`) : undefined} error={err}>
+        <input autoFocus inputMode="numeric" value={v} onChange={(e) => { setV(e.target.value.replace(/\D/g, "")); setConfirm(false); }} />
+      </Field>
+    </Modal>
+  );
+}

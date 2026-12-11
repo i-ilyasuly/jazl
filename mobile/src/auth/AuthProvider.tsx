@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         else setStatus('guest');
       }
     })();
-    const off = onSignedOut(() => { setUser(null); setStatus('guest'); qc.clear(); });
+    const off = onSignedOut(() => { setUser(null); setStatus('guest'); qc.clear(); void prefs.clearPersonal(); /* H5 · S5 */ });
     return () => { alive = false; off(); };
   }, [qc]);
 

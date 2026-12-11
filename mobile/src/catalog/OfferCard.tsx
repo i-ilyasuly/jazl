@@ -1,24 +1,32 @@
-// Жазылым карточкалары (Figma 03 «Карточкалар», 02 «Басты + Дүкен», 14-B «Іздеу нәтижесі»). 2026-12-01: негізгі — 1Б/2Б «Атауы жоғарыда» (төменде):
-// • large — «Үлкен фото»: экран ені − 16 (Басты бетте 377), бұрыш 20, шегініс 12, фото 176 биік (бұрыш 14); фотода: 👥 белсенді пакеттер саны
-//   (сол асты; 0 болса жоқ — mini app), ♥ (оң үсті, 36 ақ дөңгелек). Фотоның үстінде ақылы белгі иконкасы жоқ — «Ыстық»/«ТОП» белгісі жеткілікті (Патша, 2026-11-30). Астында: [белгі] атау 18 + жеңілдік; өнім · мекеме · км · Жарнама;
-//   баға 20 Bold + ескі баға (сызылған) + бір бірлік бағасы.
-// • row — «Көлденең»: 156 биік, бұрыш 20, фото 116×132 (бұрыш 14); оң жақта атау 16 + ♥ (22, 45%), өнім, мекеме · км; астында ескі/жаңа баға және жеңілдік, бір бірлік.
-// Фон: қалыпты — surface, «Ыстық» — hotCard (сары), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
+// Жазылым карточкалары (Figma 03 «Карточкалар» 1Г/2Г + «3Д · Белгі ережелері», Патша мақұлдаған 2026-12-06).
+// • large — «Тығыз шет»: шегініс 8, бұрыш 16, фото 168 биік (бұрыш 16). Үстінде: атау + [ТОП/Ыстық] ОҢ жағында; фотода: ★ рейтинг (сол үсті),
+//   ♥ (оң үсті), «қалды»/👥 (сол асты). Астында: өнім · мекеме · км; баға 20 Bold + ескі баға + −N%; бір бірлік бағасы.
+// • row — «Атауы оңда, сурет үлкен»: шегініс 8, бұрыш 16, фото 120 × (дене биіктігі), бұрыш 16 (карточкамен бірдей). Оң жақта: [ТОП/Ыстық] СОЛ жағында + атау, ♥;
+//   өнім, мекеме · км; бөліп төлеу; ескі баға + −N%, баға, бір бірлік. Фотода: ★ (сол үсті), «қалды»/👥 (сол асты).
+// • Белгі ережелері (catalog/badges.ts): бюджет row 3 / large 4; артығы мәтінге; рейтинг 4,7+ және ≥10 пікір; «қалды» тек ≤30% қалғанда;
+//   сары түс — тек «0·0·6»; барлық белгі бұрышы 8.
+// Фон: қалыпты — surface, «Ыстық» — hotCard (ақшыл қызғылт), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, useRef, type ComponentRef } from 'react';
+import { Share, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { useContextMenu } from '@/ui/ContextMenu';
+import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
+import { haptic } from '@/lib/haptics';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 import { useFavorites, useToggleFavorite } from './favorites';
 import { HeartPop } from '@/ui/HeartPop';
 import { Shine } from '@/ui/Shine';
+import { BUDGET, fmtRating, pickBadges, type BadgeKey, type Scarcity } from './badges';
 import { fmtKm, type OfferVM } from './model';
 import type { Kind } from './types';
 
@@ -60,10 +68,10 @@ function People({ n }: { n: number }) {
   );
 }
 
-function Photo({ o, style, children }: { o: OfferVM; style: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+function Photo({ o, style, children, boxRef }: { o: OfferVM; style: StyleProp<ViewStyle>; children?: React.ReactNode; boxRef?: React.Ref<ComponentRef<typeof View>> }) {
   const { c } = useTheme();
   return (
-    <View style={[style, { backgroundColor: c[photoBg[o.kind]], overflow: 'hidden' }]}>
+    <View ref={boxRef} collapsable={false} style={[style, { backgroundColor: c[photoBg[o.kind]], overflow: 'hidden' }]}>
       {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={180} recyclingKey={o.slug} accessibilityIgnoresInvertColors /> : null}
       {children}
     </View>
@@ -75,133 +83,209 @@ function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
-  // Фонсыз, тек белгіше (Патша, 2026-12-02): үлкенірек — 24
-  const icon = <HeartPop on={on} size={small ? 24 : 24} offColor={big ? 'ink' : 'ink2'} />;
+  // Фонсыз, тек белгіше (Патша, 2026-12-02): үлкенірек — 24. Көмескі емес, анық (Патша, 2026-12-10): мөлдірлік жоқ, толық қара түс
+  const icon = <HeartPop on={on} size={24} offColor="ink" />;
   return (
     <Pressable
       testID={`fav-${o.slug}`}
       accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
       feedback="selection" hitSlop={12} onPress={() => toggle(o.slug, !on)}
-      style={big ? (small ? s.heartSm : s.heartBig) : { opacity: on ? 1 : 0.45 }}
+      style={big ? (small ? s.heartSm : s.heartBig) : undefined}
     >
-      <View style={big && !on ? { opacity: 0.6 } : null}>{icon}</View>
+      {icon}
     </Pressable>
   );
 }
 
 const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } });
+// Саусақ тиген сәтте (pressIn) ұсыныс бетінің пікірлерін алдын ала жүктеу — бет ашылғанда дайын тұрады (H11 жылдамдық)
+const prefetchOffer = (qc: QueryClient, slug: string) => void qc.prefetchQuery({ queryKey: ['reviews', slug], queryFn: () => api.get(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), staleTime: 60_000 });
 
-// Тек сервер деректері (limit, rules.installment): үлгі белгілер алынды (Патша, 2026-12-02 — «бэкендке толық қосылу»)
-function extras(o: OfferVM): { left: number | null; monthly: number | null; inst: number[] | null } {
-  return { left: o.monthly != null ? o.left : null, monthly: o.monthly, inst: o.installment };
-}
-
-/** «18 қалды» (үлесіне қарай түсі: көп — жасыл, орташа — сары, аз — қызғылт сары) және «Бөліп · 3–6 ай» (Figma 03 1Б/2Б) */
-function Extras({ o }: { o: OfferVM }) {
+/** ★ 4,8 — мекеме рейтингі (суреттің сол үсті; тек 4,7+ және ≥10 пікір — badges.ts) */
+function RatingPill({ value }: { value: number }) {
   const { c } = useTheme();
-  const { t, tt } = useT();
-  const x = extras(o);
-  if (x.left == null && !x.inst) return null;
-  const share = x.monthly ? (x.left ?? 0) / x.monthly : 0;
-  const tone = share > 0.5 ? [c.greenSoft, c.greenInk] : share > 0.2 ? [c.yellowSoft, c.yellowInk] : [c.orangeSoft, c.orangeInk];
+  const { t } = useT();
   return (
-    <View style={s.extras}>
-      {x.left != null ? <View style={[s.xPill, { backgroundColor: tone[0] }]}><Text size={11} weight="semibold" style={{ color: tone[1] }}>{x.left > 0 ? tt('{0} қалды', [x.left]) : t('Таусылды')}</Text></View> : null}
-      {/* Бөліп төлеу (Патша, 2026-12-01): «0·0·6» — бірінші жарна 0, үстеме 0, N ай; сары белгі */}
-      {x.inst ? <View style={[s.xPill, { backgroundColor: c.yellow }]} accessibilityLabel={tt('Бөліп төлеу · {0} ай', [Math.max(...x.inst)])}><Text size={11} weight="bold" style={{ color: '#121211' }}>{`0·0·${Math.max(...x.inst)}`}</Text></View> : null}
+    <View style={[s.people, { backgroundColor: c.surface }]} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
+      <Icon name="starFill" size={14} />
+      <Text size={12} weight="bold">{fmtRating(value)}</Text>
     </View>
   );
 }
 
-/** Атау жолы (1Б/2Б): [ТОП/Ыстық] атауы (Жарнама) … жеңілдік */
-function Head({ o, size }: { o: OfferVM; size: 17 | 18 }) {
+/** «6 қалды» / «Соңғы 3»: түс + белгіше (сағат) + сан — түс жалғыз белгі емес (WCAG 1.4.1). Азы ≤30% ғана көрінеді (badges.ts) */
+function ScarcePill({ sc }: { sc: Scarcity }) {
+  const { c } = useTheme();
+  const { t, tt } = useT();
+  const red = sc.tone === 'red';
+  const bg = red ? c.redSoft : c.orangeSoft;
+  const fg = red ? c.dangerText : c.orangeInk;
+  const text = sc.left <= 0 ? t('Таусылды') : red ? tt('Соңғы {0}', [sc.left]) : tt('{0} қалды', [sc.left]);
   return (
-    <View style={[s.rowBetween, { paddingHorizontal: 2 }]}>
-      <View style={s.titleRow}>
-        <PromoTag promo={o.promo} />
-        <Text size={size} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{o.name}</Text>
-      </View>
-      {/* Патша, 2026-12-01: ♥ — карточканың оң жақ жоғарғы шетінде, жеңілдік — оның сол жағында */}
-      <View style={s.headRight}>
-        <DiscountPill pct={o.discount} />
-        <Heart o={o} big small />
-      </View>
+    <View style={[s.xPill, { backgroundColor: bg }]}>
+      <Icon name="clock" size={14} color={red ? 'dangerText' : 'orangeInk'} />
+      <Text size={12} weight="semibold" style={{ color: fg }}>{text}</Text>
+    </View>
+  );
+}
+
+/** «0·0·6» — бірінші жарна 0, үстеме 0, N ай; сары түс тек осы белгі үшін (Патша, 2026-12-01 / 12-06) */
+function InstPill({ months }: { months: number }) {
+  const { c } = useTheme();
+  const { tt } = useT();
+  return (
+    <View style={[s.xPill, { backgroundColor: c.yellow, alignSelf: 'flex-start' }]} accessibilityLabel={tt('Бөліп төлеу · {0} ай', [months])}>
+      <Text size={12} weight="bold" style={{ color: '#121211' }}>{`0·0·${months}`}</Text>
+    </View>
+  );
+}
+
+/** Бюджетке сыймаған белгілер — қарапайым мәтін жолы: «★ 4,8 (96) · 2 белсенді пакет · 0·0·6» */
+function PlainLine({ o, keys }: { o: OfferVM; keys: BadgeKey[] }) {
+  const { tt } = useT();
+  const bits: string[] = [];
+  if (keys.includes('rating') && o.rating != null) bits.push(`★ ${fmtRating(o.rating)} (${o.reviews})`);
+  if (keys.includes('active')) bits.push(tt('{0} белсенді пакет', [o.active]));
+  if (keys.includes('inst') && o.installment?.length) bits.push(`0·0·${Math.max(...o.installment)}`);
+  if (!bits.length) return null;
+  return <Text size={12} weight="medium" color="ink3">{bits.join(' · ')}</Text>;
+}
+
+/** Суреттің сол асты: «қалды» және/немесе 👥 (қолжетімділік аймағы). Кішкентай карточкада орын аз — «қалды» басым */
+function PhotoBottom({ o, shown, sc, both }: { o: OfferVM; shown: BadgeKey[]; sc: Scarcity | null; both: boolean }) {
+  const showSc = shown.includes('scarce') && sc;
+  const showAct = shown.includes('active') && (both || !showSc);
+  if (!showSc && !showAct) return null;
+  return (
+    <View style={s.photoBottom}>
+      {showSc ? <ScarcePill sc={sc} /> : null}
+      {showAct ? <People n={o.active} /> : null}
     </View>
   );
 }
 
 // inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
 // Патша, 2026-12-01: Figma 03 «1Б / 2Б · Атауы жоғарыда» — негізгі: атау, ТОП/Ыстық белгісі және жеңілдік фотоның үстінде; ♥ фото бұрышында.
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean }) {
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean; preview?: boolean }) {
   const { c } = useTheme();
-  const { tt } = useT();
+  const { t, tt } = useT();
+  const qc = useQueryClient();
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const photo = useRef<ComponentRef<typeof View>>(null);
+  // 35-құжат 3.9: фотоның экрандағы орнын есте сақтап, ұсыныс бетінде сол жерден «ұшырамыз» (ui/HeroFly)
+  const go = () => {
+    const n = photo.current;
+    if (preview || !o.photo || !n) { open(o); return; }
+    n.measureInWindow((x, y, w, h) => { if (w > 0 && o.photo) setHeroSource({ slug: o.slug, uri: o.photo, x, y, w, h, r: 16 }); open(o); });
+  };
+  const menu = useContextMenu();
+  const toggle = useToggleFavorite();
+  // 35-құжат 3.3: ұзақ басқанда — iOS контекст мәзірі (карточка көтеріледі, жанында әрекеттер)
+  const onLong = preview ? undefined : () => {
+    haptic.light(); // iOS мәзіріндегідей жұмсақ «тық» (бұрын medium — тым қатты)
+    const fav = Boolean(qc.getQueryData<Set<string>>(['favorites'])?.has(o.slug)); // карточка ♥ күйіне жазылмаймыз — тізім қайта салынбасын
+    menu(box.current, <OfferCard o={o} variant={variant} inVenue={inVenue} preview />, [
+      { label: t('Ашу'), icon: 'arrow', onPress: () => open(o), testID: 'ctx-open' },
+      { label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), icon: fav ? 'heartFill' : 'heart', onPress: () => toggle(o.slug, !fav), testID: 'ctx-fav' },
+      { label: t('Бөлісу'), icon: 'share', onPress: () => { void Share.share({ message: `${o.name} — ${o.venueName}, ${money(o.price)}\n${API_BASE}/o/${o.slug}` }).catch(() => undefined); }, testID: 'ctx-share' },
+      ...(inVenue ? [] : [{ label: t('Мекеме беті'), icon: 'store' as const, onPress: () => router.push({ pathname: '/venue/[slug]', params: { slug: o.venueSlug } }), testID: 'ctx-venue' }]),
+    ]);
+  };
   const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
   const label = `${o.name}. ${o.product}. ${where}. ${money(o.price)}`;
+  const pk = pickBadges(o, variant === 'large' ? BUDGET.large : BUDGET.row);
+  const has = (k: BadgeKey) => pk.shown.includes(k);
+  const instMonths = o.installment?.length ? Math.max(...o.installment) : 0;
+  const rating = has('rating') && o.rating != null ? <View style={s.photoTL}><RatingPill value={o.rating} /></View> : null;
   if (variant === 'large') {
     return (
-      <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
-        <Head o={o} size={18} />
-        <Photo o={o} style={s.largePhoto}>
-          <View style={s.peopleL}><People n={o.active} /></View>
+      <View ref={box} collapsable={false}>
+      <Pressable testID={preview ? undefined : `offer-${o.slug}`} accessibilityLabel={label} accessibilityActions={[{ name: 'longpress', label: t('Мәзір') }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); }} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={go} onLongPress={onLong} delayLongPress={350} scaleTo={0.98} style={[s.card, s.large, { backgroundColor: c[cardBg(o)] }]}>
+        {/* Басты белгі үлкен карточкада атаудың ОҢ жағында (атаулар бірдей жерден басталады, белгі оң-үстіңгі бұрышта) */}
+        <View style={[s.rowBetween, { alignItems: 'flex-start', paddingHorizontal: 8, paddingTop: 6 }]}>
+          <Text size={18} weight="semibold" numberOfLines={2} style={{ flexShrink: 1 }}>{o.name}</Text>
+          {has('hero') ? <PromoTag promo={o.promo} /> : null}
+        </View>
+        <Photo o={o} style={s.largePhoto} boxRef={photo}>
+          {rating}
+          <View style={s.heartL}><Heart o={o} big /></View>
+          <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both />
         </Photo>
-        <View style={{ paddingHorizontal: 4, gap: 4 }}>
+        <View style={{ paddingHorizontal: 8, paddingBottom: 4, gap: 6 }}>
           <Text size={13} color="ink2" numberOfLines={2}>{`${o.product} · ${where}`}</Text>
-          <Extras o={o} />
+          <PlainLine o={o} keys={pk.plain} />
+          {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
           <View style={[s.rowBetween, { alignItems: 'flex-end', paddingTop: 2 }]}>
-            {/* Сызылған баға (Патша, 2026-12-01: «сызық бағаның астына түсіп кетіпті»): baseline емес, төменгі шетпен туралау */}
+            {/* Сызылған баға: baseline емес, төменгі шетпен туралау; жеңілдік — баға қасында */}
             <View style={s.priceRow}>
               <Text size={20} weight="bold">{money(o.price)}</Text>
               {o.oldPrice > o.price ? <View style={{ paddingBottom: 3 }}><Strike size={13}>{money(o.oldPrice)}</Strike></View> : null}
+              {has('discount') ? <DiscountPill pct={o.discount} /> : null}
             </View>
             <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
           </View>
         </View>
       </Pressable>
+      </View>
     );
   }
   return (
-    <Pressable testID={`offer-${o.slug}`} accessibilityLabel={label} onPress={() => open(o)} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
-      <Head o={o} size={17} />
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        <Photo o={o} style={s.rowPhoto}>
-          <View style={s.peopleR}><People n={o.active} /></View>
-        </Photo>
-        <View style={{ flex: 1, justifyContent: 'space-between' }}>
-          <View style={{ gap: 4 }}>
-            <Text size={13} color="ink2" numberOfLines={1}>{o.product}</Text>
-            <Text size={13} color="ink3" numberOfLines={1}>{where}</Text>
-            <Extras o={o} />
+    <View ref={box} collapsable={false}>
+    <Pressable testID={preview ? undefined : `offer-${o.slug}`} accessibilityLabel={label} accessibilityActions={[{ name: 'longpress', label: t('Мәзір') }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); }} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={go} onLongPress={onLong} delayLongPress={350} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
+      <Photo o={o} style={s.rowPhoto} boxRef={photo}>
+        {rating}
+        <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} />
+      </Photo>
+      <View style={{ flex: 1, gap: 8 }}>
+        {/* Кішкентай карточкада басты белгі атаудың СОЛ жағында; ♥ — карточканың оң-үстінде */}
+        <View style={[s.rowBetween, { alignItems: 'flex-start', gap: 6 }]}>
+          <View style={s.titleRow}>
+            {has('hero') ? <PromoTag promo={o.promo} /> : null}
+            <Text size={17} weight="semibold" numberOfLines={3} style={{ flexShrink: 1 }}>{o.name}</Text>
           </View>
-          <View style={[s.rowBetween, { alignItems: 'flex-end' }]}>
-            <View>
-              {o.oldPrice > o.price ? <Strike size={12}>{money(o.oldPrice)}</Strike> : null}
-              <Text size={20} weight="bold">{money(o.price)}</Text>
-            </View>
-            <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
+          <Heart o={o} big small />
+        </View>
+        <View style={{ gap: 2 }}>
+          <Text size={13} color="ink2" numberOfLines={1}>{o.product}</Text>
+          <Text size={13} color="ink3" numberOfLines={1}>{where}</Text>
+          <PlainLine o={o} keys={pk.plain} />
+        </View>
+        {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
+        <View style={[s.rowBetween, { alignItems: 'flex-end', marginTop: 'auto' }]}>
+          <View style={{ gap: 2 }}>
+            {o.oldPrice > o.price || has('discount') ? (
+              <View style={s.priceSmall}>
+                {o.oldPrice > o.price ? <Strike size={13}>{money(o.oldPrice)}</Strike> : null}
+                {has('discount') ? <DiscountPill pct={o.discount} /> : null}
+              </View>
+            ) : null}
+            <Text size={20} weight="bold">{money(o.price)}</Text>
           </View>
+          <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
         </View>
       </View>
     </Pressable>
+    </View>
   );
 });
 
 const s = StyleSheet.create({
-  card: { borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
-  large: { padding: 12, gap: 12 },
-  largePhoto: { height: 176, borderRadius: 12 },
-  row: { padding: 12, gap: 10 },
-  rowPhoto: { width: 116, height: 116, borderRadius: 12 },
+  card: { borderRadius: 16, boxShadow: '0 4px 16px rgba(0,0,0,0.04)' },
+  large: { padding: 8, gap: 10 },
+  largePhoto: { height: 168, borderRadius: 16 },
+  row: { flexDirection: 'row', padding: 8, gap: 12, minHeight: 145 },
+  rowPhoto: { width: 120, alignSelf: 'stretch', minHeight: 130, borderRadius: 16 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, flexShrink: 1, flex: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  priceSmall: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tag: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   pill: { paddingHorizontal: 8, paddingVertical: 3 },
-  people: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingLeft: 7, paddingRight: 8, paddingVertical: 4 },
+  people: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingLeft: 7, paddingRight: 8, paddingVertical: 4 },
   heartBig: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  headRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heartSm: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  extras: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  xPill: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
-  peopleL: { position: 'absolute', left: 10, bottom: 9 },
-  peopleR: { position: 'absolute', left: 8, bottom: 5 },
+  heartSm: { width: 29, height: 32, marginTop: -4, marginRight: -2, alignItems: 'flex-start', justifyContent: 'center' },
+  xPill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingLeft: 5, paddingRight: 7, paddingVertical: 3 },
+  photoTL: { position: 'absolute', left: 8, top: 8 },
+  photoBottom: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  heartL: { position: 'absolute', right: 3, top: 3 },
 });

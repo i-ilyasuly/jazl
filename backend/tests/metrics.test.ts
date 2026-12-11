@@ -69,7 +69,9 @@ d("Метрикалар", () => {
     expect(m.demand.searches[0]).toMatchObject({ q: "кофе", zero: 1 });
     expect(m.usage.liability).toBeGreaterThan(0);
     expect(m.snapshots.length).toBe(1);
-    expect((await app.request(`/v1/admin/finance/${c.id}/delete`, { method: "POST", headers: A() })).status).toBe(200);
+    // Жою PIN сұрайды (Патша, 2026-12-06)
+    expect((await app.request(`/v1/admin/finance/${c.id}/delete`, { method: "POST", headers: A() })).status).toBe(403);
+    expect((await app.request(`/v1/admin/finance/${c.id}/delete`, { method: "POST", headers: A(), body: JSON.stringify({ pin: "582193" }) })).status).toBe(200);
     expect((await app.request("/v1/admin/metrics", { headers: h(961) })).status).toBe(403);
   });
 });
@@ -93,5 +95,20 @@ d("Looker Studio көріністері (bi)", () => {
       expect((await c.query("select count(*) from bi.daily")).rows[0].count).toBeDefined();
       await expect(c.query("select * from app.users limit 1")).rejects.toThrow(/permission denied/);
     } finally { await c.query("reset role"); c.release(); }
+  });
+});
+
+// Терең талдау белгілері (Патша, 2026-12-06)
+import { channelVerdict, offerNeedsCheck } from "../src/pilot.js";
+describe("Талдау белгілері", () => {
+  it("ұсыныс: < 10% және ≥ 300 қарау → Тексеру керек", () => {
+    expect(offerNeedsCheck(300, 29)).toBe(true);
+    expect(offerNeedsCheck(300, 30)).toBe(false);
+    expect(offerNeedsCheck(299, 0)).toBe(false);
+  });
+  it("арна: ≥ 12% → Жалғастыру, төмен → Тоқтату?, 30-дан аз → дерек аз", () => {
+    expect(channelVerdict(100, 12)).toBe("keep");
+    expect(channelVerdict(100, 11)).toBe("stop");
+    expect(channelVerdict(29, 29)).toBe("no_data");
   });
 });

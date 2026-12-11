@@ -17,10 +17,15 @@ import { Text } from './Text';
 const W = 96;
 
 function Action({ progress, label, icon, color, run, radius, left }: { progress: SharedValue<number>; label: string; icon: IconName; color: ColorName; run: () => void; radius: number; left?: boolean }) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
+  // Түнгі режим (Патша, 2026-12-04: пакетті басқанда кішірейгенде артынан АҚ фон көрінеді): 'ink' түнде ақ (#F2F2F2) — енді түнде
+  // күңгірт толтыру (fill), жазу ақ. Оған қоса батырма тыныш күйде мүлде көрінбейді — тек сырғыта бастағанда пайда болады.
+  const bg = color === 'ink' && scheme === 'dark' ? c.fill : c[color];
+  const bgStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0, 0.08], [0, 1], Extrapolation.CLAMP) }));
   const a = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(progress.get(), [0, 0.6, 1], [0.5, 0.9, 1], Extrapolation.CLAMP) }], opacity: interpolate(progress.get(), [0, 0.4], [0, 1], Extrapolation.CLAMP) }));
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} feedback="none" scaleTo={0.96} style={[s.action, left ? { marginLeft: 0, marginRight: 8 } : null, { backgroundColor: c[color], borderRadius: radius }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={run} feedback="none" scaleTo={0.96} style={[s.action, left ? { marginLeft: 0, marginRight: 8 } : null]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: bg, borderRadius: radius }, bgStyle]} />
       <Animated.View style={[{ alignItems: 'center', gap: 4 }, a]}>
         <Icon name={icon} size={22} color="onAccent" />
         <Text size={12} weight="semibold" style={{ color: '#FFFFFF' }}>{label}</Text>

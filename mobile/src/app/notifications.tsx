@@ -8,15 +8,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { useT } from '@/i18n';
 import { dayWord, hhmm } from '@/packs/time';
-import { markRead, useInbox, type InboxItem } from '@/profile/api';
+import { markRead, hideInbox, useInbox, type InboxItem } from '@/profile/api';
 import { Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
+import { PulsingDots } from '@/ui/Motion';
 import { Sway } from '@/ui/Sway';
 import { Chip } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
@@ -27,6 +28,7 @@ import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
+import { isSafeUrl } from '@/lib/safeUrl';
 
 type Filter = 'all' | 'packs' | 'offers' | 'rate';
 type Look = { icon: IconName; bg: ColorName; fg: ColorName };
@@ -60,7 +62,7 @@ function action(x: InboxItem, t: (k: string) => string): { label: string; go: ()
   if (s === 'p_bonus') return { label: t('Бонусты көру'), go: () => router.push('/bonus') };
   if (s === 'p_savings') return { label: t('Үнемді көру'), go: () => router.push('/savings') };
   if (s === 'p_packs') return { label: t('Пакеттерім'), go: () => router.navigate('/packs') };
-  if (x.url) { const u = x.url; return { label: t('Ашу'), go: () => void WebBrowser.openBrowserAsync(u).catch(() => undefined) }; }
+  if (x.url && isSafeUrl(x.url)) { const u = x.url; /* H5 · P5 */ return { label: t('Ашу'), go: () => void WebBrowser.openBrowserAsync(u).catch(() => undefined) }; }
   return null;
 }
 
@@ -72,10 +74,14 @@ export default function Notifications() {
   const [f, setF] = useState<Filter>('all');
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
   const unread = q.data?.pages[0]?.unread ?? 0;
-  // Солға сырғытып жасыру (анимация №4): серверде хабарламаны өшіру жоқ — осы құрылғыда жасырамыз (соңғы 300 id сақталады)
+  // Солға сырғытып жасыру (анимация №4): серверде жасырылады (POST /v1/me/inbox/hide — барлық құрылғыда);
+  // жергілікті тізім — бірден жасыру үшін және ескі сервер/желі жоқ кезде (соңғы 300 id)
   const [hidden, setHidden] = useState<string[]>([]);
   useEffect(() => { void prefs.get('inboxHidden').then((v) => { try { setHidden(v ? (JSON.parse(v) as string[]) : []); } catch { /* бұзылған */ } }); }, []);
-  const hide = (id: string) => setHidden((h) => { const n = [id, ...h].slice(0, 300); void prefs.set('inboxHidden', JSON.stringify(n)); return n; });
+  const hide = (id: string) => {
+    setHidden((h) => { const n = [id, ...h].slice(0, 300); void prefs.set('inboxHidden', JSON.stringify(n)); return n; });
+    void hideInbox([id]).then(() => qc.invalidateQueries({ queryKey: ['inbox'] })).catch(() => undefined);
+  };
   const visible = items.filter((x) => !hidden.includes(x.id));
   const shown = f === 'all' ? visible : visible.filter((x) => kindOf(x) === f);
   // Бет ашылғанда — бәрі оқылды (профильдегі қызыл сан өшеді); карточкадағы көк нүкте осы ашылуда көрінеді
@@ -85,9 +91,9 @@ export default function Notifications() {
     return () => clearTimeout(id);
   }, [unread, qc]);
 
-  const gear = <Pressable testID="inbox-settings" accessibilityLabel={t('Баптаулар')} onPress={() => router.push('/notify-settings')} style={[s.round, { backgroundColor: c.surface }]}><Icon name="gGear" size={22} /></Pressable>;
+  const gear = { icon: 'gGear' as const, label: t('Баптаулар'), onPress: () => router.push('/notify-settings'), testID: 'inbox-settings' };
   return (
-    <Page title={t('Хабарландырулар')} right={gear} gap={10} testID="inbox-page"
+    <Page title={t('Хабарландырулар')} action={gear} gap={10} testID="inbox-page"
       onScroll={(e) => { const n = e.nativeEvent; if (q.hasNextPage && !q.isFetchingNextPage && n.contentOffset.y + n.layoutMeasurement.height > n.contentSize.height - 400) void q.fetchNextPage(); }} scrollEventThrottle={200}>
       {q.isLoading && !q.data ? <><Skeleton height={33} width={200} radius={16} /><Skeleton height={154} radius={18} /><Skeleton height={154} radius={18} /></>
         : q.isError && !q.data ? <ErrorBlock onRetry={() => void q.refetch()} />
@@ -110,7 +116,7 @@ export default function Notifications() {
                   <SwipeRow label={t('Алып тастау')} icon="gTrash" onAction={() => hide(x.id)}><Card x={x} /></SwipeRow>
                 </Animated.View>
               ))}
-              {q.isFetchingNextPage ? <ActivityIndicator /> : null}
+              {q.isFetchingNextPage ? <View style={{ alignItems: 'center', paddingVertical: 8 }}><PulsingDots color={c.ink3} /></View> : null}
             </>
           )}
     </Page>

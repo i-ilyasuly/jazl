@@ -8,10 +8,8 @@
 // К3 (мерзімі өтті): сұр белгі, «26.11 аяқталды», сары ескерту (3 күн ішінде көшеді), «Қайта алу · баға».
 // К4 (бірде-бір бірлік жұмсалмаған, 14 күн ішінде): «Ақшаны қайтару» → растау парағы.
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -32,10 +30,12 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { RollNumber } from '@/ui/RollNumber';
 
 export default function PackScreen() {
   const { id, rate: rateParam } = useLocalSearchParams<{ id: string; rate?: string }>();
@@ -98,7 +98,8 @@ export default function PackScreen() {
   };
   const receipt = async () => {
     if (!pack.receipt) return;
-    try { const l = await api.post<{ url: string }>(`/v1/receipts/${pack.receipt.id}/link`, {}); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
+    // Чек алдымен экранда ашылады (mini app-тағыдай), PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
+    router.push({ pathname: '/receipt/[no]', params: { no: pack.receipt.no } });
   };
   const rate = async (n: number) => {
     setStars(n);
@@ -159,7 +160,7 @@ export default function PackScreen() {
             </View>
             {st === 'active' ? <View style={{ height: 1, backgroundColor: c.line }} /> : null}
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Animated.View key={pack.unitsLeft} entering={FadeInDown.duration(320)}><Text size={40} weight="bold" lineHeight={48} testID="pack-left">{`${pack.unitsLeft} / ${pack.unitsTotal}`}</Text></Animated.View>
+              <RollNumber value={pack.unitsLeft} suffix={` / ${pack.unitsTotal}`} testID="pack-left" textStyle={{ fontFamily: fonts.bold, fontSize: 40, lineHeight: 48, color: c.ink }} />
               <Text size={16} weight="medium" color="ink2">{tt('{0} қалды', [vm.unitWord(pack.unitsLeft)])}</Text>
             </View>
             <Units left={pack.unitsLeft} total={pack.unitsTotal} tone={st === 'expired' ? 'green' : tone} />
@@ -304,13 +305,12 @@ export default function PackScreen() {
 }
 
 function Nav({ title, onMore }: { title: string; onMore?: () => void }) {
-  const { c } = useTheme();
   const { t } = useT();
   return (
     <View style={s.nav}>
-      <Pressable testID="pack-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.round, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
+      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="pack-back" />
       <Text size={17} weight="semibold" accessibilityRole="header">{title}</Text>
-      {onMore ? <Pressable testID="pack-more" accessibilityLabel={t('Тағы')} onPress={onMore} style={[s.round, { backgroundColor: c.surface }]}><Icon name="more" size={22} /></Pressable> : <View style={{ width: 44 }} />}
+      {onMore ? <GlassButton icon="more" label={t('Тағы')} onPress={onMore} testID="pack-more" /> : <View style={{ width: 44 }} />}
     </View>
   );
 }
@@ -421,5 +421,5 @@ const s = StyleSheet.create({
   side: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   main: { flex: 1, height: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sheetBtn: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 110, borderRadius: 12, padding: 14, fontSize: 15, textAlignVertical: 'top' },
+  input: { minHeight: 110, borderRadius: 12, padding: 14, fontFamily: fonts.regular, fontSize: 15, textAlignVertical: 'top' },
 });

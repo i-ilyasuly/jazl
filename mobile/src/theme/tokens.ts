@@ -9,7 +9,7 @@
 export const palette = {
   light: {
     bg: '#F4F4F2', surface: '#FFFFFF', ink: '#121211', ink2: '#606065', ink3: '#636368', line: '#ECECEA', fill: '#F4F4F2', // ink3: ТОП (көк) карточкада 4,5:1 (контраст аудиті 2026-12-02)
-    green: '#22C55E', greenSoft: '#E7F8EE', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
+    green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
     blue: '#2457D6', blueSoft: '#E9F0FD',
@@ -35,16 +35,18 @@ export const palette = {
     telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
     chev: '#9A9A9F', // тізімдегі › белгісі
     photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
-    hotCard: '#FEF5CA', topCard: '#DEEBFC', // ақылы карточка фоны: «Ыстық» (сары), «ТОП» (көк) — Figma 03
+    hotCard: '#FFE9DC', topCard: '#DEEBFC', // ақылы карточка фоны: «Ыстық» (ақшыл қызғылт; сары тек «0·0·6» үшін, Figma 03 3Д ереже 7), «ТОП» (көк)
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
     glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
+    // Навигация 2-раунд + Яндекс логикасындағы іздеу (Патша, 2026-12-10, Figma 02 «Навигация — 2-раунд»)
+    tabPill: '#F0F0EC', tabOff: '#9A9A9E', searchFill: '#EFEFEC',
     shadow: '#000000',
   },
   dark: {
     bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F2F2F2', ink2: '#B4B4B8', ink3: '#A0A0A5', line: '#2C2C2E', fill: '#2A2A2C',
-    green: '#30D158', greenSoft: '#15301F', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
+    green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
     blue: '#4C8DFF', blueSoft: '#17253F',
@@ -71,11 +73,12 @@ export const palette = {
     telegramBrand: '#2AABEE',
     chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
-    hotCard: '#3A321A', topCard: '#17253F',
+    hotCard: '#3A1D10', topCard: '#17253F',
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
     glassFlat: 'rgba(28,28,30,0.94)',
+    tabPill: '#2E2E30', tabOff: '#8A8A8F', searchFill: '#2A2A2C',
     shadow: '#000000',
   },
 } as const;
@@ -92,11 +95,16 @@ export const fonts = {
   bold: 'Inter_700Bold',
 } as const;
 export type Weight = keyof typeof fonts;
+/** Салмақ ережесі (Патша, 2026-12-04): 20 және одан үлкен мәтін — тақырып не сан, әрқашан Bold (бұрын бір деңгейде SemiBold пен Bold аралас еді);
+ *  17 және кіші — берілген салмақ (Regular мәтін, Medium белгі, SemiBold батырма/жол атауы, Bold баға). */
+export const weightFor = (size: number, w: Weight): Weight => (size >= 20 && w !== 'regular' ? 'bold' : w);
 
 /** Мәтін шкаласы — 6 өлшем (Патша, 2026-12-02): 12 / 13 / 15 / 17 / 20 / 26; 30+ тек дисплей сандары. Text компоненті басқа өлшемді жақынына тартады (snapSize). */
 export const typeScale = [12, 13, 15, 17, 20, 26] as const;
+// Дисплей сандары (30+) — 5 өлшем: 30 / 34 / 40 / 48 / 64 (Патша, 2026-12-04: «шрифттерді біркелкі, стандартқа келтір»)
+const displayScale = [30, 34, 40, 48, 64] as const;
 export function snapSize(n: number): number {
-  if (n >= 30) return n;
+  if (n >= 30) return displayScale.reduce((best, x) => (Math.abs(x - n) < Math.abs(best - n) ? x : best), 30);
   if (n <= 12) return 12;
   if (n === 14) return 13;
   if (n === 16) return 15;
@@ -127,7 +135,7 @@ export const motion = {
   screen: { dampingRatio: 1, duration: 350 },
   number: { duration: 600 },
   celebrate: { duration: 1000, bounce: 0.2 },
-  skeleton: { period: 1200 },
+  skeleton: { period: 1500 },
   reduce: { duration: 150 },
 } as const;
 

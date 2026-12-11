@@ -15,6 +15,18 @@ export const PILOT_LINES = {
   tillIncomplete: { pass: 2 },           // аяқталмаған QR сеанстары, %
 } as const;
 
+/** Терең талдау белгілері (Патша бекіткен, 2026-12-06): ұсыныс «Тексеру керек», арна «Жалғастыру / Тоқтату?» */
+export const ANALYTICS_LINES = {
+  offerCheck: { maxConv: 10, minViews: 300 }, // қарағандардан сатып алу < 10% және кемінде 300 қарау → «Тексеру керек»
+  channel: { keepConv: 12, minUsers: 30 },     // тіркелгеннен сатып алу ≥ 12% → «Жалғастыру», төмен → «Тоқтату?»; 30 адамнан аз — «дерек аз»
+} as const;
+/** Арна бағасы: keep | stop | no_data */
+export const channelVerdict = (users: number, buyers: number) =>
+  users < ANALYTICS_LINES.channel.minUsers ? "no_data" : (100 * buyers) / users >= ANALYTICS_LINES.channel.keepConv ? "keep" : "stop";
+/** Ұсынысқа «Тексеру керек» белгісі керек пе */
+export const offerNeedsCheck = (viewers: number, buyers: number) =>
+  viewers >= ANALYTICS_LINES.offerCheck.minViews && (100 * buyers) / viewers < ANALYTICS_LINES.offerCheck.maxConv;
+
 export async function pilotReport(db: Db, days: number) {
   const rows = async <T = Row>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
   const from = sql`now() - make_interval(days => ${days})`;
@@ -82,6 +94,6 @@ export async function pilotReport(db: Db, days: number) {
       grade: till.done < 5 ? "no_data" : median != null && median <= L.tillMedianSec.pass && (incomplete ?? 0) <= L.tillIncomplete.pass ? "pass" : "fix" },
     venueReturn: { asked: vf.asked, answered: vf.n + vf.s + vf.r + vf.u, none: vf.n, sometimes: vf.s, often: vf.r, unknown: vf.u,
       value: pct(vf.s + vf.r, vf.n + vf.s + vf.r) },
-    channels, byVenue, lines: L,
+    channels: channels.map((x) => ({ ...x, conv: pct(x.buyers, x.users), verdict: channelVerdict(x.users, x.buyers) })), byVenue, lines: L, analyticsLines: ANALYTICS_LINES,
   };
 }

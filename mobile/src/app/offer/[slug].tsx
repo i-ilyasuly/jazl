@@ -6,7 +6,7 @@
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -22,6 +22,7 @@ import type { Seg } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { track } from '@/lib/track';
+import { GlassButton } from '@/ui/Glass';
 import { HeartPop } from '@/ui/HeartPop';
 import { FlowMoney } from '@/ui/FlowMoney';
 import { goBack } from '@/lib/nav';
@@ -38,15 +39,23 @@ import { setWait, useWaits } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
-import { Glass } from '@/ui/Glass';
+import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/ui/Parallax';
+import { HeroFly } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
+import { VerifiedBadge, isVerified } from '@/ui/Verified';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
+import { Shine } from '@/ui/Shine';
 import { Strike } from '@/ui/Strike';
 import { Text } from '@/ui/Text';
 
-const HERO = 400;
-// Көлем, бөліп төлеу, айлық шек — тек сервер деректері (2026-12-02: үлгі мәндер алынды; демо каталогта нақты мәндер бар).
+// Галерея биіктігі (Патша, 2026-12-04): бірінші экранда басты карточка (баға, көлемдер, «Қалды», бөліп төлеу) ТОЛЫҚ көрінеді,
+// астындағы пікірлер көрінбейді — биіктік = экран − төменгі батырмалар − басты карточка (өлшенеді). Шектері 240…560.
+const HERO_MIN = 240, HERO_MAX = 560;
+// Көлем, бөліп төлеу, айлық шек (Патша, 2026-12-04: «нақты деректерге сүйенудің қажеті жоқ, жасанды түрде көрсете бер»):
+// серверде жоқ болса — үлгі мәндер көрсетіледі (sizesOf(raw, true) / DEMO_INST / demoLimit). Үлгі көлеммен төлеу сұралмайды — ескерту шығады.
+const DEMO_INST = [3, 6];
+const demoLimit = (slug: string) => { const n = [...slug].reduce((a, ch) => a + ch.charCodeAt(0), 0); return { monthly: 100, left: 18 + (n % 60) }; };
 
 export default function OfferScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -54,7 +63,7 @@ export default function OfferScreen() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
   const toast = useToast();
   const { requireAuth } = useAuth();
   const cat = useCatalog();
@@ -71,16 +80,18 @@ export default function OfferScreen() {
   const toggleFav = useToggleFavorite();
   const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<ReviewsData>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
-  const sizes = useMemo(() => sizesOf(raw), [raw]);
+  const sizes = useMemo(() => sizesOf(raw, true), [raw]);
+  const barH = 48 + 12 + Math.max(ins.bottom, 12) + 22;
+  const [hero, setHero] = useState(() => Math.min(HERO_MAX, Math.max(HERO_MIN, winH - barH - 330)));
+  const heroV = useSharedValue(hero);
+  useEffect(() => { heroV.set(hero); }, [hero, heroV]);
+  const onMain = (h: number) => { const v = Math.round(Math.min(HERO_MAX, Math.max(HERO_MIN, winH - barH - h))); if (Math.abs(v - hero) > 2) setHero(v); };
   const [sel, setSel] = useState(0);
   const galleryX = useSharedValue(0);
   const onGallery = useAnimatedScrollHandler((e) => { galleryX.set(e.contentOffset.x); });
-  const pageY = useSharedValue(0);
-  const onPage = useAnimatedScrollHandler((e) => { pageY.set(e.contentOffset.y); });
-  const heroSt = useAnimatedStyle(() => {
-    const y = pageY.get();
-    return y < 0 ? { transform: [{ translateY: y / 2 }, { scale: 1 + -y / HERO }] } : { transform: [{ translateY: Math.min(y, HERO) * 0.45 }] };
-  });
+  // Параллакс тақырып (ui/Parallax): созылу (Android-та да), баяу кету + қараңғылау, тақырып жолаққа кіргенде әйнек жолақ
+  const px = useParallax(heroV);
+  const barFrom = useDerivedValue(() => heroV.get() + 16 - ins.top - BAR);
   const [gallery, setGallery] = useState<number | null>(null);
   const [contact, setContact] = useState(false);
   const [buy, setBuy] = useState(false);
@@ -92,18 +103,29 @@ export default function OfferScreen() {
   const now = useNow();
   const nav = useNavigation();
   const [rest, setRest] = useState(false);
+  const [moreOpen, setMore] = useState(false); // «Тағы алу» → өзіме не сыйлау (Патша, 2026-12-04)
   useEffect(() => {
     const show = () => setRest(true);
     const off = nav.addListener('transitionEnd' as never, show);
-    const tm = setTimeout(show, 240); // өту 220 мс — оқиға келмесе де сол сәтте
+    const tm = setTimeout(show, 160); // өту 140 мс (fade) — оқиға келмесе де сол сәтте
     return () => { off(); clearTimeout(tm); };
   }, [nav]);
 
   if (!raw || !vm) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer-loading">
-        <Skeleton height={HERO} radius={0} />
-        <View style={{ padding: 16, gap: 12 }}><Skeleton height={36} width="60%" /><Skeleton height={22} width="45%" /><Skeleton height={34} width="40%" /><Skeleton height={66} /></View>
+        {/* Қаңқа нақты беттің пішінімен (Reacticx Shimmer сабағы): сурет · атау · өнім · баға · мерзім · 3 көлем · «Қалды» + «Бөліп төлеу» —
+            дерек келгенде бет секірмей, орнында толады */}
+        <Skeleton height={hero} radius={0} />
+        <View style={[s.main, { backgroundColor: c.surface, gap: 0 }]}>
+          <Skeleton height={26} width="58%" radius={8} />
+          <Skeleton height={16} width="34%" radius={6} style={{ marginTop: 8 }} />
+          <Skeleton height={30} width="46%" radius={8} style={{ marginTop: 14 }} />
+          <Skeleton height={14} width="22%" radius={6} style={{ marginTop: 8 }} />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>{[0, 1, 2].map((k) => <View key={k} style={{ flex: 1 }}><Skeleton height={60} radius={14} /></View>)}</View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{[0, 1].map((k) => <View key={k} style={{ flex: 1 }}><Skeleton height={72} radius={14} /></View>)}</View>
+        </View>
+        <View style={{ padding: 16, gap: 10 }}><Skeleton height={88} radius={16} /></View>
         {cat.isError ? <Text size={15} color="ink2" align="center">{t('Байланыс жоқ')}</Text> : null}
         <TopButtons onShare={undefined} top={ins.top} />
       </View>
@@ -114,9 +136,9 @@ export default function OfferScreen() {
   const m = / · (\d+) (\S+)$/.exec(raw.title);
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
-  const limit = raw.limit?.monthly != null ? raw.limit : null;
+  const limit = raw.limit?.monthly != null ? raw.limit : ended ? null : demoLimit(raw.slug);
   const realInst = raw.rules?.installment?.length ? raw.rules.installment : null;
-  const instList = realInst;
+  const instList = realInst ?? DEMO_INST;
   const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
   const inst = instList ? Math.max(...instList) : null;
   // «Қалды» түсі қалған үлеске қарай (Патша, 2026-11-30): көп (> 50%) — жасыл, орташа (20–50%) — сары (бөліп төлеудегідей), аз — қызғылт сары
@@ -153,25 +175,35 @@ export default function OfferScreen() {
     if (!requireAuth()) return;
     try { await setWait(slug, !waiting); setWaiting(!waiting); void waitsQ.refetch(); toast(!waiting ? t('Ашылғанда хабарлаймыз') : t('Хабарлама өшірілді')); } catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
   };
-  const onBuy = () => { if (requireAuth()) setBuy(true); };
+  const onBuy = () => {
+    if (size.demo) { toast(tt('Бұл көлем әзірге үлгі ретінде көрсетілген. {0} {1} көлемін таңдаңыз', [raw.units, qtyWord]), 'error'); return; }
+    if (requireAuth()) setBuy(true);
+  };
+  const onGift = () => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); };
+  // «Тағы алу» таңдауы: парақ жабылып болған соң келесі бетті ашамыз (екі парақ қатар тұрмасын)
+  const pickMore = (go: () => void) => { setMore(false); setTimeout(go, 260); };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="offer">
-      <Animated.ScrollView onScroll={onPage} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 102 + ins.bottom + 30 }} showsVerticalScrollIndicator={false}>
+      {/* 35-құжат 3.9: карточкадан басылса — фото сол орнынан осы беттің жоғарғы суретіне «ұшады» */}
+      {photos.length ? <HeroFly slug={slug} width={width} height={hero} /> : null}
+      <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: 102 + ins.bottom + 30 }} showsVerticalScrollIndicator={false}>
+        <ParallaxContent style={px.contentStyle}>
         {/* Галерея: 400 биік, сырғытылады; нүктелер — қара капсула. Параллакс (анимация №3): жоғары айналдырғанда фото баяу (0,45×) жылжиды,
             iOS-та төмен тартқанда фото созылып үлкейеді. */}
-        <Animated.View style={[{ height: HERO, backgroundColor: c[photoBg[raw.kind]] }, heroSt]}>
+        <Animated.View style={[{ height: hero, backgroundColor: c[photoBg[raw.kind]] }, px.heroStyle]}>
           {photos.length ? (
             <Animated.FlatList data={photos} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(u, i) => u + i} initialNumToRender={1} maxToRenderPerBatch={2} windowSize={3}
               onScroll={onGallery} scrollEventThrottle={16}
               renderItem={({ item, index }) => (
                 <Pressable accessibilityLabel={tt('Фото {0} / {1}', [index + 1, photos.length])} feedback="none" scaleTo={1} onPress={() => setGallery(index)}>
-                  <Image source={{ uri: item }} style={{ width, height: HERO }} contentFit="cover" transition={150} />
+                  <ParallaxPhoto uri={item} index={index} x={galleryX} width={width} height={hero} />
                 </Pressable>
               )} />
           ) : null}
+          <HeroOverlay top={ins.top} shadeStyle={px.shadeStyle} />
           {photos.length > 1 ? (
-            <View style={[s.dots, { backgroundColor: c.ink }]} pointerEvents="none">
+            <View style={s.dots} pointerEvents="none">
               {/* Нүктелер саусақпен бірге сырғиды (Патша, 2026-12-01: «анимациясыз ауысып жатыр») */}
               {photos.map((_, i) => <Dot key={i} i={i} x={galleryX} width={width} />)}
             </View>
@@ -179,10 +211,11 @@ export default function OfferScreen() {
         </Animated.View>
 
         {/* Басты карточка: ақ, төменгі бұрыштары 20 */}
-        <View style={[s.main, { backgroundColor: c.surface }]}>
+        <View style={[s.main, { backgroundColor: c.surface }]} onLayout={(e) => onMain(e.nativeEvent.layout.height)}>
           <View style={s.titleRow}>
             <Text size={22} weight="bold" lineHeight={28} style={{ flexShrink: 1, opacity: ended ? 0.5 : 1 }} accessibilityRole="header">{vm.name}</Text>
             <View style={{ flex: 1 }} />
+            {/* ♥ қайта атаудың оң жағында (Патша, 2026-12-04: «бұрынғы орнына»); жоғарғы капсулада тек «бөлісу» */}
             <Pressable testID="offer-fav" accessibilityLabel={fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} accessibilityState={{ selected: fav }}
               onPress={() => toggleFav(slug, !fav)} style={s.round44}>
               <HeartPop on={fav} size={28} />
@@ -262,7 +295,10 @@ export default function OfferScreen() {
                 {venue?.logoUrl ? <Image source={{ uri: venue.logoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text size={17} weight="bold" color="orange">{vm.venueName.charAt(0)}</Text>}
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text size={15} weight="semibold" numberOfLines={1}>{vm.venueName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Text size={15} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{vm.venueName}</Text>
+                  {isVerified(venue?.rating) ? <VerifiedBadge size={16} testID="offer-verified" /> : null}
+                </View>
                 {venueMeta ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     {open != null ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: open ? c.green : c.red }} /> : null}
@@ -289,16 +325,17 @@ export default function OfferScreen() {
           <MiniRow title={t('Осы мекемеден тағы')} list={more} subOf={(o) => o.product} />
           <MiniRow title={t('Ұқсас ұсыныстар')} list={similar} subOf={(o) => [o.venueName, o.km != null ? fmtKm(o.km) : null].filter(Boolean).join(' · ')} />
         </View> : <View style={{ height: 600 }} />}
+        </ParallaxContent>
       </Animated.ScrollView>
 
-      <MiniHead y={pageY} top={ins.top} name={vm.name} price={money(size.price)} />
-      <TopButtons onShare={shareIt} top={ins.top} />
+      <ParallaxBar y={px.y} from={barFrom} top={ins.top} title={vm.name} extra={money(size.price)} onBack={goBack} idPrefix="offer"
+        action={{ icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'offer-share' }} />
 
       {/* Төменгі тұрақты батырмалар: ақ, үстіңгі бұрыштары 20, көлеңке жоғары */}
       <View style={[s.bottom, { backgroundColor: c.surface, paddingBottom: Math.max(ins.bottom, 12) + 22 }]}>
         {mine ? (
           <>
-            <Pressable testID="offer-buy-more" onPress={onBuy} style={[s.btnSide, { backgroundColor: c.fill }]}><Text size={16} weight="semibold">{t('Тағы алу')}</Text></Pressable>
+            <Pressable testID="offer-buy-more" onPress={() => setMore(true)} style={[s.btnSide, { backgroundColor: c.fill }]}><Text size={16} weight="semibold">{t('Тағы алу')}</Text></Pressable>
             <Pressable testID="offer-use" onPress={() => { if (mineVm) start(mineVm); }} style={[s.btnMain, { backgroundColor: c.greenInk }]}><Text size={17} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қолдану · QR')}</Text></Pressable>
           </>
         ) : ended || soldOut ? (
@@ -308,7 +345,7 @@ export default function OfferScreen() {
         ) : (
           <>
             <PayBar payText={tt('Төлеу · {0}', [money(size.price)])} payMax={tt('Төлеу · {0}', [money(Math.max(...sizes.map((x) => x.price)))])} giftText={t('Сыйлау')} onBuy={onBuy}
-              onGift={() => { if (requireAuth()) router.push({ pathname: '/gift', params: { slug, units: String(size.units) } }); }} />
+              onGift={onGift} />
           </>
         )}
       </View>
@@ -333,6 +370,13 @@ export default function OfferScreen() {
         </View>
       </Sheet>
 
+      <Sheet open={moreOpen} onClose={() => setMore(false)}>
+        <View style={{ gap: 10 }} testID="offer-more-menu">
+          <Text size={20} weight="bold" style={{ marginBottom: 4 }}>{t('Тағы алу')}</Text>
+          <MoreRow icon="bag" title={t('Өзіме алу')} sub={t('Пакет Пакеттерімге қосылады')} onPress={() => pickMore(onBuy)} testID="offer-more-self" />
+          <MoreRow icon="gift" title={t('Сыйлау')} sub={t('Сілтемені досыңызға жібересіз')} onPress={() => pickMore(onGift)} testID="offer-more-gift" />
+        </View>
+      </Sheet>
       <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size} />
       </> : null}
       {useSheet}
@@ -341,29 +385,12 @@ export default function OfferScreen() {
 }
 
 // Жабысқақ жіңішке тақта (ұсыныс №7): фото өткен соң атау мен баға жоғарыда тұрады — клиент не алып жатқанын ұмытпайды
-function MiniHead({ y, top, name, price }: { y: SharedValue<number>; top: number; name: string; price: string }) {
-  const st = useAnimatedStyle(() => {
-    const v = interpolate(y.get(), [HERO - 60, HERO], [0, 1], Extrapolation.CLAMP);
-    return { opacity: v, transform: [{ translateY: (1 - v) * -8 }] };
-  });
-  return (
-    <Animated.View pointerEvents="none" style={[s.mini, { height: top + 52 }, st]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Glass radius={0} style={StyleSheet.absoluteFill} />
-      <View style={[s.miniIn, { paddingTop: top }]}>
-        <Text size={15} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</Text>
-        <Text size={15} weight="bold">{price}</Text>
-      </View>
-    </Animated.View>
-  );
-}
-
 function TopButtons({ onShare, top }: { onShare?: () => void; top: number }) {
-  const { c } = useTheme();
   const { t } = useT();
   return (
     <View style={[s.top, { top: top + 4 }]} pointerEvents="box-none">
-      <Pressable testID="offer-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.topBtn, { backgroundColor: c.surface }]}><Icon name="back" size={22} /></Pressable>
-      {onShare ? <Pressable testID="offer-share" accessibilityLabel={t('Бөлісу')} onPress={onShare} style={[s.topBtn, { backgroundColor: c.surface }]}><Icon name="share" size={22} /></Pressable> : null}
+      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="offer-back" />
+      {onShare ? <GlassButton icon="share" label={t('Бөлісу')} onPress={onShare} testID="offer-share" /> : null}
     </View>
   );
 }
@@ -395,11 +422,25 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
   );
 }
 
+function MoreRow({ icon, title, sub, onPress, testID }: { icon: 'bag' | 'gift'; title: string; sub: string; onPress: () => void; testID: string }) {
+  const { c } = useTheme();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={[s.moreRow, { backgroundColor: c.fill }]}>
+      <Icon name={icon} size={22} color={icon === 'gift' ? 'orange' : 'ink'} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text size={17} weight="semibold">{title}</Text>
+        <Text size={13} color="ink2">{sub}</Text>
+      </View>
+      <Icon name="chev" size={18} color="chev" />
+    </Pressable>
+  );
+}
+
 /** Төлеу + Сыйлау (Патша, 2026-12-01): «Төлеу · сома» жазуы сыймаса, «Сыйлау» батырмасы анимациямен тек белгішеге (48) кішірейіп,
  *  төлеу батырмасы созылады. Сома — қарапайым мәтін (2026-12-02: анимация алынды, батырманың кез келген жерін басқанда жұмыс істейді);
  *  сыйғызу есебі — ең үлкен сомамен (көлем ауысқанда батырма секірмесін). */
 function PayBar({ payText, payMax, giftText, onBuy, onGift }: { payText: string; payMax: string; giftText: string; onBuy: () => void; onGift: () => void }) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const [payW, setPayW] = useState(0);
   const [giftW, setGiftW] = useState(0);
@@ -421,10 +462,31 @@ function PayBar({ payText, payMax, giftText, onBuy, onGift }: { payText: string;
           {compact ? null : <Animated.View style={labelStyle}><Text size={16} weight="semibold" numberOfLines={1}>{giftText}</Text></Animated.View>}
         </Pressable>
       </Animated.View>
-      <Pressable testID="offer-pay" accessibilityLabel={payText} onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
-        <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
-      </Pressable>
+      {/* 35-құжат 2.6 + Патша 2026-12-04: «Төлеу» үстінен жұмсақ жылтыр әр 3,2 с сайын өтеді (Telegram мини-апптағыдай) */}
+      <Shine delay={700} every={3200} style={s.btnShine} color={scheme === 'dark' ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.38)'}>
+        <Pressable testID="offer-pay" accessibilityLabel={payText} onPress={onBuy} style={[s.btnMain, { backgroundColor: c.ink }]}>
+          <Text size={17} weight="semibold" numberOfLines={1} style={{ color: c.bg }}>{payText}</Text>
+        </Pressable>
+      </Shine>
     </>
+  );
+}
+
+/** 35-құжат 3.4 (Reacticx «Parallax Carousel»): сырғытқанда фото беттің өзінен баяу жылжиды (0,45 есе) — суреттер терезенің
+ *  артында тұрғандай тереңдік пайда болады. Фото беттен 1,4 есе кең, әр бет өз шетінде кесіледі. UI-ағында. */
+function ParallaxPhoto({ uri, index, x, width, height }: { uri: string; index: number; x: SharedValue<number>; width: number; height: number }) {
+  const reduce = useReducedMotion();
+  const st = useAnimatedStyle(() => {
+    if (reduce) return { transform: [{ translateX: 0 }] };
+    const d = x.get() - index * width; // беттің экраннан ығысуы
+    return { transform: [{ translateX: d * 0.45 }] };
+  }, [index, width, reduce]);
+  return (
+    <View style={{ width, height, overflow: 'hidden' }}>
+      <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: -width * 0.2, width: width * 1.4 }, st]}>
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} />
+      </Animated.View>
+    </View>
   );
 }
 
@@ -438,11 +500,11 @@ function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number
 }
 
 const s = StyleSheet.create({
-  dots: { position: 'absolute', bottom: 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
+  // Нүктелер капсуласы тақырыпқа тәуелсіз — фото үстінде күңгірт әйнек (Патша, 2026-12-04: түнде ақ капсула ақ нүктелерді жасырған)
+  dots: { position: 'absolute', bottom: 14, alignSelf: 'center', backgroundColor: 'rgba(18,18,17,0.55)', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
   main: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 20, borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginVertical: -6 },
   disc: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
-  round44: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // NumberFlow мәтін сызығын (baseline) бермейді — ескі баға төменгі жиекке тураланады (Figma 04: 28 Bold + 15 сызылған, бір сызықта)
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   validRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
@@ -455,7 +517,8 @@ const s = StyleSheet.create({
   info: { flex: 1, borderRadius: 12, paddingVertical: 12, paddingRight: 12, paddingLeft: 14, gap: 6 },
   instBox: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },
   instChip: { borderRadius: 8, paddingVertical: 2, paddingHorizontal: 6 },
-  blocks: { paddingHorizontal: 8, gap: 10, marginTop: 10 },
+  // Блоктар экран жиегіне дейін (Патша, 2026-12-04: «екі жағында бос орын көп») — басты карточкамен бір ені
+  blocks: { paddingHorizontal: 0, gap: 10, marginTop: 10 },
   venue: { borderRadius: 12, gap: 10, paddingBottom: 12 },
   venueRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingLeft: 14, paddingRight: 12 },
   logo: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -463,13 +526,13 @@ const s = StyleSheet.create({
   act: { flex: 1, height: 39, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   revRow: { flexDirection: 'row', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
-  mini: { position: 'absolute', top: 0, left: 0, right: 0 },
-  miniIn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 72 },
-  topBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16,
-    shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: -6 }, elevation: 8 },
+    boxShadow: '0 -6px 20px rgba(0,0,0,0.06)' },
   measure: { position: 'absolute', opacity: 0, left: -1000, top: 0, flexDirection: 'row' },
+  round44: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+  moreRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, borderRadius: 12 },
   btnSide: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  btnShine: { flex: 1, borderRadius: 12 },
   btnMain: { flex: 1, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   contactRow: { borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

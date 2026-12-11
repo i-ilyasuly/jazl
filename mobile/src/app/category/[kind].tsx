@@ -196,12 +196,12 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   search: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, paddingVertical: 0 },
   tile: { width: 84, height: 84, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
   reset: { borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16 },
-  map: { position: 'absolute', right: 16, height: 40, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  map: { position: 'absolute', right: 16, height: 40, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, boxShadow: '0 3px 24px rgba(0,0,0,0.16)' },
   opt: { borderRadius: 12, paddingVertical: 9, paddingHorizontal: 14 },
   apply: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

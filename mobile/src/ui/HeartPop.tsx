@@ -36,7 +36,7 @@ export function HeartPop({ on, size, offColor = 'ink' }: { on: boolean; size: nu
     prev.current = on;
     if (reduce) return;
     if (on) {
-      sc.set(withSequence(withTiming(0.55, { duration: 70 }), withSpring(1, { damping: 7, stiffness: 320, mass: 0.6 })));
+      sc.set(withSequence(withTiming(0.75, { duration: 70 }), withSpring(1, { damping: 12, stiffness: 320, mass: 0.6 })));
       burst.set(0);
       burst.set(withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }));
     } else sc.set(withSequence(withTiming(0.8, { duration: 80 }), withSpring(1, { damping: 14, stiffness: 300 })));

@@ -16,7 +16,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { normalizePhone } from "../auth/native.js";
 import { branches, feedback, gifts, offerWaits, offers, packEvents, packs, paymentCards, payments, receipts, users, venues } from "../db/schema.js";
-import { hostedProviders, paymentProvider, providerByName, type CardInfo, type PaymentProvider } from "../payments/index.js";
+import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type CardInfo, type PaymentProvider } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
 import { leftValue } from "../value.js";
 import { onPackChanged } from "../bot/packCard.js";
@@ -80,6 +80,8 @@ const Buy = z.object({
   card: CardBody.optional(),
   /** Medeo бонусын жұмсау (күйген бірліктен қайтқан ақша): бағадан шегеріледі, қалғаны картадан/Kaspi-ден */
   useBonus: z.boolean().optional(),
+  /** Kaspi Pay: клиенттің Kaspi.kz нөмірі — шот тікелей Kaspi қосымшасына жіберіледі. Берілмесе — төлем сілтемесі (xPayment қосулы болса) */
+  kaspiPhone: z.string().max(24).optional(),
 }).strict();
 
 export const CARRY_DAYS = 3;
@@ -241,7 +243,7 @@ export type StartResult =
   | { type: "repeated"; pay: typeof payments.$inferSelect }
   | { type: "error"; code: string; status: 400 | 404 | 409; extra?: Record<string, unknown> }
   | { type: "failed"; paymentId: string; reason?: string }
-  | { type: "action"; paymentId: string; confirmUrl?: string; qr?: string }
+  | { type: "action"; paymentId: string; confirmUrl?: string | null; qr?: string }
   | { type: "paid"; paymentId: string; out: Exclude<Awaited<ReturnType<typeof finalizePurchase>>, { error: string }> };
 
 /** Сатып алу екі кезеңмен: (1) төлем мен пакет(тер) «күтуде» жасалады, провайдерден төлем сұралады;
@@ -293,6 +295,13 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
     if ("error" in rc) return err(rc.error, rc.status);
     provider = rc.provider; card = rc.card;
   }
+  // Kaspi Pay нақты Kaspi арқылы (xPayment кілті бапталған болса): шот не сілтеме. Кілті жоқ болса — бұрынғы сынақ жолы
+  let payerPhone: string | undefined;
+  const kaspi = body.method === "kaspi" && !card ? kaspiProvider(cfg) : null;
+  if (kaspi) {
+    if (body.kaspiPhone) { payerPhone = normalizePhone(body.kaspiPhone) ?? undefined; if (!payerPhone) return err("bad_phone", 400); }
+    provider = kaspi; card = { label: "Kaspi Pay" };
+  }
   if (opts.background && !card?.token) return err("card_required");
   // Нақты режим: ақша тек банк арқылы (Kaspi/сынақ «төленді» жолы жабық). Толық бонуспен төлеу — рұқсат (тексеріс транзакцияда)
   if (cfg.PAYMENTS_MODE === "live" && !card && !body.useBonus) return err("payment_method_unavailable", 400); // автожаңарту тек сақталған картамен, ешқашан сынақ «төленді» жолымен емес
@@ -338,7 +347,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   }
   let res: Awaited<ReturnType<typeof provider.charge>>;
   try {
-    res = await provider.charge({ paymentId: created.id, orderNo: created.no, amount: created.amount, description: `Medeo · ${o.title}${count > 1 ? ` × ${count}` : ""}`.slice(0, 60), user: { id: user.id, telegramId: user.telegramId },
+    res = await provider.charge({ paymentId: created.id, orderNo: created.no, amount: created.amount, description: `Medeo · ${o.title}${count > 1 ? ` × ${count}` : ""}`.slice(0, 60), user: { id: user.id, telegramId: user.telegramId }, ...(payerPhone ? { payerPhone } : {}),
       card: { token: card!.token, cryptogram: card!.cryptogram, save: card!.save, hosted: card!.hosted, qr: card!.qr },
       ...(cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.native ?? null) });
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }

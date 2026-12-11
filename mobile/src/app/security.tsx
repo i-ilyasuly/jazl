@@ -5,13 +5,13 @@
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useState } from 'react';
-import { Platform, Share, StyleSheet, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 
 import { api, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { useSensitive } from '@/lib/sensitive';
 import { prefs } from '@/lib/prefs';
 import { bioAvailable, dropBio, enrollBio } from '@/packs/bio';
 import { clearPinToken, verifyPin } from '@/packs/api';
@@ -19,18 +19,20 @@ import { dropPin, setPin } from '@/profile/api';
 import { Toggle } from '@/profile/Toggle';
 import { Card, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, type ColorName } from '@/theme/tokens';
+import { type ColorName } from '@/theme/tokens';
 import { useShake } from '@/ui/motionHooks';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
+import { PinField } from '@/ui/PinField';
 import { Text } from '@/ui/Text';
 
 type Flow = { kind: 'on' | 'off' | 'change'; step: number; pins: string[] } | null;
 
 export default function Security() {
+  useSensitive('security'); // H5 · P3: PIN орнату/ауыстыру
   const { c } = useTheme();
   const { t, tt } = useT();
   const toast = useToast();
@@ -140,10 +142,8 @@ export default function Security() {
         {flow ? (
           <View style={{ paddingHorizontal: 20, gap: 14, alignItems: 'center' }} testID="pin-setup">
             <Text size={22} weight="bold" align="center">{steps[flow.kind][flow.step]}</Text>
-            <Animated.View style={[s.dots, shake.style]}>{[0, 1, 2, 3].map((i) => <View key={i} style={[s.dot, { backgroundColor: i < pin.length ? c.ink : c.track }]} />)}</Animated.View>
-            <TextInput key={`${flow.kind}-${flow.step}-${flow.pins.length}`} testID="pin-setup-input" autoFocus value={pin} editable={!busy} keyboardType="number-pad" maxLength={4} secureTextEntry caretHidden
-              onChangeText={(v) => { const d = v.replace(/\D/g, '').slice(0, 4); setP(d); if (d.length === 4) { setP(''); enter(d); } }}
-              style={[s.hidden, { fontFamily: fonts.regular }]} accessibilityLabel={t('PIN-код')} />
+            <PinField key={`${flow.kind}-${flow.step}-${flow.pins.length}`} testID="pin-setup-input" value={pin} editable={!busy} shakeStyle={shake.style} label={t('PIN-код')}
+              onChange={(d) => { setP(d); if (d.length === 4) { setP(''); enter(d); } }} />
             {err ? <Text size={14} color="red" align="center">{err}</Text> : null}
           </View>
         ) : null}

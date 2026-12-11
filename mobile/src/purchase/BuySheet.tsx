@@ -31,14 +31,16 @@ import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
+import { RollNumber } from '@/ui/RollNumber';
+import { isSafeUrl } from '@/lib/safeUrl';
+import { fmtFull, fmtNational, nationalDigits } from '@/lib/phone';
 
 type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
 type Stage = { k: 'form' } | { k: 'methods' } | { k: 'busy'; text: string; bank?: { url: string } } | { k: 'test3ds'; paymentId: string } | { k: 'error'; text: string }
   | { k: 'kaspiPhone' } | { k: 'kaspiWait'; step: number };
 type PayWay = { key: string; id: Method; cardId?: string; title: string; sub: string };
-const digits = (v: string) => { const d = v.replace(/\D/g, ''); return (d.length === 10 ? '7' + d : d.replace(/^8/, '7').replace(/^(?!7)/, '7')).slice(0, 11); };
-const mask = (d: string) => { const x = d.slice(1); return `+7 ${x.slice(0, 3)} ${x.slice(3, 6)} ${x.slice(6, 8)} ${x.slice(8, 10)}`.trim(); };
+const mask = fmtFull;
 
 const KASPI = require('../../assets/images/kaspi.png');
 
@@ -113,10 +115,11 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   // Банкте күту кезінде клиент бас тарта алады (Патша, 2026-12-01: «Halyk-ке лақтырғаннан кейін төленбейінше артқа қайтпай жатыр»):
   // «Бас тарту» не парақты жабу — сұрау тоқтайды, келесі әрекет жаңа төлем болады (төленбеген төлем серверде өз мерзімімен жабылады).
   const run = useRef(0);
+  const kaspiWaiting = useRef(false); // шот Kaspi-ге кетті, клиент растауын күтеміз — осы кезде парақты жабуға болады
   const cancelWait = () => { run.current++; key.current = newKey(); setStage({ k: 'form' }); onClose(); };
-  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }) => {
+  const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }, keepStage = false) => {
     const me = ++run.current;
-    setStage({ k: 'busy', text, bank });
+    if (!keepStage) setStage({ k: 'busy', text, bank });
     for (let i = 0; i < tries; i++) {
       if (me !== run.current) return;
       try { const r = await paymentStatus(id); if (me !== run.current) return; if (finish(r)) return; } catch (e) { if (e instanceof ApiError && e.code === 'payment_failed') return fail(e); }
@@ -131,14 +134,17 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
     if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
     setStage({ k: 'kaspiWait', step: 0 });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, kaspiPhone: num });
       if (r.status === 'paid') {
         setStage({ k: 'kaspiWait', step: 1 }); await sleep(900);
         setStage({ k: 'kaspiWait', step: 2 }); await sleep(700);
         finish(r); return;
       }
-      await poll(r.paymentId);
-    } catch (e) { fail(e); }
+      // Шот Kaspi-ге жіберілді: клиент қосымшаны ашып растағанша (шамамен 2 минут) «күту» экранында қаламыз
+      setStage({ k: 'kaspiWait', step: 1 });
+      kaspiWaiting.current = true;
+      await poll(r.paymentId, 60, undefined, undefined, true);
+    } catch (e) { fail(e); } finally { kaspiWaiting.current = false; }
   };
   const pay = async () => {
     if (!agree) { haptic.error(); return; }
@@ -148,7 +154,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
       const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
       if (finish(r)) return;
       if (r.status === 'action_required') {
-        const url = r.confirmUrl ?? '';
+        const url = isSafeUrl(r.confirmUrl) || r.confirmUrl?.startsWith('app:/pay/3ds/') ? r.confirmUrl ?? '' : ''; // H5 · P4
         if (url.startsWith('app:/pay/3ds/')) { setStage({ k: 'test3ds', paymentId: r.paymentId }); return; }
         if (cur.id === 'homebank' && url) {
           // Homebank қосымшасы (homebankLink): ашылмаса — банк беті браузерде; оралғанда күйді ұзағырақ күтеміз (клиент қосымшада растайды)
@@ -167,7 +173,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   };
 
   return (
-    <Sheet corner={16} open={open} onClose={() => { if (stage.k === 'busy' && stage.bank) cancelWait(); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+    <Sheet corner={16} trayKey={stage.k === 'busy' ? 'form' : stage.k} open={open} onClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current)) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ paddingHorizontal: 2, gap: 14 }} testID="buy-sheet">
         {stage.k === 'error' ? (
           <View style={{ alignItems: 'center', gap: 12 }} testID="pay-error">
@@ -189,6 +195,13 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 {m.key === cur.key ? <Icon name="check" size={20} color="greenInk" /> : null}
               </Pressable>
             ))}
+            {/* «Карта қосу» (mini app-тағыдай): жаңа банк картасы — төлегенде Halyk бетінде енгізіледі және сақталады */}
+            <Pressable testID="method-add-card" onPress={() => { if (ways.some((w) => w.key === 'card')) { setMethod('card'); setSaveCard(true); setStage({ k: 'form' }); } else { onClose(); router.push('/cards'); } }}
+              style={[s.method, { backgroundColor: c.fill }]}>
+              <View style={[s.mLogo, { backgroundColor: c.surface }]}><Text size={22} weight="medium" color="blue">+</Text></View>
+              <Text size={16} weight="semibold" color="blue" style={{ flex: 1 }}>{t('Карта қосу')}</Text>
+            </Pressable>
+            <Button title={t('Дайын')} onPress={() => setStage({ k: 'form' })} testID="pay-methods-done" style={{ height: 48, borderRadius: 12, marginTop: 4 }} />
           </View>
         ) : stage.k === 'kaspiPhone' ? (
           <View style={{ gap: 14 }} testID="kaspi-phone">
@@ -199,8 +212,12 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
             <Text size={15} color="ink2">{t('Шот жіберілетін, Kaspi.kz-ке тіркелген нөмірді көрсетіңіз')}</Text>
             <View style={[s.field, { backgroundColor: c.fill }]}>
               <Text size={12} color="ink2">{t('Kaspi.kz нөмірі')}</Text>
-              <TextInput testID="kaspi-input" autoFocus value={mask(phone)} keyboardType="phone-pad" maxLength={16} onChangeText={(v) => setPhone(digits(v))}
-                style={{ fontSize: 20, fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 20, fontFamily: fonts.semibold, color: c.ink }}>+7</Text>
+                <TextInput testID="kaspi-input" autoFocus value={fmtNational(phone.slice(1))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
+                  onChangeText={(v) => setPhone('7' + nationalDigits(v, phone.slice(1)))}
+                  style={{ flex: 1, fontSize: 20, fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
+              </View>
             </View>
             <Text size={13} color="ink2">{t('Шот Kaspi.kz қосымшасына келеді, төлемді сол жерде растайсыз.')}</Text>
             <Pressable testID="kaspi-keep" accessibilityRole="checkbox" accessibilityState={{ checked: keep }} onPress={() => setKeep(!keep)} scaleTo={1} style={s.agree}>
@@ -257,7 +274,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 </View>} />
             </View>
             <View style={[s.line, { backgroundColor: c.line }]} />
-            <Row k={<Text size={15} weight="semibold">{t('Төленеді')}</Text>} v={<Text size={22} weight="bold" testID="pay-total">{money(total)}</Text>} />
+            <Row k={<Text size={15} weight="semibold">{t('Төленеді')}</Text>} v={<RollNumber money value={total} testID="pay-total" textStyle={{ fontFamily: fonts.bold, fontSize: 22, color: c.ink }} />} />
             <Pressable testID="pay-method" onPress={() => setStage({ k: 'methods' })} scaleTo={0.99} style={[s.method, { backgroundColor: c.fill }]}>
               <MethodLogo id={cur.id} brand={cur.cardId ? cur.title : undefined} />
               <View style={{ flex: 1 }}><Text size={16} weight="semibold">{cur.title}</Text><Text size={13} color="ink2" numberOfLines={1}>{cur.sub}</Text></View>
@@ -284,7 +301,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
               <Chip><Visa h={8} /></Chip>
               <Chip><Mastercard h={12} /></Chip>
               <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: '#1A1F71' }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
-              <Chip><Mastercard h={9} /><Text size={10} weight="bold" maxFontSizeMultiplier={1}>ID Check</Text></Chip>
+              <Chip><Mastercard h={9} /><Text size={10} weight="bold" style={{ color: '#141413' }} maxFontSizeMultiplier={1}>ID Check</Text></Chip>
               <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: '#00896B' }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
             </View>
             <Text size={12} color="ink3">{t('Төлемді Halyk Bank (ePay) өңдейді. Карта деректерін Medeo көрмейді және сақтамайды.')}</Text>

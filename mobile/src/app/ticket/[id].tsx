@@ -8,13 +8,14 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { ApiError } from '@/api';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { useSensitive } from '@/lib/sensitive';
 import { actionError, cancelOrder, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
 import { usePinGate } from '@/packs/PinSheet';
 import { cap, dayWord, hhmm, useNow } from '@/packs/time';
@@ -30,6 +31,7 @@ import { Text } from '@/ui/Text';
 const FREE_MS = 2 * 3600_000;
 
 export default function TicketScreen() {
+  useSensitive('ticket'); // H5 · P3: тапсырыс коды
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
@@ -131,7 +133,7 @@ export default function TicketScreen() {
           {failed ? <Icon name="alert" size={36} color="red" /> : <Svg width={40} height={40} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>}
         </View>
         <Text size={30} weight="bold" align="center" accessibilityRole="header" accessibilityLiveRegion="polite">{failed ? (o.status === 'cancelled' ? t('Бас тартылды') : t('Тапсырыс мекемеге жетпеді')) : ready ? t('Тапсырыс дайын') : t('Тапсырыс жіберілді')}</Text>
-        <Text size={14} color="ink2" align="center">{[tt('Тапсырыс №{0}', [o.no]), o.venue, o.address].filter(Boolean).join(' · ')}</Text>
+        <Text size={14} color="ink2" align="center" selectable>{[tt('Тапсырыс №{0}', [o.no]), o.venue, o.address].filter(Boolean).join(' · ')}</Text>
         {failed ? (
           <View style={[s.card, { backgroundColor: c.surface }]}><Text size={15}>{t('Бірлік пакетке бірден қайтарылды — ештеңе жоғалтпадыңыз. Жоспарлап көріңіз не мекемеге барып, QR-ды сканерлеңіз.')}</Text></View>
         ) : (
@@ -140,7 +142,7 @@ export default function TicketScreen() {
               <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98} style={[s.dark, { backgroundColor: '#121211' }]}>
                 <Text size={14} weight="semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Кассирге айтатын код')}</Text>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                  {o.code.split('').map((d, i) => <Animated.View key={i} entering={reduce ? undefined : ZoomIn.delay(120 + i * 70).springify().damping(14)} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></Animated.View>)}
+                  {o.code.split('').map((d, i) => <Animated.View key={i} entering={reduce ? undefined : FadeInDown.delay(120 + i * 60).duration(260)} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></Animated.View>)}
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="copy" size={16} color="onAccent" /><Text size={13} weight="medium" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Басып көшіру')}</Text></View>
               </Pressable>
@@ -173,7 +175,7 @@ function KV({ k, v, tone }: { k: string; v: string; tone?: 'greenInk' | 'red' })
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }}>
       <Text size={14} color="ink2" style={{ flex: 1 }}>{k}</Text>
-      <Text size={15} weight="semibold" color={tone ?? 'ink'} numberOfLines={1} style={{ flexShrink: 1 }}>{v}</Text>
+      <Text size={15} weight="semibold" color={tone ?? 'ink'} numberOfLines={1} style={{ flexShrink: 1 }} selectable>{v}</Text>
     </View>
   );
 }

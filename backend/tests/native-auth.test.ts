@@ -309,6 +309,19 @@ d("Нативті кіру", () => {
     expect(p.user).toMatchObject({ firstName: "Айгерім", lastName: "Нұрланова" });
   });
 
+  it("H5 · A2: басқа құрылғылардың бәрінен шығу — осы құрылғы қалады", async () => {
+    const ph = "+77019990022";
+    const a = await phoneLogin(ph);
+    for (let i = 0; i < 2; i++) { await q(`update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = '${ph}'`); await phoneLogin(ph); }
+    const ha = bearer(a.session.accessToken);
+    expect((await (await app.request("/v1/me/sessions", { headers: ha })).json()).sessions).toHaveLength(3);
+    const r = await (await app.request("/v1/me/sessions/revoke-others", { method: "POST", headers: ha })).json();
+    expect(r).toMatchObject({ ok: true, revoked: 2 });
+    const left = (await (await app.request("/v1/me/sessions", { headers: ha })).json()).sessions;
+    expect(left).toHaveLength(1);
+    expect(left[0].current).toBe(true);
+  });
+
   it("Telegram ID-сі жоқ клиент: каталог пен пакеттер жұмыс істейді, Telegram хабары жіберілмейді", async () => {
     const l = await phoneLogin("+77011230000");
     const h = bearer(l.session.accessToken);
@@ -341,5 +354,29 @@ d("Нативті кіру", () => {
     const s2 = await (await app.request("/v1/me/identities/phone/start", json({ phone: "+77015550888" }, tma))).json();
     const r2 = await app.request("/v1/me/identities/phone", json({ phone: "+77015550888", code: s2.devCode }, tma));
     expect(r2.status).toBe(409); expect((await r2.json()).error).toBe("identity_in_use");
+  });
+
+  it("H4: телефонмен кірген клиент Telegram-ды бот арқылы байлайды; бөтен Telegram — 409 (біріктірусіз)", async () => {
+    const a = await phoneLogin("+77015550901");
+    const H = bearer(a.session.accessToken);
+    const st = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    const poll = () => app.request("/v1/me/identities/telegram/poll", json({ token: st.token }, H));
+    expect((await poll()).status).toBe(202); // әлі расталмаған
+    // Бот растауы (кірумен бірдей кілт): tg_user жазылады
+    await q("update app.tg_logins set tg_user = $1::jsonb, confirmed_at = now() where token_hash = encode(sha256($2::bytea), 'hex')", [JSON.stringify({ id: 5550901, first_name: "Байлау", username: "bailau" }), st.token]);
+    expect((await poll()).status).toBe(200);
+    const me = (await (await app.request("/v1/me", { headers: H })).json()).user;
+    expect(me.id).toBe(a.user.id); expect(me.telegram).toBeTruthy();
+    expect((await poll()).status).toBe(410); // бір рет қана
+    // Кіруге арналған poll бұл кілтпен енді сессия бермейді
+    expect((await app.request("/v1/auth/telegram/link/poll", json({ token: st.token, client: { platform: "ios", device: "t", appVersion: "1.0.0" } }))).status).toBe(410);
+    // Сол Telegram басқа аккаунтқа байланбайды
+    const b = await phoneLogin("+77015550902");
+    const st2 = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    await q("update app.tg_logins set tg_user = $1::jsonb, confirmed_at = now() where token_hash = encode(sha256($2::bytea), 'hex')", [JSON.stringify({ id: 5550901, first_name: "Байлау" }), st2.token]);
+    const r2 = await app.request("/v1/me/identities/telegram/poll", json({ token: st2.token }, bearer(b.session.accessToken)));
+    expect(r2.status).toBe(409); expect((await r2.json()).error).toBe("identity_in_use");
+    // Кірусіз — 401
+    expect((await app.request("/v1/me/identities/telegram/poll", json({ token: st2.token }))).status).toBe(401);
   });
 });

@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@/api';
@@ -14,7 +14,7 @@ import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip, SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { score, sortOffers, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
-import { track } from '@/lib/track';
+import { maskPii, track } from '@/lib/track';
 import type { Kind } from '@/catalog/types';
 import { CategoryTiles, KIND_LABEL } from '@/home/parts';
 import { useT } from '@/i18n';
@@ -111,7 +111,7 @@ export default function Search() {
         </Animated.View>
       </View>
 
-      <Animated.ScrollView entering={reduceMotion ? undefined : FadeInDown.duration(260).delay(60)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 32, gap: 16, paddingTop: 18 }}>
+      <Animated.ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 32, gap: 16, paddingTop: 18 }}>
         {!query && !browse ? (
           <>
             {recent.length ? (
@@ -204,7 +204,7 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
     if (!requireAuth()) { onClose(); return; }
     setBusy(true);
     try {
-      await api.post('/v1/events', { events: [{ k: 'search', ref: v.slice(0, 80), m: { n: 0, via: 'suggest' } }] });
+      await api.post('/v1/events', { events: [{ k: 'search', ref: maskPii(v).slice(0, 80), m: { n: 0, via: 'suggest' } }] });
       toast(t('Рақмет! Ұсынысыңызды алдық'));
       onClose();
     } catch { toast(t('Жіберілмеді. Қайталап көріңіз'), 'error'); } finally { setBusy(false); }
@@ -224,7 +224,7 @@ function SuggestSheet({ open, onClose, initial }: { open: boolean; onClose: () =
 const s = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   field: { flex: 1, height: 46, borderRadius: 16, borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  input: { flex: 1, minWidth: 0, fontSize: 17, padding: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 17, padding: 0 },
   head: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   recent: { height: 35, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 12 },

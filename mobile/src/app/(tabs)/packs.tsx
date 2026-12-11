@@ -3,10 +3,11 @@
 // Бос күй: сыйлық суреті, «Әзірге пакет жоқ», «Ұсыныстарды көру». Мазмұн: packs/tabs.tsx, packs/parts.tsx.
 // Жылдамдық: каталог жергілікті кэштен, үш қойынды бірге монтаждалады (ауысу — бірден), бетке оралғанда фонда жаңарады.
 import * as Clipboard from 'expo-clipboard';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
-import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -45,7 +46,13 @@ export default function PacksScreen() {
   const now = useNow();
   const [tab, setTab] = useState<Tab>('active');
   const pager = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  // 3.17: «Пакеттерім» табын қайта басқанда — ашық тұрған бөлімнің тізімі жоғарыға оралады
+  const lists = useRef<(ComponentRef<typeof ScrollView> | null)[]>([]);
+  const tabRef = useRef(tab);
+  useEffect(() => { tabRef.current = tab; }, [tab]);
+  useScrollToTop(useRef({ scrollToTop: () => lists.current[TABS.indexOf(tabRef.current)]?.scrollTo({ y: 0, animated: true }) }));
   const [hidden, setHidden] = useState<string[]>([]);
+  const [pulling, setPulling] = useState(false);
   useEffect(() => { void prefs.get('rateHidden').then((v) => { if (v) setHidden(v.split(',')); }); }, []);
   useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refresh(), 400); return () => clearTimeout(id); }, [status])); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,7 +65,7 @@ export default function PacksScreen() {
     const p = e.contentOffset.x / Math.max(1, width);
     progress.set(p);
     const i = Math.round(p);
-    if (i !== last.get()) { last.set(i); runOnJS(setIdx)(i); }
+    if (i !== last.get()) { last.set(i); scheduleOnRN(setIdx, i); }
   });
 
   // «… қалай болды?» — соңғы 3 күнде қолданылған, бағаланбаған, жабылмаған пакет
@@ -82,7 +89,14 @@ export default function PacksScreen() {
   const loading = packsQ.isLoading && !packsQ.data;
   const noPacks = !loading && (packsQ.data?.length ?? 0) === 0;
   const pad = { paddingHorizontal: 12, paddingBottom: ins.bottom + 120, gap: 12 };
-  const refreshCtl = () => <RefreshControl refreshing={packsQ.isRefetching} onRefresh={() => void refresh()} tintColor={c.ink3} />;
+  // Тартып жаңарту (Патша, 2026-12-04: «загрузка белгісі қатып қалады»): бұрын refreshing={isRefetching} еді — ол фондағы жаңартуда да
+  // қосылады, ал тез жауапта true болмай қалып, RefreshControl белгіні тоқтатпайтын. Енді белгі тек тартуға бағынады, кемінде 0,6 с.
+  const onPull = async () => {
+    setPulling(true); const t0 = Date.now();
+    try { await refresh(); } catch { /* қате тостпен көрсетілмейді — тізім ескі күйінде қалады */ }
+    setTimeout(() => setPulling(false), Math.max(0, 600 - (Date.now() - t0)));
+  };
+  const refreshCtl = () => <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} tintColor={c.ink3} colors={[c.ink2]} progressBackgroundColor={c.surface} />;
   const rateCard = toRate ? <RateCard title={tt('{0} қалай болды?', [toRate.name])} sub={[toRate.venueName, dayWord(toRate.pack.usedAt!, lang, t)].join(' · ')} onRate={(n) => void rate(toRate, n)} onClose={() => hide(toRate.pack.id)} /> : null;
 
   return (
@@ -96,7 +110,7 @@ export default function PacksScreen() {
         ]} />
       </View>
       <Animated.ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onPage} scrollEventThrottle={16} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-        <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
+        <ScrollView ref={(r) => { lists.current[0] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
           {loading ? <><Skeleton height={101} radius={16} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></>
             : packsQ.isError && !packsQ.data ? <ErrorBlock onRetry={() => void packsQ.refetch()} />
               : (
@@ -109,10 +123,10 @@ export default function PacksScreen() {
                 </>
               )}
         </ScrollView>
-        <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-orders">
+        <ScrollView ref={(r) => { lists.current[1] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-orders">
           <OrdersTab orders={ordersQ.data} loading={ordersQ.isLoading && !ordersQ.data} copy={(code) => { void Clipboard.setStringAsync(code); toast(t('Код көшірілді')); }} />
         </ScrollView>
-        <ScrollView style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
+        <ScrollView ref={(r) => { lists.current[2] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
           <HistoryTab all={all} items={histQ.data} loading={histQ.isLoading && !histQ.data} onRate={(vm, n) => void rate(vm, n)} />
         </ScrollView>
       </Animated.ScrollView>

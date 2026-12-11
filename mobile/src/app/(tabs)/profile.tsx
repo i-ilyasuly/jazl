@@ -4,9 +4,8 @@
 // КӨМЕК (Сұрақ қою, Қалай жұмыс істейді?, Шарттар және құпиялылық, Мекеме болып қосылу) → Шығу / Аккаунтты жою → нұсқа.
 // Мазмұн аралығы 10, жиегі 12, астында 140 (таб-бар). Тіл, қала, тақырып, шығу, жою — төменгі парақтар (profile/sheets.tsx).
 // Қонақта: аватар орнында «Кіру», баптаулар мен көмек қалады.
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useScrollToTop } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +23,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
+import { GradientAvatar } from '@/ui/GradientAvatar';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { openSite, VENUE_APPLY } from '@/lib/links';
@@ -37,6 +37,8 @@ export default function Profile() {
   const { c, scheme, choice, setChoice } = useTheme();
   const { t, tt, lang, setLang } = useT();
   const ins = useSafeAreaInsets();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef); // 3.17: «Профиль» табын қайта басса — жоғарыға
   const toast = useToast();
   const { status, user, signOut, updateMe, forget, requireAuth } = useAuth();
   const signed = status === 'signedIn';
@@ -109,15 +111,12 @@ export default function Profile() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="profile">
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 12, paddingBottom: ins.bottom + 140, gap: 10 }}
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingTop: ins.top, paddingHorizontal: 12, paddingBottom: ins.bottom + 140, gap: 10 }}
         refreshControl={signed ? <RefreshControl refreshing={false} onRefresh={() => { void savings.refetch(); void bonus.refetch(); void fav.refetch(); }} tintColor={c.ink3} /> : undefined}>
         {/* Бас */}
         <View style={s.head}>
-          <View style={[s.ava, { backgroundColor: c.violet }]}>
-            {user?.photoUrl ? <Image source={{ uri: user.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
-              : signed ? <Text size={36} weight="bold" color="onAccent">{name.charAt(0).toUpperCase()}</Text>
-                : <Icon name="profile" size={40} color="onAccent" />}
-          </View>
+          {/* 35-құжат 3.5: суреті жоқ клиентке — атынан шығатын градиент + бас әріптер */}
+          <View style={s.avaWrap}><GradientAvatar name={name} seed={user?.id} photo={user?.photoUrl} anonymous={!signed} /></View>
           {signed ? (
             <>
               <Text size={22} weight="bold" testID="profile-name" numberOfLines={1}>{name}</Text>
@@ -203,7 +202,7 @@ function Quick({ icon, bg, label, badge, onPress, testID }: { icon: IconName; bg
 
 const s = StyleSheet.create({
   head: { alignItems: 'center', gap: 6, paddingTop: 16, paddingBottom: 8 },
-  ava: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avaWrap: { alignSelf: 'center' },
   edit: { borderRadius: 12, paddingVertical: 7, paddingHorizontal: 14, marginTop: 0 },
   quick: { flex: 1, borderRadius: 16, paddingTop: 14, paddingBottom: 12, alignItems: 'center', gap: 8 },
   qIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

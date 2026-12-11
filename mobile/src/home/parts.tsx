@@ -87,14 +87,15 @@ export function CategoryMosaic({ counts, onPick }: { counts: Record<Kind, number
   );
 }
 
-// Сақина — тыныш (Патша, 2026-12-01: басты беттегі блоктың анимациясы алынды)
+// Сақина — тыныш (Патша, 2026-12-01: басты беттегі блоктың анимациясы алынды).
+// Жұмсалған бөлігі (фон) қанық жасыл/қызыл — greenTrack/redTrack (Патша, 2026-12-10: екі рет қанықтатылды)
 function Ring({ left, total, soon }: { left: number; total: number; soon: boolean }) {
   const { c } = useTheme();
   const r = 18, len = 2 * Math.PI * r, p = total > 0 ? left / total : 0;
   return (
     <View style={s.ring}>
       <Svg width={40} height={40} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
-        <Circle cx={20} cy={20} r={r} stroke={soon ? c.redSoft : c.greenSoft} strokeWidth={4} fill="none" />
+        <Circle cx={20} cy={20} r={r} stroke={soon ? c.redTrack : c.greenTrack} strokeWidth={4} fill="none" />
         <Circle cx={20} cy={20} r={r} stroke={soon ? c.red : c.green} strokeWidth={4} fill="none" strokeLinecap="round"
           strokeDasharray={`${len * p} ${len}`} transform="rotate(-90 20 20)" />
       </Svg>

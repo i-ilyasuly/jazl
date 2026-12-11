@@ -10,10 +10,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
-import { Check, StepHeader } from '@/onboarding/parts';
+import { StepHeader } from '@/onboarding/parts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { DrawCheck } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 
@@ -64,7 +65,7 @@ export default function Terms() {
           onPress={() => { setAgreed(!agreed); setError(false); }}
           style={[s.agree, { backgroundColor: c.surface, borderColor: error ? c.red : 'transparent' }]}>
           <View style={[s.box, agreed ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.radio }]}>
-            {agreed ? <Check color={scheme === 'dark' ? c.bg : c.onAccent} /> : null}
+            <DrawCheck on={agreed} color={scheme === 'dark' ? c.bg : c.onAccent} />
           </View>
           <Text size={16} weight="medium">{t('Шарттармен келісемін')}</Text>
         </Pressable>

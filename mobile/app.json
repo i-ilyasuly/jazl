@@ -12,7 +12,8 @@
       "bundleIdentifier": "medeo.app",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CADisableMinimumFrameDurationOnPhone": true
       }
     },
     "android": {
@@ -22,8 +23,9 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "package": "medeo.app"
+      "predictiveBackGestureEnabled": true,
+      "package": "medeo.app",
+      "allowBackup": false
     },
     "web": {
       "output": "static",
@@ -42,7 +44,13 @@
           }
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Medeo бірлікті жұмсауды Face ID арқылы растайды.",
+          "configureAndroidBackup": true
+        }
+      ],
       "expo-localization",
       [
         "expo-location",

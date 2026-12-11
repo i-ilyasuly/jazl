@@ -12,16 +12,24 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { primeCatalog } from '@/catalog/api';
+import { primeCamera } from '@/lib/camera';
+import { installErrorReporting } from '@/lib/errors';
+import { track } from '@/lib/track';
 import { listenPushTaps, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { ContextMenuProvider } from '@/ui/ContextMenu';
 import { ToastProvider } from '@/ui/Feedback';
 import { UpdateRequired } from '@/ui/UpdateRequired';
+
+installErrorReporting();
 
 // Түбір стектің негізі әрқашан табтар: кез келген бет (сілтеме, қалпына келтіру) ашылса да, «Артқа» Басты бетке апарады
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -45,10 +53,16 @@ function Shell() {
   const [update, setUpdate] = useState<UpdateRequiredError | null>(null);
   useEffect(() => onUpdateRequired(setUpdate), []);
   // Splash: тіл, сессия және «сәлемдесуді көрді ме» анықталғанша — бірінші экран бірден дұрыс ашылады
-  const booted = ready && status !== 'loading' && onboarded !== null;
+  // + каталог кэші жадқа оқылды (басты бет бос күтпейді); AsyncStorage оқуы — бірнеше мс, 1,5 с-тан артық күтпейміз
+  const [primed, setPrimed] = useState(false);
+  useEffect(() => { primeCamera(); }, []);
+  useEffect(() => { void Promise.race([primeCatalog(), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
+  const booted = ready && status !== 'loading' && onboarded !== null && primed;
   useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
+  // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6
+  useEffect(() => { if (status === 'signedIn') track('open', undefined, { platform: Platform.OS }); }, [status]);
   useEffect(() => (booted ? listenPushTaps() : undefined), [booted]);
   if (!booted) return null;
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
@@ -65,14 +79,16 @@ function Shell() {
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="(onboarding)" />
         </Stack.Protected>
-        <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade', animationDuration: 120 }} />
         {/* Кіру (Figma 10): кез келген жерден ашылады, біткен соң next-ке оралады */}
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="playground" />
         {/* 2-кезең: іздеу (Figma 14); ұсыныс/мекеме/пакет/хабарлама беттері — 3–5 кезеңдерде (әзірге белгі) */}
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="location" options={{ presentation: 'transparentModal', animation: 'fade' }} />
-        <Stack.Screen name="offer/[slug]" />
+        {/* Ұсыныс беті (Патша, 2026-12-04: «қатып, дірілдеп ашылады… найзағайдай тез, қарапайым»): сырғу орнына қысқа fade — 140 мс,
+            бет бірден орнында салынады, қатар қозғалатын қабат жоқ */}
+        <Stack.Screen name="offer/[slug]" options={{ animation: 'fade', animationDuration: 140 }} />
         <Stack.Screen name="venue/[slug]" />
         <Stack.Screen name="pack/[id]" />
         <Stack.Screen name="notifications" />
@@ -112,19 +128,24 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        {/* Пернетақтаның нақты қозғалысы (3.7): бет пернетақтамен бірге, бір қозғалыспен жылжиды — Android-та да */}
+        <KeyboardProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <LangProvider>
               <AuthProvider>
                 <LocationProvider>
                 <ToastProvider>
-                  <Shell />
+                  <ContextMenuProvider>
+                    <Shell />
+                  </ContextMenuProvider>
                 </ToastProvider>
                 </LocationProvider>
               </AuthProvider>
             </LangProvider>
           </ThemeProvider>
         </QueryClientProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

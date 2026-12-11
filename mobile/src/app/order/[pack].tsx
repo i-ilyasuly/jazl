@@ -1,13 +1,14 @@
 // Тапсырыс (Figma 16 «O1-A — Тапсырыс · Тізім»): навбар «Тапсырыс» → пакет карточкасы («Шегеріледі: 1 бірлік · Қалады: 2 / 4») →
 // «Қайдан аласыз» (филиал: мекенжай, км · Ашық · дейін; бірнеше филиал болса — «N филиал ›» парағы) →
 // «Қашан аласыз»: «Қазір · ≈15 мин» (таңдалған — қара жиек + ✓) не «Күнін таңдау ›» (жоспарлау бетіне) → ⓘ түсіндірме → «Тапсырыс беру».
-// O2 «Жіберілуде» — батырмадағы жүктеу; сәтті болса — билет (ticket/[id]). E1: мекеме қазір жабық — «Қазір» сөнік, жоспарлауға жол ашық.
+// O2 «Жіберілуде» — батырмадағы жүктеу; сәтті болса — билет (ticket/[id]). E1: мекеме қазір жабық не «қазір» тапсырысын қабылдамайды — «Қазір» сөнік, жоспарлауға жол ашық.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
+import { useCatalog } from '@/catalog/api';
 import { distanceKm, fmtKm } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
@@ -47,7 +48,11 @@ export default function OrderScreen() {
   const [pick, setPick] = useState(false);
   const [busy, setBusy] = useState(false);
   const cur = branches.find((x) => x.b.id === branchId) ?? branches[0];
-  const open = cur?.b.open ?? false;
+  // Мекеме «қазір» тапсырысын қабылдамаса (acceptsPreorder=false) — тек жоспарлау (сервер no_preorder қайтарар еді)
+  const cat = useCatalog();
+  const vSlug = cat.data?.offers.find((o) => o.slug === pack?.offerSlug)?.venueSlug;
+  const preorder = cat.data?.venues.find((v) => v.slug === vSlug)?.acceptsPreorder ?? true;
+  const open = (cur?.b.open ?? false) && preorder;
 
   const submit = () => {
     if (!pack || !cur || !open) return;
@@ -94,7 +99,7 @@ export default function OrderScreen() {
           <View style={[s.ic, { backgroundColor: c.orangeSoft }]}><Icon name="bag" size={22} color="orange" /></View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text size={17} weight="semibold">{t('Қазір · ≈15 мин')}</Text>
-            <Text size={13} color="ink2">{open ? tt('Дайын болғанда {0} мекенжайынан аласыз', [cur?.b.address ?? '']) : t('Мекеме қазір жабық — күнін таңдап жоспарлаңыз')}</Text>
+            <Text size={13} color="ink2">{open ? tt('Дайын болғанда {0} мекенжайынан аласыз', [cur?.b.address ?? '']) : !preorder ? t('Мекеме тек алдын ала жоспарланған тапсырыс қабылдайды — күнін таңдаңыз') : t('Мекеме қазір жабық — күнін таңдап жоспарлаңыз')}</Text>
           </View>
           {open ? <View style={[s.radio, { backgroundColor: c.ink }]}><Icon name="checkBold" size={14} color="bg" /></View> : null}
         </View>

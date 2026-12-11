@@ -18,6 +18,8 @@ import { StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { GiftBox } from '@/ui/GiftBox';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { FlipCard, FlipHint } from '@/ui/FlipCard';
+import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
@@ -63,7 +65,7 @@ export default function GiftOpen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.violet }} testID="gift-open">
       {DOTS.map(([x, y, r], i) => <View key={i} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: r, height: r, borderRadius: r / 2, backgroundColor: 'rgba(255,255,255,0.55)' }} />)}
-      <Pressable testID="nav-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={[s.back, { top: ins.top + 6 }]}><Icon name="back" size={22} color="onAccent" /></Pressable>
+      <GlassButton clear icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" style={[s.back, { top: ins.top + 6 }]} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: ins.top }}>
         <GiftBox open={Boolean(g)} />
       </View>
@@ -85,15 +87,31 @@ export default function GiftOpen() {
           <>
             <Text size={28} weight="bold">{t('Сізге сыйлық!')}</Text>
             <Text size={14} color="ink2">{t('Жіберуші:')} <Text size={14} weight="semibold">{g.from ?? t('Аноним')}</Text></Text>
-            {g.message ? <View style={[s.msg, { backgroundColor: c.surface }]}><Text size={15}>{`«${g.message}»`}</Text></View> : null}
-            <Animated.View entering={reduceMotion ? undefined : FadeInUp.delay(550).springify().damping(15)} style={[s.card, { backgroundColor: c.surface }]}>
-              <View style={[s.pic, { backgroundColor: c.fill }]}>{vm?.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text size={16} weight="semibold" numberOfLines={1}>{g.title.split(' · ')[0]}</Text>
-                <Text size={13} color="ink2" numberOfLines={2}>{`${g.venue} · ${tt('{0} күн, қабылдаған соң', [g.validDays])}`}</Text>
-              </View>
-              {vm ? <Text size={16} weight="bold">{money(vm.price)}</Text> : null}
-            </Animated.View>
+            {(() => {
+              const pack = (
+                <View style={[s.card, { backgroundColor: c.surface }, g.message ? s.cardTall : null]}>
+                  <View style={[s.pic, { backgroundColor: c.fill }]}>{vm?.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text size={16} weight="semibold" numberOfLines={1}>{g.title.split(' · ')[0]}</Text>
+                    <Text size={13} color="ink2" numberOfLines={2}>{`${g.venue} · ${tt('{0} күн, қабылдаған соң', [g.validDays])}`}</Text>
+                  </View>
+                  {vm ? <Text size={16} weight="bold">{money(vm.price)}</Text> : null}
+                  {g.message ? <FlipHint><Icon name="gRenew" size={13} color="ink3" /><Text size={11} color="ink3">{t('Хат')}</Text></FlipHint> : null}
+                </View>
+              );
+              if (!g.message) return <Animated.View entering={reduceMotion ? undefined : FadeInUp.delay(550).springify().damping(15)}>{pack}</Animated.View>;
+              // 35-құжат 3.7: тілек хаты карточканың артында — бет ашылғанда өзі бір рет аударылып көрсетеді, түртсе қайта аударылады
+              return (
+                <Animated.View entering={reduceMotion ? undefined : FadeInUp.delay(550).springify().damping(15)}>
+                  <FlipCard testID="gift-flip" height={112} autoFlipDelay={1300} label={`${g.title.split(' · ')[0]}. ${g.from ?? t('Аноним')}: «${g.message}»`} front={pack} back={
+                    <View style={[s.letter, { backgroundColor: c.yellowSoft }]}>
+                      <Text size={15} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.85}>{`«${g.message}»`}</Text>
+                      <Text size={13} weight="semibold" color="ink2" align="right">{`— ${g.from ?? t('Аноним')}`}</Text>
+                      <FlipHint><Icon name="gRenew" size={13} color="ink3" /><Text size={11} color="ink3">{t('Пакет')}</Text></FlipHint>
+                    </View>} />
+                </Animated.View>
+              );
+            })()}
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text size={14} color="ink2" style={{ flex: 1 }}>{t('Қабылдау мерзімі')}</Text>
               {blocked ? null : <StatusTag tone="yellow" icon="gClock" text={tt('{0} күн қалды', [days])} />}
@@ -111,9 +129,10 @@ export default function GiftOpen() {
 const DOTS: [number, number, number][] = [[8, 9, 5], [14, 13, 3], [26, 6, 4], [70, 8, 4], [82, 14, 3], [88, 6, 5], [12, 44, 4], [86, 38, 3], [20, 40, 3], [78, 46, 5], [60, 4, 3], [40, 12, 3]];
 
 const s = StyleSheet.create({
-  back: { position: 'absolute', left: 10, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', zIndex: 2 },
+  back: { position: 'absolute', left: 10, zIndex: 2 },
   panel: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 24, paddingHorizontal: 20, gap: 12 },
-  msg: { borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  cardTall: { height: 112 },
+  letter: { flex: 1, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, gap: 8, justifyContent: 'center' },
   card: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pic: { width: 48, height: 48, borderRadius: 12, overflow: 'hidden' },
   btn: { height: 51, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

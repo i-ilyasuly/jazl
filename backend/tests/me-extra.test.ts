@@ -62,6 +62,18 @@ d("Хабарламалар жәшігі және үнем", () => {
     // Басқа клиент бөгде хабарды көрмейді
     const other = await (await app.request("/v1/me/inbox", { headers: tma(8102, "Бөгде") })).json();
     expect(other.items).toHaveLength(0);
+    // Жасыру (H4): бөгде клиент жасыра алмайды; иесі жасырса — жәшікте жоқ, экспортта бар
+    const before = (await (await app.request("/v1/me/inbox", { headers: tma(8101) })).json()).items.length;
+    const hid = (await (await app.request("/v1/me/inbox", { headers: tma(8101) })).json()).items[0].id as string;
+    await app.request("/v1/me/inbox/hide", json({ ids: [hid] }, tma(8102, "Бөгде")));
+    expect((await (await app.request("/v1/me/inbox", { headers: tma(8101) })).json()).items).toHaveLength(before);
+    const hr = await (await app.request("/v1/me/inbox/hide", json({ ids: [hid] }, tma(8101)))).json(); expect(hr).toMatchObject({ ok: true });
+    const afterHide = (await (await app.request("/v1/me/inbox", { headers: tma(8101) })).json()).items;
+    expect(afterHide).toHaveLength(before - 1);
+    expect(afterHide.find((x: { id: string }) => x.id === hid)).toBeUndefined();
+    expect((await app.request("/v1/me/inbox/hide", json({ ids: ["x"] }, tma(8101)))).status).toBe(400);
+    const exp = await (await app.request("/v1/me/export", { headers: tma(8101) })).json();
+    expect(exp.notifications.length).toBe(before);
   });
 
   it("орысша тілдегі клиентке ru мәтіні; Telegram ID жоқ болса да жәшікке сақталады", async () => {

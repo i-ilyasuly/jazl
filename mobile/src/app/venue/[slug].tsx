@@ -9,6 +9,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
+import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, API_BASE } from '@/api';
@@ -25,6 +26,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
+import { VerifiedBadge, isVerified } from '@/ui/Verified';
+import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/ui/Parallax';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -42,6 +45,8 @@ function hoursText(h: Hours, t: (k: string) => string): { schedule: string | nul
   }
   return { schedule: null, closes: null };
 }
+
+const VENUE_HERO = 300;
 
 export default function VenueScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -65,10 +70,12 @@ export default function VenueScreen() {
     enabled: offers.length > 0,
   });
   const [ask, setAsk] = useState(false);
+  const heroV = useSharedValue(VENUE_HERO);
+  const px = useParallax(heroV);
   const following = (follows.data ?? []).includes(slug);
 
   if (!v) {
-    return <View style={{ flex: 1, backgroundColor: c.bg }}><Skeleton height={300} radius={0} /><View style={{ padding: 16, gap: 12 }}><Skeleton height={34} width="60%" /><Skeleton height={68} /></View></View>;
+    return <View style={{ flex: 1, backgroundColor: c.bg }}><Skeleton height={VENUE_HERO} radius={0} /><View style={{ padding: 16, gap: 12 }}><Skeleton height={34} width="60%" /><Skeleton height={68} /></View></View>;
   }
   const branch = vm?.branch ?? v.branches[0] ?? null;
   const open = branch ? isOpen(branch.hours) : null;
@@ -100,14 +107,21 @@ export default function VenueScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }} testID="venue">
-      <ScrollView contentContainerStyle={{ paddingBottom: ins.bottom + 40 }} showsVerticalScrollIndicator={false}>
-        <View style={{ height: 300, backgroundColor: c.orangeSoft }}>
+      {/* Параллакс тақырып (ui/Parallax, Патша 2026-12-04): ұсыныс бетімен бір сезім — созылу, баяу кету, әйнек жолақ */}
+      <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: ins.bottom + 40 }} showsVerticalScrollIndicator={false}>
+        <ParallaxContent style={px.contentStyle}>
+        <Animated.View style={[{ height: VENUE_HERO, backgroundColor: c.orangeSoft }, px.heroStyle]}>
           {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
-        </View>
+          <HeroOverlay top={ins.top} shadeStyle={px.shadeStyle} />
+        </Animated.View>
         <View style={s.content}>
           {/* Бас карточка: үстіңгі бұрыштары 24, астыңғысы 16 */}
           <View style={[s.head, { backgroundColor: c.surface }]}>
-            <Text size={28} weight="bold" accessibilityRole="header" style={{ marginTop: 28 }}>{v.name}</Text>
+            {/* 35-құжат 3.8: 4,3★ ережесінен өткен мекеме — көк мөр, үстінен жарық өтеді */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 28 }}>
+              <Text size={28} weight="bold" accessibilityRole="header" style={{ flexShrink: 1 }}>{v.name}</Text>
+              {isVerified(v.rating) ? <VerifiedBadge size={22} testID="venue-verified" /> : null}
+            </View>
             <Text size={15} color="ink2">{`${t(KIND_LABEL[v.kind])} · ${t(CITY[v.city] ?? v.city)}`}</Text>
             <View style={s.meta}>
               {v.rating ? <><Icon name="star" size={16} /><Text size={14} weight="bold">{String(v.rating).replace('.', ',')}</Text><Text size={14} color="ink2">{`(${v.reviewsCount})`}</Text></> : null}
@@ -202,12 +216,12 @@ export default function VenueScreen() {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+        </ParallaxContent>
+      </Animated.ScrollView>
 
-      <View style={[s.top, { top: ins.top + 4 }]} pointerEvents="box-none">
-        <Pressable testID="venue-back" accessibilityLabel={t('Артқа')} onPress={goBack} style={s.glassBtn}><Icon name="back" size={24} color="onAccent" /></Pressable>
-        <Pressable accessibilityLabel={t('Бөлісу')} onPress={shareIt} style={s.glassBtn}><Icon name="share" size={22} color="onAccent" /></Pressable>
-      </View>
+      {/* тақырып (28 + жоғарғы шегініс 20+28) жолақ астына кірген сәтте — әйнек жолақ: артқа · мекеме атауы · бөлісу */}
+      <ParallaxBar y={px.y} from={VENUE_HERO - 20 + 48 - ins.top - BAR} top={ins.top} title={v.name} onBack={goBack} idPrefix="venue"
+        action={{ icon: 'share', label: t('Бөлісу'), onPress: shareIt }} />
 
       {/* A1: рұқсат парағы */}
       <Sheet open={ask} onClose={() => setAsk(false)}>
@@ -257,7 +271,5 @@ const s = StyleSheet.create({
   review: { width: 240, borderRadius: 12, padding: 14, gap: 6 },
   logoWrap: { position: 'absolute', left: 16, top: -32, zIndex: 2 },
   logo: { width: 64, height: 64, borderRadius: 16, borderWidth: 4, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  top: { position: 'absolute', left: 10, right: 10, flexDirection: 'row', justifyContent: 'space-between' },
-  glassBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   bellCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
 });

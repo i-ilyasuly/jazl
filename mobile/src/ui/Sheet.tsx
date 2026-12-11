@@ -4,7 +4,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable as RNPressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
@@ -14,7 +15,9 @@ import { radius, type ColorName } from '@/theme/tokens';
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
 /** bg — парақ фоны: әдепкі surface; Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
-export function Sheet({ open, onClose, children, bg = 'surface', grabber = true, corner }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number }) {
+/** trayKey (35-құжат 3.1, Reacticx «Tray»): берілсе, парақ қадамнан қадамға (мыс. төлем → тәсіл → Kaspi) биіктігін серіппемен
+ *  өзгертіп ауысады, ескі мазмұн сөніп, жаңасы сәл үлкейіп шығады — парақ жабылып-ашылмайды, «бір тірі қорап» сезімі. */
+export function Sheet({ open, onClose, children, bg = 'surface', grabber = true, corner, trayKey }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -39,8 +42,8 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
       fade.set(withTiming(1, { duration: reduce ? 150 : 200 }));
       if (reduce) y.set(0); else if (h.get() > 0) { y.set(h.get()); show(); }
     } else {
-      fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) runOnJS(setMounted)(false); }));
-      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 200, easing: Easing.in(Easing.quad) }, (done) => { if (done) runOnJS(setMounted)(false); }));
+      fade.set(withTiming(0, { duration: reduce ? 150 : 180 }, (done) => { if (done && reduce) scheduleOnRN(setMounted, false); }));
+      if (!reduce) y.set(withTiming(Math.max(h.get(), 300) + 40, { duration: 220, easing: Easing.out(Easing.cubic) }, (done) => { if (done) scheduleOnRN(setMounted, false); }));
     }
   }, [open, reduce, fade, y]); // eslint-disable-line react-hooks/exhaustive-deps
   const onLayout = (e: LayoutChangeEvent) => {
@@ -49,11 +52,22 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
     if (first && open && !reduce) { y.set(e.nativeEvent.layout.height); show(); }
   };
 
+  // Жабу сұралды — ата-ана шешеді: open=false болса, эффект парақты ТҰРҒАН ЖЕРІНЕН төмен әкетеді; ішкі қадамға (мыс. төлем тәсілі → төлем)
+  // оралса (open өзгермейді), парақ орнына қайтады (Патша, 2026-12-04: «артқа свайп төлем бетін толық жауып тастайды»).
+  // Бұрын onEnd әуелі парақты 0-ге серпілтіп, сосын жабатын — жоғары-төмен «секіру» (Патша, 2026-12-04: «секіріп барып жабылады»).
+  const isOpen = useSharedValue(open ? 1 : 0);
+  useEffect(() => { isOpen.set(open ? 1 : 0); }, [open, isOpen]);
+  const tryClose = () => {
+    onClose();
+    setTimeout(() => { if (isOpen.get() === 1) y.set(withSpring(0, SPRING)); }, 120);
+  };
+  // 3.3 (нативтік сезім): жоғары тартқанда қатты тоқтамайды — iOS парағындағыдай «резеңке» қарсылықпен сәл созылады;
+  // жіберген кезде саусақтың жылдамдығы серіппеге беріледі (орнына тегіс оралады, кенет тоқтамайды).
   const pan = Gesture.Pan()
-    .onUpdate((e) => { y.set(Math.max(0, e.translationY)); })
+    .onUpdate((e) => { const d = e.translationY; y.set(d >= 0 ? d : -Math.min(28, Math.sqrt(-d) * 2.2)); })
     .onEnd((e) => {
-      if (e.translationY > 120 || e.velocityY > 900) runOnJS(onClose)();
-      else y.set(withSpring(0, SPRING));
+      if (e.translationY > Math.min(120, h.get() * 0.3) || e.velocityY > 900) scheduleOnRN(tryClose);
+      else y.set(withSpring(0, { ...SPRING, velocity: e.velocityY }));
     });
 
   // Пернетақта ашылса — парақ сонша жоғары көтеріледі (Патша, 2026-12-01: «Код енгізу» өрісін пернетақта жауып қалған).
@@ -71,8 +85,10 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, corner != null ? { borderTopLeftRadius: corner, borderTopRightRadius: corner } : null, sheetStyle]}>
+            {/* Резеңке созылғанда астынан саңылау көрінбеуі үшін — парақ түсімен төмен қарай жалғасы */}
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -40, height: 40, backgroundColor: c[bg] }} />
             {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
-            {children}
+            {trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}
           </Animated.View>
         </GestureDetector>
       </GestureHandlerRootView>
@@ -80,7 +96,36 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
   );
 }
 
+// Tray денесі: мазмұн абсолютті өлшенеді, сыртқы қорап биіктігі соған серіппемен жетеді (бірінші өлшем — анимациясыз).
+const TRAY = { damping: 24, stiffness: 260, mass: 0.9 };
+function Tray({ k, children }: { k: string; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const hv = useSharedValue(-1);
+  const [ready, setReady] = useState(false);
+  // Қадам ауысқанын рендер кезінде күймен белгілейміз (ref рендерде оқылмайды)
+  const [prev, setPrev] = useState(k);
+  const [moved, setMoved] = useState(false);
+  if (prev !== k) { setPrev(k); setMoved(true); }
+  const onLayout = (e: LayoutChangeEvent) => {
+    const v = Math.ceil(e.nativeEvent.layout.height);
+    if (hv.get() < 0 || reduce) hv.set(v); else hv.set(withSpring(v, TRAY));
+    if (!ready) setReady(true);
+  };
+  const box = useAnimatedStyle(() => (hv.get() < 0 ? {} : { height: hv.get() }));
+  return (
+    <Animated.View style={[{ overflow: 'hidden' }, box]}>
+      {/* Алғашқы өлшемге дейін мазмұн қалыпты ағында (парақтың өз биіктігі дұрыс өлшенсін), содан кейін — абсолютті */}
+      <View style={ready ? s.trayIn : null} onLayout={onLayout}>
+        <Animated.View key={k} entering={moved && !reduce ? FadeInDown.duration(240).delay(40).withInitialValues({ opacity: 0, transform: [{ translateY: 6 }] }) : undefined}>
+          {children}
+        </Animated.View>
+      </View>
+    </Animated.View>
+  );
+}
+
 const s = StyleSheet.create({
+  trayIn: { position: 'absolute', top: 0, left: 0, right: 0 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 10, paddingHorizontal: 16, gap: 10 },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: 4 },
 });

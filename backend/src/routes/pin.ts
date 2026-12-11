@@ -1,6 +1,6 @@
 // Клиент PIN-і серверде (Қауіпсіздік аудиті, Алтай, 2026-11-21). Бұрын PIN тек телефонда тексерілетін: Telegram Desktop/Web
 // арқылы кірген адам PIN-сіз бірлік жұмсай алатын. Енді: PIN хэші (scrypt) серверде; бірлік жұмсау (redeem, тапсырыс, қайтару)
-// алдында X-Pin-Token сұралады (PIN қойған пайдаланушыда ғана). Токен 10 минут жарамды. 5 қате → 15 минут бұғат.
+// алдында X-Pin-Token сұралады (PIN қойған пайдаланушыда ғана). Токен 3 минут жарамды (H5 · A7). 5 қате → 15 минут бұғат.
 // Биометрия: PIN расталған соң сервер құпия береді, ол Telegram BiometricManager-де сақталады; саусақ ізі/Face ID сол құпияны
 // ашады → сервер хэшпен салыстырып, токен береді.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
@@ -13,7 +13,8 @@ import type { Db } from "../db/client.js";
 import { users } from "../db/schema.js";
 import { hmac, sigOk, signKey } from "../secret.js";
 
-export const PIN_TOKEN_TTL = 10 * 60;
+/** H5 · A7 (2026-12-06): 10 → 3 минут — бір PIN-мен ұзақ уақыт бірлік жұмсауға болмайды. Мерзімі өткен токен → pin_required (клиент PIN-ді қайта сұрайды) */
+export const PIN_TOKEN_TTL = 3 * 60;
 const MAX_FAILS = 5;
 const LOCK_MIN = 15;
 const hashPin = (pin: string) => { const salt = randomBytes(16); return `s1:${salt.toString("hex")}:${scryptSync(pin, salt, 32).toString("hex")}`; };
@@ -65,7 +66,7 @@ export function pinRoutes(cfg: Config, db: Db) {
     await db.update(users).set({ pinHash: hashPin(b.data.pin), pinFailed: 0, pinLockedUntil: null, bioHash: null }).where(eq(users.id, u.id));
     return c.json({ ok: true, pinToken: pinToken(cfg, u.id) });
   });
-  // Растау: PIN не биометрия құпиясы → 10 минуттық токен
+  // Растау: PIN не биометрия құпиясы → 3 минуттық токен
   r.post("/me/pin/verify", async (c) => {
     const b = z.object({ pin: Pin.optional(), bio: z.string().min(32).max(128).optional() }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success || (!b.data.pin && !b.data.bio)) return c.json({ ok: false, error: "bad_request" }, 400);

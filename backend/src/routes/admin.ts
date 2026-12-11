@@ -3,7 +3,7 @@
 // Қауіпті әрекеттер (комиссия, тоқтату, қолмен қайтару, ұзарту, техникалық жұмыстар) PIN-мен қайта расталады. Әр өзгеріс — admin_log.
 import { limitsOf, venueCapOf, venueOutstanding } from "../limits.js";
 import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -13,7 +13,7 @@ import type { Db } from "../db/client.js";
 import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues } from "../db/schema.js";
 import { accrued, almatyDayStart, balance, balances, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
-import { pilotReport } from "../pilot.js";
+import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
 import { validateLoginWidget } from "../auth/telegram.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
 import { getSettings, refreshFees, setSetting, SETTING_DEFAULTS, type Settings } from "../settings.js";
@@ -22,6 +22,8 @@ import { pushRefund } from "../refund.js";
 import { admission, approve, bankOf, posName, validBin, validIban, type AppData } from "./apply.js";
 import { decideComplaint } from "./complaints.js";
 import { stickerUrl } from "./sticker.js";
+import { photoMessage } from "../photoMessages.js";
+import type { PhotoCode } from "../photoCheck.js";
 
 type Row = Record<string, unknown>;
 /** Мекемеге төленетін тапсырыс күйлері: орындалды не клиент келмеді (бірлік жұмсалды, мекеме уақытын бөлді) */
@@ -150,12 +152,13 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       + (select count(*) from app.orders where status not in ('cancelled','failed') and created_at >= ${from} and created_at < ${to}))::int as units`))[0].units;
   const attention = async () => {
     const s = await getSettings(db);
-    const [x] = await rows<{ apps: number; oldest: Date | null; offers_new: number; offers_changed: number; complaints: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number }>(sql`select
+    const [x] = await rows<{ apps: number; oldest: Date | null; offers_new: number; offers_changed: number; complaints: number; photos: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number }>(sql`select
       (select count(*) from app.venue_applications where status = 'review')::int as apps,
       (select min(submitted_at) from app.venue_applications where status = 'review') as oldest,
       (select count(*) from app.offers o where o.status = 'review' and not exists (select 1 from app.packs p where p.offer_id = o.id))::int as offers_new,
       (select count(*) from app.offers o where o.status = 'review' and exists (select 1 from app.packs p where p.offer_id = o.id))::int as offers_changed,
       (select count(*) from app.complaints where status = 'new')::int as complaints,
+      (select count(*) from app.photo_reviews where status = 'pending')::int as photos,
       (select count(*) from app.complaints where status = 'new' and created_at + make_interval(hours => ${s.complaintHours}) < now() + interval '1 day')::int as due_today,
       (select count(*) from app.payments where status = 'failed' and created_at > now() - interval '1 day')::int as failed,
       (select count(*) from app.packs where units_left > 0 and valid_until < now() and valid_until > now() - make_interval(days => ${s.graceDays}) and valid_until + make_interval(days => ${s.graceDays}) < now() + interval '1 day')::int as grace,
@@ -209,7 +212,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       select v.ref as slug, coalesce(o.title, v.ref) as title, v.viewers,
         (select count(distinct p.user_id) from app.packs p where p.offer_id = o.id and p.status <> 'pending_payment' and p.source = 'purchase' and p.created_at > ${from})::int as buyers
       from v left join app.offers o on o.slug = v.ref order by v.viewers desc`);
-    return c.json({ ok: true, days, funnel: f, top });
+    return c.json({ ok: true, days, funnel: f, top: top.map((x) => ({ ...x, check: offerNeedsCheck(x.viewers, x.buyers) })), lines: ANALYTICS_LINES.offerCheck });
   });
   // Пилот көрсеткіштері (Патша, 2026-11-27; 30-құжат): екінші пакет, жаңа клиент үлесі, сыйлық, кассадағы уақыт, арналар — «өтті / өзгерту керек» белгісімен
   r.get("/admin/pilot", async (c) => {
@@ -266,6 +269,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.post("/admin/finance/:id/delete", async (c) => {
     const id = c.req.param("id");
     if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const body = (await c.req.json().catch(() => ({}))) as { pin?: unknown };
+    const bad = await danger(c, body?.pin); if (bad) return bad; // ақшаға қатысты — PIN (Патша, 2026-12-06)
     await db.delete(financeEntries).where(sql`${financeEntries.id} = ${id}`);
     await log(c, "finance_delete", id);
     return c.json({ ok: true });
@@ -825,6 +830,36 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       return { id: x.id, no: x.no, status: x.status, reason: x.reason, at: x.created_at, customer: short(String(x.first_name), x.last_name as string | null), offer: head(String(x.title)), venue: x.venue, hoursLeft: Math.round((due.getTime() - Date.now()) / 3600_000) };
     }) });
   });
+  // Сурет тексеру кезегі (Патша, 2026-12-06): Gemini күмәнданған суреттер. Сурет бұған дейін де қолданылады; «Алып тастау» ұсыныстардан да шығарады.
+  r.get("/admin/photo-reviews", async (c) => {
+    const tab = c.req.query("tab") === "done" ? "done" : "pending";
+    const list = await rows<Row>(sql`select p.id, p.url, p.codes, p.status, p.created_at, p.decided_at, v.id as venue_id, v.name as venue, v.kind,
+        (select o.title from app.offers o where o.venue_id = p.venue_id and p.url = any(o.photos) limit 1) as offer
+      from app.photo_reviews p left join app.venues v on v.id = p.venue_id
+      where ${tab === "pending" ? sql`p.status = 'pending'` : sql`p.status <> 'pending'`} order by p.created_at ${tab === "pending" ? sql`asc` : sql`desc`} limit 100`);
+    const [n] = await rows<{ pending: number }>(sql`select count(*)::int as pending from app.photo_reviews where status = 'pending'`);
+    return c.json({ ok: true, counts: { pending: n.pending }, photos: list.map((x) => ({
+      id: x.id, url: x.url, status: x.status, at: x.created_at, decidedAt: x.decided_at, venueId: x.venue_id, venue: x.venue, kind: x.kind, offer: x.offer ? head(String(x.offer)) : null,
+      reasons: (x.codes as string[]).map((code) => ({ code, ...photoMessage(code as PhotoCode) })),
+    })) });
+  });
+  r.post("/admin/photo-reviews/:id/decide", async (c) => {
+    const b = z.object({ action: z.enum(["approve", "remove"]) }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const id = c.req.param("id");
+    const done = await db.transaction(async (tx) => {
+      const x = (await tx.execute(sql`select id, url, venue_id, status from app.photo_reviews where id = ${id} for update`)).rows[0] as { id: string; url: string; venue_id: string | null; status: string } | undefined;
+      if (!x) return "not_found" as const;
+      if (x.status !== "pending") return "already_decided" as const;
+      if (b.data.action === "remove" && x.venue_id) await tx.execute(sql`update app.offers set photos = array_remove(photos, ${x.url}) where venue_id = ${x.venue_id} and ${x.url} = any(photos)`);
+      await tx.execute(sql`update app.photo_reviews set status = ${b.data.action === "approve" ? "approved" : "removed"}, decided_at = now() where id = ${id}`);
+      return "ok" as const;
+    });
+    if (done === "not_found") return c.json({ ok: false, error: "not_found" }, 404);
+    if (done === "already_decided") return c.json({ ok: false, error: "already_decided" }, 409);
+    await log(c, b.data.action === "approve" ? "Сурет мақұлданды" : "Сурет алынып тасталды", `№${id.slice(0, 6)}`);
+    return c.json({ ok: true });
+  });
   r.get("/admin/complaints/:id", async (c) => {
     const [x] = await rows<Row>(sql`select c.*, u.first_name, u.last_name, o.title, v.name as venue, r.created_at as used_at, r.units as used_units, cu.first_name as cashier, cu.last_name as cashier_last,
         (select count(*) from app.packs p2 where p2.user_id = c.user_id and p2.status <> 'pending_payment')::int as client_packs,
@@ -918,11 +953,41 @@ export function adminFileRoutes(cfg: Config, db: Db) {
   return r;
 }
 
-/** Веб-кіру (Telegram Login Widget + PIN): Басқару тек веб арқылы ашылады. Жауаптағы token — «<userId>.<exp>.<sig>». */
+/** Веб-кіру: Басқару тек веб арқылы ашылады. Жауаптағы token — «<userId>.<exp>.<sig>».
+ *  Екі жол: (1) Telegram Login Widget (бот доменінде ғана жұмыс істейді); (2) бот арқылы растау (кез келген доменде):
+ *  POST /v1/auth/telegram/link → ботта «Иә, кіремін» → POST /admin-web/link {token} (2026-12-05, Medeo Басқару сайты). Екеуінде де PIN міндетті. */
 export function adminWebRoutes(cfg: Config, db: Db) {
   const r = new Hono();
   const ids = adminIds(cfg);
-  const Body = z.object({ auth: z.record(z.string(), z.union([z.string(), z.number()])), pin: z.string().regex(/^(\d{4}|\d{6})$/).optional(), setup: z.boolean().optional() });
+  const PinS = z.string().regex(/^(\d{4}|\d{6})$/);
+  type Tg = { id: number; first_name: string; last_name?: string | null; username?: string | null; photo_url?: string };
+  /** Telegram арқылы расталған адам → PIN қадамы (pin жоқ — тек күйі) не токен */
+  async function finish(c: Context, u: Tg, pin: string | undefined, setup: boolean | undefined, via: string, onSuccess?: () => Promise<boolean>) {
+    if (!ids.has(String(u.id))) return c.json({ ok: false, error: "forbidden", telegramId: u.id }, 403);
+    const [row] = await db.insert(users).values({ telegramId: u.id, firstName: u.first_name, lastName: u.last_name ?? undefined, username: u.username ?? undefined, photoUrl: u.photo_url })
+      .onConflictDoUpdate({ target: users.telegramId, set: { firstName: u.first_name, lastName: u.last_name ?? null, username: u.username ?? null, lastSeenAt: sql`now()` } }).returning();
+    await db.insert(admins).values({ userId: row.id }).onConflictDoNothing();
+    const [a] = await db.select().from(admins).where(eq(admins.userId, row.id)).limit(1);
+    if (!pin) return c.json({ ok: true, hasPin: Boolean(a.pinHash), pinLen: pinLen(a.pinHash), name: row.firstName, lockedUntil: a.lockedUntil && a.lockedUntil.getTime() > Date.now() ? a.lockedUntil : null });
+    if (!a.pinHash) {
+      if (!setup) return c.json({ ok: false, error: "no_pin" }, 409);
+      if (weakPin(pin)) return c.json({ ok: false, error: "weak_pin" }, 400);
+    } else {
+      const p = await checkPinDb(db, row.id, pin);
+      if (!p.ok) return c.json({ ok: false, error: p.error, left: p.left ?? null, until: p.until ?? null }, p.error === "locked" ? 423 : 403);
+    }
+    // Бір реттік кілт (бот жолы): PIN дұрыс болғанда ғана жұмсалады — қатар екі сұраудың біреуі ғана токен алады
+    if (onSuccess && !(await onSuccess())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!a.pinHash) {
+      await db.update(admins).set({ pinHash: hashPin(pin) }).where(eq(admins.userId, row.id));
+      await db.insert(adminLog).values({ adminId: row.id, action: "PIN орнатылды", target: `${row.firstName} · веб` });
+    }
+    const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL;
+    await db.insert(adminLog).values({ adminId: row.id, action: "Вебке кірді", target: `${row.firstName} · ${via}` });
+    return c.json({ ok: true, token: `${row.id}.${exp}.${adminSig(cfg, row.id, exp)}`, name: row.firstName, upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4 && setup !== true });
+  }
+
+  const Body = z.object({ auth: z.record(z.string(), z.union([z.string(), z.number()])), pin: PinS.optional(), setup: z.boolean().optional() });
   r.post("/login", async (c) => {
     const b = Body.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -930,25 +995,22 @@ export function adminWebRoutes(cfg: Config, db: Db) {
     let v = validateLoginWidget(b.data.auth, tokens[0], 24 * 3600);
     for (const t of tokens.slice(1)) { if (v.ok || v.reason !== "bad_hash") break; v = validateLoginWidget(b.data.auth, t, 24 * 3600); }
     if (!v.ok) return c.json({ ok: false, error: "unauthorized", reason: v.reason }, 401);
-    const u = v.user;
-    if (!ids.has(String(u.id))) return c.json({ ok: false, error: "forbidden", telegramId: u.id }, 403);
-    const [row] = await db.insert(users).values({ telegramId: u.id, firstName: u.first_name, lastName: u.last_name, username: u.username, photoUrl: u.photo_url })
-      .onConflictDoUpdate({ target: users.telegramId, set: { firstName: u.first_name, lastName: u.last_name ?? null, username: u.username ?? null, lastSeenAt: sql`now()` } }).returning();
-    await db.insert(admins).values({ userId: row.id }).onConflictDoNothing();
-    const [a] = await db.select().from(admins).where(eq(admins.userId, row.id)).limit(1);
-    if (!b.data.pin) return c.json({ ok: true, hasPin: Boolean(a.pinHash), pinLen: pinLen(a.pinHash), name: row.firstName, lockedUntil: a.lockedUntil && a.lockedUntil.getTime() > Date.now() ? a.lockedUntil : null });
-    if (!a.pinHash) {
-      if (!b.data.setup) return c.json({ ok: false, error: "no_pin" }, 409);
-      if (weakPin(b.data.pin)) return c.json({ ok: false, error: "weak_pin" }, 400);
-      await db.update(admins).set({ pinHash: hashPin(b.data.pin) }).where(eq(admins.userId, row.id));
-      await db.insert(adminLog).values({ adminId: row.id, action: "PIN орнатылды", target: `${row.firstName} · веб` });
-    } else {
-      const p = await checkPinDb(db, row.id, b.data.pin);
-      if (!p.ok) return c.json({ ok: false, error: p.error, left: p.left ?? null, until: p.until ?? null }, p.error === "locked" ? 423 : 403);
-    }
-    const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL;
-    await db.insert(adminLog).values({ adminId: row.id, action: "Вебке кірді", target: row.firstName });
-    return c.json({ ok: true, token: `${row.id}.${exp}.${adminSig(cfg, row.id, exp)}`, name: row.firstName, upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4 && b.data.setup !== true });
+    return finish(c, v.user, b.data.pin, b.data.setup, "виджет");
+  });
+
+  // Бот арқылы: кілт ботта расталған соң 5 минут жарамды; PIN дұрыс болғанша қайта қолдануға болады, сосын жұмсалады
+  const Link = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,60}$/), pin: PinS.optional(), setup: z.boolean().optional() }).strict();
+  r.post("/link", async (c) => {
+    const b = Link.safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const h = createHash("sha256").update(b.data.token).digest("hex");
+    const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as
+      { id: string; tg_user: Tg | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() < Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
+    if (new Date(row.confirmed_at).getTime() < Date.now() - 5 * 60_000) return c.json({ ok: false, error: "expired" }, 410);
+    const consume = async () => (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null returning id`)).rows.length > 0;
+    return finish(c, row.tg_user, b.data.pin, b.data.setup, "бот", consume);
   });
   return r;
 }

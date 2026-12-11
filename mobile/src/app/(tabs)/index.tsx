@@ -4,8 +4,8 @@
 // Барлық ұсыныстар осы бетте: төмен жылжыған сайын 10-нан қосылады. «Ұсыныстар» астында сұрыптау чиптері (Жақын / Арзан / Тиімді / Жаңа):
 // басқанда чип бірден боялады, тізім содан кейін (startTransition) ауысады. Карточкалар экран жиегінен 8 px (ені 377), арасы 8 (Патша, 2026-11-30).
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, useTransition } from 'react';
+import { router, useFocusEffect, useScrollToTop } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { ChipRow, FilterChip } from '@/catalog/Filters';
-import { sortOffers, spacePromos, type SortKey } from '@/catalog/model';
+import { sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { Banners, CategoryMosaic, PackRings, SectionHead } from '@/home/parts';
@@ -23,20 +23,21 @@ import { activePacks, usePacks, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
-import { Glass } from '@/ui/Glass';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '@/ui/Icon';
+import { RotatingHint } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
-import { Text } from '@/ui/Text';
 
 const PAGE = 10;
+/* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
+   Бұрын тізімді жоғары-төмен айналдырғанда не сұрыптауды ауыстырғанда әр жолы қайта «билейтін». */
+let entranceDone = false;
 const BOOT = Date.now(); // үлгі сақиналар мерзімі үшін (рендерде Date.now() шақырылмайды)
 const SORTS: SortKey[] = ['near', 'cheap', 'best', 'new'];
 const SORT_CHIP: Record<string, string> = { near: 'Жақын', cheap: 'Арзан', best: 'Тиімді', new: 'Жаңа' };
 
 export default function Home() {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -63,6 +64,10 @@ export default function Home() {
     for (const o of model?.offers ?? []) r[o.kind]++;
     return r;
   }, [model]);
+  // 3.17: «Басты» табты қайта басқанда тізім жоғарыға оралады (туған қосымшалардағыдай)
+  const listRef = useRef<FlatList<OfferVM>>(null);
+  useScrollToTop(listRef);
+  useEffect(() => { if (!model) return; const id = setTimeout(() => { entranceDone = true; }, 800); return () => clearTimeout(id); }, [model]);
   const feed = useMemo(() => {
     const list = model ? spacePromos(sortOffers(model.offers, sort)) : [];
     // Демо/сынақ нұсқасы (Патша №14): ленивті жүктеуді тексеру үшін лента ~1000 карточкаға дейін қайталанады. Өнімде — нақты тізім.
@@ -95,12 +100,13 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <FlatList
+        ref={listRef}
         testID="home"
         data={model ? feed.slice(0, count) : []}
         keyExtractor={__DEV__ ? (o, i) => `${o.slug}-${i}` : (o) => o.slug}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
-          <Animated.View entering={reduce || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
+          <Animated.View entering={reduce || entranceDone || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
             {/* Сынақ (Патша, 2026-12-01): әр 3-карточка 1В нұсқасында — салыстыру үшін */}
             <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
           </Animated.View>
@@ -114,24 +120,20 @@ export default function Home() {
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 18, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + 6 + 44 + 12 + 12, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
-      {/* Іздеу жолағының астындағы баяу өшетін фон (ұсыныс №1): баннер мәтіні шыны артынан шатастырмасын */}
-      <LinearGradient pointerEvents="none" colors={[c.bg, c.bg, `${c.bg}00`]} locations={[0, 0.72, 1]} style={[s.fade, { height: ins.top + 6 + 44 + 22 }]} />
-      {/* Іздеу жолағы мен қоңырау — тұрақты, шыны (таб-бардағыдай): тізім астынан өтеді (Патша, 2026-12-01) */}
-      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
+      {/* Іздеу тақтасы — Яндекс логикасы (Figma 02, Патша 2026-12-10): бұлдыр да, шыны да жоқ. Тұтас ақ тақта (қараңғыда — surface),
+          асты дөңгеленген, жұмсақ көлеңке; ішінде сұр іздеу жолағы, қара мәтін мен белгіше, қасында сұр қоңырау. Тізім астынан өтеді. */}
+      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>
         <View style={s.top}>
-          <Glass radius={26} style={[s.search, { borderColor: c.line }]}>
-            <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={s.searchIn}>
-              <View style={{ opacity: 0.5 }}><Icon name="search" size={20} /></View>
-              <Text size={16} color="ink3" numberOfLines={1}>{t('Донер, кофе, шаштараз…')}</Text>
-            </Pressable>
-          </Glass>
-          <Glass radius={22} style={[s.bell, { borderColor: c.line }]}>
-            <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={s.bellIn}>
-              <BellBadge count={unread} />
-            </Pressable>
-          </Glass>
+          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.searchFill }]}>
+            <Icon name="search" size={20} color="ink" />
+            {/* 35-құжат 2.12: кеңес 2,8 с сайын жұмсақ ауысады (төменнен шығады) — не іздеуге болатынын көрсетеді */}
+            <RotatingHint color="ink" weight="medium" items={[t('Донер, кофе, шаштараз…'), t('Тауық донері, лаваш…'), t('Американо, латте…'), t('Шаштараз, барбершоп…')]} />
+          </Pressable>
+          <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.searchFill }]}>
+            <BellBadge count={unread} />
+          </Pressable>
         </View>
       </View>
     </View>
@@ -142,10 +144,7 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  fade: { position: 'absolute', top: 0, left: 0, right: 0 },
-  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
-  search: { flex: 1, height: 44, borderWidth: StyleSheet.hairlineWidth },
-  searchIn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  bell: { width: 44, height: 44, borderWidth: StyleSheet.hairlineWidth },
-  bellIn: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  search: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,13 +6,14 @@
 // • Reduce Motion: бояу бірден толады (уақыт бәрібір ұстау керек). Экран оқу құралы: «activate» әрекеті бірден растайды (VoiceOver/TalkBack-та ұстау қиын).
 // • Діріл: басқанда жоқ (Патша ережесі) — тек нәтижеде, шақырушы өзі береді.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
+import { PulsingDots } from './Motion';
 import { Text } from './Text';
 
 type Tone = 'danger' | 'ink';
@@ -97,7 +98,7 @@ export function HoldButton({ title, onConfirm, confirmedTitle, icon, tone = 'dan
       onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'activate' && !disabled && !busy && status === 'idle') { setStatus('confirmed'); p.set(1); onConfirm(); } }}
       style={({ pressed }) => [s.btn, { backgroundColor: done ? solid : soft, borderColor: solid, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed && !done ? 0.98 : 1 }] }, style]}
     >
-      {busy ? <ActivityIndicator color={done ? onSolid : ink} />
+      {busy ? <PulsingDots color={done ? onSolid : ink} />
         : done ? (
           <View style={s.row}>
             <Icon name="checkBold" size={16} color={tone === 'danger' ? 'onAccent' : 'bg'} />
