@@ -2,7 +2,8 @@
 // • Chip: 35 биік, бұрыш 20, шегініс 16, мәтін 14 Medium; таңдалғаны — ink фон. Басу аймағы 44 (hitSlop).
 // • ChipRow: көлденең сырғиды, экран жиегіне дейін.
 // • SortSheet: радио тізім (таңдалғаны — жасыл ✓), «Көрсету · N ұсыныс» — нәтиже саны батырмада бірден көрінеді.
-//   Әр нұсқаның астында қысқа түсіндірме (Патша 2026-12-11: «Арзан мен Тиімдінің айырмасы бар ма?» — бар: бірі баға, бірі жеңілдік).
+//   Басты бетте (hints) әр нұсқаның астында қысқа түсіндірме (Патша 2026-12-11: «Арзан мен Тиімдінің айырмасы бар ма?» — бар:
+//   бірі баға, бірі жеңілдік). Іздеудегі парақ бұрынғыша (Figma 14-E).
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -53,8 +54,10 @@ export const SORT_HINT: Record<SortKey, string> = {
   new: 'Соңғы қосылғандар алдымен',
 };
 
-export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
+export function SortSheet({ open, onClose, keys, value, onApply, countFor, hints }: {
   open: boolean; onClose: () => void; keys: SortKey[]; value: SortKey; onApply: (k: SortKey) => void; countFor: (k: SortKey) => number;
+  /** Нұсқа астында түсіндірме (басты бет); іздеуде — жоқ (Figma 14-E) */
+  hints?: boolean;
 }) {
   const { c } = useTheme();
   const { t, tt } = useT();
@@ -70,10 +73,10 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
             const on = k === pick;
             return (
               <Pressable key={k} testID={`sort-${k}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={1} onPress={() => setPick(k)}
-                style={[s.row, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null]}>
+                style={[s.row, hints ? s.rowHint : null, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null]}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text size={16} weight={on ? 'semibold' : 'regular'}>{t(SORT_LABEL[k].sheet)}</Text>
-                  <Text size={13} color="ink2">{t(SORT_HINT[k])}</Text>
+                  {hints ? <Text size={13} color="ink2">{t(SORT_HINT[k])}</Text> : null}
                 </View>
                 {on ? (
                   <View style={[s.radioOn, { backgroundColor: c.greenInk }]}><Icon name="check" size={14} color="onAccent" /></View>
@@ -91,7 +94,8 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor }: {
 const s = StyleSheet.create({
   chip: { height: 35, borderRadius: 20, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 },
   list: { borderRadius: 16, paddingHorizontal: 16 },
-  row: { minHeight: 64, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  row: { minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowHint: { minHeight: 64, paddingVertical: 11 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5 },
   radioOn: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

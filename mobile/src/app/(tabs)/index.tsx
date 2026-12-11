@@ -125,7 +125,7 @@ export default function Home() {
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
       {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
-      <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} onApply={pickSort} countFor={() => model?.offers.length ?? 0} />
+      <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => model?.offers.length ?? 0} />
       {/* Іздеу тақтасы — Яндекс логикасы (Figma 02, Патша 2026-12-10): бұлдыр да, шыны да жоқ. Тұтас ақ тақта (қараңғыда — surface),
           асты дөңгеленген, жұмсақ көлеңке; ішінде сұр іздеу жолағы, қара мәтін мен белгіше, қасында сұр қоңырау. Тізім астынан өтеді. */}
       <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>

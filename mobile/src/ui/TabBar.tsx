@@ -309,7 +309,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
             {/* QR — ортада, басты әрекет: қара дөңгелек 48. Сканер ашық — сыртында сақина */}
             <Pressable testID="tab-scan" accessibilityRole="button" accessibilityState={{ selected: !!scanOn }} accessibilityLabel={t('Сканер')}
               onPress={() => { qrPop(); openScan(); }} delayLongPress={350} scaleTo={0.94}
-              onLongPress={() => setTip(4)} onPressOut={() => setTip((v) => (v === 4 ? -1 : v))}
+              onLongPress={() => { bx.set(scanX); setTip(4); }} onPressOut={() => setTip((v) => (v === 4 ? -1 : v))}
               style={[s.tab, { width: slot }]}>
               {scanOn ? <View pointerEvents="none" style={[s.ring, { borderColor: c.ink }]} /> : null}
               <Animated.View style={[s.scan, { backgroundColor: c.ink }, qrSt]}>
@@ -319,7 +319,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
             {tabBtn(2)}
             {tabBtn(3)}
             {tip >= 0 && (tip === 4 || names[tip]) ? (
-              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={tip === 4 ? undefined : bx} fixedX={scanX}
+              <Bubble label={tip === 4 ? 'QR' : t(TABS[names[tip]].label)} x={bx} fixedX={scanX}
                 lo={EDGE - capLeft} hi={width - EDGE - capLeft} />
             ) : null}
           </View>
