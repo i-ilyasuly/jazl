@@ -5,12 +5,12 @@
 //   өнім, мекеме · км; бөліп төлеу; ескі баға + −N%, баға, бір бірлік. Фотода: ★ (сол үсті), «қалды»/👥 (сол асты).
 // • Белгі ережелері (catalog/badges.ts): бюджет row 3 / large 4; артығы мәтінге; рейтинг 4,7+ және ≥10 пікір; «қалды» тек ≤30% қалғанда;
 //   сары түс — тек «0·0·6»; барлық белгі бұрышы 8.
-// Фон: қалыпты — surface, «Ыстық» — hotCard (ақшыл қызғылт), «ТОП» — topCard (көк). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
+// Фон: қалыпты және «Ыстық» — surface, «ТОП» — topCard (көк) (Патша 2026-12-11). Белгі мәтіні: Ыстық — orangeInk, ТОП — promoBlue.
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo, useRef, type ComponentRef } from 'react';
-import { Share, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Share, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
@@ -32,7 +32,8 @@ import type { Kind } from './types';
 
 export const photoBg: Record<Kind, ColorName> = { food: 'orangeSoft', coffee: 'photoPeach', hair: 'violetSoft' };
 
-function cardBg(o: OfferVM): ColorName { return o.promo === 'hot' ? 'hotCard' : o.promo === 'top' ? 'topCard' : 'surface'; }
+// Патша 2026-12-11: түсті фон тек «ТОП»-та; «Ыстық» карточка ақ, тек белгісі түсті — тізім тынышталады
+function cardBg(o: OfferVM): ColorName { return o.promo === 'top' ? 'topCard' : 'surface'; }
 
 export function PromoTag({ promo }: { promo: OfferVM['promo'] }) {
   const { c } = useTheme();
@@ -73,18 +74,21 @@ function Photo({ o, style, children, boxRef }: { o: OfferVM; style: StyleProp<Vi
   return (
     <View ref={boxRef} collapsable={false} style={[style, { backgroundColor: c[photoBg[o.kind]], overflow: 'hidden' }]}>
       {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={180} recyclingKey={o.slug} accessibilityIgnoresInvertColors /> : null}
+      {/* Ортақ жұмсақ реңк «А» (Патша 2026-12-11): қараңғы фотолар сәл ашылып, тізім біркелкі көрінеді */}
+      {o.photo ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.tint]} /> : null}
       {children}
     </View>
   );
 }
 
-function Heart({ o, big, small }: { o: OfferVM; big?: boolean; small?: boolean }) {
+function Heart({ o, big, small, photo }: { o: OfferVM; big?: boolean; small?: boolean; photo?: boolean }) {
   const { t } = useT();
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
   // Фонсыз, тек белгіше (Патша, 2026-12-02): үлкенірек — 24. Көмескі емес, анық (Патша, 2026-12-10): мөлдірлік жоқ, толық қара түс
-  const icon = <HeartPop on={on} size={24} offColor="ink" />;
+  // Фото үстінде (Патша 2026-12-11): ақ дөңгелек емес — ақ жиекті, іші мөлдір қараңғы жүрек (26)
+  const icon = photo ? <HeartPop on={on} size={26} photo /> : <HeartPop on={on} size={24} offColor="ink" />;
   return (
     <Pressable
       testID={`fav-${o.slug}`}
@@ -169,6 +173,8 @@ function PhotoBottom({ o, shown, sc, both }: { o: OfferVM; shown: BadgeKey[]; sc
 export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean; preview?: boolean }) {
   const { c } = useTheme();
   const { t, tt } = useT();
+  const { width } = useWindowDimensions();
+  const narrow = width < 380; // 360-тық Android: фото 104, мәтінге 16 орын қосылады (Figma 03, 2026-12-11)
   const qc = useQueryClient();
   const box = useRef<ComponentRef<typeof View>>(null);
   const photo = useRef<ComponentRef<typeof View>>(null);
@@ -208,7 +214,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
         </View>
         <Photo o={o} style={s.largePhoto} boxRef={photo}>
           {rating}
-          <View style={s.heartL}><Heart o={o} big /></View>
+          <View style={s.heartL}><Heart o={o} big photo /></View>
           <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both />
         </Photo>
         <View style={{ paddingHorizontal: 8, paddingBottom: 4, gap: 6 }}>
@@ -232,7 +238,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   return (
     <View ref={box} collapsable={false}>
     <Pressable testID={preview ? undefined : `offer-${o.slug}`} accessibilityLabel={label} accessibilityActions={[{ name: 'longpress', label: t('Мәзір') }]} onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); }} onPressIn={() => prefetchOffer(qc, o.slug)} onPress={go} onLongPress={onLong} delayLongPress={350} scaleTo={0.98} style={[s.card, s.row, { backgroundColor: c[cardBg(o)] }]}>
-      <Photo o={o} style={s.rowPhoto} boxRef={photo}>
+      <Photo o={o} style={[s.rowPhoto, narrow && { width: 104 }]} boxRef={photo}>
         {rating}
         <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} />
       </Photo>
@@ -251,7 +257,8 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
           <PlainLine o={o} keys={pk.plain} />
         </View>
         {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
-        <View style={[s.rowBetween, { alignItems: 'flex-end', marginTop: 'auto' }]}>
+        {/* Бір бірлік бағасы сыймаса — бағаның астына түседі (бұрын карточка шетінен шығып кететін) */}
+        <View style={[s.rowBetween, s.priceWrap, { marginTop: 'auto' }]}>
           <View style={{ gap: 2 }}>
             {o.oldPrice > o.price || has('discount') ? (
               <View style={s.priceSmall}>
@@ -261,7 +268,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
             ) : null}
             <Text size={20} weight="bold">{money(o.price)}</Text>
           </View>
-          <Text size={12} weight="medium" color="ink2">{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
+          <Text size={12} weight="medium" color="ink2" numberOfLines={1} style={s.unit}>{tt('{0} / {1}', [money(o.unitPrice), o.unitWord])}</Text>
         </View>
       </View>
     </Pressable>
@@ -288,4 +295,7 @@ const s = StyleSheet.create({
   photoTL: { position: 'absolute', left: 8, top: 8 },
   photoBottom: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
   heartL: { position: 'absolute', right: 3, top: 3 },
+  tint: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  priceWrap: { alignItems: 'flex-end', flexWrap: 'wrap', rowGap: 2 },
+  unit: { marginLeft: 'auto', flexShrink: 1 },
 });

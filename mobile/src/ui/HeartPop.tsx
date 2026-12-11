@@ -25,7 +25,8 @@ function Particle({ i, t, size }: { i: number; t: SharedValue<number>; size: num
   return <Animated.View pointerEvents="none" style={[s.p, dot ? { width: 5, height: 5, borderRadius: 3 } : { width: 3, height: 7, borderRadius: 2 }, { backgroundColor: PCOL[i % PCOL.length] }, a]} />;
 }
 
-export function HeartPop({ on, size, offColor = 'ink' }: { on: boolean; size: number; offColor?: ColorName }) {
+/** photo — фото үстінде: ақ жиек + мөлдір қараңғы іші (дөңгелек фонсыз), қосылғанда қызыл + ақ жиек */
+export function HeartPop({ on, size, offColor = 'ink', photo }: { on: boolean; size: number; offColor?: ColorName; photo?: boolean }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const sc = useSharedValue(1);
@@ -50,7 +51,7 @@ export function HeartPop({ on, size, offColor = 'ink' }: { on: boolean; size: nu
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View pointerEvents="none" style={[s.ring, { width: size * 1.6, height: size * 1.6, borderRadius: size, borderColor: c.red }, ring]} />
       {Array.from({ length: PARTS }, (_, i) => <Particle key={i} i={i} t={burst} size={size} />)}
-      <Animated.View style={ia}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'red' : offColor} /></Animated.View>
+      <Animated.View style={ia}>{photo ? <Icon name={on ? 'heartPhotoOn' : 'heartPhoto'} size={size} color="red" /> : <Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'red' : offColor} />}</Animated.View>
     </View>
   );
 }
