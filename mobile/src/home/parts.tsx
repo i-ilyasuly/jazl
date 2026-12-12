@@ -112,7 +112,8 @@ function Ring({ left, total, soon }: { left: number; total: number; soon: boolea
   const { c } = useTheme();
   const p = total > 0 ? Math.min(Math.max(left / total, 0), 1) : 0;
   const on = soon ? c.red : c.green, off = soon ? c.redTrack : c.greenTrack;
-  const a = RING_LEN * p;
+  // Өте аз не өте көп қалғанда да екі доға көрінеді, саңылаулар тең (мысалы 1/20): ұзындық [CUT, LEN − CUT] аралығында
+  const a = Math.min(Math.max(RING_LEN * p, RING_CUT), RING_LEN - RING_CUT);
   return (
     <View style={s.ring}>
       <Svg width={40} height={40} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
