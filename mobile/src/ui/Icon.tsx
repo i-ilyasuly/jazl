@@ -6,10 +6,15 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { ICONS, type IconName } from './icon-data';
 
-type Props = { name: IconName; size?: number; color?: ColorName; on?: ColorName };
+/** strokePx — сызық жуандығы экрандағы нүктемен (Figma-дағыдай белгіше кішірейгенде сызық жіңішкермейді) */
+type Props = { name: IconName; size?: number; color?: ColorName; on?: ColorName; strokePx?: number };
 
-export const Icon = memo(function Icon({ name, size = 24, color = 'ink', on = 'surface' }: Props) {
+export const Icon = memo(function Icon({ name, size = 24, color = 'ink', on = 'surface', strokePx }: Props) {
   const { c } = useTheme();
-  const xml = ICONS[name].replaceAll('currentColor', c[color]).replaceAll('var(--on)', c[on]);
+  let xml = ICONS[name].replaceAll('currentColor', c[color]).replaceAll('var(--on)', c[on]);
+  if (strokePx) {
+    const vb = Number(/viewBox="0 0 ([\d.]+)/.exec(xml)?.[1] ?? 24);
+    xml = xml.replace(/stroke-width="[\d.]+"/g, `stroke-width="${Math.round(((strokePx * vb) / size) * 100) / 100}"`);
+  }
   return <SvgXml xml={xml} width={size} height={size} accessibilityElementsHidden importantForAccessibility="no" />;
 });

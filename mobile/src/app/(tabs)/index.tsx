@@ -5,6 +5,7 @@
 // Патша 2026-12-11): басқанда парақ ашылады (Қашықтық / Бағасы төмен / Үнемі көп / Жаңа, әрқайсысының астында түсіндірмесі), тізім
 // «Көрсету»-ден кейін (startTransition) ауысады. Бұрынғы чиптер (Жақын / Арзан / Тиімді / Жаңа) параққа көшті. Карточкалар экран жиегінен 8 px (ені 377), арасы 8 (Патша, 2026-11-30).
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useScrollToTop } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
@@ -121,21 +122,23 @@ export default function Home() {
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + 6 + 48 + 12 + 12, paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + 6 + 48 + 18, /* Figma 1г: өрістен кейін 18 */ paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
       {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
       <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => model?.offers.length ?? 0} />
-      {/* Іздеу тақтасы — Яндекс логикасы (Figma 02, Патша 2026-12-10): бұлдыр да, шыны да жоқ. Тұтас ақ тақта (қараңғыда — surface),
-          асты дөңгеленген, жұмсақ көлеңке; ішінде сұр іздеу жолағы, қара мәтін мен белгіше, қасында сұр қоңырау. Тізім астынан өтеді. */}
-      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>
+      {/* Іздеу жолағы (Патша 2026-12-12, Figma 1г): ақ тақтаға оралмайды — өріс өзі ғана, бет фонының үстінде (ақ өріс, ақ қоңырау).
+          Тізім астынан өтеді: үстіңгі жақ бет түсімен баяу өшеді (Figma «Іздеу астындағы баяу өшу»: 72%-ға дейін тұтас, сосын мөлдірге) —
+          карточкалар күй жолағы мен өріске соқтығыспайды. */}
+      <LinearGradient pointerEvents="none" colors={[c.bg, c.bg, `${c.bg}00`]} locations={[0, 0.72, 1]} style={[s.fade, { height: ins.top + 6 + 48 + 9 }]} />
+      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
         <View style={s.top}>
-          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.searchFill }]}>
+          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.surface }]}>
             <Icon name="search" size={20} color="ink" />
             {/* B (Патша, 2026-12-11): кеңес сұр (ink2, 5,1:1) — енгізілген сөз деп ойламайды; бір ашылуға бір кеңес, ауыспайды (WCAG 2.2.2) */}
             <Text size={SEARCH_TEXT} color="ink2" numberOfLines={1} style={{ flex: 1 }}>{t(searchHint())}</Text>
           </Pressable>
-          <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.searchFill }]}>
+          <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.3 : 0.06 }]}>
             <BellBadge count={unread} />
           </Pressable>
         </View>
@@ -148,8 +151,10 @@ const Sep = () => <View style={{ height: 8 }} />;
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
+  fade: { position: 'absolute', top: 0, left: 0, right: 0 },
   // Бірыңғай өріс (48, толық дөңгелек) және қоңырау да 48 — бір қолмен, бас бармақпен қатесіз басылады (Android 48 dp, ≈7,6 мм)
   search: { flex: 1, ...SEARCH_FIELD },
-  bell: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  // Қоңырау: Figma 1г «Батырма» — ақ дөңгелек, жұмсақ көлеңке (r14, 6%); өрістің өзінде көлеңке жоқ
+  bell: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
 });
