@@ -75,7 +75,7 @@ export const palette = {
     telegramBrand: '#2AABEE',
     chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
-    hotCard: '#332B12', topCard: '#17253F',
+    hotCard: '#3A321A', topCard: '#17253F', // Figma 02/14/18 қараңғы кадрлары (2026-12-12)
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
