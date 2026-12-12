@@ -3,7 +3,7 @@
 //   оң жақта биік Тағам (159×158); бағандар арасы 43, қатар қадамы 101, бұрыш 18, түсі catTile. Сурет тақтайшаның астыңғы жиегімен
 //   кесіледі, ал үстінен шығып тұрады (Кофе, Шаштараз — 13 pt). Атауы тақтайшаның астында, ортада, 13 Medium. Блок биіктігі 191.
 // • CategoryTiles — 3 тең санат (114×125, бұрыш 24, сурет 90×64, атау 15 SemiBold, «N ұсыныс» 12) — іздеу бетінде (14-A).
-// • PackRings — белсенді пакеттер сақинасы (62 биік, бұрыш 22, жиек line): сақина 40 (4 px), ішінде қалған бірлік;
+// • PackRings — белсенді пакеттер сақинасы (62 биік, бұрыш 22, жиек line): сақина 40 (4 px), екі бөлікке бөлінген (қалған / жұмсалған, арасы 3 pt), ішінде қалған бірлік;
 //   мерзімі ≤ 3 күн — қызыл сақина және «N күн қалды!» қызғылт сары. Басқанда — пакет беті.
 // • Banners — ауыспалы жарнама: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 24, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
@@ -96,16 +96,34 @@ export function CategoryShelf({ counts, onPick }: { counts: Record<Kind, number>
 }
 
 // Сақина — тыныш (Патша, 2026-12-01: басты беттегі блоктың анимациясы алынды).
-// Жұмсалған бөлігі (фон) қанық жасыл/қызыл — greenTrack/redTrack (Патша, 2026-12-10: екі рет қанықтатылды)
+// Жұмсалған бөлігі қанық жасыл/қызыл — greenTrack/redTrack (Патша, 2026-12-10: екі рет қанықтатылды).
+// Екі бөлікке бөлінген (Патша, 2026-12-12; Figma 02 «1г»): қалған бөлігі мен жұмсалған бөлігі — бөлек доғалар,
+// арасында 3 pt саңылау (доға ұштары дөңгелек). Пакет толық болса — тұтас шеңбер.
+const RING_R = 18, RING_W = 4, RING_GAP = 3;
+const RING_LEN = 2 * Math.PI * RING_R, RING_CUT = RING_GAP + RING_W; // доғадан әр ұшынан (саңылау + дөңгелек ұш)/2 алынады
+function Arc({ from, len, color }: { from: number; len: number; color: string }) {
+  // from, len — шеңбер бойындағы ұзындық (0 — жоғарғы нүкте, сағат тілімен)
+  const dash = Math.max(len - RING_CUT, 0.01);
+  const deg = ((from + RING_CUT / 2) / RING_LEN) * 360 - 90;
+  return <Circle cx={20} cy={20} r={RING_R} stroke={color} strokeWidth={RING_W} fill="none" strokeLinecap="round"
+    strokeDasharray={`${dash} ${RING_LEN}`} transform={`rotate(${deg} 20 20)`} />;
+}
 function Ring({ left, total, soon }: { left: number; total: number; soon: boolean }) {
   const { c } = useTheme();
-  const r = 18, len = 2 * Math.PI * r, p = total > 0 ? left / total : 0;
+  const p = total > 0 ? Math.min(Math.max(left / total, 0), 1) : 0;
+  const on = soon ? c.red : c.green, off = soon ? c.redTrack : c.greenTrack;
+  const a = RING_LEN * p;
   return (
     <View style={s.ring}>
       <Svg width={40} height={40} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
-        <Circle cx={20} cy={20} r={r} stroke={soon ? c.redTrack : c.greenTrack} strokeWidth={4} fill="none" />
-        <Circle cx={20} cy={20} r={r} stroke={soon ? c.red : c.green} strokeWidth={4} fill="none" strokeLinecap="round"
-          strokeDasharray={`${len * p} ${len}`} transform="rotate(-90 20 20)" />
+        {p >= 1 || p <= 0 ? (
+          <Circle cx={20} cy={20} r={RING_R} stroke={p >= 1 ? on : off} strokeWidth={RING_W} fill="none" />
+        ) : (
+          <>
+            <Arc from={a} len={RING_LEN - a} color={off} />
+            <Arc from={0} len={a} color={on} />
+          </>
+        )}
       </Svg>
       <Text size={15} weight="bold">{left}</Text>
     </View>
