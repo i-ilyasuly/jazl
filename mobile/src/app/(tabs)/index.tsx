@@ -128,9 +128,9 @@ export default function Home() {
       {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
       <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => model?.offers.length ?? 0} />
       {/* Іздеу жолағы (Патша 2026-12-12, Figma 1г): ақ тақтаға оралмайды — өріс өзі ғана, бет фонының үстінде (ақ өріс, ақ қоңырау).
-          Тізім астынан өтеді: үстіңгі жақ бет түсімен баяу өшеді (Figma «Іздеу астындағы баяу өшу»: 72%-ға дейін тұтас, сосын мөлдірге) —
-          карточкалар күй жолағы мен өріске соқтығыспайды. */}
-      <LinearGradient pointerEvents="none" colors={[c.bg, c.bg, `${c.bg}00`]} locations={[0, 0.72, 1]} style={[s.fade, { height: ins.top + 6 + 48 + 9 }]} />
+          Тізім астынан өтеді: бет түсі өрістің төменгі шетіне дейін тұтас, сосын 16 нүктеде мөлдірге өшеді (Figma «Іздеу астындағы баяу өшу») —
+          ақ өріс әрқашан сұр фонда тұрады, ақ карточка астынан өткенде де шеті жоғалмайды. */}
+      <LinearGradient pointerEvents="none" colors={[c.bg, c.bg, `${c.bg}00`]} locations={[0, (ins.top + 54) / (ins.top + 70), 1]} style={[s.fade, { height: ins.top + 6 + 48 + 16 }]} />
       <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
         <View style={s.top}>
           <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.surface }]}>

@@ -4,7 +4,8 @@
 //   екі шетке тартылған: жоғарғы топ (аралық 4) — [атау 15 Semi Bold + ТОП/Ыстық ОҢ жағында] + ♥ 22; өнім 13; мекеме · км 13;
 //   төменгі топ — сол жақта ескі баға 12 үстінде баға 20 Bold; оң жақта −N% (бұрыш 10) үстінде, бір бірлік 12 Medium астында.
 // • large «Үлкен фото» (377×285): шегініс 12, аралық 12; фото 176 (бұрыш 12): ♥ ақ дөңгелек 36 (үсті 10, оңы 26), 👥 (сол 10, асты 9).
-//   Мәтін (екі шеті 4, аралық 4): [атау 17 Semi Bold + ТОП/Ыстық оңында] … −N% оң шетте; өнім · мекеме · км 13; баға 20 + ескі баға 13 (табаны бір) … бір бірлік.
+//   Мәтін (екі шеті 4, аралық 4): [атау 17 Semi Bold + ТОП/Ыстық оңында] … −N% оң шетте; өнім · мекеме · км 13 (Figma-дағыдай сыймаса 2-жолға);
+//   баға 20 + ескі баға 13 (табаны бір) … бір бірлік.
 // • ТОП/Ыстық белгісі — әрқашан атаудың ОҢ жағында (Патшаның жаңа ережесі, 2026-12-11).
 // • Фон: «Ыстық» — hotCard (сары), «ТОП» — topCard (көк), қалғаны — surface (Figma «А»).
 // • Белгі ережелері (catalog/badges.ts): бюджет row 3 / large 4; артығы мәтінге; рейтинг 4,7+ және ≥10 пікір; «қалды» тек ≤30% қалғанда.
@@ -118,7 +119,7 @@ function Heart({ o, photo }: { o: OfferVM; photo?: boolean }) {
     <Pressable
       testID={`fav-${o.slug}`}
       accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
-      feedback="selection" hitSlop={12} onPress={() => toggle(o.slug, !on)}
+      feedback="selection" hitSlop={photo ? 6 : 13} onPress={() => toggle(o.slug, !on)} // басу аймағы ≥ 48 (22 + 13·2; 36 + 6·2)
       style={photo ? [S.heartPhoto, { backgroundColor: c.surface }] : S.heartRow}
     >
       <HeartPop on={on} size={(photo ? 20 : 22) * S.k} offColor="ink" />
@@ -260,7 +261,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
               {title(17)}
               {has('discount') ? <DiscountPill pct={o.discount} /> : null}
             </View>
-            <Text size={13} color="ink2" numberOfLines={1} style={S.f13}>{`${o.product} · ${where}`}</Text>
+            <Text size={13} color="ink2" numberOfLines={2} style={S.f13}>{`${o.product} · ${where}`}</Text>
             <PlainLine o={o} keys={pk.plain} />
             {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
             <View style={S.largePrice}>
