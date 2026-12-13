@@ -14,19 +14,19 @@ steps:
       - |
         echo "▶ Ортаны тексеру (Node, Java, Android SDK)"
         node -v || true
-        NODE_MAJOR=$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/' || echo 0)
-        if [ "${NODE_MAJOR:-0}" -lt 22 ]; then
+        NODE_MAJOR=$$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/' || echo 0)
+        if [ "$${NODE_MAJOR:-0}" -lt 22 ]; then
           echo "▶ Node 22 орнату"
           curl -fsSL https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz | tar -xJ -C /usr/local --strip-components=1
         fi
         node -v
         java -version
 
-        SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android}}"
-        export ANDROID_HOME="$SDK_ROOT"
-        export ANDROID_SDK_ROOT="$SDK_ROOT"
-        yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-        sdkmanager --sdk_root="$SDK_ROOT" \
+        SDK_ROOT="$${ANDROID_HOME:-$${ANDROID_SDK_ROOT:-/opt/android}}"
+        export ANDROID_HOME="$$SDK_ROOT"
+        export ANDROID_SDK_ROOT="$$SDK_ROOT"
+        yes | sdkmanager --sdk_root="$$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+        sdkmanager --sdk_root="$$SDK_ROOT" \
           "platform-tools" \
           "platforms;android-35" "build-tools;35.0.0" \
           "platforms;android-36" "build-tools;36.0.0" \
@@ -44,8 +44,8 @@ steps:
         ./gradlew assembleRelease --no-daemon --console=plain
 
         APK="app/build/outputs/apk/release/app-release.apk"
-        ls -lh "$APK"
-        cp "$APK" "/workspace/Medeo-${_SHA}.apk"
+        ls -lh "$$APK"
+        cp "$$APK" "/workspace/Medeo-${_SHA}.apk"
 
 substitutions:
   _SHA: 'dev'
