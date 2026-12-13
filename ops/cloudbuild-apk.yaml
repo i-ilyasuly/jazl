@@ -1,0 +1,62 @@
+# Medeo Android APK — Google Cloud Build (Expo лимитінсіз, күніне 120 мин тегін).
+# Іске қосу: bash ops/apk-cloud.sh
+steps:
+  - name: 'reactnativecommunity/react-native-android:latest'
+    entrypoint: 'bash'
+    env:
+      - 'EAS_BUILD_PROFILE=preview'
+      - 'EXPO_PUBLIC_API_URL=https://medeo-api-595435045772.europe-west3.run.app'
+      - 'EXPO_PUBLIC_DEMO=1'
+      - 'CI=1'
+      - 'GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4096m'
+    args:
+      - '-ceu'
+      - |
+        echo "▶ Ортаны тексеру (Node, Java, Android SDK)"
+        node -v || true
+        NODE_MAJOR=$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/' || echo 0)
+        if [ "${NODE_MAJOR:-0}" -lt 22 ]; then
+          echo "▶ Node 22 орнату"
+          curl -fsSL https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz | tar -xJ -C /usr/local --strip-components=1
+        fi
+        node -v
+        java -version
+
+        SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android}}"
+        export ANDROID_HOME="$SDK_ROOT"
+        export ANDROID_SDK_ROOT="$SDK_ROOT"
+        yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+        sdkmanager --sdk_root="$SDK_ROOT" \
+          "platform-tools" \
+          "platforms;android-35" "build-tools;35.0.0" \
+          "platforms;android-36" "build-tools;36.0.0" \
+          "ndk;27.1.12297006" "cmake;3.22.1" >/dev/null
+
+        echo "▶ npm ci"
+        npm ci --no-audit --no-fund
+
+        echo "▶ expo prebuild (android, arm64-v8a)"
+        npx expo prebuild --platform android --clean --no-install
+
+        echo "▶ Gradle assembleRelease"
+        cd android
+        chmod +x gradlew
+        ./gradlew assembleRelease --no-daemon --console=plain
+
+        APK="app/build/outputs/apk/release/app-release.apk"
+        ls -lh "$APK"
+        cp "$APK" "/workspace/Medeo-${_SHA}.apk"
+
+substitutions:
+  _SHA: 'dev'
+  _BUCKET: ''
+
+artifacts:
+  objects:
+    location: 'gs://${_BUCKET}/medeo-apks/'
+    paths:
+      - 'Medeo-${_SHA}.apk'
+
+timeout: '1800s'
+options:
+  logging: CLOUD_LOGGING_ONLY

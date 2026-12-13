@@ -81,9 +81,9 @@ curl -s -X POST "$URL/cron/tick" -H "X-Cron-Key: $(gcloud secrets versions acces
   logs: { title: "📜 Лог", desc: "medeo-api соңғы жазбалары (1 сағат)", cmd: `gcloud logging read 'resource.labels.service_name="medeo-api" AND textPayload!=""' --freshness=1h --limit=40 --format='value(timestamp,textPayload)'` },
   status: { title: "ℹ️ Күй", desc: "нұсқа, URL, соңғы коммит", cmd: `gcloud run services describe medeo-api --region ${REGION} --format='value(status.url,status.latestReadyRevisionName)'
 git fetch -q origin main && git log --oneline -3 origin/main` },
-  // Expo тегін кезегі кейде сағаттап созылады (Патша, 2026-12-04) — бақылау 6 сағат; бот тоқтаса да жинау Expo-да жалғасады → «📦 APK күйі»
-  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (EAS) → соңында APK файлы чатқа келеді", limitMs: 365 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh android` },
-  apklast: { title: "📦 APK күйі", style: "success", desc: "Соңғы Android жинауының күйі (кезектегі орны) не дайын APK файлы", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/eas.sh last` },
+  // Google Cloud Build арқылы APK жинау (Expo лимитінсіз, күніне 120 мин тегін; 2026-12-13) → дайын APK тікелей чатқа келеді
+  apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (Cloud Build, лимитсіз) → соңында APK файлы чатқа келеді", limitMs: 40 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh` },
+  apklast: { title: "📦 APK күйі", style: "success", desc: "Cloud Build-тағы соңғы дайын APK файлын чатқа жіберу", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh last` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
   selfupdate: { title: "🤖 Ботты жаңарту", style: "danger", desc: "терминал-боттың өзін жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main
 echo "Бот жаңаруда — жаңа нұсқа іске қосылғанда бұл хабарлама үзілуі мүмкін, ол қалыпты."

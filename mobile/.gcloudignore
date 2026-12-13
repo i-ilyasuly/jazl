@@ -1,0 +1,10 @@
+.git
+node_modules/
+android/
+ios/
+.expo/
+dist/
+dist-check/
+*.apk
+*.aab
+*.log
