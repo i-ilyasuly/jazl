@@ -36,8 +36,12 @@ import type { Kind } from './types';
 
 export const photoBg: Record<Kind, ColorName> = { food: 'orangeSoft', coffee: 'photoPeach', hair: 'violetSoft' };
 
-// Figma «А» (Патша таңдаған, 2026-12-11): «Ыстық» — сары, «ТОП» — көк, қалғаны — ақ
-function cardBg(o: OfferVM): ColorName { return o.promo === 'hot' ? 'hotCard' : o.promo === 'top' ? 'topCard' : 'surface'; }
+// Figma «А»: «Ыстық» — сары, «ТОП» — көк, қалғаны — ақ.
+// Figma 1д · D шешімі (tone="flat", басты бет): барлық карточка бірыңғай #F4F4F2 (қараңғыда #1C1C1E), ТОП/Ыстық тек белгі ретінде қалады.
+function cardBg(o: OfferVM, tone: 'default' | 'flat' = 'default'): ColorName {
+  if (tone === 'flat') return 'homeContainer';
+  return o.promo === 'hot' ? 'hotCard' : o.promo === 'top' ? 'topCard' : 'surface';
+}
 
 /** Карточка масштабы (Патша 2026-12-11): Figma 393 ені бойынша салынған — тар экранда бәрі (мәтін, белгі, фото, шегініс)
  *  бірдей пропорциямен кішірейеді: k = экран ені / 393 (≤ 1). 360-тық телефонда k ≈ 0,92 — Figma-ны телефон еніне
@@ -199,7 +203,7 @@ function PhotoBottom({ o, shown, sc, both, style }: { o: OfferVM; shown: BadgeKe
 }
 
 // inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean; preview?: boolean }) {
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, tone = 'default', preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean; tone?: 'default' | 'flat'; preview?: boolean }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const S = useS();
@@ -218,7 +222,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const onLong = preview ? undefined : () => {
     haptic.light(); // iOS мәзіріндегідей жұмсақ «тық» (бұрын medium — тым қатты)
     const fav = Boolean(qc.getQueryData<Set<string>>(['favorites'])?.has(o.slug)); // карточка ♥ күйіне жазылмаймыз — тізім қайта салынбасын
-    menu(box.current, <OfferCard o={o} variant={variant} inVenue={inVenue} preview />, [
+    menu(box.current, <OfferCard o={o} variant={variant} inVenue={inVenue} tone={tone} preview />, [
       { label: t('Ашу'), icon: 'arrow', onPress: () => open(o), testID: 'ctx-open' },
       { label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), icon: fav ? 'heartFill' : 'heart', onPress: () => toggle(o.slug, !fav), testID: 'ctx-fav' },
       { label: t('Бөлісу'), icon: 'share', onPress: () => { void Share.share({ message: `${o.name} — ${o.venueName}, ${money(o.price)}\n${API_BASE}/o/${o.slug}` }).catch(() => undefined); }, testID: 'ctx-share' },
@@ -250,7 +254,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
     // Figma «А · Үлкен фото»: фото 176 → мәтін: [атау + белгі] … −N%; өнім · мекеме · км; баға + ескі баға … бір бірлік
     return (
       <View ref={box} collapsable={false}>
-        <Pressable {...pressProps} style={[S.card, S.large, { backgroundColor: c[cardBg(o)] }]}>
+        <Pressable {...pressProps} style={[S.card, S.large, { backgroundColor: c[cardBg(o, tone)] }]}>
           <Photo o={o} style={S.largePhoto} boxRef={photo}>
             {rating}
             <View style={S.heartL}><Heart o={o} photo /></View>
@@ -279,7 +283,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   // Figma «А · Көлденең»: фото 116×132 | мәтін бағаны 132 (екі шетке): жоғарыда атау + ♥, өнім, мекеме; төменде ескі баға/баға … −N%/бір бірлік
   return (
     <View ref={box} collapsable={false}>
-      <Pressable {...pressProps} style={[S.card, S.row, { backgroundColor: c[cardBg(o)] }]}>
+      <Pressable {...pressProps} style={[S.card, S.row, { backgroundColor: c[cardBg(o, tone)] }]}>
         <Photo o={o} style={S.rowPhoto} boxRef={photo}>
           {rating}
           <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} style={S.photoBottom} />

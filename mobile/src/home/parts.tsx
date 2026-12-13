@@ -146,7 +146,7 @@ export function PackRings({ packs, nameOf }: { packs: Pack[]; nameOf: (slug: str
         return (
           <Pressable key={p.id} testID={`ring-${p.id}`} accessibilityLabel={`${name}. ${tt('Қалды: {0} / {1}', [p.unitsLeft, p.unitsTotal])}. ${meta}`}
             onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-            style={[s.ringCard, { backgroundColor: c.surface, borderColor: c.line }]}>
+            style={[s.ringCard, { backgroundColor: c.homeContainer, borderColor: c.line }]}>
             <Ring left={p.unitsLeft} total={p.unitsTotal} soon={soon} />
             <View style={{ gap: 4 }}>
               <Text size={14} weight="semibold" numberOfLines={1} style={{ maxWidth: 140 }}>{name}</Text>
@@ -157,7 +157,7 @@ export function PackRings({ packs, nameOf }: { packs: Pack[]; nameOf: (slug: str
         );
       })}
       {packs.length > shown.length ? (
-        <Pressable testID="rings-all" accessibilityRole="button" onPress={() => router.navigate('/packs')} style={[s.ringCard, { backgroundColor: c.surface, borderColor: c.line }]}>
+        <Pressable testID="rings-all" accessibilityRole="button" onPress={() => router.navigate('/packs')} style={[s.ringCard, { backgroundColor: c.homeContainer, borderColor: c.line }]}>
           <View style={{ gap: 4 }}>
             <Text size={14} weight="semibold">{t('Барлығы')}</Text>
             <Text size={12} color="ink3">{tt('тағы {0}', [packs.length - shown.length])}</Text>
@@ -277,7 +277,7 @@ export function SectionHead({ title, action, onAction, testID, filter }: { title
       <Text size={20} weight="semibold" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
       {filter ? (
         <Pressable testID={filter.testID} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.on }}
-          hitSlop={4} feedback="selection" onPress={filter.onPress} style={[s.filterBtn, { backgroundColor: filter.on ? c.ink : c.surface }]}>
+          hitSlop={4} feedback="selection" onPress={filter.onPress} style={[s.filterBtn, { backgroundColor: filter.on ? c.ink : c.surface, borderColor: filter.on ? c.ink : c.line }]}>
           <Icon name="filter" size={20} color={filter.on ? 'bg' : 'ink'} />
         </Pressable>
       ) : null}
@@ -307,5 +307,5 @@ const s = StyleSheet.create({
   weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
   headBtn: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
-  filterBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  filterBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

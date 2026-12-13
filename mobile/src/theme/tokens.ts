@@ -21,7 +21,9 @@ export const palette = {
     segment: '#E9E9E6', // қойындылар (сегмент) жолағы
     track: '#E4E4E0', // прогресс жолағы, бөлгіш
     fillAlt: '#EDEDEA', // екінші деңгейлі фон
-    catTile: '#E7E6E4', // басты беттің санат тақтайшасы (Figma 1г, Лавка үлгісі)
+    catTile: '#F4F4F2', // басты беттің санат тақтайшасы (Figma 1д · D шешімі: бірыңғай #F4F4F2)
+    homeBg: '#FFFFFF', // басты бет фоны (Figma 1д · D шешімі: таза ақ)
+    homeContainer: '#F4F4F2', // басты беттің барлық контейнері: іздеу, санат, сақина, карточка (Figma 1д · D шешімі)
     fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
     danger: '#DC2626', // жою әрекеті (белгіше, батырма)
     dangerText: '#D70015',
@@ -60,7 +62,9 @@ export const palette = {
     segment: '#2C2C2E',
     track: '#383D3B',
     fillAlt: '#2C2C2E',
-    catTile: '#252527',
+    catTile: '#1C1C1E',
+    homeBg: '#0E0E0F',
+    homeContainer: '#1C1C1E',
     fillWeak: '#222224',
     danger: '#EF4444',
     dangerText: '#FF5A5A',
