@@ -1,5 +1,5 @@
-# Medeo Android APK — Google Cloud Build (Expo лимитінсіз, күніне 120 мин тегін).
-# Іске қосу: bash ops/apk-cloud.sh
+# Medeo Android APK — Google Cloud Build (Expo лимитінсіз).
+# Іске қосу: bash ops/apk-cloud.sh [fast]
 steps:
   - name: 'reactnativecommunity/react-native-android:latest'
     entrypoint: 'bash'
@@ -8,7 +8,8 @@ steps:
       - 'EXPO_PUBLIC_API_URL=https://medeo-api-595435045772.europe-west3.run.app'
       - 'EXPO_PUBLIC_DEMO=1'
       - 'CI=1'
-      - 'GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4096m'
+      - 'GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m'
+      - 'NODE_OPTIONS=--max-old-space-size=1536'
     args:
       - '-ceu'
       - |
@@ -40,8 +41,11 @@ steps:
 
         echo "▶ Gradle assembleRelease"
         cd android
+        # Expo prebuild gradle.properties ішіне -Xmx2048m жазады; параллель C++ ағындарын шектеп, жадты үнемдейміз
+        echo "org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m" >> gradle.properties
+        echo "org.gradle.workers.max=2" >> gradle.properties
         chmod +x gradlew
-        ./gradlew assembleRelease --no-daemon --console=plain
+        ./gradlew assembleRelease --no-daemon --max-workers=2 --console=plain
 
         APK="app/build/outputs/apk/release/app-release.apk"
         ls -lh "$$APK"
