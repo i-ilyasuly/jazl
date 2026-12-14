@@ -220,7 +220,7 @@ ensure_maps_key() {
   name="$(gcloud services api-keys lookup "$k" --format='value(name)' 2>/dev/null || true)"
   unset k
   if [ -z "$name" ]; then
-    warn "Maps кілтінің шектеуі тексерілмеді (кілт бұл жобада табылмады) — карта бос көрінсе, «bash ops/eas.sh maps-lock» қараңыз."
+    warn "Maps кілтінің шектеуі тексерілмеді (кілт бұл жобада табылмады) — карта бос көрінсе, Тұранға айтыңыз."
     return 0
   fi
   existing="$(gcloud services api-keys describe "$name" --format=json 2>/dev/null \
@@ -480,8 +480,13 @@ while IFS=$'\t' read -r bid bst bsha btag bkey; do
   if [ "$bsha" = "$SHA" ] && [ "$bkey" = "$KEY_ID" ] && [ -z "$SAME" ] && [ "$FORCE" -eq 0 ]; then
     SAME="${bid}"$'\t'"${btag}"
   else
-    say "⏹ Ескі жинау тоқтатылды (коммит ${bsha:-?})"
-    gcloud builds cancel "$bid" --quiet >/dev/null 2>&1 || true
+    # APK-сы дайын, тек келесі жинауды жылдамдататын кэшті сақтап жатқан жинауды тоқтатпаймыз
+    bstage="$(gcloud storage cat "gs://${BUCKET}/apk-cache/status-${btag}.txt" 2>/dev/null | head -n 1 || true)"
+    case "$bstage" in
+      "[5/5]"*|"Дайын"*) say "ℹ Алдыңғы жинау (коммит ${bsha:-?}) кэшін сақтап жатыр — оған тиіспеймін." ;;
+      *) say "⏹ Ескі жинау тоқтатылды (коммит ${bsha:-?})"
+         gcloud builds cancel "$bid" --quiet >/dev/null 2>&1 || true ;;
+    esac
   fi
 done <<< "$(list_ongoing_apk_builds)"
 if [ -n "$SAME" ]; then
