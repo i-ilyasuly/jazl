@@ -224,7 +224,7 @@ export default function VenueScreen() {
       </Animated.ScrollView>
 
       {/* тақырып (28 + жоғарғы шегініс 20+28) жолақ астына кірген сәтте — әйнек жолақ: артқа · мекеме атауы · бөлісу */}
-      <ParallaxBar y={px.y} from={VENUE_HERO - 20 + 48 - ins.top - BAR} top={ins.top} title={v.name} onBack={goBack} idPrefix="venue"
+      <ParallaxBar y={px.y} from={VENUE_HERO - 20 + 48 - ins.top - BAR} top={ins.top} title={v.name} onBack={goBack} idPrefix="venue" gap={4} iconSize={24}
         action={{ icon: 'share', label: t('Бөлісу'), onPress: shareIt }} />
 
       {/* A1: рұқсат парағы */}

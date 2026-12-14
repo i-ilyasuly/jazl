@@ -19,13 +19,13 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { Text, type TxtProps } from '@/ui/Text';
 
-/** Ақ блок (Figma: бұрыш 16, шегініс 20/14, тақырып 20 SemiBold, аралық 14) */
+/** Блок (Duet: $surface фон, бұрыш 16, шегініс 20/16, тақырып Duet/H3, аралық 14) */
 export function Block({ title, children, testID, pad = true }: { title?: string; children: ReactNode; testID?: string; pad?: boolean }) {
   const { c } = useTheme();
   const S = useScaled(s);
   return (
-    <View testID={testID} style={[S.block, { backgroundColor: c.surface }, pad ? S.blockPad : null]}>
-      {title ? <Text size={20} weight="semibold" accessibilityRole="header">{title}</Text> : null}
+    <View testID={testID} style={[S.block, { backgroundColor: c.dSurface }, pad ? S.blockPad : null]}>
+      {title ? <Text type="h3" accessibilityRole="header">{title}</Text> : null}
       {children}
     </View>
   );
@@ -37,8 +37,8 @@ export function Segs({ list, base }: { list: Seg[]; base?: Partial<TxtProps> }) 
   return (
     <Text size={15} {...base}>
       {list.map((x, i) => typeof x === 'string' ? <Fragment key={i}>{x}</Fragment>
-        : 'g' in x ? <Text key={i} size={(base?.size ?? 15) as TxtProps['size']} style={{ color: c.greenInk }}>{x.g}</Text>
-          : <Text key={i} size={(base?.size ?? 15) as TxtProps['size']} weight="semibold" style={{ color: c.blue }}>{x.b}</Text>)}
+        : 'g' in x ? <Text key={i} size={(base?.size ?? 15) as TxtProps['size']} style={{ color: c.success }}>{x.g}</Text>
+          : <Text key={i} size={(base?.size ?? 15) as TxtProps['size']} weight="semibold" style={{ color: c.accentInk }}>{x.b}</Text>)}
     </Text>
   );
 }
@@ -100,7 +100,7 @@ export function Terms({ includes, rows }: { includes: Seg[]; rows: [string, stri
         <View style={{ gap: sc(8, k) }}>
           {includes.map((x, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: sc(10, k), alignItems: 'center' }}>
-              <View style={[S.bulletDot, { backgroundColor: typeof x !== 'string' && 'g' in x ? c.greenInk : c.ink2 }]} />
+              <View style={[S.bulletDot, { backgroundColor: typeof x !== 'string' && 'g' in x ? c.success : c.ink2 }]} />
               <View style={{ flex: 1 }}><Segs list={[x]} /></View>
             </View>
           ))}
@@ -122,14 +122,14 @@ export function Terms({ includes, rows }: { includes: Seg[]; rows: [string, stri
   );
 }
 
-/** «Қалай қолданамын?»: 3 түсті тақта (111×132, бұрыш 12) */
+/** «Қалай қолданамын?»: 3 түсті тақта (111×132, бұрыш 16; Duet жұмсақ түстері: warning / accent / success) */
 export function HowTo() {
   const { c } = useTheme();
   const { t } = useT();
   const steps: [ColorName, ColorName, string, string][] = [
-    ['orangeSoft', 'orangeInk', 'Төлеңіз', 'Пакет қосымшада сақталады'],
-    ['violetSoft', 'violet', 'QR-ды сканерлеңіз', 'Кассир QR көрсетеді'],
-    ['greenSoft', 'greenInk', 'Дана азаяды', 'Келесі жолы тағы'],
+    ['warningSoft', 'warning', 'Төлеңіз', 'Пакет қосымшада сақталады'],
+    ['accentSoft', 'accent', 'QR-ды сканерлеңіз', 'Кассир QR көрсетеді'],
+    ['successSoft', 'success', 'Дана азаяды', 'Келесі жолы тағы'],
   ];
   const k = usePageScale();
   const S = useScaled(s);
@@ -137,7 +137,7 @@ export function HowTo() {
     <View style={{ flexDirection: 'row', gap: sc(8, k) }}>
       {steps.map(([bg, fg, a, b], i) => (
         <View key={a} style={[S.step, { backgroundColor: c[bg] }]}>
-          <View style={[S.stepNo, { backgroundColor: c[fg] }]}><Text size={14} weight="bold" style={{ color: c.onAccent }}>{i + 1}</Text></View>
+          <View style={[S.stepNo, { backgroundColor: c[fg] }]}><Text size={14} weight="bold" style={{ color: c.dOnAccent }}>{i + 1}</Text></View>
           <Text size={14} weight="semibold" lineHeight={18}>{t(a)}</Text>
           <Text size={12} color="ink2" lineHeight={16}>{t(b)}</Text>
         </View>
@@ -152,12 +152,12 @@ export function GuaranteeRow({ icon, title, text, onPress }: { icon: IconName; t
   const S = useScaled(s);
   return (
     <Pressable onPress={onPress} scaleTo={0.99} style={S.gRow}>
-      <Icon name={icon} size={sc(28, k)} color={icon === 'check' ? 'green' : 'yellow'} />
+      <Icon name={icon} size={sc(28, k)} color={icon === 'check' ? 'success' : 'warning'} />
       <View style={{ flex: 1, gap: sc(2, k) }}>
         <Text size={15} weight="semibold">{title}</Text>
         <Text size={13} color="ink2" lineHeight={18}>{text}</Text>
       </View>
-      <Icon name="chev" size={sc(20, k)} color="chev" />
+      <Icon name="chev" size={sc(20, k)} color="ink3" />
     </Pressable>
   );
 }
@@ -169,7 +169,7 @@ export function MiniCard({ o, sub }: { o: OfferVM; sub: string }) {
   const S = useScaled(s);
   return (
     <Pressable testID={`mini-${o.slug}`} accessibilityLabel={`${o.name}. ${sub}. ${money(o.price)}`} scaleTo={0.98}
-      onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} style={[S.mini, { backgroundColor: c.surface }]}>
+      onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} style={[S.mini, { backgroundColor: c.dSurface }]}>
       <View style={[S.miniPhoto, { backgroundColor: c[photoBg[o.kind]] }]}>
         {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
       </View>
@@ -178,7 +178,7 @@ export function MiniCard({ o, sub }: { o: OfferVM; sub: string }) {
         <Text size={12} color="ink3" numberOfLines={1}>{sub}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: sc(6, k), paddingTop: sc(4, k) }}>
           <Text size={16} weight="bold">{money(o.price)}</Text>
-          {o.discount > 0 ? <Text size={12} weight="bold" color="greenInk">{`−${o.discount}%`}</Text> : null}
+          {o.discount > 0 ? <Text size={12} weight="bold" color="success">{`−${o.discount}%`}</Text> : null}
         </View>
       </View>
     </Pressable>
@@ -190,15 +190,16 @@ export function MiniRow({ title, list, subOf }: { title: string; list: OfferVM[]
   if (!list.length) return null;
   return (
     <View style={{ paddingTop: sc(8, k), gap: sc(12, k) }}>
-      <Text size={20} weight="semibold" accessibilityRole="header" style={{ paddingLeft: sc(6, k) }}>{title}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: sc(10, k), paddingLeft: sc(6, k), paddingRight: sc(8, k) }}>
+      <Text type="h3" accessibilityRole="header">{title}</Text>
+      {/* Блоктар шетінен 20 (Duet торы) — карточкалар тізімі экран шетіне дейін сырғиды, басы сол 20 сызықта */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -sc(20, k) }} contentContainerStyle={{ gap: sc(12, k), paddingHorizontal: sc(20, k) }}>
         {list.map((o) => <MiniCard key={o.slug} o={o} sub={subOf(o)} />)}
       </ScrollView>
     </View>
   );
 }
 
-/** «Пакетіңіз белсенді»: жасыл фон, сақина 48 (5 px), қалған дана */
+/** «Пакетіңіз белсенді»: successSoft фон, сақина 48 (5 px, success), қалған дана */
 export function ActivePack({ left, total, meta }: { left: number; total: number; meta: string }) {
   const { c } = useTheme();
   const { t } = useT();
@@ -207,11 +208,11 @@ export function ActivePack({ left, total, meta }: { left: number; total: number;
   const S = useScaled(s);
   const d = sc(48, k);
   return (
-    <View testID="active-pack" style={[S.pack, { backgroundColor: c.greenSoft }]}>
+    <View testID="active-pack" style={[S.pack, { backgroundColor: c.successSoft }]}>
       <View style={{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={d} height={d} viewBox="0 0 48 48" style={StyleSheet.absoluteFill}>
-          <Circle cx={24} cy={24} r={r} stroke={c.surface} strokeWidth={5} fill="none" />
-          <Circle cx={24} cy={24} r={r} stroke={c.green} strokeWidth={5} fill="none" strokeLinecap="round" strokeDasharray={`${len * p} ${len}`} transform="rotate(-90 24 24)" />
+          <Circle cx={24} cy={24} r={r} stroke={c.elevated} strokeWidth={5} fill="none" />
+          <Circle cx={24} cy={24} r={r} stroke={c.success} strokeWidth={5} fill="none" strokeLinecap="round" strokeDasharray={`${len * p} ${len}`} transform="rotate(-90 24 24)" />
         </Svg>
         <Text size={17} weight="bold">{left}</Text>
       </View>
@@ -224,13 +225,13 @@ export function ActivePack({ left, total, meta }: { left: number; total: number;
 }
 
 const s = StyleSheet.create({
-  block: { borderRadius: 12, gap: 14 },
-  blockPad: { paddingVertical: 20, paddingHorizontal: 14 },
+  block: { borderRadius: 16, gap: 14 },
+  blockPad: { paddingVertical: 20, paddingHorizontal: 16 },
   bulletDot: { width: 6, height: 6, borderRadius: 3 },
-  step: { flex: 1, minHeight: 132, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, paddingRight: 10, gap: 6 },
+  step: { flex: 1, minHeight: 132, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 12, paddingRight: 10, gap: 6 },
   stepNo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   gRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   mini: { width: 181, borderRadius: 16, padding: 10, paddingBottom: 14, gap: 8 },
   miniPhoto: { height: 110, borderRadius: 12, overflow: 'hidden' },
-  pack: { borderRadius: 12, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pack: { borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

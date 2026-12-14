@@ -27,7 +27,7 @@ export function demoReviews(now: number): ReviewsData {
 }
 
 function Stars({ n, size = 12 }: { n: number; size?: number }) {
-  return <View style={{ flexDirection: 'row', gap: 1 }}>{[1, 2, 3, 4, 5].map((k) => <Icon key={k} name={k <= n ? 'starFill' : 'starLine'} size={size} color={k <= n ? 'yellow' : 'track'} />)}</View>;
+  return <View style={{ flexDirection: 'row', gap: 1 }}>{[1, 2, 3, 4, 5].map((k) => <Icon key={k} name={k <= n ? 'starFill' : 'starLine'} size={size} color={k <= n ? 'warning' : 'line'} />)}</View>;
 }
 
 /** rateFrom — клиенттің осы ұсыныс бойынша пайдаланған, әлі бағаланбаған пакеті: «Бірінші болып бағалау» сол пакет бетінің бағалауын ашады.
@@ -44,13 +44,13 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
   const S = useScaled(s);
   return (
     <>
-      <Pressable testID="offer-reviews" disabled={!has} onPress={() => setOpen(true)} scaleTo={0.99} style={[S.card, { backgroundColor: c.surface }]}>
+      <Pressable testID="offer-reviews" disabled={!has} onPress={() => setOpen(true)} scaleTo={0.99} style={[S.card, { backgroundColor: c.dSurface }]}>
         <View style={{ gap: sc(4, k), flex: 1 }}>
           <Text size={14} weight="medium" color="ink2">{t('Пікірлер')}</Text>
           {has ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: sc(6, k) }}>
-                <View style={{ alignSelf: 'center' }}><Icon name="star" size={sc(22, k)} /></View>
+                <View style={{ alignSelf: 'center' }}><Icon name="starFill" size={sc(22, k)} color="warning" /></View>
                 <Text size={32} weight="bold">{String(data!.avg).replace('.', ',')}</Text>
                 <Text size={15} color="ink3">/5</Text>
               </View>
@@ -61,7 +61,7 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
               <Text size={15} color="ink3">{rateFrom ? t('Әлі пікір жоқ — бірінші болып бағалаңыз') : t('Әлі пікір жоқ. Пакетті пайдаланған соң бірінші болып бағалай аласыз')}</Text>
               {rateFrom ? (
                 <Pressable testID="reviews-first" onPress={() => router.push({ pathname: '/pack/[id]', params: { id: rateFrom, rate: '1' } })} style={[S.first, { backgroundColor: c.ink }]} accessibilityRole="button">
-                  <Icon name="starFill" size={sc(16, k)} color="yellow" />
+                  <Icon name="starFill" size={sc(16, k)} color="warning" />
                   <Text size={14} weight="semibold" color="bg">{t('Бағалау')}</Text>
                 </Pressable>
               ) : null}
@@ -70,8 +70,8 @@ export function ReviewsBlock({ data, photos, now, rateFrom }: { data: ReviewsDat
         </View>
         {has && pics.length ? (
           <View style={S.pics}>
-            {pics.map((u, i) => <Image key={u + i} source={{ uri: u }} style={[S.pic, { marginLeft: i ? sc(-26, k) : 0, borderColor: c.surface }]} contentFit="cover" />)}
-            {more > 0 ? <View style={[S.pic, S.more, { marginLeft: sc(-26, k), borderColor: c.surface }]}><Text size={17} weight="bold" style={{ color: '#FFFFFF' }}>{`+${more}`}</Text></View> : null}
+            {pics.map((u, i) => <Image key={u + i} source={{ uri: u }} style={[S.pic, { marginLeft: i ? sc(-26, k) : 0, borderColor: c.dSurface }]} contentFit="cover" />)}
+            {more > 0 ? <View style={[S.pic, S.more, { marginLeft: sc(-26, k), borderColor: c.dSurface }]}><Text size={17} weight="bold" style={{ color: '#FFFFFF' }}>{`+${more}`}</Text></View> : null}
           </View>
         ) : null}
       </Pressable>
@@ -129,7 +129,7 @@ function ago(at: string, now: number, tt: (k: string, v: unknown[]) => string, t
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
+  card: { borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 12 },
   pics: { flexDirection: 'row' },
   pic: { width: 72, height: 72, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
   more: { backgroundColor: '#121211', alignItems: 'center', justifyContent: 'center' },

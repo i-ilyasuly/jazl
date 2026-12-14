@@ -8,12 +8,14 @@ import { useRef, useState } from 'react';
 import { View, type LayoutChangeEvent, type TextLayoutEvent, type TextStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName, FontSize, Weight } from '@/theme/tokens';
+import { roles, type ColorName, type FontSize, type Role, type Weight } from '@/theme/tokens';
 import { Text } from './Text';
 
-export function Strike({ children, size = 15, color = 'ink3', weight = 'regular', testID, textStyle }: { children: string; size?: FontSize; color?: ColorName; weight?: Weight; testID?: string; textStyle?: TextStyle }) {
+/** type — Duet мәтін рөлі (мыс. 'body'): берілсе, өлшем/салмақ сол рөлден алынады (бет масштабымен k) */
+export function Strike({ children, size = 15, color = 'ink3', weight = 'regular', type, testID, textStyle }: { children: string; size?: FontSize; color?: ColorName; weight?: Weight; type?: Role; testID?: string; textStyle?: TextStyle }) {
   const { c } = useTheme();
-  const th = size >= 15 ? 1.5 : 1; // сызық қалыңдығы
+  const fs = type ? roles[type].size : size;
+  const th = fs >= 15 ? 1.5 : 1; // сызық қалыңдығы
   const textY = useRef(0); // мәтіннің орау ішіндегі орны
   const mid = useRef<number | null>(null); // цифрлар ортасы — мәтіннің өз үстінен
   const [top, setTop] = useState<number | null>(null);
@@ -27,9 +29,9 @@ export function Strike({ children, size = 15, color = 'ink3', weight = 'regular'
   };
   return (
     <View style={{ alignSelf: 'flex-start', justifyContent: 'center' }} testID={testID} accessibilityLabel={children}>
-      <Text size={size} color={color} weight={weight} style={textStyle} accessibilityElementsHidden onLayout={onLayout} onTextLayout={onTextLayout}>{children}</Text>
+      <Text {...(type ? { type } : { size, weight })} color={color} style={textStyle} accessibilityElementsHidden onLayout={onLayout} onTextLayout={onTextLayout}>{children}</Text>
       <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, height: th, backgroundColor: c[color] },
-        top != null ? { top } : { top: '50%', marginTop: size >= 15 ? 0 : 0.5 }]} />
+        top != null ? { top } : { top: '50%', marginTop: fs >= 15 ? 0 : 0.5 }]} />
     </View>
   );
 }

@@ -3,6 +3,7 @@
 // primary («Негізгі») — бренд түсі (accent) + onAccent мәтін; экранда біреу ғана. secondary («Екінші») — surface фон + ink мәтін.
 // plain («Мөлдір») — фонсыз, мәтін-сілтеме (accentInk, Duet/Body strong; мыс. «Нөмірді өзгерту»). danger — тек жою әрекеті (Duet danger).
 // Барлық өлшем бет масштабымен k кішірейеді (TextScale — Figma 393 енге салынған беттер тар телефонда бүтіндей кішірейеді).
+// kaspi — тек Kaspi Pay әрекеттері (Kaspi брендінің ресми қызыл түсі, ақ мәтін — екі тақырыпта да бірдей).
 // Жүктелу күйі: басылмайды, айналатын белгі (Figma 08 «Төлеу батырмасы · күйлер» — қайта басу екінші сұрау жасамайды).
 import { useContext } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -15,7 +16,7 @@ import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { Text, TextScale } from './Text';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'plain';
+type Variant = 'primary' | 'secondary' | 'danger' | 'plain' | 'kaspi';
 type Props = {
   title: string;
   onPress?: () => void;
@@ -30,11 +31,13 @@ type Props = {
   testID?: string;
 };
 
-const V: Record<Variant, { bg: ColorName | null; fg: ColorName }> = {
+const KASPI_RED = '#F14635';
+const V: Record<Variant, { bg: ColorName | null; fg: ColorName; raw?: string }> = {
   primary: { bg: 'accent', fg: 'dOnAccent' },
   secondary: { bg: 'dSurface', fg: 'ink' },
   danger: { bg: 'dDanger', fg: 'dOnAccent' },
   plain: { bg: null, fg: 'accentInk' },
+  kaspi: { bg: null, fg: 'onAccent', raw: KASPI_RED },
 };
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, width = 'fill', style, accessibilityHint, testID }: Props) {
@@ -55,7 +58,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       feedback={plain ? 'selection' : 'light'}
       style={[
         plain ? [s.plain, { paddingHorizontal: z(8) }] : [s.base, { height: z(52), paddingHorizontal: z(24) }],
-        v.bg ? { backgroundColor: c[v.bg] } : null,
+        v.bg ? { backgroundColor: c[v.bg] } : v.raw ? { backgroundColor: v.raw } : null,
         width === 'fill' ? s.fill : null,
         style,
       ]}

@@ -1,4 +1,6 @@
 // Төменгі парақ (Figma 10 E5, 14 «Сұрыптау парағы»): бұрыш 28, тұтқа 36×5, астында scrim.
+// Duet (27-блок, 05 «Төлем парағы»): фоны elevated, бұрышы 24, тұтқа 36×5 line түсті, шегініс 10/20/34(қауіпсіз аймақ)/20, аралық 14;
+// бәрі бет масштабымен k (Figma 393 енге салынған — тар телефонда бірге кішірейеді, мәтін де).
 // Ашылуы — серіппе (motion.sheet), жабылуы — саусақпен төмен тарту (жылдамдығы ескеріледі) не scrim-ді басу.
 // Reduce Motion: тек мөлдірлік. Экран оқу құралы: модаль ретінде, «Жабу» әрекеті бар.
 import { useEffect, useState, type ReactNode } from 'react';
@@ -10,20 +12,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, type ColorName } from '@/theme/tokens';
+import type { ColorName } from '@/theme/tokens';
+import { sc, usePageScale } from '@/ui/scale';
 import { TextScale } from '@/ui/Text';
 
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
-/** bg — парақ фоны: әдепкі surface; Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
+/** bg — парақ фоны: әдепкі elevated (Duet); Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
 /** trayKey (35-құжат 3.1, Reacticx «Tray»): берілсе, парақ қадамнан қадамға (мыс. төлем → тәсіл → Kaspi) биіктігін серіппемен
  *  өзгертіп ауысады, ескі мазмұн сөніп, жаңасы сәл үлкейіп шығады — парақ жабылып-ашылмайды, «бір тірі қорап» сезімі. */
-export function Sheet({ open, onClose, children, bg = 'surface', grabber = true, corner, trayKey }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string }) {
+export function Sheet({ open, onClose, children, bg = 'elevated', grabber = true, corner = 24, trayKey }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduce = useReducedMotion();
+  const k = usePageScale();
   const [mounted, setMounted] = useState(open);
   // Жылдамдық (Патша, 2026-12-01: «қатып, жай шығады»): бұрын парақ экранның бүкіл биіктігінен (≈850 px) серіппемен ұшып келетін.
   // Енді — өз биіктігінен, 260 мс iOS қисығымен (ease-out); биіктік onLayout-та өлшенеді, сол кадрда анимация басталады.
@@ -85,11 +89,11 @@ export function Sheet({ open, onClose, children, bg = 'surface', grabber = true,
           <RNPressable accessibilityRole="button" accessibilityLabel={t('Жабу')} style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingBottom: Math.max(ins.bottom, 16) + 18 }, corner != null ? { borderTopLeftRadius: corner, borderTopRightRadius: corner } : null, sheetStyle]}>
+          <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingTop: sc(10, k), paddingHorizontal: sc(20, k), gap: sc(14, k), paddingBottom: Math.max(ins.bottom, sc(20, k)) + sc(14, k), borderTopLeftRadius: sc(corner, k), borderTopRightRadius: sc(corner, k) }, sheetStyle]}>
             {/* Резеңке созылғанда астынан саңылау көрінбеуі үшін — парақ түсімен төмен қарай жалғасы */}
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -40, height: 40, backgroundColor: c[bg] }} />
-            {grabber ? <View style={[s.grabber, { backgroundColor: c.track }]} /> : null}
-            <TextScale.Provider value={1}>{trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}</TextScale.Provider>
+            {grabber ? <View style={[s.grabber, { width: sc(36, k), height: sc(5, k), backgroundColor: c.line }]} /> : null}
+            <TextScale.Provider value={k}>{trayKey != null ? <Tray k={trayKey}>{children}</Tray> : children}</TextScale.Provider>
           </Animated.View>
         </GestureDetector>
       </GestureHandlerRootView>
@@ -127,6 +131,6 @@ function Tray({ k, children }: { k: string; children: ReactNode }) {
 
 const s = StyleSheet.create({
   trayIn: { position: 'absolute', top: 0, left: 0, right: 0 },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 10, paddingHorizontal: 16, gap: 10 },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: 4 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  grabber: { alignSelf: 'center', borderRadius: 999 },
 });

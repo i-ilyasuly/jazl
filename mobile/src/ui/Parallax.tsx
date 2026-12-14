@@ -4,7 +4,7 @@
 //    өйткені Android ScrollView теріс offset бермейді: саусақ қозғалысы тек бет ең жоғарыда тұрғанда оқылады);
 //  • жоғары айналдырғанда — сурет баяу (0,5×) кетеді, үстінен қараңғылау түседі (тереңдік);
 //  • жоғарғы шетте жұмсақ градиент — сағат/батарея жолағы кез келген суретте оқылады;
-//  • батырмалар — iOS 26 шыны дөңгелектер (ui/Glass); бет тақырыбы жолақ астына кірген сәтте жоғарғы шетке жұмсақ «scroll edge»
+//  • батырмалар — Duet тұтас дөңгелектер ($elevated, 44 × k); бет тақырыбы жолақ астына кірген сәтте жоғарғы шетке жұмсақ «scroll edge»
 //    градиенті түсіп, ортада атауы шығады (iOS 26 навигация жолағы).
 // Reduce Motion: созылу мен параллакс жоқ, жолақ бірден ауысады.
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,8 +14,10 @@ import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnim
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { GlassButton, GlassGroup, GlassPill } from './Glass';
+import { Icon } from './Icon';
 import type { IconName } from './icon-data';
+import { Pressable } from './Pressable';
+import { sc } from './scale';
 import { Text } from './Text';
 
 export const BAR = 52; // жолақтың биіктігі (қауіпсіз аймақтан төмен)
@@ -87,11 +89,12 @@ export function HeroOverlay({ top, shadeStyle }: { top: number; shadeStyle: Retu
 // кірген сәтте жоғарғы шетке «scroll edge» түседі — фон түсінен мөлдірге ауысатын жұмсақ градиент (мазмұн батырмалардың астында
 // оқылмай қалмас үшін) және ортада атауы жоғары жылжып шығады.
 // Шыны батырмалар ешқашан opacity арқылы жасырылмайды (iOS 26 қатесі, ui/Glass) — градиент пен атау ғана мөлдірленеді.
-// actions: бір әрекет — бөлек дөңгелек; екеу-үшеу — бір капсула (iOS toolbar: «бөлісу · ♥»).
+// Duet (27-блок, 05 «Ұсыныс беті» 832:6373, 08 «Мекеме беті» 834:4863): батырмалар — тұтас $elevated дөңгелектер 44 (шыны емес),
+// қауіпсіз аймақтан 4 төмен, шетінен 16; оң жақтағы әрекеттер бөлек дөңгелектер, арасы gap (ұсыныс — 8, мекеме — 4). Бәрі бет масштабымен k.
 type BarAction = { icon: IconName; label: string; onPress: () => void; testID?: string; render?: ReactNode; selected?: boolean };
-export function ParallaxBar({ y, from, top, title, extra, onBack, action, actions, idPrefix }: {
+export function ParallaxBar({ y, from, top, title, extra, onBack, action, actions, idPrefix, k = 1, gap = 8, iconSize = 22 }: {
   y: SharedValue<number>; from: SharedValue<number> | number; top: number; title: string; extra?: string;
-  onBack: () => void; action?: BarAction | null; actions?: BarAction[]; idPrefix?: string;
+  onBack: () => void; action?: BarAction | null; actions?: BarAction[]; idPrefix?: string; k?: number; gap?: number; iconSize?: number;
 }) {
   const { c } = useTheme();
   const { t } = useT();
@@ -110,21 +113,30 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
       <Animated.View pointerEvents="none" style={[s.edge, { height: top + BAR + 18 }, edgeSt]}>
         <LinearGradient colors={[c.bg, c.bg, withAlpha(c.bg, 0)]} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
-      <View style={[s.row, { paddingTop: top }]} pointerEvents="box-none">
-        <GlassGroup style={s.side}>
-          <GlassButton icon="back" label={t('Артқа')} onPress={onBack} testID={idPrefix ? `${idPrefix}-back` : undefined} />
-        </GlassGroup>
+      <View style={[s.row, { paddingTop: top, paddingHorizontal: sc(16, k), gap: sc(8, k) }]} pointerEvents="box-none">
+        <View style={s.side}>
+          <Circle k={k} iconSize={iconSize} a={{ icon: 'back', label: t('Артқа'), onPress: onBack, testID: idPrefix ? `${idPrefix}-back` : undefined }} />
+        </View>
         <Animated.View style={[s.mid, titleSt]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text size={15} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Text>
-          {extra ? <Text size={15} weight="bold">{extra}</Text> : null}
+          <Text type="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Text>
+          {extra ? <Text type="bodyStrong">{extra}</Text> : null}
         </Animated.View>
-        <GlassGroup style={[s.side, { alignItems: 'flex-end' }]}>
-          {list.length > 1 ? <GlassPill items={list} />
-            : list.length === 1 ? <GlassButton icon={list[0].icon} label={list[0].label} onPress={list[0].onPress} testID={list[0].testID}>{list[0].render}</GlassButton>
-            : <View style={{ width: 44 }} />}
-        </GlassGroup>
+        <View style={[s.side, { justifyContent: 'flex-end', gap: sc(gap, k) }]}>
+          {list.length ? list.map((a) => <Circle key={a.icon} k={k} iconSize={iconSize} a={a} />) : <View style={{ width: sc(44, k) }} />}
+        </View>
       </View>
     </View>
+  );
+}
+
+function Circle({ a, k, iconSize }: { a: BarAction; k: number; iconSize: number }) {
+  const { c } = useTheme();
+  const d = sc(44, k);
+  return (
+    <Pressable testID={a.testID} accessibilityLabel={a.label} accessibilityState={a.selected != null ? { selected: a.selected } : undefined} onPress={a.onPress} hitSlop={6} scaleTo={0.92}
+      style={{ width: d, height: d, borderRadius: 999, backgroundColor: c.elevated, alignItems: 'center', justifyContent: 'center' }}>
+      {a.render ?? <Icon name={a.icon} size={sc(iconSize, k)} color="ink" />}
+    </Pressable>
   );
 }
 
@@ -146,8 +158,8 @@ export function ParallaxContent({ style, children }: { style: ReturnType<typeof 
 
 const s = StyleSheet.create({
   wrap: { position: 'absolute', top: 0, left: 0, right: 0 },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   mid: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   edge: { position: 'absolute', top: 0, left: 0, right: 0 },
-  side: { minWidth: 44, flexDirection: 'row' },
+  side: { flexDirection: 'row' },
 });
