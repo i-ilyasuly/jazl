@@ -1,6 +1,8 @@
 // 18-A — Таңдаулылар (Figma 97:3): сол жақта ‹ + «Таңдаулы» 30 Bold + саны (ink3), қойындылар «Қолжетімді · N / Аяқталған · N»,
 // чиптер «Жуырдағы / Арзан / Жақын», астында басты беттегі жазылым карточкалары (♥ қызыл). Аяқталғаны — API деректерімен қарапайым жол.
 // Навигация 4-раунд (2026-12-11): бет енді таб — артқа батырмасы жоқ, астында таб-бар орны; кірмеген қонаққа — «Кіру».
+// D түс шешімі (Патша 2026-12-14, Figma 18 «· D»): бет ақ (homeBg), карточкалар мен аяқталған жолдар homeContainer, қойындылар жолағы
+// homeContainer + ақ таңдау, чиптер ақ + жұқа жиек; ТОП/Ыстық бояуысыз (OfferCard tone="flat").
 // 18-E — бос: қызыл жүрек (redSoft дөңгелек), «Әзірге таңдаулы жоқ», «Ұсыныстарды көру».
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -59,7 +61,7 @@ export default function Favorites() {
   const edgeSt = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [24, 48], [0, 1], Extrapolation.CLAMP) }));
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="favorites-page">
+    <View style={{ flex: 1, backgroundColor: c.homeBg, paddingTop: ins.top }} testID="favorites-page">
       <View style={s.head}>
         <Animated.View style={[{ transformOrigin: 'left center' }, titleSt]}><Text size={30} weight="bold" accessibilityRole="header">{t('Таңдаулы')}</Text></Animated.View>
         <View style={{ flex: 1 }} />
@@ -84,23 +86,23 @@ export default function Favorites() {
         </View>
       ) : (
         <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: tabBarSpace(ins.bottom) + 24, gap: 12 }}>
-          <Segmented<Tab> value={tab} onChange={setTab} items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />
+          <Segmented<Tab> track="homeContainer" value={tab} onChange={setTab} items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />
           <FadeSwap k={tab} style={{ gap: 12 }}>
           {tab === 'on' ? (
             <>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Chip label={t('Жуырдағы')} selected={sort === 'new'} onPress={() => setSort('new')} />
-                <Chip label={t('Арзан')} selected={sort === 'cheap'} onPress={() => setSort('cheap')} />
-                <Chip label={t('Жақын')} selected={sort === 'near'} onPress={() => setSort('near')} />
+                <Chip outline label={t('Жуырдағы')} selected={sort === 'new'} onPress={() => setSort('new')} />
+                <Chip outline label={t('Арзан')} selected={sort === 'cheap'} onPress={() => setSort('cheap')} />
+                <Chip outline label={t('Жақын')} selected={sort === 'near'} onPress={() => setSort('near')} />
               </View>
               {live.map((o) => (
                 <Animated.View key={o.slug} exiting={FadeOut.duration(180)} layout={LinearTransition.duration(240)}>
-                  <SwipeRow label={t('Өшіру')} icon="gTrash" onAction={() => toggleFav(o.slug, false)}><OfferCard o={o} /></SwipeRow>
+                  <SwipeRow label={t('Өшіру')} icon="gTrash" onAction={() => toggleFav(o.slug, false)}><OfferCard o={o} tone="flat" /></SwipeRow>
                 </Animated.View>
               ))}
             </>
           ) : ended.map((x) => (
-            <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[s.ended, { backgroundColor: c.surface }]}>
+            <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[s.ended, { backgroundColor: c.homeContainer }]}>
               <View style={[s.pic, { backgroundColor: c[photoBg[x.venue.kind]] }]}>{x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text size={15} weight="semibold" color="ink2" numberOfLines={1}>{x.title.split(' · ')[0]}</Text>

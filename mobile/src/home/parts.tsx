@@ -34,13 +34,14 @@ export const TILE_ART: Record<Kind, number> = {
 };
 export const KIND_LABEL: Record<Kind, string> = { food: 'Тағам', coffee: 'Кофе', hair: 'Шаштараз' };
 
-export function CategoryTiles({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
+// bg — тақтайша түсі: әдетте surface (сұр бетте ақ); ақ бетте (D шешімі, іздеу беті) — homeContainer.
+export function CategoryTiles({ counts, onPick, bg = 'surface' }: { counts: Record<Kind, number>; onPick: (k: Kind) => void; bg?: ColorName }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   return (
     <View style={s.tiles}>
       {(['food', 'coffee', 'hair'] as Kind[]).map((k) => (
-        <Pressable key={k} testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [counts[k]])}`} onPress={() => onPick(k)} style={[s.tile, { backgroundColor: c.surface }]}>
+        <Pressable key={k} testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [counts[k]])}`} onPress={() => onPick(k)} style={[s.tile, { backgroundColor: c[bg] }]}>
           <Image source={TILE_ART[k]} style={s.tileArt} contentFit="contain" />
           <Text size={15} weight="semibold" numberOfLines={1}>{t(KIND_LABEL[k])}</Text>
           <Text size={12} color="ink3" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{tt('{0} ұсыныс', [counts[k]])}</Text>

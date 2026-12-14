@@ -88,10 +88,12 @@ export default function Search() {
   useEffect(() => { if (!reduceMotion) morph.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) })); }, [morph, reduceMotion]);
   const cancelSt = useAnimatedStyle(() => ({ maxWidth: 48 + morph.get() * 100, opacity: morph.get() }));
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    // D түс шешімі (Патша 2026-12-14, Figma 14 «· D»): бет ақ (homeBg); өріс, санат тақтайшалары, «Танымал», ұсыныс блогы — homeContainer;
+    // чиптер мен «Сүзгіні тазалау» ақ + жұқа жиек; карточкалар tone="flat". Қараңғыда өріс бұрынғыдай searchFill (жолақ #1C1C1E-мен қосылмасын).
+    <View style={{ flex: 1, backgroundColor: c.homeBg }}>
       {/* Басты беттегідей ақ тақта: өріс сол орында, сол түсте қалады — «басқа өріске түстім» деген сезім болмайды */}
       <View style={[s.bar, { paddingTop: ins.top + 6, backgroundColor: c.surface, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.4 : 0.08 }]}>
-        <View style={[s.field, { backgroundColor: c.searchFill }]}>
+        <View style={[s.field, { backgroundColor: scheme === 'dark' ? c.searchFill : c.homeContainer }]}>
           <Icon name="search" size={20} color="ink" />
           <TextInput
             ref={input} testID="search-input" autoFocus value={q} onChangeText={setQ}
@@ -124,7 +126,7 @@ export default function Search() {
                 </View>
                 <View style={s.wrap}>
                   {recent.map((r) => (
-                    <View key={r} style={[s.recent, { backgroundColor: c.surface }]}>
+                    <View key={r} style={[s.recent, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}>
                       <Pressable accessibilityLabel={r} onPress={() => run(r)} scaleTo={0.97}><Text size={14} weight="medium">{r}</Text></Pressable>
                       <Pressable accessibilityLabel={tt('«{0}» өшіру', [r])} hitSlop={12} onPress={() => { const n = recent.filter((x) => x !== r); setRecent(n); writeRecent(n); }}>
                         <Icon name="x" size={14} color="ink3" />
@@ -135,9 +137,9 @@ export default function Search() {
               </View>
             ) : null}
             <Text size={17} weight="semibold" accessibilityRole="header">{t('Санаттар')}</Text>
-            <View style={{ marginTop: -4 }}><CategoryTiles counts={counts} onPick={(k) => { setKind(k); setBrowse(true); }} /></View>
+            <View style={{ marginTop: -4 }}><CategoryTiles bg="homeContainer" counts={counts} onPick={(k) => { setKind(k); setBrowse(true); }} /></View>
             <Text size={17} weight="semibold" accessibilityRole="header">{t('Танымал')}</Text>
-            <View style={[s.popular, { backgroundColor: c.surface }]}>
+            <View style={[s.popular, { backgroundColor: c.homeContainer }]}>
               {POPULAR.map((p, i) => (
                 <Pressable key={p} testID={`popular-${i}`} onPress={() => run(t(p))} scaleTo={0.99} style={[s.popRow, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null]}>
                   <Icon name="trend" size={18} color="green" />
@@ -150,31 +152,31 @@ export default function Search() {
         ) : (
           <>
             <ChipRow label={t('Сұрыптау')}>
-              {kind ? <FilterChip testID="search-kind" label={`${t(KIND_LABEL[kind])}  ×`} on onPress={() => { setKind(null); if (!query) setBrowse(false); }} /> : null}
+              {kind ? <FilterChip outline testID="search-kind" label={`${t(KIND_LABEL[kind])}  ×`} on onPress={() => { setKind(null); if (!query) setBrowse(false); }} /> : null}
               {SORTS.map((k) => (
-                <FilterChip key={k} testID={`search-sort-${k}`} label={t(SORT_LABEL[k].chip)} on={sort === k} icon={sort === k ? 'sort' : undefined}
+                <FilterChip outline key={k} testID={`search-sort-${k}`} label={t(SORT_LABEL[k].chip)} on={sort === k} icon={sort === k ? 'sort' : undefined}
                   onPress={() => (sort === k ? setSheet(true) : pickSort(k))} />
               ))}
             </ChipRow>
             {results.length ? (
               <>
                 <Text size={14} color="ink3" testID="search-count">{query ? tt('{0} ұсыныс · «{1}»', [results.length, query]) : tt('{0} ұсыныс', [results.length])}</Text>
-                <View style={{ gap: 12, marginTop: -4 }}>{results.map((o) => <OfferCard key={o.slug} o={o} />)}</View>
+                <View style={{ gap: 12, marginTop: -4 }}>{results.map((o) => <OfferCard key={o.slug} o={o} tone="flat" />)}</View>
                 {others.length ? (
                   <>
                     <Text size={20} weight="semibold" accessibilityRole="header" style={{ marginTop: 6 }}>{t('Басқа ұсыныстар')}</Text>
-                    <View style={{ gap: 12, marginTop: -4 }}>{others.map((o) => <OfferCard key={o.slug} o={o} />)}</View>
+                    <View style={{ gap: 12, marginTop: -4 }}>{others.map((o) => <OfferCard key={o.slug} o={o} tone="flat" />)}</View>
                   </>
                 ) : null}
               </>
             ) : (
               <>
-                <Empty title={t('Ештеңе табылмады')} text={t('Емлесін тексеріп, басқа сөзбен іздеп көріңіз немесе сүзгіні тазалаңыз')}>
-                  <Pressable testID="search-reset" onPress={() => { setQ(''); setSort('relevance'); input.current?.focus(); }} style={[s.reset, { backgroundColor: c.surface }]}>
+                <Empty bg="homeContainer" title={t('Ештеңе табылмады')} text={t('Емлесін тексеріп, басқа сөзбен іздеп көріңіз немесе сүзгіні тазалаңыз')}>
+                  <Pressable testID="search-reset" onPress={() => { setQ(''); setSort('relevance'); input.current?.focus(); }} style={[s.reset, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}>
                     <Text size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text>
                   </Pressable>
                 </Empty>
-                <View style={[s.suggest, { backgroundColor: c.surface }]}>
+                <View style={[s.suggest, { backgroundColor: c.homeContainer }]}>
                   <Text size={17} weight="semibold">{t('Сүйікті орныңыз Medeo-да жоқ па?')}</Text>
                   <Text size={14} color="ink2">{t('Атауын жазыңыз — қосуға тырысамыз.')}</Text>
                   <Button title={t('Бізге ұсыныңыз')} onPress={() => setSuggest(true)} testID="suggest-open" style={{ marginTop: 8, height: 44, borderRadius: 12 }} />

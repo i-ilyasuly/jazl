@@ -1,6 +1,8 @@
 // Санат беті (mini app «Category» логикасы, Патша 2026-11-30): басты беттегі Тағам / Кофе / Шаштараз ұяшығын басқанда ашылады.
 // Тақырып 34 Bold → іздеу өрісі (санат ішінде: атауы, өнімі, мекемесі) → ішкі санаттар (84 ұяшық, 3D сурет, атауы; басқанда сүзеді,
 // қайта басқанда — алынады) → «Сүзгі» (баға, қашықтық, үнем — нәтиже саны батырмада) · «Жақын» (қашықтық бойынша) · «Таңдаулы» (♥) →
+// D түс шешімі (Патша 2026-12-14, Figma 02 «Санат беті · D»): бет ақ (homeBg), іздеу өрісі мен ішкі санаттар homeContainer, чиптер мен
+// «Сүзгіні тазалау» ақ + жұқа жиек, карточкалар басты беттегідей (tone="flat").
 // «Ұсыныстар» (карточкалар басты беттегідей) → бос күй «Ештеңе табылмады · Сүзгіні тазалау» → төменде оң жақта «Картада».
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -86,9 +88,9 @@ export default function CategoryScreen() {
   const header = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
       <Text size={34} weight="bold" accessibilityRole="header" style={{ paddingHorizontal: 8 }}>{t(TITLE[kind])}</Text>
-      {/* Бірыңғай өріс (Патша, C, 2026-12-11): басты беттегідей 48, толық дөңгелек, қара белгіше, сұр кеңес. Бет фоны сұр болғандықтан
-          толтыру ақ (сұр фонда сұр өріс көрінбей қалады) — картадағыдай. */}
-      <View style={[s.search, { backgroundColor: c.surface }]}>
+      {/* Бірыңғай өріс (Патша, C, 2026-12-11): басты беттегідей 48, толық дөңгелек, қара белгіше, сұр кеңес. D (2026-12-14): бет ақ —
+          өріс басты беттегідей homeContainer. */}
+      <View style={[s.search, { backgroundColor: c.homeContainer }]}>
         <Icon name="search" size={20} color="ink" />
         <TextInput testID="cat-search" value={q} onChangeText={setQ} placeholder={t(HINT[kind])} placeholderTextColor={c.ink2} returnKeyType="search"
           style={[s.input, { color: c.ink, fontFamily: fonts.regular }]} />
@@ -99,7 +101,7 @@ export default function CategoryScreen() {
           const on = sub === x.key;
           return (
             <Pressable key={x.key} testID={`sub-${x.key}`} accessibilityRole="button" accessibilityState={{ selected: on }} scaleTo={0.93} onPress={() => setSub(on ? '' : x.key)} style={{ alignItems: 'center', gap: 6, width: 84 }}>
-              <View style={[s.tile, { backgroundColor: c.surface, borderColor: on ? c.blue : 'transparent' }]}><Image source={x.img} style={{ width: on ? 60 : 52, height: on ? 60 : 52 }} contentFit="contain" /></View>
+              <View style={[s.tile, { backgroundColor: c.homeContainer, borderColor: on ? c.blue : 'transparent' }]}><Image source={x.img} style={{ width: on ? 60 : 52, height: on ? 60 : 52 }} contentFit="contain" /></View>
               <Text size={14} weight={on ? 'bold' : 'semibold'} style={{ color: on ? c.blue : c.ink }} numberOfLines={1}>{t(x.label)}</Text>
             </Pressable>
           );
@@ -115,13 +117,13 @@ export default function CategoryScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="category">
+    <View style={{ flex: 1, backgroundColor: c.homeBg, paddingTop: ins.top }} testID="category">
       <Nav title="" />
       <FlatList
         data={list}
         keyExtractor={(o) => o.slug}
         ListHeaderComponent={header}
-        renderItem={({ item, index }) => <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />}
+        renderItem={({ item, index }) => <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} tone="flat" />}
         ItemSeparatorComponent={Sep}
         initialNumToRender={6}
         maxToRenderPerBatch={4}
@@ -131,7 +133,7 @@ export default function CategoryScreen() {
           <View style={{ alignItems: 'center', gap: 10, paddingTop: 40 }} testID="cat-empty">
             <Sway><Icon name="searchX" size={88} color="ink3" /></Sway>
             <Text size={18} weight="semibold">{t('Ештеңе табылмады')}</Text>
-            <Pressable onPress={reset} style={[s.reset, { backgroundColor: c.surface }]}><Text size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text></Pressable>
+            <Pressable onPress={reset} style={[s.reset, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}><Text size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text></Pressable>
           </View>
         ) : undefined}
         keyboardShouldPersistTaps="handled"
@@ -146,7 +148,7 @@ export default function CategoryScreen() {
 function Chip({ icon, label, on, onPress, testID }: { icon: 'sort' | 'locate' | 'heart'; label: string; on: boolean; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   return (
-    <Pressable testID={testID} accessibilityState={{ selected: on }} onPress={onPress} scaleTo={0.95} style={[s.chip, { backgroundColor: on ? c.ink : c.surface }]}>
+    <Pressable testID={testID} accessibilityState={{ selected: on }} onPress={onPress} scaleTo={0.95} style={[s.chip, { backgroundColor: on ? c.ink : c.surface, borderWidth: 1, borderColor: on ? c.ink : c.line }]}>
       <Icon name={icon} size={18} color={on ? 'bg' : 'ink'} />
       <Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }} numberOfLines={1}>{label}</Text>
     </Pressable>

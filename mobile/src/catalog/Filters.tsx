@@ -17,11 +17,12 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 import type { SortKey } from './model';
 
-export function FilterChip({ label, on, onPress, icon, testID }: { label: string; on: boolean; onPress: () => void; icon?: IconName; testID?: string }) {
+// outline — ақ беттегі чип (D шешімі, Патша 2026-12-14): ақ + жұқа жиек line (таңдалғанда — ink).
+export function FilterChip({ label, on, onPress, icon, testID, outline }: { label: string; on: boolean; onPress: () => void; icon?: IconName; testID?: string; outline?: boolean }) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="radio" aria-checked={on} aria-selected={on} feedback="selection" hitSlop={{ top: 5, bottom: 5 }} onPress={onPress}
-      style={[s.chip, { backgroundColor: on ? c.ink : c.surface }]}>
+      style={[s.chip, { backgroundColor: on ? c.ink : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.line } : null]}>
       {icon ? <Icon name={icon} size={16} color={on ? 'bg' : 'ink'} /> : null}
       <Text size={14} weight={on ? 'semibold' : 'medium'} style={{ color: on ? c.bg : c.ink }}>{label}</Text>
     </Pressable>

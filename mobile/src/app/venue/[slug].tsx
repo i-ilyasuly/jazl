@@ -50,7 +50,7 @@ const VENUE_HERO = 300;
 
 export default function VenueScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
   const toast = useToast();
@@ -75,7 +75,7 @@ export default function VenueScreen() {
   const following = (follows.data ?? []).includes(slug);
 
   if (!v) {
-    return <View style={{ flex: 1, backgroundColor: c.bg }}><Skeleton height={VENUE_HERO} radius={0} /><View style={{ padding: 16, gap: 12 }}><Skeleton height={34} width="60%" /><Skeleton height={68} /></View></View>;
+    return <View style={{ flex: 1, backgroundColor: c.homeBg }}><Skeleton height={VENUE_HERO} radius={0} /><View style={{ padding: 16, gap: 12 }}><Skeleton height={34} width="60%" /><Skeleton height={68} /></View></View>;
   }
   const branch = vm?.branch ?? v.branches[0] ?? null;
   const open = branch ? isOpen(branch.hours) : null;
@@ -98,6 +98,8 @@ export default function VenueScreen() {
   };
   const onFollow = () => { if (!requireAuth()) return; if (following) void setFollow(false); else setAsk(true); };
   const support = cfg.data?.support.telegram;
+  // Сұр блок ішіндегі элемент: жарықта ақ + жұқа жиек (D), қараңғыда бұрынғыдай fill (#2A2A2C #1C1C1E үстінде көрінеді)
+  const inner = scheme === 'dark' ? { backgroundColor: c.fill } : { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line };
   const actions: [IconName, string, () => void, string, boolean?][] = [
     ['pinLine', t('Бағыт'), directions, 'venue-dir'],
     ['phone', t('Қоңырау'), () => (phone ? void Linking.openURL(`tel:${phone}`) : toast(t('Мекеме телефонын әлі қоспаған'), 'error')), 'venue-call'],
@@ -106,7 +108,9 @@ export default function VenueScreen() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} testID="venue">
+    // D түс шешімі (Патша 2026-12-14, Figma 12 «· D»): бет ақ (homeBg); бас блок, карточкалар, «Туралы», «Ақпарат», «Пікірлер», «Көмек» —
+    // homeContainer; сұр блок ішіндегі әрекет плиткалары мен пікір көпіршіктері жарықта ақ + жұқа жиек (сұр үстінде сұр жоғалмасын), қараңғыда fill.
+    <View style={{ flex: 1, backgroundColor: c.homeBg }} testID="venue">
       {/* Параллакс тақырып (ui/Parallax, Патша 2026-12-04): ұсыныс бетімен бір сезім — созылу, баяу кету, әйнек жолақ */}
       <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: ins.bottom + 40 }} showsVerticalScrollIndicator={false}>
         <ParallaxContent style={px.contentStyle}>
@@ -116,7 +120,7 @@ export default function VenueScreen() {
         </Animated.View>
         <View style={s.content}>
           {/* Бас карточка: үстіңгі бұрыштары 24, астыңғысы 16 */}
-          <View style={[s.head, { backgroundColor: c.surface }]}>
+          <View style={[s.head, { backgroundColor: c.homeContainer }]}>
             {/* 35-құжат 3.8: 4,3★ ережесінен өткен мекеме — көк мөр, үстінен жарық өтеді */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 28 }}>
               <Text size={28} weight="bold" accessibilityRole="header" style={{ flexShrink: 1 }}>{v.name}</Text>
@@ -131,7 +135,7 @@ export default function VenueScreen() {
             </View>
             <View style={s.actions}>
               {actions.map(([icon, label, fn, id, on]) => (
-                <Pressable key={id} testID={id} accessibilityLabel={label} onPress={fn} style={[s.action, { backgroundColor: on ? c.greenSoft : c.fill }]}>
+                <Pressable key={id} testID={id} accessibilityLabel={label} onPress={fn} style={[s.action, on ? { backgroundColor: c.greenSoft } : inner]}>
                   <Icon name={icon} size={22} color={on ? 'greenInk' : 'ink'} />
                   <Text size={13} weight="semibold" color={on ? 'greenInk' : 'ink'} numberOfLines={1}>{label}</Text>
                 </Pressable>
@@ -152,7 +156,7 @@ export default function VenueScreen() {
               <Text size={18} weight="bold" accessibilityRole="header" style={{ flex: 1 }}>{t('Ұсыныстар')}</Text>
               <Text size={14} weight="semibold" color="ink2">{offers.length}</Text>
             </View>
-            {offers.map((o) => <OfferCard key={o.slug} o={o} inVenue />)}
+            {offers.map((o) => <OfferCard key={o.slug} o={o} inVenue tone="flat" />)}
             {v.branches.length > 1 ? (
               <View style={[s.note, { backgroundColor: c.fill }]}>
                 <Icon name="branches" size={18} />
@@ -162,14 +166,14 @@ export default function VenueScreen() {
           </View>
 
           {v.about?.trim() ? (
-            <View style={[s.card, { backgroundColor: c.surface, padding: 16, gap: 12 }]}>
+            <View style={[s.card, { backgroundColor: c.homeContainer, padding: 16, gap: 12 }]}>
               <Text size={18} weight="bold">{t('Туралы')}</Text>
               <Text size={15}>{v.about}</Text>
             </View>
           ) : null}
 
           {/* Ақпарат: кесте, мекенжай + карта, филиалдар */}
-          <View style={[s.card, { backgroundColor: c.surface, paddingHorizontal: 16, paddingVertical: 4 }]}>
+          <View style={[s.card, { backgroundColor: c.homeContainer, paddingHorizontal: 16, paddingVertical: 4 }]}>
             {ht.schedule ? <InfoRow icon="clock" title={t('Жұмыс кестесі')} sub={ht.schedule} line /> : null}
             {branch ? <InfoRow icon="pinLine" title={branch.address} sub={vm?.km != null ? fmtKm(vm.km) : undefined} onPress={directions} line={false} /> : null}
             {branch?.lat ? (
@@ -184,7 +188,7 @@ export default function VenueScreen() {
           </View>
 
           {/* Пікірлер */}
-          <View style={[s.card, { backgroundColor: c.surface, padding: 16, gap: 12 }]} testID="venue-reviews">
+          <View style={[s.card, { backgroundColor: c.homeContainer, padding: 16, gap: 12 }]} testID="venue-reviews">
             <View style={s.secHeadIn}>
               <Text size={18} weight="bold" style={{ flex: 1 }}>{t('Пікірлер')}</Text>
               <Text size={14} weight="semibold" color="ink2">{tt('{0} бағалау', [v.reviewsCount])}</Text>
@@ -198,7 +202,7 @@ export default function VenueScreen() {
             {reviews.data?.length ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {reviews.data.map((r, i) => (
-                  <View key={i} style={[s.review, { backgroundColor: c.fill }]}>
+                  <View key={i} style={[s.review, inner]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Text size={14} weight="semibold">{r.name}</Text>
                       <View style={{ flexDirection: 'row' }}>{[1, 2, 3, 4, 5].map((k) => <View key={k} style={{ opacity: k <= r.stars ? 1 : 0.25 }}><Icon name="star" size={12} /></View>)}</View>
@@ -211,7 +215,7 @@ export default function VenueScreen() {
           </View>
 
           {support ? (
-            <View style={[s.card, { backgroundColor: c.surface, paddingHorizontal: 16, paddingVertical: 4 }]}>
+            <View style={[s.card, { backgroundColor: c.homeContainer, paddingHorizontal: 16, paddingVertical: 4 }]}>
               <InfoRow icon="help" title={t('Мәселе туралы жазу')} onPress={() => void Linking.openURL(`https://t.me/${support.replace(/^@/, '')}`)} line={false} />
             </View>
           ) : null}

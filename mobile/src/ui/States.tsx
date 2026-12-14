@@ -46,12 +46,13 @@ export function ErrorBlock({ onRetry, bg = 'surface' }: { onRetry: () => void; b
   );
 }
 
-export function Empty({ icon = 'searchX', title, text, children }: { icon?: IconName; title: string; text?: string; children?: React.ReactNode }) {
+// bg — белгіше шеңберінің түсі: әдетте surface (сұр бетте ақ); ақ бетте (D шешімі) — homeContainer.
+export function Empty({ icon = 'searchX', title, text, children, bg = 'surface' }: { icon?: IconName; title: string; text?: string; children?: React.ReactNode; bg?: ColorName }) {
   const { c } = useTheme();
   return (
     <View style={s.empty} accessibilityLiveRegion="polite">
       {/* 35-құжат 2.13: тербелген белгіше айналасынан жұмсақ шеңберлер тарайды — бет «тірі», бірақ тыныш */}
-      <Halo size={88} color={`${c.ink3}40`} style={s.halo}><Sway style={[s.circle, { backgroundColor: c.surface }]}><Icon name={icon} size={88} color="ink3" /></Sway></Halo>
+      <Halo size={88} color={`${c.ink3}40`} style={s.halo}><Sway style={[s.circle, { backgroundColor: c[bg] }]}><Icon name={icon} size={88} color="ink3" /></Sway></Halo>
       <Text size={22} weight="bold" align="center" accessibilityRole="header">{title}</Text>
       {text ? <Text size={15} color="ink2" align="center" style={{ maxWidth: 300 }}>{text}</Text> : null}
       {children}

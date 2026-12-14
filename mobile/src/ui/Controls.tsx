@@ -11,14 +11,15 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, lineHeightFor, snapSize } from '@/theme/tokens';
+import { fonts, lineHeightFor, snapSize, type ColorName } from '@/theme/tokens';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
 
 /** progress — сырғытылатын беттердің үлесі (0…n−1): берілсе, таңдау фоны саусақпен бірге жүреді (Пакеттерім, Патша 2026-12-01).
  *  Reacticx «Segmented Control» сабағы (2026-12-04): таңдау пішінін саусақпен сүйреп ауыстыруға болады — ұстағанда сәл кішірейеді (0,95),
  *  әр бөліктен өткенде жеңіл діріл (selection haptic), жібергенде ең жақын бөлікке серіппемен жабысады. */
-export function Segmented<T extends string>({ items, value, onChange, progress }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number> }) {
+/** track — жолақ түсі: әдетте segment; ақ беттерде (D шешімі, Патша 2026-12-14) homeContainer — бір экранда бір сұр. */
+export function Segmented<T extends string>({ items, value, onChange, progress, track = 'segment' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
@@ -68,7 +69,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress }
   }, [seg, squeeze]);
   return (
     <GestureDetector gesture={pan}>
-      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c.segment }]}>
+      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track] }]}>
         {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.surface }, thumb]} /> : null}
         {items.map((it, i) => {
           const on = it.key === value;
@@ -104,7 +105,8 @@ const sg = StyleSheet.create({
 
 // 2.7 (Reacticx «Animated Chip»): таңдалғанда қара фон серіппемен «толып» шығады (0,6 → 1 масштаб + мөлдірлік), жазу түсі
 // ақырын ауысады, чиптің өзі сәл серпіледі. Таңдау алынса — фон жұмсақ сөнеді. Екі қабат (фон мен жазу), UI-ағында.
-export function Chip({ label, selected, onPress, right }: { label: string; selected?: boolean; onPress?: () => void; right?: ReactNode }) {
+// outline — ақ беттегі чип (D шешімі, Патша 2026-12-14): ақ + жұқа жиек line (таңдалғанда — ink), әйтпесе ақ бетте ақ чип көрінбейді.
+export function Chip({ label, selected, onPress, right, outline }: { label: string; selected?: boolean; onPress?: () => void; right?: ReactNode; outline?: boolean }) {
   const { c, scheme } = useTheme();
   const reduce = useReducedMotion();
   const on = Boolean(selected);
@@ -117,7 +119,7 @@ export function Chip({ label, selected, onPress, right }: { label: string; selec
   const onTxt = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()) }));
   const onColor = scheme === 'dark' ? c.bg : c.onAccent;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: c.surface }]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.line } : null]}>
       <Animated.View pointerEvents="none" style={[ch.fill, { backgroundColor: c.ink }, fill]} />
       <View>
         <Animated.View style={inkTxt}><Text size={14} weight="semibold" style={{ color: c.ink }}>{label}</Text></Animated.View>
