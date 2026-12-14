@@ -1,9 +1,10 @@
 // Басқару элементтері:
-// • Segmented (Figma 05 «Қойындылар»): жолақ segment түсті, бұрыш 16, шегініс 4; таңдалғаны — surface, бұрыш 12, көлеңке; мәтін 14 (Semi Bold / Medium ink2).
+// • Segmented — Duet (27-блок, 06 «Қойындылар»): жолақ $surface2, толық дөңгелек, шегініс 4, аралық 4, биіктігі 46;
+//   таңдалғаны — $surface, толық дөңгелек, көлеңке 0/1/3 6%; мәтін Duet/Body strong ink (таңдалған) / Duet/Body ink2. Бәрі бет масштабымен k.
 //   Таңдау ауысқанда фон серіппемен сырғиды (motion.screen — секірмейтін).
 // • Chip (Figma 14 «Іздеу»): 35 биік, бұрыш 18, шегініс 9/10/9/14, мәтін 14 Semi Bold.
 // • Field (Figma 10 «Өріс»): 60 биік, бұрыш 16, шегініс 16; белсенді — 2px ink жиек, қате — 2px red.
-import { forwardRef, useEffect, useState, type ReactNode } from 'react';
+import { forwardRef, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -13,20 +14,23 @@ import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, lineHeightFor, snapSize, type ColorName } from '@/theme/tokens';
 import { Pressable } from './Pressable';
-import { Text } from './Text';
+import { sc } from './scale';
+import { Text, TextScale } from './Text';
 
 /** progress — сырғытылатын беттердің үлесі (0…n−1): берілсе, таңдау фоны саусақпен бірге жүреді (Пакеттерім, Патша 2026-12-01).
  *  Reacticx «Segmented Control» сабағы (2026-12-04): таңдау пішінін саусақпен сүйреп ауыстыруға болады — ұстағанда сәл кішірейеді (0,95),
  *  әр бөліктен өткенде жеңіл діріл (selection haptic), жібергенде ең жақын бөлікке серіппемен жабысады. */
-/** track — жолақ түсі: әдетте segment; ақ беттерде (D шешімі, Патша 2026-12-14) homeContainer — бір экранда бір сұр. */
-export function Segmented<T extends string>({ items, value, onChange, progress, track = 'segment' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName }) {
+/** track — жолақ түсі: әдетте Duet $surface2. */
+export function Segmented<T extends string>({ items, value, onChange, progress, track = 'surface2' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName }) {
   const { c } = useTheme();
+  const k = useContext(TextScale);
+  const P = sc(4, k); // шегініс те, аралық та 4
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
   const idx = Math.max(0, items.findIndex((i) => i.key === value));
   const n = items.length;
-  const seg = w > 0 ? (w - 8 - 4 * (n - 1)) / n : 0;
-  const step = seg + 4;
+  const seg = w > 0 ? (w - P * 2 - P * (n - 1)) / n : 0;
+  const step = seg + P;
   const drag = useSharedValue(-1); // < 0 — сүйреу жоқ
   const press = useSharedValue(0);
   const hover = useSharedValue(idx);
@@ -38,7 +42,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
     .onBegin(() => { press.set(withSpring(1, { damping: 20, stiffness: 400 })); })
     .onStart(() => { hover.set(idx); })
     .onUpdate((e) => {
-      const x = Math.min(Math.max(e.x - 4 - seg / 2, 0), (n - 1) * step);
+      const x = Math.min(Math.max(e.x - P - seg / 2, 0), (n - 1) * step);
       drag.set(x);
       const k = Math.round(x / step);
       if (k !== hover.get()) { hover.set(k); scheduleOnRN(haptic.selection); }
@@ -69,14 +73,14 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   }, [seg, squeeze]);
   return (
     <GestureDetector gesture={pan}>
-      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track] }]}>
-        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.surface }, thumb]} /> : null}
+      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }]}>
+        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.dSurface, top: P, bottom: P, left: P }, thumb]} /> : null}
         {items.map((it, i) => {
           const on = it.key === value;
           return (
-            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={1} onPress={() => onChange(it.key)} style={sg.item}>
+            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={1} onPress={() => onChange(it.key)} style={[sg.item, { height: sc(38, k) }]}>
               {seg > 0 ? <SegLabel pos={pos} x={i * step} w={step} label={it.label} />
-                : <Text size={14} weight={on ? 'semibold' : 'medium'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>}
+                : <Text type={on ? 'bodyStrong' : 'body'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>}
             </Pressable>
           );
         })}
@@ -91,16 +95,16 @@ function SegLabel({ pos, x, w, label }: { pos: SharedValue<number>; x: number; w
   const base = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(pos.get() - x) / w) }), [x, w]);
   return (
     <View>
-      <Animated.View style={base}><Text size={14} weight="medium" color="ink2" numberOfLines={1}>{label}</Text></Animated.View>
-      <Animated.View pointerEvents="none" style={[sg.labelTop, top]}><Text size={14} weight="semibold" color="ink" numberOfLines={1}>{label}</Text></Animated.View>
+      <Animated.View style={base}><Text type="body" color="ink2" numberOfLines={1}>{label}</Text></Animated.View>
+      <Animated.View pointerEvents="none" style={[sg.labelTop, top]}><Text type="bodyStrong" color="ink" numberOfLines={1}>{label}</Text></Animated.View>
     </View>
   );
 }
 const sg = StyleSheet.create({
   labelTop: { position: 'absolute', left: -8, right: -8, top: 0, alignItems: 'center' },
-  track: { flexDirection: 'row', borderRadius: 16, padding: 4, gap: 4 },
-  thumb: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.06)' },
-  item: { flex: 1, height: 35, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  track: { flexDirection: 'row', borderRadius: 999 },
+  thumb: { position: 'absolute', borderRadius: 999, boxShadow: '0 1px 3px rgba(0,0,0,0.06)' },
+  item: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });
 
 // 2.7 (Reacticx «Animated Chip»): таңдалғанда қара фон серіппемен «толып» шығады (0,6 → 1 масштаб + мөлдірлік), жазу түсі

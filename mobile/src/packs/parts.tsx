@@ -1,13 +1,14 @@
-// «Пакеттерім» бөліктері (Figma 05 «A — Пакеттерім · Карточкалар», 11 «Пакет беті»):
-// • Units — бірліктер шкаласы: ≤ 12 бірлік — сегменттер (4 px аралық), көп болса — тұтас жолақ; биіктігі 8, бұрыш 4.
-//   Түсі: белсенді — green, мерзімі жақын — orange (05) / yellow (11 К1), біткен — track.
-// • DaysPill — мерзім белгісі: 23 биік, бұрыш 10, 12 Bold; жақын — orangeSoft / #D9480F, қалыпты — fill / ink2.
-// • PackCard — 369 ені, бұрыш 16, шегініс 14, аралық 12: фото 56 (бұрыш 12) + атауы 17 SemiBold + «өнім · мекеме» 13 → шкала →
-//   «N / M {бірлік} қалды» (24 Bold + 14) және «Қолдану» (40 биік, бұрыш 14, қара). Жақын болса — жасыл «Қайта алу» жолағы.
-// • RateCard — «… қалай болды?» (15 SemiBold), мекеме · уақыт (12), ✕, 5 жұлдыз (30).
+// «Пакеттерім» бөліктері — Duet (27-блок, 06 «Пакеттерім» v1-a 832:6762; 11 «Пакет беті»). Бәрі бет масштабымен k (TextScale).
+// • Units — бірліктер шкаласы: ≤ max бірлік — сегменттер (аралық 4), көп болса — тұтас жолақ; толық дөңгелек.
+//   Түсі: қалғаны — accent (мерзімі жақын — warning), жұмсалғаны — line.
+// • DaysPill — мерзім белгісі: толық дөңгелек, шегініс 4/10, Duet/Micro; жақын — warningSoft / warning, қалыпты — surface2 / ink2.
+// • PackCard — $surface, бұрыш 16, шегініс 16, аралық 14 (жақын болса — жиегі warningSoft 1,5): фото 44 (бұрыш 12) + атауы Body strong +
+//   «өнім · мекеме» Caption ink2 + мерзім белгісі → «N» H1 + «/ M {бірлік} қалды» Body ink2 және «Қолдану» (accentSoft, QR белгісі, 40 биік) →
+//   шкала 6 → жақын болса accentSoft «Қазір қайта алсаңыз…» + «Қайта алу ›».
+// • RateCard — ықшам жол: «… қалай болды?» Body strong + «мекеме · бағаңыз басқаларға көмектеседі» Caption + 5 жұлдыз (Body L, ink3).
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo, useEffect } from 'react';
+import { memo, useContext, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
@@ -18,7 +19,8 @@ import type { ColorName } from '@/theme/tokens';
 import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
-import { Text } from '@/ui/Text';
+import { sc } from '@/ui/scale';
+import { Text, TextScale } from '@/ui/Text';
 import { goBack } from '@/lib/nav';
 import { daysLeft, packState, type PackState } from './api';
 import type { PackVM } from './view';
@@ -26,17 +28,19 @@ import type { PackVM } from './view';
 export const SOON_INK = '#D9480F';
 
 // Шкала (анимация №3/5): ашылғанда сегменттер солдан оңға кезекпен толады; бірлік жұмсалғанда соңғы толы сегмент оңнан солға қарай «ағып» кетеді.
-function Seg({ on, i, color, track, reduce, h = 8 }: { on: boolean; i: number; color: string; track: string; reduce: boolean; h?: number }) {
+function Seg({ on, i, color, track, reduce, h = 8, gap = 4 }: { on: boolean; i: number; color: string; track: string; reduce: boolean; h?: number; gap?: number }) {
   const f = useSharedValue(reduce ? (on ? 1 : 0) : 0);
   useEffect(() => {
     f.set(reduce ? (on ? 1 : 0) : on ? withDelay(80 + i * 55, withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) })) : withTiming(0, { duration: 420, easing: Easing.inOut(Easing.quad) }));
   }, [on, i, reduce, f]);
   const a = useAnimatedStyle(() => ({ width: `${f.get() * 100}%` }));
-  return <View style={[u.seg, { height: h, borderRadius: h / 2, backgroundColor: track, overflow: 'hidden' }]}><Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: color }, a]} /></View>;
+  return <View style={[u.seg, { height: h, borderRadius: h / 2, backgroundColor: track, overflow: 'hidden', marginLeft: i ? gap : 0 }]}><Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: color }, a]} /></View>;
 }
 
 export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; total: number; tone: ColorName; max?: number; h?: number }) {
   const { c } = useTheme();
+  const k = useContext(TextScale);
+  const g = sc(4, k);
   const reduce = useReducedMotion();
   const p = Math.max(0, Math.min(1, left / Math.max(1, total)));
   const w = useSharedValue(reduce ? p : 0);
@@ -44,7 +48,7 @@ export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; to
   const bar = useAnimatedStyle(() => ({ width: `${w.get() * 100}%` }));
   if (total > max) {
     return (
-      <View style={[u.bar, { height: h, borderRadius: h / 2, backgroundColor: c.track }]} accessibilityElementsHidden>
+      <View style={[u.bar, { height: h, borderRadius: h / 2, backgroundColor: c.line }]} accessibilityElementsHidden>
         <Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: c[tone] }, bar]} />
       </View>
     );
@@ -52,16 +56,17 @@ export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; to
   // Сол жақтан — қалған бірліктер (Figma: 3 / 4 — алғашқы үшеуі түсті)
   return (
     <View style={u.row} accessibilityElementsHidden>
-      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} h={h} on={i < left} color={c[tone]} track={c.track} reduce={reduce} />)}
+      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} h={h} gap={g} on={i < left} color={c[tone]} track={c.line} reduce={reduce} />)}
     </View>
   );
 }
 
 export function DaysPill({ text, soon, muted }: { text: string; soon?: boolean; muted?: boolean }) {
   const { c } = useTheme();
+  const k = useContext(TextScale);
   return (
-    <View style={[u.pill, { backgroundColor: soon ? c.orangeSoft : muted ? c.fillAlt : c.fill }]}>
-      <Text size={12} weight="bold" style={{ color: soon ? SOON_INK : c.ink2 }}>{text}</Text>
+    <View style={[u.pill, { paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: soon ? c.warningSoft : c.surface2 }]}>
+      <Text type="micro" color={soon ? 'warning' : muted ? 'ink3' : 'ink2'} numberOfLines={1}>{text}</Text>
     </View>
   );
 }
@@ -77,15 +82,15 @@ export function Thumb({ vm, size = 56, r = 12 }: { vm: PackVM; size?: number; r?
   );
 }
 
-export const toneOf = (st: PackState): ColorName => (st === 'soon' ? 'orange' : st === 'active' ? 'green' : 'green');
+export const toneOf = (st: PackState): ColorName => (st === 'soon' ? 'warning' : 'accent');
 
-// Пакет карточкасы (Патша, 2026-12-02; Figma 05 «Пакет · жаңа» 332:2530 / 332:2555 / 335:26356): атауы … мерзімі;
-// қалған сан 28 + «/ 12 кесе» 15 + «Қолдану»; сипаттама; бірліктер жолағы жазусыз — бөлік саны = жалпы бірлік, боялғаны = қалғаны,
-// түсі қалған үлеске қарай: > 50% жасыл, 25–50% сарғыш, ≤ 25% қызыл. 20-дан көп бірлік — тұтас жолақ.
-export const leftTone = (left: number, total: number): ColorName => { const r = total > 0 ? left / total : 0; return r > 0.5 ? 'green' : r > 0.25 ? 'orange' : 'red'; };
+// Пакет карточкасы — Duet 06 v1-a (Figma 832:6762 «Пакет карточкасы»): мерзімі жақын (≤ 3 күн) — жиегі warningSoft, белгісі мен шкаласы warning
+// (Duet: шұғылдық — тек сары), қалғаны — accent. «Қолдану» — accentSoft батырма; «Қайта алу» — тек мерзімі жақын, ұсыныс әлі сатылса.
 export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUse: (vm: PackVM) => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
+  const k = useContext(TextScale);
+  const z = (n: number) => sc(n, k);
   const p = vm.pack;
   const st = packState(p);
   const d = daysLeft(p.validUntil);
@@ -93,29 +98,34 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
   const sub = [vm.product, vm.venueName].filter(Boolean).join(' · ');
   return (
     <Pressable testID={`pack-${p.id}`} accessibilityLabel={`${vm.name}. ${tt('{0} / {1} қалды', [p.unitsLeft, p.unitsTotal])}`} scaleTo={0.985}
-      onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })} style={[u.card, { backgroundColor: c.surface }]}>
-      <View style={u.head}>
-        {/* 32 px фото (ұсыныс №8): пакетті бір қарағанда тану */}
-        <Thumb vm={vm} size={32} r={8} />
-        <Text size={15} weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{vm.name}</Text>
-        <Text size={13} style={{ color: soon ? SOON_INK : c.ink3 }}>{soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])}</Text>
-      </View>
-      <View style={u.foot}>
-        <View style={u.count}>
-          <Text size={28} weight="bold" lineHeight={34}>{p.unitsLeft}</Text>
-          <Text size={15} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>{`/ ${p.unitsTotal} ${vm.unitWord(p.unitsTotal)}`}</Text>
+      onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
+      style={[{ backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16), gap: z(14) }, soon ? { borderWidth: 1.5, borderColor: c.warningSoft } : null]}>
+      <View style={[u.rowC, { gap: z(12) }]}>
+        <Thumb vm={vm} size={z(44)} r={z(12)} />
+        <View style={{ flex: 1, gap: z(2) }}>
+          <Text type="bodyStrong" numberOfLines={1}>{vm.name}</Text>
+          {sub ? <Text type="caption" color="ink2" numberOfLines={1}>{sub}</Text> : null}
         </View>
-        <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану')} onPress={() => onUse(vm)} style={[u.use, { backgroundColor: c.ink }]}>
-          <Text size={14} weight="semibold" style={{ color: c.bg }}>{t('Қолдану')}</Text>
+        <DaysPill soon={soon} text={soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])} />
+      </View>
+      <View style={[u.rowC, { gap: z(8), minHeight: z(40) }]}>
+        <View style={[u.count, { gap: z(6) }]}>
+          <Text type="h1">{p.unitsLeft}</Text>
+          {/* Орысшада «Использование» батырмасы ұзын — жазу қиылмай, екі жолға ауысады (қазақшада бір жол, Figma-дағыдай) */}
+          <Text type="body" color="ink2" numberOfLines={2} style={{ flexShrink: 1 }}>{tt('/ {0} {1} қалды', [p.unitsTotal, vm.unitWord(p.unitsTotal)])}</Text>
+        </View>
+        <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану')} onPress={() => onUse(vm)}
+          style={[u.rowC, { backgroundColor: c.accentSoft, borderRadius: 999, height: z(40), paddingLeft: z(16), paddingRight: z(18), gap: z(6) }]}>
+          <Icon name="qr" size={z(18)} color="accentInk" />
+          <Text type="button" color="accentInk">{t('Қолдану')}</Text>
         </Pressable>
       </View>
-      {sub ? <Text size={13} color="ink3" numberOfLines={1} style={{ marginTop: -4 }}>{sub}</Text> : null}
-      <Units left={p.unitsLeft} total={p.unitsTotal} tone={leftTone(p.unitsLeft, p.unitsTotal)} max={20} h={6} />
+      <Units left={p.unitsLeft} total={p.unitsTotal} tone={soon ? 'warning' : 'accent'} max={20} h={z(6)} />
       {soon && vm.offerActive ? (
-        <View style={[u.again, { backgroundColor: c.greenSoft }]}>
-          <Text size={13} weight="medium" style={{ flex: 1 }}>{t('Қазір қайта алсаңыз, қалған бірлік жаңа пакетке қосылады')}</Text>
-          <Pressable testID={`again-${p.id}`} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })} style={[u.againBtn, { backgroundColor: c.greenInk }]}>
-            <Text size={13} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қайта алу')}</Text>
+        <View style={[u.rowC, { backgroundColor: c.accentSoft, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
+          <Text type="caption" style={{ flex: 1 }}>{tt('Қазір қайта алсаңыз, қалған {0} {1} жаңа пакетке қосылады', [p.unitsLeft, vm.unitWord(p.unitsLeft)])}</Text>
+          <Pressable testID={`again-${p.id}`} hitSlop={8} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })}>
+            <Text type="bodyStrong" color="accentInk">{`${t('Қайта алу')} ›`}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -136,19 +146,25 @@ export function Stars({ value, onPick, size = 30, gap = 8 }: { value: number; on
   );
 }
 
-export function RateCard({ title, sub, onRate, onClose }: { title: string; sub: string; onRate: (n: number) => void; onClose: () => void }) {
+// «… қалай болды?» — Duet «Бағалау · ықшам»: $surface, бұрыш 16, шегініс 12/16, аралық 12; оң жақта 5 жұлдыз (Body L, ink3, аралығы 2).
+// Карточка қолданылғаннан кейін 3 күн көрінеді; жұлдызды басқанда баға кетеді де, карточка жасырылады.
+export function RateCard({ title, sub, onRate }: { title: string; sub: string; onRate: (n: number) => void }) {
   const { c } = useTheme();
-  const { t } = useT();
+  const { t, tt } = useT();
+  const k = useContext(TextScale);
   return (
-    <View style={[u.rate, { backgroundColor: c.surface }]} testID="rate-card">
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text size={15} weight="semibold" numberOfLines={1}>{title}</Text>
-          <Text size={12} color="ink3" numberOfLines={1}>{sub}</Text>
-        </View>
-        <Pressable testID="rate-close" accessibilityLabel={t('Жабу')} hitSlop={12} onPress={onClose} style={{ paddingTop: 6 }}><Icon name="x" size={14} color="ink3" /></Pressable>
+    <View style={[u.rowC, { backgroundColor: c.dSurface, borderRadius: sc(16, k), paddingVertical: sc(12, k), paddingHorizontal: sc(16, k), gap: sc(12, k) }]} testID="rate-card">
+      <View style={{ flex: 1, gap: sc(2, k) }}>
+        <Text type="bodyStrong" numberOfLines={1}>{title}</Text>
+        <Text type="caption" color="ink2" numberOfLines={1}>{sub}</Text>
       </View>
-      <Stars value={0} onPick={onRate} />
+      <View style={{ flexDirection: 'row', gap: sc(2, k) }} accessibilityRole="adjustable" accessibilityLabel={t('Баға беру')}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable key={n} testID={`star-${n}`} accessibilityLabel={tt('{0} жұлдыз', [n])} hitSlop={{ top: 10, bottom: 10, left: 1, right: 1 }} scaleTo={0.85} onPress={() => onRate(n)}>
+            <Text type="bodyL" color="ink3">★</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -169,15 +185,9 @@ const u = StyleSheet.create({
   nav: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  row: { flexDirection: 'row', gap: 4 },
+  row: { flexDirection: 'row' },
   seg: { flex: 1, height: 8, borderRadius: 4 },
-  pill: { borderRadius: 12, paddingVertical: 4, paddingHorizontal: 9 },
-  card: { borderRadius: 16, padding: 14, gap: 10, boxShadow: '0 4px 28px rgba(0,0,0,0.05)' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  count: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  use: { height: 36, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  again: { borderRadius: 12, paddingVertical: 8, paddingLeft: 12, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  againBtn: { borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 },
-  rate: { borderRadius: 16, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
+  pill: { borderRadius: 999 },
+  rowC: { flexDirection: 'row', alignItems: 'center' },
+  count: { flex: 1, flexDirection: 'row', alignItems: 'baseline' },
 });

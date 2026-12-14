@@ -1,7 +1,9 @@
-// «Пакеттерім» қойындыларының мазмұны (Figma 05 «Тапсырыстар қойындысы», «Тарих қойындысы», «Бос күй»).
+// «Пакеттерім» қойындыларының мазмұны — Duet (27-блок, 06 v1-a 832:6762): тақырып H1 + бонус белгісі ($surface, толық дөңгелек, Caption);
+// «Тапсырыстар», «Тарих», «Бос күй» Duet-те жеке салынбаған — пакет карточкасының тілімен: $surface, бұрыш 16, шегініс 16, Body strong / Caption ink2,
+// белгілер Micro (successSoft / warningSoft). Барлық өлшем × k (TextScale).
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { memo, useState } from 'react';
+import { memo, useContext, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useCatalog } from '@/catalog/api';
@@ -9,13 +11,15 @@ import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from '@/ui/Button';
+import { sc } from '@/ui/scale';
 import { Sway } from '@/ui/Sway';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
-import { Text } from '@/ui/Text';
+import { Text, TextScale } from '@/ui/Text';
 import { carryOpen, liveOrder, packState, type HistoryItem, type Order } from './api';
-import { SOON_INK, Stars } from './parts';
+import { Stars } from './parts';
 import { cap, dayWord, hhmm, useNow, when } from './time';
 import type { PackVM } from './view';
 
@@ -24,56 +28,65 @@ const GIFT = require('../../assets/tiles/b_gift.webp');
 export function Header({ bonus }: { bonus: number | null }) {
   const { c } = useTheme();
   const { t, tt } = useT();
+  const k = useContext(TextScale);
   return (
-    <View style={s.head}>
-      <Text size={30} weight="bold" accessibilityRole="header" style={{ flex: 1 }}>{t('Пакеттерім')}</Text>
+    <View style={[s.row, { minHeight: sc(36, k), gap: sc(8, k), paddingHorizontal: sc(16, k) }]}>
+      <Text type="h1" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{t('Пакеттерім')}</Text>
       {bonus != null && bonus > 0 ? (
-        <View style={[s.bonus, { backgroundColor: c.surface }]} testID="packs-bonus">
-          <Icon name="coins" size={18} color="yellow" />
-          <Text size={13} weight="semibold">{tt('{0} бонус', [money(bonus)])}</Text>
+        <View style={[s.row, { backgroundColor: c.dSurface, borderRadius: 999, gap: sc(6, k), paddingVertical: sc(7, k), paddingLeft: sc(10, k), paddingRight: sc(12, k) }]} testID="packs-bonus">
+          <Icon name="coins" size={sc(18, k)} color="yellow" />
+          <Text type="caption">{tt('{0} бонус', [money(bonus)])}</Text>
         </View>
       ) : null}
     </View>
   );
 }
 
+// Бос күй: сыйлық суреті warningSoft дөңгелекте, H2, Body ink2, бір негізгі батырма (Duet: бетте бір primary)
 export function EmptyState({ title, text, cta, onPress }: { title: string; text: string; cta?: string; onPress?: () => void }) {
   const { c } = useTheme();
+  const k = useContext(TextScale);
+  const art = sc(170, k);
   return (
-    <View style={s.empty} testID="packs-empty">
-      <View style={[s.emptyArt, { backgroundColor: c.orangeSoft }]}><Sway><Image source={GIFT} style={{ width: 150, height: 150 }} contentFit="contain" /></Sway></View>
-      <Text size={22} weight="bold" align="center">{title}</Text>
-      <Text size={14} color="ink2" align="center" style={{ maxWidth: 300 }}>{text}</Text>
-      {cta ? (
-        <Pressable testID="packs-empty-cta" onPress={onPress} style={[s.cta, { backgroundColor: c.ink }]}>
-          <Text size={16} weight="semibold" style={{ color: c.bg }}>{cta}</Text>
-        </Pressable>
-      ) : null}
+    <View style={[s.empty, { gap: sc(10, k), paddingTop: sc(56, k), paddingHorizontal: sc(24, k) }]} testID="packs-empty">
+      <View style={[s.center, { width: art, height: art, borderRadius: art / 2, backgroundColor: c.warningSoft, marginBottom: sc(8, k) }]}>
+        <Sway><Image source={GIFT} style={{ width: sc(150, k), height: sc(150, k) }} contentFit="contain" /></Sway>
+      </View>
+      <Text type="h2" align="center">{title}</Text>
+      <Text type="body" color="ink2" align="center" style={{ maxWidth: sc(300, k) }}>{text}</Text>
+      {cta ? <View style={{ marginTop: sc(8, k) }}><Button testID="packs-empty-cta" title={cta} onPress={onPress} width="auto" /></View> : null}
     </View>
   );
 }
 
-export const OfferThumb = memo(function OfferThumb({ kind, slug, size = 48 }: { kind?: string; slug?: string; size?: number }) {
+export const OfferThumb = memo(function OfferThumb({ kind, slug, size = 44 }: { kind?: string; slug?: string; size?: number }) {
   const { c } = useTheme();
+  const z = useContext(TextScale);
   const cat = useCatalog();
   const photo = cat.data?.offers.find((o) => o.slug === slug)?.photos?.[0] ?? null;
   const k = (['food', 'coffee', 'hair'].includes(kind ?? '') ? kind : 'food') as Kind;
   return (
-    <View style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', backgroundColor: c[photoBg[k]] }}>
+    <View style={{ width: sc(size, z), height: sc(size, z), borderRadius: sc(12, z), overflow: 'hidden', backgroundColor: c[photoBg[k]] }}>
       {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={slug} /> : null}
     </View>
   );
 });
 
-export function StatusPill({ status }: { status: Order['status'] }) {
+function Pill({ text, tone }: { text: string; tone: 'success' | 'warning' }) {
   const { c } = useTheme();
-  const { t } = useT();
-  const ready = status === 'ready';
+  const k = useContext(TextScale);
   return (
-    <View style={[s.pill, { backgroundColor: ready ? c.greenSoft : c.yellowSoft }]}>
-      <Text size={12} weight="bold" color={ready ? 'greenInk' : 'yellowInk'}>{ready ? t('Дайын') : status === 'accepted' ? t('Дайындалуда') : t('Жіберілді')}</Text>
+    <View style={{ borderRadius: 999, paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: tone === 'success' ? c.successSoft : c.warningSoft }}>
+      <Text type="micro" color={tone} numberOfLines={1}>{text}</Text>
     </View>
   );
+}
+
+// Дайын — жасыл; күтуде (жіберілді / дайындалуда) — сары (Duet: шұғылдық пен күту — warning, қызыл тек қауіпке)
+export function StatusPill({ status }: { status: Order['status'] }) {
+  const { t } = useT();
+  const ready = status === 'ready';
+  return <Pill tone={ready ? 'success' : 'warning'} text={ready ? t('Дайын') : status === 'accepted' ? t('Дайындалуда') : t('Жіберілді')} />;
 }
 
 const titleOf = (o: Order, lang: string) => (lang === 'ru' && o.titleRu ? o.titleRu : (o.title ?? '')).split(' · ')[0];
@@ -81,44 +94,49 @@ const titleOf = (o: Order, lang: string) => (lang === 'ru' && o.titleRu ? o.titl
 export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefined; loading: boolean; copy: (c: string) => void }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const k = useContext(TextScale);
+  const z = (n: number) => sc(n, k);
+  const card = [s.card, { backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16), gap: z(14) }];
+  const row = [s.row, { gap: z(12) }];
   const live = (orders ?? []).filter((o) => liveOrder(o));
   const now = live.filter((o) => o.type === 'now');
   const plans = live.filter((o) => o.type === 'plan').sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!));
-  if (loading) return <Skeleton height={200} radius={16} />;
+  if (loading) return <Skeleton height={z(200)} radius={z(16)} />;
   if (!live.length) return <EmptyState title={t('Белсенді тапсырыс жоқ')} text={t('Пакеттен тапсырыс беріңіз не уақыт жоспарлаңыз — осында көрінеді')} />;
   return (
     <>
       {now.map((o) => (
-        <Pressable key={o.id} testID={`order-${o.id}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} scaleTo={0.99} style={[s.card, { backgroundColor: c.surface }]}>
-          <View style={s.row}>
+        <Pressable key={o.id} testID={`order-${o.id}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} scaleTo={0.99} style={card}>
+          <View style={row}>
             <OfferThumb kind={o.kind} slug={o.offerSlug} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={17} weight="semibold" numberOfLines={1}>{`${titleOf(o, lang)} × 1`}</Text>
-              <Text size={13} color="ink2" numberOfLines={2}>{[`№ ${o.no}`, o.venue, tt('{0}-ге дайын', [hhmm(new Date(Date.parse(o.createdAt) + 15 * 60_000))])].join(' · ')}</Text>
+            <View style={{ flex: 1, gap: z(2) }}>
+              <Text type="bodyStrong" numberOfLines={1}>{`${titleOf(o, lang)} × 1`}</Text>
+              <Text type="caption" color="ink2" numberOfLines={2}>{[`№ ${o.no}`, o.venue, tt('{0}-ге дайын', [hhmm(new Date(Date.parse(o.createdAt) + 15 * 60_000))])].join(' · ')}</Text>
             </View>
             <StatusPill status={o.status} />
           </View>
-          <Pressable testID={`code-${o.id}`} accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => copy(o.code)} scaleTo={0.98} style={[s.codeBox, { backgroundColor: c.fill }]}>
-            <Text size={13} color="ink2">{t('Кассирге айтатын код')}</Text>
-            <Text size={40} weight="bold" lineHeight={48} style={{ letterSpacing: 8 }}>{o.code}</Text>
-            <Text size={12} color="ink3">{t('Басып көшіріңіз')}</Text>
+          <Pressable testID={`code-${o.id}`} accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => copy(o.code)} scaleTo={0.98}
+            style={[s.codeBox, { backgroundColor: c.elevated, borderRadius: z(12), paddingVertical: z(14), gap: z(4) }]}>
+            <Text type="caption" color="ink2">{t('Кассирге айтатын код')}</Text>
+            <Text type="display" style={{ letterSpacing: z(8) }}>{o.code}</Text>
+            <Text type="micro" color="ink3">{t('Басып көшіріңіз')}</Text>
           </Pressable>
         </Pressable>
       ))}
       {plans.length ? (
-        <View style={[s.card, { backgroundColor: c.surface, gap: 10 }]}>
-          <Text size={12} weight="semibold" color="ink2">{t('АЛДАҒЫ ЖАЗЫЛУ')}</Text>
+        <View style={[card, { gap: z(12) }]}>
+          <Text type="micro" color="ink3">{t('АЛДАҒЫ ЖАЗЫЛУ')}</Text>
           {plans.map((o) => (
-            <Pressable key={o.id} testID={`plan-${o.id}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} scaleTo={0.99} style={s.row}>
+            <Pressable key={o.id} testID={`plan-${o.id}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} scaleTo={0.99} style={row}>
               <OfferThumb kind={o.kind} slug={o.offerSlug} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text size={17} weight="semibold">{`${cap(dayWord(o.scheduledAt!, lang, t))}, ${hhmm(new Date(o.scheduledAt!))}`}</Text>
-                <Text size={13} color="ink2" numberOfLines={1}>{[titleOf(o, lang), o.venue].filter(Boolean).join(' · ')}</Text>
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text type="bodyStrong" numberOfLines={1}>{`${cap(dayWord(o.scheduledAt!, lang, t))}, ${hhmm(new Date(o.scheduledAt!))}`}</Text>
+                <Text type="caption" color="ink2" numberOfLines={1}>{[titleOf(o, lang), o.venue].filter(Boolean).join(' · ')}</Text>
               </View>
-              <View style={[s.pill, { backgroundColor: c.greenSoft }]}><Text size={12} weight="bold" color="greenInk">{t('Расталды')}</Text></View>
+              <Pill tone="success" text={t('Расталды')} />
             </Pressable>
           ))}
-          <Text size={12} color="ink2">{t('Уақытты 2 сағатқа дейін тегін ауыстыруға не бас тартуға болады')}</Text>
+          <Text type="caption" color="ink2">{t('Уақытты 2 сағатқа дейін тегін ауыстыруға не бас тартуға болады')}</Text>
         </View>
       ) : null}
     </>
@@ -130,6 +148,9 @@ type Row = { rc?: string | null; key: string; at: number; vm?: PackVM; title: st
 export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; items: HistoryItem[] | undefined; loading: boolean; onRate: (vm: PackVM, n: number) => void }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const k = useContext(TextScale);
+  const z = (n: number) => sc(n, k);
+  const small = { borderRadius: 999, paddingVertical: z(7), paddingHorizontal: z(14) };
   const cat = useCatalog();
   const [rating, setRating] = useState<string | null>(null);
   const now = useNow();
@@ -149,27 +170,28 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
       sub: `${tt('{0} / {1} қолданылды', [vm.pack.unitsTotal - vm.pack.unitsLeft, vm.pack.unitsTotal])} · ${dayWord(new Date(end).toISOString(), lang, t)}`, right: vm.offerActive ? 'again' : null });
   }
   rows.sort((a, b) => b.at - a.at);
-  if (loading) return <Skeleton height={260} radius={16} />;
+  if (loading) return <Skeleton height={z(260)} radius={z(16)} />;
   if (!rows.length) return <EmptyState title={t('Тарих бос')} text={t('Пакетті қолданғанда не тапсырыс бергенде осында сақталады')} />;
   return (
-    <View style={[s.list, { backgroundColor: c.surface }]}>
+    <View style={[s.list, { backgroundColor: c.dSurface, borderRadius: z(16) }]}>
       {rows.map((r, i) => (
         <View key={r.key} style={i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null}>
-          <Pressable testID={`hist-${i}`} disabled={!r.vm && !r.rc} onPress={() => (r.rc ? router.push({ pathname: '/receipt/[no]', params: { no: r.rc } }) : r.vm && router.push({ pathname: '/pack/[id]', params: { id: r.vm.pack.id } }))} scaleTo={0.995} style={s.histRow}>
+          <Pressable testID={`hist-${i}`} disabled={!r.vm && !r.rc} onPress={() => (r.rc ? router.push({ pathname: '/receipt/[no]', params: { no: r.rc } }) : r.vm && router.push({ pathname: '/pack/[id]', params: { id: r.vm.pack.id } }))} scaleTo={0.995}
+            style={[s.row, { gap: z(12), paddingVertical: z(12), paddingHorizontal: z(16), minHeight: z(64) }]}>
             <OfferThumb kind={r.kind} slug={r.slug} size={40} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={15} weight="semibold" numberOfLines={1}>{r.title}</Text>
-              <Text size={12} color="ink2" numberOfLines={1}>{r.sub}</Text>
+            <View style={{ flex: 1, gap: z(2) }}>
+              <Text type="bodyStrong" numberOfLines={1}>{r.title}</Text>
+              <Text type="caption" color="ink2" numberOfLines={1}>{r.sub}</Text>
             </View>
             {r.right === 'rate' ? (
-              <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[s.smallBtn, { backgroundColor: c.fill }]}><Text size={13} weight="semibold">{t('Бағалау')}</Text></Pressable>
+              <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[small, { backgroundColor: c.elevated }]}><Text type="caption" weight="semibold">{t('Бағалау')}</Text></Pressable>
             ) : r.right === 'again' ? (
-              <Pressable onPress={() => (carryOpen(r.vm!.pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: r.vm!.pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } }))} style={[s.smallBtn, { backgroundColor: c.greenInk }]}><Text size={13} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Қайта алу')}</Text></Pressable>
+              <Pressable onPress={() => (carryOpen(r.vm!.pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: r.vm!.pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } }))} style={[small, { backgroundColor: c.accentSoft }]}><Text type="caption" weight="semibold" color="accentInk">{t('Қайта алу')}</Text></Pressable>
             ) : r.right ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Icon name="starFill" size={14} color="yellow" /><Text size={14} weight="semibold" style={{ color: SOON_INK }}>{r.right.stars}</Text></View>
+              <View style={[s.row, { gap: z(3) }]}><Icon name="starFill" size={z(14)} color="warning" /><Text type="bodyStrong" color="warning">{r.right.stars}</Text></View>
             ) : null}
           </Pressable>
-          {rating === r.key && r.vm ? <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}><Stars value={0} onPick={(n) => { setRating(null); onRate(r.vm!, n); }} /></View> : null}
+          {rating === r.key && r.vm ? <View style={{ paddingHorizontal: z(16), paddingBottom: z(12) }}><Stars value={0} size={z(30)} gap={z(8)} onPick={(n) => { setRating(null); onRate(r.vm!, n); }} /></View> : null}
         </View>
       ))}
     </View>
@@ -177,16 +199,10 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 6, paddingLeft: 16, paddingRight: 12 },
-  bonus: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 20, paddingVertical: 7, paddingLeft: 10, paddingRight: 12 },
-  card: { borderRadius: 16, padding: 14, gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pill: { borderRadius: 12, paddingVertical: 4, paddingHorizontal: 9 },
-  codeBox: { borderRadius: 12, paddingVertical: 14, alignItems: 'center', gap: 4 },
-  list: { borderRadius: 16, overflow: 'hidden' },
-  histRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 },
-  smallBtn: { borderRadius: 12, paddingVertical: 7, paddingHorizontal: 12 },
-  empty: { alignItems: 'center', gap: 10, paddingTop: 60, paddingHorizontal: 24 },
-  emptyArt: { width: 170, height: 170, borderRadius: 85, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  cta: { height: 48, borderRadius: 16, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  card: { borderRadius: 16 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  codeBox: { alignItems: 'center' },
+  list: { overflow: 'hidden' },
+  empty: { alignItems: 'center' },
 });

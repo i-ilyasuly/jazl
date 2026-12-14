@@ -1,5 +1,6 @@
-// Пакеттерім (Figma 05): «Пакеттерім» 30 Bold + бонус белгісі → қойындылар «Белсенді · N / Тапсырыстар / Тарих» (сегмент, саусақпен де
-// сырғиды) → Белсенді: бағалау карточкасы + пакет карточкалары (мерзімі жақыны бірінші); Тапсырыстар: код + алдағы жазылу; Тарих.
+// Пакеттерім — Duet 06 v1-a (Figma 832:6762): $bg, шегініс 16; «Пакеттерім» H1 + бонус белгісі → қойындылар «Белсенді · N / Тапсырыстар /
+// Тарих» (сегмент, саусақпен де сырғиды) → Белсенді: пакет карточкалары (мерзімі жақыны бірінші, аралық 16), ең астында ықшам бағалау жолы;
+// Тапсырыстар: код + алдағы жазылу; Тарих. Барлық өлшем × k (k = ені / 393 ≤ 1, TextScale + sc) — 360-та Figma-ның дәл кішірейтілгені.
 // Бос күй: сыйлық суреті, «Әзірге пакет жоқ», «Ұсыныстарды көру». Мазмұн: packs/tabs.tsx, packs/parts.tsx.
 // Жылдамдық: каталог жергілікті кэштен, үш қойынды бірге монтаждалады (ауысу — бірден), бетке оралғанда фонда жаңарады.
 import * as Clipboard from 'expo-clipboard';
@@ -16,23 +17,27 @@ import { prefs } from '@/lib/prefs';
 import { activePacks, ratePack, useBonusBalance, useHistory, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
 import { PackCard, RateCard } from '@/packs/parts';
 import { EmptyState, Header, HistoryTab, OrdersTab } from '@/packs/tabs';
-import { dayWord, useNow } from '@/packs/time';
+import { useNow } from '@/packs/time';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVMs, type PackVM } from '@/packs/view';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Segmented } from '@/ui/Controls';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { ErrorBlock } from '@/ui/States';
+import { sc, usePageScale } from '@/ui/scale';
 import { SwipeRow } from '@/ui/SwipeRow';
+import { TextScale } from '@/ui/Text';
 
 type Tab = 'active' | 'orders' | 'history';
 const TABS: Tab[] = ['active', 'orders', 'history'];
 
 export default function PacksScreen() {
   const { c } = useTheme();
-  const { t, tt, lang } = useT();
+  const { t, tt } = useT();
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const { status, requireAuth } = useAuth();
   const toast = useToast();
   const packsQ = usePacks();
@@ -79,16 +84,18 @@ export default function PacksScreen() {
 
   if (status !== 'signedIn') {
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }} testID="packs">
-        <Header bonus={null} />
-        <EmptyState title={t('Пакеттеріңіз осында')} text={t('Кіріп, сатып алған пакеттеріңізді, тапсырыстарыңызды және тарихты көріңіз')} cta={t('Кіру')} onPress={() => requireAuth('/packs')} />
-      </View>
+      <TextScale.Provider value={k}>
+        <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top + z(8) }} testID="packs">
+          <Header bonus={null} />
+          <EmptyState title={t('Пакеттеріңіз осында')} text={t('Кіріп, сатып алған пакеттеріңізді, тапсырыстарыңызды және тарихты көріңіз')} cta={t('Кіру')} onPress={() => requireAuth('/packs')} />
+        </View>
+      </TextScale.Provider>
     );
   }
 
   const loading = packsQ.isLoading && !packsQ.data;
   const noPacks = !loading && (packsQ.data?.length ?? 0) === 0;
-  const pad = { paddingHorizontal: 12, paddingBottom: ins.bottom + 120, gap: 12 };
+  const pad = { paddingHorizontal: z(16), paddingTop: z(16), paddingBottom: ins.bottom + 120, gap: z(16) };
   // Тартып жаңарту (Патша, 2026-12-04: «загрузка белгісі қатып қалады»): бұрын refreshing={isRefetching} еді — ол фондағы жаңартуда да
   // қосылады, ал тез жауапта true болмай қалып, RefreshControl белгіні тоқтатпайтын. Енді белгі тек тартуға бағынады, кемінде 0,6 с.
   const onPull = async () => {
@@ -96,13 +103,15 @@ export default function PacksScreen() {
     try { await refresh(); } catch { /* қате тостпен көрсетілмейді — тізім ескі күйінде қалады */ }
     setTimeout(() => setPulling(false), Math.max(0, 600 - (Date.now() - t0)));
   };
-  const refreshCtl = () => <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} tintColor={c.ink3} colors={[c.ink2]} progressBackgroundColor={c.surface} />;
-  const rateCard = toRate ? <RateCard title={tt('{0} қалай болды?', [toRate.name])} sub={[toRate.venueName, dayWord(toRate.pack.usedAt!, lang, t)].join(' · ')} onRate={(n) => void rate(toRate, n)} onClose={() => hide(toRate.pack.id)} /> : null;
+  const refreshCtl = () => <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} tintColor={c.ink3} colors={[c.ink2]} progressBackgroundColor={c.elevated} />;
+  // Duet: ықшам бағалау жолы пакеттердің астында; ✕ жоқ — жолды елемеу жеткілікті, 3 күннен кейін өзі жоғалады
+  const rateCard = toRate ? <RateCard title={tt('{0} қалай болды?', [toRate.name])} sub={[toRate.venueName, t('бағаңыз басқаларға көмектеседі')].filter(Boolean).join(' · ')} onRate={(n) => void rate(toRate, n)} /> : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }} testID="packs">
+    <TextScale.Provider value={k}>
+    <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top + z(8) }} testID="packs">
       <Header bonus={bonus.data ?? null} />
-      <View style={{ paddingHorizontal: 12, marginVertical: 12 }}>
+      <View style={{ paddingHorizontal: z(16), marginTop: z(16) }}>
         <Segmented<Tab> value={tab} onChange={goTab} progress={progress} items={[
           { key: 'active', label: active.length ? `${t('Белсенді')} · ${active.length}` : t('Белсенді') },
           { key: 'orders', label: t('Тапсырыстар') },
@@ -111,15 +120,15 @@ export default function PacksScreen() {
       </View>
       <Animated.ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onPage} scrollEventThrottle={16} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <ScrollView ref={(r) => { lists.current[0] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
-          {loading ? <><Skeleton height={101} radius={16} /><Skeleton height={156} radius={16} /><Skeleton height={156} radius={16} /></>
+          {loading ? <><Skeleton height={z(150)} radius={z(16)} /><Skeleton height={z(150)} radius={z(16)} /><Skeleton height={z(150)} radius={z(16)} /></>
             : packsQ.isError && !packsQ.data ? <ErrorBlock onRetry={() => void packsQ.refetch()} />
               : (
                 <>
-                  {rateCard}
                   {active.length ? active.map((vm) => (
                     // Сырғытып «Қолдану» (ұсыныс №10): оңға — пейджердің солға сырғытуымен қақтығыспайды
-                    <SwipeRow key={vm.pack.id} side="left" buzz={false} label={t('Қолдану')} icon="qr" color="ink" onAction={() => start(vm)}><PackCard vm={vm} onUse={start} /></SwipeRow>))
+                    <SwipeRow key={vm.pack.id} side="left" buzz={false} radius={z(16)} label={t('Қолдану')} icon="qr" color="accent" onAction={() => start(vm)}><PackCard vm={vm} onUse={start} /></SwipeRow>))
                     : <EmptyState title={noPacks ? t('Әзірге пакет жоқ') : t('Белсенді пакет жоқ')} text={t('Сүйікті кофеханаңыз бен донерханаңыздан пакет алып, 30%-ға дейін үнемдеңіз')} cta={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />}
+                  {rateCard}
                 </>
               )}
         </ScrollView>
@@ -132,5 +141,6 @@ export default function PacksScreen() {
       </Animated.ScrollView>
       {sheet}
     </View>
+    </TextScale.Provider>
   );
 }
