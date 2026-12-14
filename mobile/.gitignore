@@ -48,6 +48,7 @@ dist-check/
 /android
 .env
 dist-web/
+.medeo-build-inside.sh
 
 # e2e скриншоттары (жергілікті тексеру нәтижесі)
 e2e-shots/

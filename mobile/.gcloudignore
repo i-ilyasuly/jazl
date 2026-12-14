@@ -5,6 +5,16 @@ ios/
 .expo/
 dist/
 dist-check/
+dist-web/
+e2e-shots/
+e2e-shots-2/
+e2e-shots-5/
 *.apk
 *.aab
 *.log
+*.p12
+*.jks
+*.keystore
+*.key
+*.pem
+.env*

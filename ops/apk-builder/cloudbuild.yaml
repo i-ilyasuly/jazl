@@ -1,0 +1,14 @@
+# Medeo APK жинаушы Docker бейнесін бір рет Artifact Registry-ге жинау
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', '${_IMG}', '.']
+
+substitutions:
+  _IMG: ''
+
+images:
+  - '${_IMG}'
+
+timeout: '1800s'
+options:
+  logging: CLOUD_LOGGING_ONLY

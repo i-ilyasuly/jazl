@@ -1,0 +1,39 @@
+// Sonatype Maven Central (repo.maven.apache.org) бұлттық ортақ IP-лерге жиі HTTP 429 береді.
+// Бұл init скрипті барлық орталық Maven сұрауларын Google-дың ресми GCS айнасына бағыттайды.
+final java.net.URI GCS_MAVEN = java.net.URI.create("https://maven-central.storage-download.googleapis.com/maven2/")
+final def CENTRAL_HOSTS = ["repo.maven.apache.org", "repo1.maven.org"] as Set
+
+def rewriteRepos = { repos ->
+  repos.all { repo ->
+    if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+      def urlStr = repo.url?.toString() ?: ""
+      def host = repo.url?.host ?: ""
+      if (CENTRAL_HOSTS.contains(host) || urlStr.contains("repo.maven.apache.org/maven2") || urlStr.contains("repo1.maven.org/maven2")) {
+        repo.setUrl(GCS_MAVEN)
+      }
+    }
+  }
+}
+
+beforeSettings { settings ->
+  settings.pluginManagement.repositories { r ->
+    r.google()
+    r.maven { it.url = GCS_MAVEN }
+    r.gradlePluginPortal()
+  }
+  rewriteRepos(settings.pluginManagement.repositories)
+  settings.dependencyResolutionManagement { drm ->
+    rewriteRepos(drm.repositories)
+  }
+}
+
+gradle.projectsLoaded {
+  rootProject.allprojects { proj ->
+    proj.buildscript.repositories { r ->
+      r.google()
+      r.maven { it.url = GCS_MAVEN }
+    }
+    rewriteRepos(proj.buildscript.repositories)
+    rewriteRepos(proj.repositories)
+  }
+}

@@ -1,66 +1,36 @@
-# Medeo Android APK — Google Cloud Build (Expo лимитінсіз).
-# Іске қосу: bash ops/apk-cloud.sh [fast]
+# Medeo Android APK — Google Cloud Build шаблоны.
+# Бұл файлды ops/apk-cloud.sh тікелей пайдалану үшін уақытша конфигурацияның негізі ретінде қолданады;
+# қолмен іске қосу үшін: bash ops/apk-cloud.sh [fast | force | last | cancel]
 steps:
-  - name: 'reactnativecommunity/react-native-android:latest'
+  - name: '${_IMG}'
     entrypoint: 'bash'
+    args: ['.medeo-build-inside.sh']
+    secretEnv:
+      - 'KEYSTORE_JSON'
+      - 'GOOGLE_MAPS_API_KEY'
     env:
+      - 'SHA=${_SHA}'
+      - 'BUCKET=${_BUCKET}'
+      - 'BUILD_TAG=${_BUILD_TAG}'
+      - 'MEDEO_VERSION_CODE=${_VC}'
       - 'EAS_BUILD_PROFILE=preview'
       - 'EXPO_PUBLIC_API_URL=https://medeo-api-595435045772.europe-west3.run.app'
       - 'EXPO_PUBLIC_DEMO=1'
-      - 'CI=1'
-      - 'GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m'
-      - 'NODE_OPTIONS=--max-old-space-size=1536'
-    args:
-      - '-ceu'
-      - |
-        echo "▶ Ортаны тексеру (Node, Java, Android SDK)"
-        node -v || true
-        NODE_MAJOR=$$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/' || echo 0)
-        if [ "$${NODE_MAJOR:-0}" -lt 22 ]; then
-          echo "▶ Node 22 орнату"
-          curl -fsSL https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz | tar -xJ -C /usr/local --strip-components=1
-        fi
-        node -v
-        java -version
 
-        SDK_ROOT="$${ANDROID_HOME:-$${ANDROID_SDK_ROOT:-/opt/android}}"
-        export ANDROID_HOME="$$SDK_ROOT"
-        export ANDROID_SDK_ROOT="$$SDK_ROOT"
-        yes | sdkmanager --sdk_root="$$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-        sdkmanager --sdk_root="$$SDK_ROOT" \
-          "platform-tools" \
-          "platforms;android-35" "build-tools;35.0.0" \
-          "platforms;android-36" "build-tools;36.0.0" \
-          "ndk;27.1.12297006" "cmake;3.22.1" >/dev/null
-
-        echo "▶ npm ci"
-        npm ci --no-audit --no-fund
-
-        echo "▶ expo prebuild (android, arm64-v8a)"
-        npx expo prebuild --platform android --clean --no-install
-
-        echo "▶ Gradle assembleRelease"
-        cd android
-        # Expo prebuild gradle.properties ішіне -Xmx2048m жазады; параллель C++ ағындарын шектеп, жадты үнемдейміз
-        echo "org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m" >> gradle.properties
-        echo "org.gradle.workers.max=2" >> gradle.properties
-        chmod +x gradlew
-        ./gradlew assembleRelease --no-daemon --max-workers=2 --console=plain
-
-        APK="app/build/outputs/apk/release/app-release.apk"
-        ls -lh "$$APK"
-        cp "$$APK" "/workspace/Medeo-${_SHA}.apk"
+availableSecrets:
+  secretManager:
+    - versionName: 'projects/${PROJECT_ID}/secrets/medeo-android-keystore/versions/latest'
+      env: 'KEYSTORE_JSON'
+    - versionName: 'projects/${PROJECT_ID}/secrets/medeo-google-maps-key/versions/latest'
+      env: 'GOOGLE_MAPS_API_KEY'
 
 substitutions:
+  _IMG: ''
   _SHA: 'dev'
   _BUCKET: ''
+  _BUILD_TAG: 'manual'
+  _VC: '1'
 
-artifacts:
-  objects:
-    location: 'gs://${_BUCKET}/medeo-apks/'
-    paths:
-      - 'Medeo-${_SHA}.apk'
-
-timeout: '1800s'
+timeout: '2700s'
 options:
   logging: CLOUD_LOGGING_ONLY
