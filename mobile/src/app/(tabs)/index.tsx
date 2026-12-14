@@ -88,7 +88,7 @@ export default function Home() {
 
   const header = (
     <View style={{ gap: 18, paddingBottom: 18, paddingHorizontal: 8 }}>
-      {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock onRetry={() => void refetch()} /> : (
+      {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock bg="homeContainer" onRetry={() => void refetch()} /> : (
         <>
           <CategoryShelf counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
           {hasPacks ? <PackRings packs={mine} nameOf={nameOf} /> : demo.length ? <PackRings packs={demo} nameOf={nameOf} /> : null}

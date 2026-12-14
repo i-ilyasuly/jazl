@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
+import type { ColorName } from '@/theme/tokens';
 import { Button } from './Button';
 import { Skeleton } from './Feedback';
 import { Halo } from '@/ui/Motion';
@@ -29,14 +30,18 @@ export function ListSkeleton({ n = 3 }: { n?: number }) {
   return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={156} radius={28} />)}</View>;
 }
 
-export function ErrorBlock({ onRetry }: { onRetry: () => void }) {
-  const { c } = useTheme();
+// bg — блок фоны: әдетте ақ (сұр бетте); басты бет ақ болғандықтан онда homeContainer (Figma 1д · D: барлық контейнер #F4F4F2).
+// Сұр блокта «Қайталау» батырмасы да сұр болып жоғалмасын: жарықта ақ + жұқа жиек (D: батырмалар ақ + #ECECEA), қараңғыда өзгеріссіз.
+export function ErrorBlock({ onRetry, bg = 'surface' }: { onRetry: () => void; bg?: ColorName }) {
+  const { c, scheme } = useTheme();
   const { t } = useT();
+  const onGrey = bg !== 'surface' && scheme !== 'dark';
   return (
-    <View style={[s.box, { backgroundColor: c.surface }]} accessibilityLiveRegion="polite">
+    <View style={[s.box, { backgroundColor: c[bg] }]} accessibilityLiveRegion="polite">
       <Text size={17} weight="semibold" align="center">{t('Байланыс жоқ')}</Text>
       <Text size={14} color="ink2" align="center">{t('Интернетті тексеріп, қайталап көріңіз')}</Text>
-      <Button title={t('Қайталау')} variant="secondary" onPress={onRetry} width="auto" testID="retry" />
+      <Button title={t('Қайталау')} variant="secondary" onPress={onRetry} width="auto" testID="retry"
+        style={onGrey ? { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line } : undefined} />
     </View>
   );
 }
