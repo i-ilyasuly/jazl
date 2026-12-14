@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Medeo Android APK — контейнер ішіндегі жинау скрипті (Cloud Build және жергілікті Docker тексерісі үшін).
 # Құпиялар (KEYSTORE_JSON, GOOGLE_MAPS_API_KEY) ешқашан логқа басылмайды.
+# Python қолданылмайды (2026-12-14): тек bash, curl, jq, awk, base64 — бот жағымен бірдей ереже.
 set -euo pipefail
 
 LOG_FILE="/tmp/medeo-build.log"
@@ -11,6 +12,8 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 SHA="${SHA:-dev}"
 BUCKET="${BUCKET:-}"
 BUILD_TAG="${BUILD_TAG:-local}"
+APK_OBJ="${APK_OBJ:-medeo-apks/Medeo-${SHA}.apk}"
+APK_LATEST="${APK_LATEST:-medeo-apks/latest.txt}"
 export EAS_BUILD_PROFILE="${EAS_BUILD_PROFILE:-preview}"
 export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://medeo-api-595435045772.europe-west3.run.app}"
 export EXPO_PUBLIC_DEMO="${EXPO_PUBLIC_DEMO:-1}"
@@ -22,19 +25,15 @@ LOCAL_CACHE_DIR="${LOCAL_CACHE_DIR:-/cache}"
 KS_FILE="/tmp/medeo-ks.p12"
 WORK_ROOT="$(pwd)"
 
+# Cloud Build қадамы жинау аккаунтының токенін метадерек серверінен алады (gcloud керек емес)
 gcs_token() {
-  python3 -c '
-import json, urllib.request
-req = urllib.request.Request(
-    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
-    headers={"Metadata-Flavor": "Google"},
-)
-print(json.load(urllib.request.urlopen(req, timeout=10))["access_token"])
-'
+  curl -fsS --retry 3 --connect-timeout 5 --max-time 15 -H "Metadata-Flavor: Google" \
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token" \
+    | jq -er '.access_token'
 }
 
 gcs_enc() {
-  python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"
+  jq -rn --arg s "$1" '$s | @uri'
 }
 
 gcs_get() {
@@ -48,7 +47,7 @@ gcs_get() {
   local tok enc
   tok="$(gcs_token 2>/dev/null)" || return 1
   enc="$(gcs_enc "$obj")"
-  curl -fsSL --retry 2 --connect-timeout 15 --max-time 600 \
+  curl -fsSL --retry 2 --connect-timeout 15 --max-time 1800 \
     -H "Authorization: Bearer ${tok}" \
     "https://storage.googleapis.com/storage/v1/b/${BUCKET}/o/${enc}?alt=media" \
     -o "$dst"
@@ -65,11 +64,11 @@ gcs_put() {
   local tok enc
   tok="$(gcs_token 2>/dev/null)" || return 1
   enc="$(gcs_enc "$obj")"
-  curl -fsSL --retry 2 --connect-timeout 15 --max-time 600 \
-    -X POST \
+  # -T файлды ағынмен жібереді (--data-binary бүкіл кэш архивін жадқа жүктеп алатын еді)
+  curl -fsS --retry 2 --connect-timeout 15 --max-time 1800 \
+    -X POST -T "$src" \
     -H "Authorization: Bearer ${tok}" \
     -H "Content-Type: ${ctype}" \
-    --data-binary @"$src" \
     "https://storage.googleapis.com/upload/storage/v1/b/${BUCKET}/o?uploadType=media&name=${enc}" >/dev/null
 }
 
@@ -98,23 +97,12 @@ trap on_exit EXIT
 
 # ── Ресурстарды машинаның ядросы мен жедел жадына қарай авто-баптау ──
 CPUS=$(nproc 2>/dev/null || echo 2)
-MEM_MB=$(python3 -c '
-m = 4096
-try:
-    for line in open("/proc/meminfo"):
-        if line.startswith("MemTotal:"):
-            m = int(line.split()[1]) // 1024
-            break
-except Exception:
-    pass
-try:
-    cg = open("/sys/fs/cgroup/memory.max").read().strip()
-    if cg.isdigit():
-        m = min(m, int(cg) // (1024 * 1024))
-except Exception:
-    pass
-print(m)
-')
+MEM_MB=$(awk '/^MemTotal:/ { print int($2 / 1024); exit }' /proc/meminfo 2>/dev/null || true)
+[[ "${MEM_MB:-}" =~ ^[0-9]+$ ]] || MEM_MB=4096
+CG_MAX=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || true)
+if [[ "$CG_MAX" =~ ^[0-9]+$ ]] && [ $((CG_MAX / 1048576)) -lt "$MEM_MB" ]; then
+  MEM_MB=$((CG_MAX / 1048576))
+fi
 
 if [ "$MEM_MB" -ge 20000 ]; then
   GRADLE_XMX="8192m"
@@ -219,18 +207,11 @@ reactNativeArchitectures=arm64-v8a
 EOF
 
 [ -n "${KEYSTORE_JSON:-}" ] || { echo "❌ KEYSTORE_JSON орта айнымалысы берілмеген"; exit 1; }
-EXPECTED_SHA1=$(python3 - "$KS_FILE" << 'PYEOF'
-import base64, json, os, sys
-raw = os.environ["KEYSTORE_JSON"]
-data = json.loads(raw)
-p12 = base64.b64decode(data["p12_b64"])
-with open(sys.argv[1], "wb") as f:
-    f.write(p12)
-os.chmod(sys.argv[1], 0o600)
-print(data["sha1"].upper())
-PYEOF
-)
-KS_PASS=$(python3 -c 'import json, os; print(json.loads(os.environ["KEYSTORE_JSON"])["pass"], end="")')
+EXPECTED_SHA1=$(printf '%s' "$KEYSTORE_JSON" | jq -er '.sha1' | tr 'a-f' 'A-F')
+( umask 077; printf '%s' "$KEYSTORE_JSON" | jq -er '.p12_b64' | base64 -d > "$KS_FILE" )
+KS_PASS=$(printf '%s' "$KEYSTORE_JSON" | jq -er '.pass')
+unset KEYSTORE_JSON
+[ -s "$KS_FILE" ] || { echo "❌ Қолтаңба кілті ашылмады"; exit 1; }
 
 cat >> android/app/build.gradle << 'GRADLE_EOF'
 
@@ -293,11 +274,13 @@ fi
 
 cp "$APK" "${WORK_ROOT}/Medeo-${SHA}.apk"
 ls -lh "${WORK_ROOT}/Medeo-${SHA}.apk"
-if ! gcs_put "${WORK_ROOT}/Medeo-${SHA}.apk" "medeo-apks/Medeo-${SHA}.apk"; then
+if ! gcs_put "${WORK_ROOT}/Medeo-${SHA}.apk" "$APK_OBJ" "application/vnd.android.package-archive"; then
   echo "❌ APK GCS-ке жүктелмеді"
   exit 1
 fi
-echo "✓ APK сақталды: medeo-apks/Medeo-${SHA}.apk"
+printf '%s\n' "$APK_OBJ" > /tmp/medeo-latest.txt
+gcs_put /tmp/medeo-latest.txt "$APK_LATEST" "text/plain" || echo "⚠ latest.txt жазылмады"
+echo "✓ APK сақталды: ${APK_OBJ}"
 popd >/dev/null
 
 # ── [5/5] Кэшті жаңарту (қате болса да негізгі жинау сәтті қалады) ──
