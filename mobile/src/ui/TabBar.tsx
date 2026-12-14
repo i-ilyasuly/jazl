@@ -10,9 +10,10 @@
 // • Сырғытқанда (Патша «Иә», 2026-12-14):
 //   – белсенді табтың толған қара белгішесі ОРНЫНДА қалады; көлеңке саусақпен бөлек жүреді. Белсенді таб тек саусақ жіберілгенде
 //     ауысады (0,3 с, Material 3 қисығы). Көлеңке астындағы белгіше ×1,15 үлкейіп, сызығы 30% қараяды (толмайды);
-//   – жабысқақ ауысу: көлеңке ұяға жабысып тұрады; саусақ ұя ортасынан алға қарай шыққанда ғана алдыңғы шеті саусаққа созылады
-//     (0,45 × қашықтық, ең көбі +14), кері жақтағы шеті созылмайды. Саусақ ұя шекарасынан 4 нүкте асқанда үзіліп, көлеңке келесі
-//     ұяға серпіліп секіреді (сөндіру 14, қаттылық 300, масса 0,7 — ~3 нүкте асып барып қайтады);
+//   – жеңіл жабысқақ ауысу (Патша 2026-12-14, APK-дан кейін: «қатты бәсеңдет»): саусақ ұя ортасынан алға шыққанда алдыңғы шеті
+//     сәл ғана созылады (0,15 × қашықтық, ең көбі +5; бұрын 0,45 және +14), кері шеті созылмайды. Ұя шекарасынан 1 нүкте асқанда-ақ
+//     (бұрын 4) көлеңке келесі ұяға өтеді. Өтуі тербелмейді: кризистік сөндірілген серіппе (HOP) — асып кетпей, бір қозғалыспен
+//     тоқтайды (бұрын SNAP ~11 нүкте асып барып қайтатын — «діріл»). QR үстіне келгенде бұралмайды;
 //   – жылдам сілтеу (5-раунд, Claude видеосынан): 300 → 1400 нүкте/с жылдамдықта көлеңке қозғалыс бағытына +80%-ке дейін созылып,
 //     сәл ағарады; саусақ тоқтаса — 0,3 с-та қалпына келеді;
 //   – шеттен созылу: шеткі ұядан әрі тартса, көлеңке сол жаққа резеңкедей созылады: 6 × (1 − e^(−d/20)), биіктігі 43 → 41;
@@ -56,13 +57,15 @@ const EDGE = 12, PAD = 8, MAX_W = 360, PILL_W = 61, PILL_H = 43, ICON = 22, SCAN
 export const TAB_BAR_HEIGHT = 64;
 /** Экран астынан таб-бардың үстіңгі шетіне дейін (тізімдердің астыңғы шегінісі, «Картада» батырмасы үшін) */
 export const tabBarSpace = (bottomInset: number) => Math.max(bottomInset, 12) + TAB_BAR_HEIGHT;
-const SNAP = { damping: 14, stiffness: 300, mass: 0.7 }; // көлеңкенің ұяға секіруі: ~3 нүкте асып барып қайтады
+const SNAP = { damping: 14, stiffness: 300, mass: 0.7 }; // басқандағы пайда болу (grow): сәл серпіледі
+// Сырғытқанда көлеңкенің келесі ұяға өтуі: кризистік сөндіру (ζ ≈ 1) — асып кетпейді, дірілдемейді (Патша 2026-12-14)
+const HOP = { stiffness: 420, damping: 42, mass: 1 };
 const JELLY = { damping: 22, stiffness: 260 }; // созылудың қайтуы: тербелмей жайлап
 const PULL = { stiffness: 700, damping: 45, mass: 0.6 }; // созылудың саусаққа ілесуі (білінбейтін жұмсақтық)
 // Атау көпіршігінің табтан табқа сырғуы: кризистік сөндірілген серіппе — асықпай бастап, ~0,4 с-та тоқтайды (Claude)
 const GLIDE = { stiffness: 180, damping: 27, mass: 1 };
-const STICK = 0.45, STICK_MAX = 14; // жабысқақ созылу: 0,45 × қашықтық, ең көбі +14
-const HYST = 4; // ұя шекарасынан осыншама асқанда ғана үзіледі (шекарада дірілдемейді)
+const STICK = 0.15, STICK_MAX = 5; // жеңіл жабысқақ созылу: 0,15 × қашықтық, ең көбі +5 (бұрын 0,45 / +14 — ажырауы қиын еді)
+const HYST = 1; // ұя шекарасынан осыншама асқанда өтеді (бұрын 4); 1 — шекарада алды-артқа секіріп кетпеуі үшін
 const FLING_LO = 300, FLING_HI = 1400, STRETCH_MAX = 0.8; // жылдам сілтеу: нүкте/с → ені +80%-ке дейін
 const OVER_MAX = 6, OVER_K = 20, OVER_SQUEEZE = 2; // шеттен созылу: 6 × (1 − e^(−d/20)), биіктігі −2
 const EDGE_MIN = 2.5; // көлеңке капсула ішкі шетінен осыдан жақын бармайды (жиегімен бірге 3,5)
@@ -166,7 +169,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   };
   const run = (k: number) => {
     at.set(k);
-    px.set(reduce ? withTiming(slots[k], { duration: 120 }) : withSpring(slots[k], SNAP));
+    px.set(reduce ? withTiming(slots[k], { duration: 120 }) : withSpring(slots[k], HOP));
     vis.set(withTiming(1, { duration: 120 }));
   };
   // Ескі орнында сөніп, жаңасында пайда болу (Claude): екеуі бір уақытта — елес сөнеді, жаңасы өседі
@@ -255,7 +258,6 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       vis.set(withTiming(1, { duration: 120 }));
       drag.set(withTiming(1, { duration: 120 }));
       bx.set(slots[a]);
-      if (a === SCAN && !reduce) qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP)));
       scheduleOnRN(onHover, a);
     })
     .onUpdate((e) => {
@@ -268,9 +270,8 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       if (Math.abs(x - slots[cur]) > slot / 2 + HYST) a = nearest(x); // ұя шекарасынан асты — үзіледі
       if (a !== cur) {
         anchor.set(a); at.set(a);
-        px.set(reduce ? slots[a] : withSpring(slots[a], SNAP)); // келесі ұяға серпіліп секіреді
+        px.set(reduce ? slots[a] : withSpring(slots[a], HOP)); // келесі ұяға тербелмей өтеді
         bx.set(reduce ? slots[a] : withSpring(slots[a], GLIDE)); // көпіршік асықпай сырғиды
-        if (a === SCAN && !reduce) qrot.set(withSequence(withTiming(-8, { duration: 90 }), withSpring(0, POP)));
         scheduleOnRN(onHover, a);
       }
       stretchTo(x, a);
@@ -285,7 +286,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       if (a === SCAN) {
         if (!scanOn) scheduleOnRN(dropOnScan); // QR-да жіберді: сканер ашылады, көлеңке белсенді табқа оралады
       } else {
-        px.set(reduce ? slots[a] : withSpring(slots[a], SNAP));
+        px.set(reduce ? slots[a] : withSpring(slots[a], HOP));
         select(a, reduce ? 80 : 300); // белсенді таб тек енді ауысады
         scheduleOnRN(dropOn, tabOfSlot(a));
       }
@@ -397,7 +398,7 @@ function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<n
     const tw = Math.ceil(e.nativeEvent.layout.width);
     setTextW(tw);
     const bw = tw + 28;
-    w.set(w.get() === 0 || reduce ? bw : withSpring(bw, { damping: 18, stiffness: 320, mass: 0.6 }));
+    w.set(w.get() === 0 || reduce ? bw : withSpring(bw, { damping: 26, stiffness: 320, mass: 0.6 }));
   };
   const st = useAnimatedStyle(() => {
     const bw = w.get();
