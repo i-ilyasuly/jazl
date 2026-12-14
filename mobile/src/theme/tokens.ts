@@ -44,7 +44,8 @@ export const palette = {
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
     glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
     // Навигация 2-раунд + Яндекс логикасындағы іздеу (Патша, 2026-12-10, Figma 02 «Навигация — 2-раунд»)
-    tabPill: '#F0F0EC', tabOff: '#9A9A9E', searchFill: '#E9E9E5',
+    // tabPill — навигация көлеңкесі: Claude-тағыдай бейтарап сұр (6-раунд A, Патша 2026-12-14; бұрын #F0F0EC)
+    tabPill: '#F3F3F3', tabOff: '#9A9A9E', searchFill: '#E9E9E5',
     shadow: '#000000',
   },
   dark: {
