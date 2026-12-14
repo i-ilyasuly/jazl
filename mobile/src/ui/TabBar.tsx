@@ -2,7 +2,8 @@
 // • Бір қалқымалы капсула (64 биік, бұрыш 32, ені ≤ 360, шетінен 12): Басты · Таңдаулы · QR · Пакеттерім · Профиль.
 //   Карта табы жоқ — карта басты бет пен санат беттеріндегі «Картада» батырмасынан ашылады.
 // • Көлеңке (белсенді таб астындағы сұр «таблетка») — Claude-тың дәл өлшемі мен түсі: 61×43, толық стадион, жарықта #F3F3F3
-//   (Патшаның суретінен пиксельмен өлшенді: 1 dp = 1,77 px). Қараңғыда — tabPill (#2E2E30).
+//   (Патшаның суретінен пиксельмен өлшенді: 1 dp = 1,77 px). Duet (27-блок, 04): көлеңке — surface (#F4F4F2 / #17171A),
+//   капсула — elevated + line жиек, белгішелер ink / ink3.
 // • QR — басқалар сияқты қарапайым белгіше (қара дөңгелек алынды, Патша 2026-12-14): сұр, сканер ашық кезде қара және астында көлеңке.
 //   Көлеңке QR үстінен басқа ұялар сияқты өтеді. QR таб емес: басса не үстінде жіберсе — сканер ашылады.
 // • Жүрек белгішесі ×1,25 (icon-data: tabHeart/tabHeartOn) — көзге Басты мен Пакеттерімге теңеседі.
@@ -112,7 +113,7 @@ export function ScannerTabBar() {
 }
 
 export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) {
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const { t } = useT();
   const { width } = useWindowDimensions();
   const ins = useSafeAreaInsets();
@@ -320,7 +321,6 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
   });
   const ghost = useAnimatedStyle(() => ({ opacity: gop.get(), transform: [{ translateX: gx.get() - PILL_W / 2 }] }));
   const qrSt = useAnimatedStyle(() => ({ transform: [{ scale: qs.get() }, { rotate: `${qrot.get()}deg` }] }));
-  const dark = scheme === 'dark';
 
   const icon = (k: number, kind: Kind, ic: IconName, icOn: IconName, play: boolean) => (
     <TabIcon idx={k} cx={slots[k]} slot={slot} px={px} drag={drag} sel={sel} prevSel={prevSel} selT={selT}
@@ -354,11 +354,12 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
 
   return (
     <View pointerEvents="box-none" style={[s.wrap, { paddingBottom: Math.max(ins.bottom, 12) }]}>
-      <View style={[s.shadow, { shadowOpacity: dark ? 0.5 : 0.1, shadowColor: c.shadow }]}>
+      {/* Duet 04: капсула elevated + line жиек, көлеңке 0/8/12 · 10% (жарықта да, түнде де); көлеңке-пилюля — surface; белгішелер ink / ink3 */}
+      <View style={[s.shadow, { shadowOpacity: 0.1, shadowColor: c.shadow }]}>
         <GestureDetector gesture={pan}>
-          <View style={[s.capsule, { width: capW, backgroundColor: c.surface, borderColor: c.line }]}>
-            <Animated.View style={[s.pill, { width: PILL_W, backgroundColor: c.tabPill }, ghost]} />
-            <Animated.View style={[s.pill, { backgroundColor: c.tabPill }, pillSt]} />
+          <View style={[s.capsule, { width: capW, backgroundColor: c.elevated, borderColor: c.line }]}>
+            <Animated.View style={[s.pill, { width: PILL_W, backgroundColor: c.dSurface }, ghost]} />
+            <Animated.View style={[s.pill, { backgroundColor: c.dSurface }, pillSt]} />
             {tabBtn(0)}
             {tabBtn(1)}
             {/* QR — басқалар сияқты қарапайым белгіше (Патша 2026-12-14). Сканер ашық — қара, астында көлеңке */}
@@ -465,10 +466,10 @@ function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind
   const ink = useAnimatedStyle(() => { const k = onK(sel.get(), prevSel.get(), selT.get()); return { opacity: k * k * (3 - 2 * k) }; });
   return (
     <Animated.View style={[{ width: ICON, height: ICON }, move]}>
-      <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={ICON} color="tabOff" /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={ICON} color="ink3" /></Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, lineInk]}><Icon name={icon} size={ICON} color="ink" /></Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, grey]}><Icon name={iconOn} size={ICON} color="tabOff" on="tabPill" /></Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, ink]}><Icon name={iconOn} size={ICON} color="ink" on="tabPill" /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, grey]}><Icon name={iconOn} size={ICON} color="ink3" on="dSurface" /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, ink]}><Icon name={iconOn} size={ICON} color="ink" on="dSurface" /></Animated.View>
     </Animated.View>
   );
 }

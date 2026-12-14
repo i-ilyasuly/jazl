@@ -27,8 +27,9 @@ export function BellBadge({ count, size = 22 }: { count: number; size?: number }
     <View>
       <Animated.View style={bell}><Icon name="bell" size={size} /></Animated.View>
       {count > 0 ? (
-        <Animated.View style={[s.badge, { backgroundColor: c.red, borderColor: c.surface }, badge]} accessibilityElementsHidden>
-          <Text size={10} weight="bold" style={{ color: '#FFFFFF' }}>{count > 9 ? '9+' : String(count)}</Text>
+        <Animated.View style={[s.badge, { backgroundColor: c.dDanger, borderColor: c.elevated }, badge]} accessibilityElementsHidden>
+          {/* Duet 04: danger фон, elevated 2 px жиек, 12 Bold onAccent */}
+          <Text exact size={12} weight="bold" tracking={0} lineHeight={15} color="dOnAccent">{count > 9 ? '9+' : String(count)}</Text>
         </Animated.View>
       ) : null}
     </View>

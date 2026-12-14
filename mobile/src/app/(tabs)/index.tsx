@@ -4,10 +4,12 @@
 // Барлық ұсыныстар осы бетте: төмен жылжыған сайын 10-нан қосылады. Сұрыптау — «Ұсыныстар» оң жағындағы сүзгі белгішесінде (Figma 02 «1б»,
 // Патша 2026-12-11): басқанда парақ ашылады (Қашықтық / Бағасы төмен / Үнемі көп / Жаңа, әрқайсысының астында түсіндірмесі), тізім
 // «Көрсету»-ден кейін (startTransition) ауысады. Бұрынғы чиптер (Жақын / Арзан / Тиімді / Жаңа) параққа көшті. Карточкалар экран жиегінен 8 px (ені 377), арасы 8 (Патша, 2026-11-30).
+// Duet (Figma «Duet» 27-блок · 04, Патша таңдаған «түпнұсқа + жаңа түстер + v1-a пакеттер»): фон bg (ақ / #0B0B0C), өріс пен карточкалар surface,
+// қоңырау elevated; барлық өлшем × k (k = ені / 393 ≤ 1) — 360-тық телефонда Figma-ның дәл кішірейтілген көшірмесі (TextScale + sc).
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useScrollToTop } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,10 +31,11 @@ import { Icon } from '@/ui/Icon';
 import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
 import { searchHint } from '@/ui/searchHint';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
 import { MapFab } from '@/ui/MapFab';
 import { tabBarSpace } from '@/ui/TabBar';
-import { Text } from '@/ui/Text';
+import { Text, TextScale } from '@/ui/Text';
 
 const PAGE = 10;
 /* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
@@ -42,9 +45,10 @@ const BOOT = Date.now(); // үлгі сақиналар мерзімі үшін 
 const SORTS: SortKey[] = ['near', 'cheap', 'best', 'new'];
 
 export default function Home() {
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
+  const k = usePageScale();
   const reduce = useReducedMotion();
   const { status, requireAuth } = useAuth();
   const { model, isLoading, isError, refetch, isRefetching } = useCatalogModel();
@@ -87,20 +91,22 @@ export default function Home() {
   const nameOf = (slug: string) => model?.offers.find((o) => o.slug === slug)?.name ?? t('Пакет');
 
   const header = (
-    <View style={{ gap: 18, paddingBottom: 18, paddingHorizontal: 8 }}>
-      {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock bg="homeContainer" onRetry={() => void refetch()} /> : (
+    <View style={{ gap: sc(18, k), paddingBottom: sc(18, k), paddingHorizontal: sc(8, k) }}>
+      {isLoading && !model ? <HomeSkeleton /> : isError && !model ? <ErrorBlock bg="dSurface" onRetry={() => void refetch()} /> : (
         <>
-          <CategoryShelf counts={counts} onPick={(k) => router.push({ pathname: '/category/[kind]', params: { kind: k } })} />
-          {hasPacks ? <PackRings packs={mine} nameOf={nameOf} /> : demo.length ? <PackRings packs={demo} nameOf={nameOf} /> : null}
-          <Banners />
-          <SectionHead title={t('Ұсыныстар')} filter={{ on: sort !== 'near', onPress: () => setSheet(true), label: tt('Сұрыптау: {0}', [t(SORT_LABEL[sort].sheet)]), testID: 'home-sort' }} />
+          <CategoryShelf k={k} counts={counts} onPick={(kind) => router.push({ pathname: '/category/[kind]', params: { kind } })} />
+          {/* Figma: «Белсенді пакеттерім» блогы жиектен 8 (тақырып пен чиптер өз ішінде тағы 8 — экраннан 16) */}
+          {hasPacks || demo.length ? <View style={{ marginHorizontal: -sc(8, k) }}><PackRings k={k} packs={hasPacks ? mine : demo} nameOf={nameOf} /></View> : null}
+          <Banners k={k} />
+          <SectionHead k={k} title={t('Ұсыныстар')} filter={{ on: sort !== 'near', onPress: () => setSheet(true), label: tt('Сұрыптау: {0}', [t(SORT_LABEL[sort].sheet)]), testID: 'home-sort' }} />
         </>
       )}
     </View>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.homeBg }}>
+    <TextScale.Provider value={k}>
+    <View style={{ flex: 1, backgroundColor: c.dBg }}>
       <FlatList
         ref={listRef}
         testID="home"
@@ -122,38 +128,43 @@ export default function Home() {
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + 6 + 48 + 18, /* Figma 1г: өрістен кейін 18 */ paddingHorizontal: 8, paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + sc(6 + 48 + 18, k), /* Figma 1г: өрістен кейін 18 */ paddingHorizontal: sc(8, k), paddingBottom: ins.bottom + 110 }}
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
-      {model ? <MapFab bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
+      {model ? <MapFab k={k} bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
       <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => model?.offers.length ?? 0} />
-      {/* Іздеу жолағы (Figma 1д · D шешімі): ақ бет фонының үстінде #F4F4F2 іздеу өрісі және #FFFFFF + #ECECEA жиекті қоңырау.
-          Тізім астынан өтеді: ақ бет түсі өрістің төменгі шетіне дейін тұтас, сосын 16 нүктеде мөлдірге өшеді. */}
-      <LinearGradient pointerEvents="none" colors={[c.homeBg, c.homeBg, `${c.homeBg}00`]} locations={[0, (ins.top + 54) / (ins.top + 70), 1]} style={[s.fade, { height: ins.top + 6 + 48 + 16 }]} />
-      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + 6 }]}>
-        <View style={s.top}>
-          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99} style={[s.search, { backgroundColor: c.homeContainer }]}>
-            <Icon name="search" size={20} color="ink" />
+      {/* Іздеу жолағы (Duet 04): bg фонының үстінде surface іздеу өрісі (48, бұрыш 24) және elevated + line жиекті қоңырау (48), арасы 10.
+          Тізім астынан өтеді: бет түсі өрістің төменгі шетіне дейін тұтас, сосын 16 нүктеде мөлдірге өшеді. */}
+      <LinearGradient pointerEvents="none" colors={[c.dBg, c.dBg, `${c.dBg}00`]} locations={[0, (ins.top + sc(54, k)) / (ins.top + sc(70, k)), 1]} style={[s.fade, { height: ins.top + sc(6 + 48 + 16, k) }]} />
+      <View pointerEvents="box-none" style={[s.fixedTop, { paddingTop: ins.top + sc(6, k), paddingHorizontal: sc(16, k) }]}>
+        <View style={[s.top, { gap: sc(10, k) }]}>
+          <Pressable testID="home-search" accessibilityRole="search" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.99}
+            style={[s.search, { height: sc(SEARCH_FIELD.height, k), borderRadius: sc(SEARCH_FIELD.borderRadius, k), gap: sc(SEARCH_FIELD.gap, k), paddingHorizontal: sc(SEARCH_FIELD.paddingHorizontal, k), backgroundColor: c.dSurface }]}>
+            {/* Figma: icon/search мөлдірлігі 50% */}
+            <View style={{ opacity: 0.5 }}><Icon name="search" size={sc(20, k)} color="ink" /></View>
             {/* B (Патша, 2026-12-11): кеңес сұр (ink2, 5,1:1) — енгізілген сөз деп ойламайды; бір ашылуға бір кеңес, ауыспайды (WCAG 2.2.2) */}
-            <Text size={SEARCH_TEXT} color="ink2" numberOfLines={1} style={{ flex: 1 }}>{t(searchHint())}</Text>
+            <Text exact size={SEARCH_TEXT} color="ink2" numberOfLines={1} style={{ flex: 1 }}>{t(searchHint())}</Text>
           </Pressable>
-          <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }} style={[s.bell, { backgroundColor: c.surface, borderColor: c.line, shadowColor: c.shadow, shadowOpacity: scheme === 'dark' ? 0.3 : 0.06 }]}>
-            <BellBadge count={unread} />
+          <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }}
+            style={[s.bell, { width: sc(48, k), height: sc(48, k), borderRadius: sc(24, k), backgroundColor: c.elevated, borderColor: c.line }]}>
+            <BellBadge count={unread} size={sc(22, k)} />
           </Pressable>
         </View>
       </View>
     </View>
+    </TextScale.Provider>
   );
 }
 
-const Sep = () => <View style={{ height: 8 }} />;
+// Карточкалар арасы 8 × k (бет масштабы контекстен)
+function Sep() { const k = useContext(TextScale); return <View style={{ height: sc(8, k) }} />; }
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
+  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0 },
   fade: { position: 'absolute', top: 0, left: 0, right: 0 },
   // Бірыңғай өріс (48, толық дөңгелек) және қоңырау да 48 — бір қолмен, бас бармақпен қатесіз басылады (Android 48 dp, ≈7,6 мм)
-  search: { flex: 1, ...SEARCH_FIELD },
-  // Қоңырау: Figma 1д «Батырма» — ақ дөңгелек + #ECECEA 1px жиек, жұмсақ көлеңке; өрістің өзінде көлеңке жоқ
-  bell: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  search: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  // Қоңырау: Duet 04 «Батырма» — elevated дөңгелек + line 1px жиек, көлеңке 0/4/14 · 6%; өрістің өзінде көлеңке жоқ
+  bell: { borderWidth: 1, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(0,0,0,0.06)' },
 });

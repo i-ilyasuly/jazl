@@ -1,11 +1,16 @@
-// Басты беттің бөліктері (Figma 02-1 «пакеті бар», 02-2 «пакеті жоқ»):
+// Басты беттің бөліктері (Figma 02-1 «пакеті бар», 02-2 «пакеті жоқ»).
+// Duet (Figma «Duet» 27-блок, 04 «Түпнұсқа + жаңа түстер + v1-a пакеттер», Патша таңдаған): түстер — Duet айнымалылары, барлық өлшем × k
+// (k = экран ені / 393 ≤ 1, usePageScale — 360-тық телефонда Figma-ның дәл кішірейтілген көшірмесі). Белсенді пакеттер — v1-a.
 // • CategoryShelf — басты бет (Figma 02 «1г», Патша 2026-12-11: Лавка үлгісі, 3 тақтайша): сол бағанда Кофе мен Шаштараз (159×57),
 //   оң жақта биік Тағам (159×158); бағандар арасы 43, қатар қадамы 101, бұрыш 18, түсі catTile. Сурет тақтайшаның астыңғы жиегімен
 //   кесіледі, ал үстінен шығып тұрады (Кофе, Шаштараз — 13 pt). Атауы тақтайшаның астында, ортада, 13 Medium. Блок биіктігі 191.
 // • CategoryTiles — 3 тең санат (114×125, бұрыш 24, сурет 90×64, атау 15 SemiBold, «N ұсыныс» 12) — іздеу бетінде (14-A).
-// • PackRings — белсенді пакеттер сақинасы (62 биік, бұрыш 22, жиек line): сақина 40 (4 px), екі бөлікке бөлінген (қалған / жұмсалған, арасы 3 pt), ішінде қалған бірлік;
-//   мерзімі ≤ 3 күн — қызыл сақина және «N күн қалды!» қызғылт сары. Басқанда — пакет беті.
-// • Banners — ауыспалы жарнама: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 24, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
+// • PackRings — «Белсенді пакеттерім» (Duet v1-a): тақырып (Body strong) + оң жақта «Барлығы» (accentInk) → Пакеттерім; астында чиптер
+//   (биіктігі 60, бұрыш 16, шегініс 10/14/10/10, аралық 10; чиптер арасы 8): сақина 40 (4 px, екі бөлік, арасы 3 pt), ішінде қалған бірлік
+//   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Мерзімі ≤ 3 күн — чип warningSoft, сақина warning, «N күн қалды» warning;
+//   қалғаны — surface чип, accent сақина, «N күн» ink3. Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
+// • Banners — ауыспалы жарнама: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 16, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
+//   Duet: слайд түстері accent / success / accent, мәтіні onAccent, сілтеме-түймесі ақ, мәтіні слайд түсімен.
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -23,6 +28,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 
@@ -74,23 +80,21 @@ function ShelfTile({ kind, k, count, onPick }: { kind: Kind; k: number; count: n
   return (
     <Pressable testID={`cat-${kind}`} accessibilityRole="button" accessibilityLabel={`${t(KIND_LABEL[kind])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(kind)} scaleTo={0.97}
       style={{ position: 'absolute', left: m.x * k, top: (SHELF_TOP + m.y) * k, width: SHELF_TILE_W * k }}>
-      <View style={{ height: h, borderRadius: 18 * k, borderCurve: 'continuous', backgroundColor: c.catTile }} />
+      <View style={{ height: h, borderRadius: 18 * k, borderCurve: 'continuous', backgroundColor: c.dSurface }} />
       {/* Тек астынан кеседі: жақтау тақтайшадан үстіне және екі жағына 40 шығады, асты — тақтайша жиегі */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -SHELF_OUT, right: -SHELF_OUT, top: -SHELF_OUT, height: h + SHELF_OUT, overflow: 'hidden' }}>
         <Image source={CAT_ART[kind]} contentFit="fill"
           style={{ position: 'absolute', left: SHELF_OUT + m.art.left * k, top: SHELF_OUT + m.art.top * k, width: m.art.width * k, height: m.art.height * k }} />
       </View>
-      <Text size={13} weight="medium" align="center" numberOfLines={1} style={{ marginTop: 3 }}>{t(KIND_LABEL[kind])}</Text>
+      <Text exact size={13} weight="medium" align="center" numberOfLines={1} style={{ marginTop: sc(3, k) }}>{t(KIND_LABEL[kind])}</Text>
     </Pressable>
   );
 }
 
-/** Басты беттің санаттары (1г). Экран ені 393-тен өзгеше болса, бәрі k = (ені − 32) / 361 есе өзгереді (атау 13 қалады). */
-export function CategoryShelf({ counts, onPick }: { counts: Record<Kind, number>; onPick: (k: Kind) => void }) {
-  const { width } = useWindowDimensions();
-  const k = (width - 32) / SHELF_W;
+/** Басты беттің санаттары (1г). Бәрі бет масштабымен k (ені / 393 ≤ 1) өзгереді — атауы да (Duet: Figma-ның дәл кішірейтілген көшірмесі). */
+export function CategoryShelf({ counts, onPick, k }: { counts: Record<Kind, number>; onPick: (k: Kind) => void; k: number }) {
   return (
-    <View style={{ height: (SHELF_TOP + SHELF.food.h) * k + SHELF_LABEL }} testID="home-cats">
+    <View style={{ width: SHELF_W * k, height: (SHELF_TOP + SHELF.food.h + SHELF_LABEL) * k }} testID="home-cats">
       {(['coffee', 'hair', 'food'] as Kind[]).map((kind) => <ShelfTile key={kind} kind={kind} k={k} count={counts[kind]} onPick={onPick} />)}
     </View>
   );
@@ -109,15 +113,16 @@ function Arc({ from, len, color }: { from: number; len: number; color: string })
   return <Circle cx={20} cy={20} r={RING_R} stroke={color} strokeWidth={RING_W} fill="none" strokeLinecap="round"
     strokeDasharray={`${dash} ${RING_LEN}`} transform={`rotate(${deg} 20 20)`} />;
 }
-function Ring({ left, total, soon }: { left: number; total: number; soon: boolean }) {
+function Ring({ left, total, soon, k }: { left: number; total: number; soon: boolean; k: number }) {
   const { c } = useTheme();
   const p = total > 0 ? Math.min(Math.max(left / total, 0), 1) : 0;
-  const on = soon ? c.red : c.green, off = soon ? c.redTrack : c.greenTrack;
+  // Duet v1-a: қалған бөлігі — accent (мерзімі жақын — warning), жұмсалған бөлігі — line
+  const on = soon ? c.warning : c.accent, off = c.line;
   // Өте аз не өте көп қалғанда да екі доға көрінеді, саңылаулар тең (мысалы 1/20): ұзындық [CUT, LEN − CUT] аралығында
   const a = Math.min(Math.max(RING_LEN * p, RING_CUT), RING_LEN - RING_CUT);
   return (
-    <View style={s.ring}>
-      <Svg width={40} height={40} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
+    <View style={[s.ring, { width: sc(40, k), height: sc(40, k) }]}>
+      <Svg width={sc(40, k)} height={sc(40, k)} viewBox="0 0 40 40" style={StyleSheet.absoluteFill}>
         {p >= 1 || p <= 0 ? (
           <Circle cx={20} cy={20} r={RING_R} stroke={p >= 1 ? on : off} strokeWidth={RING_W} fill="none" />
         ) : (
@@ -127,67 +132,67 @@ function Ring({ left, total, soon }: { left: number; total: number; soon: boolea
           </>
         )}
       </Svg>
-      <Text size={15} weight="bold">{left}</Text>
+      <Text type="bodyStrong">{left}</Text>
     </View>
   );
 }
 
 const RINGS_MAX = 4;
-export function PackRings({ packs, nameOf }: { packs: Pack[]; nameOf: (slug: string) => string }) {
+export function PackRings({ packs, nameOf, k }: { packs: Pack[]; nameOf: (slug: string) => string; k: number }) {
   const { c } = useTheme();
   const { t, tt } = useT();
-  // Басты бетте тек бірнешеуі (Патша, 2026-12-01 №14): мерзімі ең жақын 4 пакет, қалғаны — «Барлығы» → Пакеттерім
-  const shown = packs.length > RINGS_MAX ? [...packs].sort((a, b) => a.validUntil.localeCompare(b.validUntil)).slice(0, RINGS_MAX) : packs;
+  // Мерзімі ең жақыны бірінші (Figma v1-a: «3 күн қалды» чипі сол жақта); басты бетте ең көбі 4 (Патша, 2026-12-01 №14), қалғаны — «Барлығы»
+  const shown = [...packs].sort((a, b) => a.validUntil.localeCompare(b.validUntil)).slice(0, RINGS_MAX);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} style={{ marginHorizontal: -16 }}>
-      {shown.map((p) => {
-        const d = daysLeft(p.validUntil), soon = d <= SOON_DAYS;
-        const name = nameOf(p.offerSlug);
-        const meta = soon ? tt('{0} күн қалды!', [d]) : tt('{0} күн қалды', [d]);
-        return (
-          <Pressable key={p.id} testID={`ring-${p.id}`} accessibilityLabel={`${name}. ${tt('Қалды: {0} / {1}', [p.unitsLeft, p.unitsTotal])}. ${meta}`}
-            onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-            style={[s.ringCard, { backgroundColor: c.homeContainer, borderColor: c.line }]}>
-            <Ring left={p.unitsLeft} total={p.unitsTotal} soon={soon} />
-            <View style={{ gap: 4 }}>
-              <Text size={14} weight="semibold" numberOfLines={1} style={{ maxWidth: 140 }}>{name}</Text>
-              <Text size={12} color={soon ? 'orange' : 'ink3'}>{meta}</Text>
-            </View>
-            <Icon name="chev" size={16} color="chev" />
-          </Pressable>
-        );
-      })}
-      {packs.length > shown.length ? (
-        <Pressable testID="rings-all" accessibilityRole="button" onPress={() => router.navigate('/packs')} style={[s.ringCard, { backgroundColor: c.homeContainer, borderColor: c.line }]}>
-          <View style={{ gap: 4 }}>
-            <Text size={14} weight="semibold">{t('Барлығы')}</Text>
-            <Text size={12} color="ink3">{tt('тағы {0}', [packs.length - shown.length])}</Text>
-          </View>
-          <Icon name="chev" size={16} color="chev" />
+    <View style={{ gap: sc(10, k) }} testID="home-packs">
+      <View style={[s.packsHead, { paddingHorizontal: sc(8, k) }]}>
+        <Text type="bodyStrong" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{t('Белсенді пакеттерім')}</Text>
+        <Pressable testID="rings-all" accessibilityRole="link" hitSlop={10} feedback="selection" onPress={() => router.navigate('/packs')}>
+          <Text type="bodyStrong" color="accentInk">{t('Барлығы')}</Text>
         </Pressable>
-      ) : null}
-    </ScrollView>
+      </View>
+      {/* Figma: чиптер блок жиегінен 8 (экраннан 16); айналдыру аймағы экран жиегіне дейін */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: sc(8, k), paddingLeft: sc(16, k), paddingRight: sc(16, k) }} style={{ marginHorizontal: -sc(8, k) }}>
+        {shown.map((p) => {
+          const d = daysLeft(p.validUntil), soon = d <= SOON_DAYS;
+          const name = nameOf(p.offerSlug);
+          const meta = soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d]);
+          return (
+            <Pressable key={p.id} testID={`ring-${p.id}`} accessibilityLabel={`${name}. ${tt('Қалды: {0} / {1}', [p.unitsLeft, p.unitsTotal])}. ${tt('{0} күн қалды', [d])}`}
+              onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
+              style={[s.ringCard, { height: sc(60, k), borderRadius: sc(16, k), gap: sc(10, k), paddingLeft: sc(10, k), paddingRight: sc(14, k), backgroundColor: soon ? c.warningSoft : c.dSurface }]}>
+              <Ring left={p.unitsLeft} total={p.unitsTotal} soon={soon} k={k} />
+              <View>
+                <Text type="caption" numberOfLines={1} style={{ maxWidth: sc(140, k) }}>{name}</Text>
+                <Text type="micro" color={soon ? 'warning' : 'ink3'} numberOfLines={1}>{meta}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
 type Slide = { key: string; bg: ColorName; title: string; cta: string; art: number; go: () => void };
 const SLIDE_W = 320, SLIDE_H = 120, GAP = 12;
 
-export function Banners() {
+export function Banners({ k }: { k: number }) {
   const { c } = useTheme();
   const { t } = useT();
   const reduce = useReducedMotion();
   const { width } = useWindowDimensions();
+  const W = sc(SLIDE_W, k), G = sc(GAP, k), PAD = sc(16, k);
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
   const slides: Slide[] = [
-    { key: 'save', bg: 'violet', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
-    { key: 'gift', bg: 'teal', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') },
-    { key: 'map', bg: 'promoBlue', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
+    { key: 'save', bg: 'accent', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'gift', bg: 'success', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') },
+    { key: 'map', bg: 'accent', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
   ];
   // Шексіз айналым (Патша, 2026-11-30): соңғысынан кейін — біріншінің көшірмесі; оған жеткенде көрінбей басына ауысамыз,
   // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын; қолмен сырғытса — таймер қайта басталады.
-  const N = slides.length, STEP = SLIDE_W + GAP;
+  const N = slides.length, STEP = W + G;
   const data = [...slides, { ...slides[0], key: 'loop' }];
   useEffect(() => {
     if (reduce) return;
@@ -204,24 +209,26 @@ export function Banners() {
     if (n >= N) { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); } else setI(n);
   };
   return (
-    <View style={{ marginHorizontal: -16 }}>
+    <View style={{ marginHorizontal: -PAD }}>
       <FlatList
         ref={list} data={data} horizontal keyExtractor={(x) => x.key} showsHorizontalScrollIndicator={false}
-        snapToInterval={SLIDE_W + GAP} decelerationRate="fast" onMomentumScrollEnd={onEnd}
-        contentContainerStyle={{ paddingLeft: 16, paddingRight: Math.max(16, width - SLIDE_W - 16), gap: GAP }}
+        snapToInterval={STEP} decelerationRate="fast" onMomentumScrollEnd={onEnd}
+        contentContainerStyle={{ paddingLeft: PAD, paddingRight: Math.max(PAD, width - W - PAD), gap: G }}
         renderItem={({ item }) => (
-          <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98} style={[s.slide, { backgroundColor: c[item.bg] }]}>
-            <Dots />
-            <Image source={item.art} style={s.slideArt} contentFit="contain" />
-            <Text size={17} weight="bold" lineHeight={21} numberOfLines={2} style={[s.slideTitle, { color: c.onAccent }]}>{item.title}</Text>
-            <View style={[s.slideCta, { backgroundColor: '#FFFFFF' }]}>
-              <Text size={13} weight="semibold" style={{ color: c[item.bg] }}>{`${item.cta}  ›`}</Text>
+          <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98}
+            style={[s.slide, { width: W, height: sc(SLIDE_H, k), borderRadius: sc(16, k), backgroundColor: c[item.bg] }]}>
+            <Dots k={k} />
+            <Image source={item.art} style={{ position: 'absolute', left: sc(214, k), top: sc(12, k), width: sc(96, k), height: sc(96, k) }} contentFit="contain" />
+            <Text exact size={17} weight="bold" lineHeight={21} color="dOnAccent" numberOfLines={2} style={{ position: 'absolute', left: sc(18, k), top: sc(16, k), width: sc(186, k) }}>{item.title}</Text>
+            {/* Figma: сілтеме-түйме тұрақты ақ (#FFFFFF, айнымалысыз), мәтіні — слайд түсі */}
+            <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: '#FFFFFF' }]}>
+              <Text exact size={13} weight="semibold" color={item.bg}>{`${item.cta}  ›`}</Text>
             </View>
           </Pressable>
         )}
       />
-      <View style={s.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {slides.map((x, k) => <View key={x.key} style={[s.dot, { width: k === i % N ? 18 : 6, backgroundColor: k === i % N ? c.ink : c.ink3 }]} />)}
+      <View style={[s.dots, { gap: sc(6, k), marginTop: sc(10, k) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {slides.map((x, j) => <View key={x.key} style={{ height: sc(6, k), borderRadius: sc(3, k), width: sc(j === i % N ? 18 : 6, k), backgroundColor: j === i % N ? c.ink : c.ink3 }} />)}
       </View>
     </View>
   );
@@ -230,8 +237,8 @@ export function Banners() {
 // Слайдтағы ақ нүктелер (Figma «нүкте» шашыранды): төрт бұрышта шағын топтар
 const DOTS: [number, number, number, number][] = [[21, 33, 4, 0.5], [30, 30, 4, 0.7], [39, 24, 3, 0.6], [26, 20, 5, 0.7], [15, 23, 4, 0.4], [44, 17, 3, 0.65], [161, 23, 4, 0.3], [182, 22, 3, 0.75], [167, 19, 3, 0.35], [174, 18, 4, 0.7], [178, 11, 5, 0.35],
   [20, 123, 4, 0.75], [46, 123, 5, 0.45], [36, 128, 4, 0.7], [22, 133, 4, 0.65], [39, 136, 5, 0.35], [165, 126, 4, 0.6], [180, 133, 5, 0.55], [153, 143, 4, 0.55], [170, 129, 4, 0.7], [177, 139, 4, 0.65]];
-function Dots() {
-  return <>{DOTS.map(([x, y, d, o], k) => <View key={k} style={{ position: 'absolute', left: x, top: Math.round((y * SLIDE_H) / 156), width: d, height: d, borderRadius: d, backgroundColor: '#FFFFFF', opacity: o }} />)}</>;
+function Dots({ k }: { k: number }) {
+  return <>{DOTS.map(([x, y, d, o], j) => <View key={j} style={{ position: 'absolute', left: sc(x, k), top: sc(Math.round((y * SLIDE_H) / 156), k), width: sc(d, k), height: sc(d, k), borderRadius: sc(d, k), backgroundColor: '#FFFFFF', opacity: o }} />)}</>;
 }
 
 export function WeekCard({ o }: { o: OfferVM }) {
@@ -271,19 +278,21 @@ export function WeekCard({ o }: { o: OfferVM }) {
  *  Әдепкі сұрыптау — ақ дөңгелек; басқа сұрыптау таңдалса — қара дөңгелек, ақ белгіше (чиптің таңдалған күйіндей). */
 export type HeadFilter = { on: boolean; onPress: () => void; label: string; testID?: string };
 
-export function SectionHead({ title, action, onAction, testID, filter }: { title: string; action?: string; onAction?: () => void; testID?: string; filter?: HeadFilter }) {
+// Duet: тақырып 20 Semi Bold (Figma «Ұсыныстар», стильсіз), сүзгі дөңгелегі elevated + line жиек; бәрі × k
+export function SectionHead({ title, action, onAction, testID, filter, k = 1 }: { title: string; action?: string; onAction?: () => void; testID?: string; filter?: HeadFilter; k?: number }) {
   const { c } = useTheme();
   return (
-    <View style={s.head}>
-      <Text size={20} weight="semibold" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
+    <View style={[s.head, { gap: sc(8, k), minHeight: sc(24, k) }]}>
+      <Text exact size={20} weight="semibold" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
       {filter ? (
         <Pressable testID={filter.testID} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.on }}
-          hitSlop={4} feedback="selection" onPress={filter.onPress} style={[s.filterBtn, { backgroundColor: filter.on ? c.ink : c.surface, borderColor: filter.on ? c.ink : c.line }]}>
-          <Icon name="filter" size={20} color={filter.on ? 'bg' : 'ink'} />
+          hitSlop={4} feedback="selection" onPress={filter.onPress}
+          style={[s.filterBtn, { width: sc(36, k), height: sc(36, k), borderRadius: sc(18, k), backgroundColor: filter.on ? c.ink : c.elevated, borderColor: filter.on ? c.ink : c.line }]}>
+          <Icon name="filter" size={sc(20, k)} color={filter.on ? 'dBg' : 'ink'} />
         </Pressable>
       ) : null}
       {action ? (
-        <Pressable testID={testID} onPress={onAction} style={[s.headBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
+        <Pressable testID={testID} onPress={onAction} style={[s.headBtn, { backgroundColor: c.elevated, borderColor: c.line }]}>
           <Text size={13} weight="medium">{action}</Text>
         </Pressable>
       ) : null}
@@ -296,17 +305,15 @@ const s = StyleSheet.create({
   tile: { flex: 1, height: 125, borderRadius: 16, padding: 12, gap: 2 }, // Figma: шегініс 12, сурет 90×64, атау 78-де, сан 98-де
   tileArt: { width: 90, height: 64, flexShrink: 0 },
   ring: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  ringCard: { height: 62, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 8 }, // Figma: сақина 9-да (жиек 1 + 8), мәтін 57-де
-  slide: { width: SLIDE_W, height: SLIDE_H, borderRadius: 16, overflow: 'hidden' },
-  slideArt: { position: 'absolute', left: 214, top: 12, width: 96, height: 96 },
-  slideTitle: { position: 'absolute', left: 18, top: 16, width: 186 },
-  slideCta: { position: 'absolute', left: 18, top: 76, height: 30, borderRadius: 16, paddingLeft: 12, paddingRight: 10, justifyContent: 'center' },
-  dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
-  dot: { height: 6, borderRadius: 3 },
+  ringCard: { flexDirection: 'row', alignItems: 'center' }, // Duet v1-a: 60 биік, бұрыш 16, шегініс 10/14/10/10, аралық 10 (× k — PackRings ішінде)
+  packsHead: { flexDirection: 'row', alignItems: 'center' },
+  slide: { overflow: 'hidden' },
+  slideCta: { position: 'absolute', justifyContent: 'center' },
+  dots: { flexDirection: 'row', justifyContent: 'center' },
   week: { borderRadius: 16, overflow: 'hidden' },
   weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
+  head: { flexDirection: 'row', alignItems: 'center' },
   headBtn: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
-  filterBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  filterBtn: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

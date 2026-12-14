@@ -26,7 +26,8 @@ function Particle({ i, t, size }: { i: number; t: SharedValue<number>; size: num
 }
 
 /** Сызығы Figma icon/heart-тағыдай 1,8 нүкте — белгіше өлшеміне қарамай (22-де де, 28-де де бірдей жуандық) */
-export function HeartPop({ on, size, offColor = 'ink' }: { on: boolean; size: number; offColor?: ColorName }) {
+/** offOpacity — таңдалмаған жүректің мөлдірлігі (Duet 04: фото үстінде 60%, кіші карточкада 45%) */
+export function HeartPop({ on, size, offColor = 'ink', offOpacity = 1 }: { on: boolean; size: number; offColor?: ColorName; offOpacity?: number }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const sc = useSharedValue(1);
@@ -51,7 +52,7 @@ export function HeartPop({ on, size, offColor = 'ink' }: { on: boolean; size: nu
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View pointerEvents="none" style={[s.ring, { width: size * 1.6, height: size * 1.6, borderRadius: size, borderColor: c.red }, ring]} />
       {Array.from({ length: PARTS }, (_, i) => <Particle key={i} i={i} t={burst} size={size} />)}
-      <Animated.View style={ia}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'red' : offColor} strokePx={1.8} /></Animated.View>
+      <Animated.View style={[ia, { opacity: on ? 1 : offOpacity }]}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'red' : offColor} strokePx={1.8} /></Animated.View>
     </View>
   );
 }

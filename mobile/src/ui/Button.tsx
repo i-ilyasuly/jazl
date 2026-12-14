@@ -1,7 +1,10 @@
-// Батырма (Figma 04 «Батырмалар»): биіктігі 56, бұрышы 20.
-// primary — қара фон, 17 Semi Bold ақ мәтін; secondary — fill фон, 16 Semi Bold ink, ішкі шегініс 20, белгіше 20 (аралығы 8);
-// danger — жою әрекеті; plain — мәтін-сілтеме (Figma: көк 15 Semi Bold, мыс. «Нөмірді өзгерту»).
+// Батырма — Duet (Figma «Duet» беті, Duet/Батырма 740:2035; 00 · Ортақ негіз ережесі): биіктігі 52, толық дөңгелек (999), ішкі шегініс 0/24,
+// мәтін Duet/Button (16/20 Semi Bold, −0,2%).
+// primary («Негізгі») — бренд түсі (accent) + onAccent мәтін; экранда біреу ғана. secondary («Екінші») — surface фон + ink мәтін.
+// plain («Мөлдір») — фонсыз, мәтін-сілтеме (accentInk, Duet/Body strong; мыс. «Нөмірді өзгерту»). danger — тек жою әрекеті (Duet danger).
+// Барлық өлшем бет масштабымен k кішірейеді (TextScale — Figma 393 енге салынған беттер тар телефонда бүтіндей кішірейеді).
 // Жүктелу күйі: басылмайды, айналатын белгі (Figma 08 «Төлеу батырмасы · күйлер» — қайта басу екінші сұрау жасамайды).
+import { useContext } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -10,7 +13,7 @@ import { Icon } from './Icon';
 import { PulsingDots } from './Motion';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
-import { Text } from './Text';
+import { Text, TextScale } from './Text';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'plain';
 type Props = {
@@ -27,19 +30,20 @@ type Props = {
   testID?: string;
 };
 
-const V: Record<Variant, { bg: ColorName | null; fg: ColorName; size: 15 | 16 | 17 }> = {
-  primary: { bg: 'ink', fg: 'bg', size: 17 },
-  secondary: { bg: 'fill', fg: 'ink', size: 16 },
-  danger: { bg: 'danger', fg: 'onAccent', size: 17 },
-  plain: { bg: null, fg: 'blue', size: 15 },
+const V: Record<Variant, { bg: ColorName | null; fg: ColorName }> = {
+  primary: { bg: 'accent', fg: 'dOnAccent' },
+  secondary: { bg: 'dSurface', fg: 'ink' },
+  danger: { bg: 'dDanger', fg: 'dOnAccent' },
+  plain: { bg: null, fg: 'accentInk' },
 };
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, width = 'fill', style, accessibilityHint, testID }: Props) {
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
+  const k = useContext(TextScale);
+  const z = (n: number) => Math.round(n * k * 2) / 2;
   const v = V[variant];
-  // primary: жарықта қара фон + ақ мәтін; қараңғыда керісінше (Figma қараңғы фреймдері)
-  const fg = variant === 'primary' ? (scheme === 'dark' ? c.bg : c.onAccent) : c[v.fg];
   const busy = Boolean(loading);
+  const plain = variant === 'plain';
   return (
     <Pressable
       onPress={busy ? undefined : onPress}
@@ -48,21 +52,20 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       accessibilityLabel={title}
       accessibilityHint={accessibilityHint}
       testID={testID}
-      feedback={variant === 'plain' ? 'selection' : 'light'}
+      feedback={plain ? 'selection' : 'light'}
       style={[
-        variant === 'plain' ? s.plain : s.base,
+        plain ? [s.plain, { paddingHorizontal: z(8) }] : [s.base, { height: z(52), paddingHorizontal: z(24) }],
         v.bg ? { backgroundColor: c[v.bg] } : null,
         width === 'fill' ? s.fill : null,
-        variant === 'secondary' ? s.secondaryPad : null,
         style,
       ]}
     >
       {busy ? (
-        <PulsingDots color={fg} />
+        <PulsingDots color={c[v.fg]} />
       ) : (
-        <View style={s.row}>
-          {icon ? <Icon name={icon} size={20} color={variant === 'secondary' ? 'ink' : 'onAccent'} /> : null}
-          <Text size={v.size} weight="semibold" style={{ color: fg }} numberOfLines={1}>{title}</Text>
+        <View style={[s.row, { gap: z(8) }]}>
+          {icon ? <Icon name={icon} size={z(20)} color={v.fg} /> : null}
+          <Text type={plain ? 'bodyStrong' : 'button'} color={v.fg} numberOfLines={1}>{title}</Text>
         </View>
       )}
     </Pressable>
@@ -70,9 +73,8 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
 }
 
 const s = StyleSheet.create({
-  base: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  secondaryPad: { paddingHorizontal: 20 },
-  plain: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  base: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  plain: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   fill: { alignSelf: 'stretch' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center' },
 });

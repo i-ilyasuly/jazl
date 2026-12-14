@@ -5,10 +5,17 @@
 // 3) Қаріп: Inter (статикалық салмақтар). Жол биіктігі Figma «auto» (Inter) = round(өлшем × 1.21) — Figma мәтін биіктіктерімен тексерілді
 //    (13→16, 15→18, 17→21, 20→24, 28→34).
 // 4) Қозғалыс: «Анимация және қозғалыс жоспары» 4-бөлім (Патша бекіткен 2026-11-29).
+// 5) Duet негізі (Figma «Duet» беті, 00 · Ортақ негіз + 27 · Таңдалған нұсқалар, Патша таңдаған v1): айнымалылар «Duet · Тақырып»
+//    (Жарық / Түнгі), «Duet · Бренд» (A · Мұз — әдепкі режим), «Duet · Өлшем». Figma атауы бос болса — дәл сол атпен; ескі токенмен
+//    сәйкес келсе — мәні Duet-ке ауысты (ink, ink2, ink3, line); мағынасы басқа болса — «d» белгісімен (dBg, dSurface, dDanger, dOnAccent).
 
 export const palette = {
   light: {
-    bg: '#F4F4F2', surface: '#FFFFFF', ink: '#121211', ink2: '#606065', ink3: '#636368', line: '#ECECEA', fill: '#F4F4F2', // ink3: ТОП (көк) карточкада 4,5:1 (контраст аудиті 2026-12-02)
+    bg: '#F4F4F2', surface: '#FFFFFF', ink: '#111111', ink2: '#55555B', ink3: '#6E6E74', line: '#E6E6E2', fill: '#F4F4F2', // ink…line — Duet (бұрын #121211 / #606065 / #636368 / #ECECEA)
+    // Duet · Тақырып (жарық) + Бренд A · Мұз. dBg — бет фоны (ақ), dSurface — контейнер (сұр), surface2 — ішкі контейнер, elevated — парақ/қалқыма
+    dBg: '#FFFFFF', dSurface: '#F4F4F2', surface2: '#EBEBE7', elevated: '#FFFFFF',
+    success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: '#C1121F', dangerSoft: '#FDE8EA',
+    info: '#1D4ED8', infoSoft: '#E6EDFF', accent: '#0A57E6', accentSoft: '#E7EFFF', dOnAccent: '#FFFFFF', accentInk: '#0A3FA8', accentStrong: '#0841B0',
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: '#FFFFFF',
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
@@ -49,7 +56,11 @@ export const palette = {
     shadow: '#000000',
   },
   dark: {
-    bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F2F2F2', ink2: '#B4B4B8', ink3: '#A0A0A5', line: '#2C2C2E', fill: '#2A2A2C',
+    bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#8E8E95', line: '#2C2C31', fill: '#2A2A2C', // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
+    // Duet · Тақырып (түнгі) + Бренд A · Мұз (brandDark, brandSoftDark, onBrandDark)
+    dBg: '#0B0B0C', dSurface: '#17171A', surface2: '#222226', elevated: '#1E1E22',
+    success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: '#FF6B6B', dangerSoft: '#3A1416',
+    info: '#7AA2FF', infoSoft: '#16203D', accent: '#5B95FF', accentSoft: '#14233F', dOnAccent: '#06142E', accentInk: '#5B95FF', accentStrong: '#5B95FF',
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
@@ -123,6 +134,25 @@ export function snapSize(n: number): number {
 /** Figma-да қолданылатын өлшемдер (типтер үшін; көрсетілгенде snapSize арқылы шкалаға түседі) */
 export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 56, 64] as const;
 export type FontSize = (typeof fontSizes)[number];
+/** Duet қаріп рөлдері (Figma «Duet/*» мәтін стильдері).
+ *  size/lineHeight — нүкте, tracking — % (Figma letterSpacing), weight — Inter салмағы. Мәтін өлшемі қолмен емес, рөлмен беріледі. */
+export const roles = {
+  display: { size: 40, lineHeight: 44, weight: 'bold', tracking: -2 },
+  h1: { size: 30, lineHeight: 36, weight: 'bold', tracking: -1.5 },
+  h2: { size: 24, lineHeight: 30, weight: 'semibold', tracking: -1 },
+  h3: { size: 20, lineHeight: 26, weight: 'semibold', tracking: -0.5 },
+  bodyL: { size: 17, lineHeight: 24, weight: 'medium', tracking: -0.2 },
+  body: { size: 15, lineHeight: 22, weight: 'regular', tracking: 0 },
+  bodyStrong: { size: 15, lineHeight: 22, weight: 'semibold', tracking: 0 },
+  caption: { size: 13, lineHeight: 18, weight: 'medium', tracking: 0 },
+  micro: { size: 12, lineHeight: 16, weight: 'semibold', tracking: 0.2 },
+  price: { size: 24, lineHeight: 28, weight: 'bold', tracking: -1 },
+  button: { size: 16, lineHeight: 20, weight: 'semibold', tracking: -0.2 },
+} as const satisfies Record<string, { size: number; lineHeight: number; weight: Weight; tracking: number }>;
+export type Role = keyof typeof roles;
+/** Duet · Өлшем: радиус (sm 8 — белгі, md 12 — өріс, lg 16 — карточка, xl 24 — парақ, full — батырма) */
+export const dRadius = { sm: 8, md: 12, lg: 16, xl: 24, full: 999 } as const;
+
 /** Figma Inter «auto» жол биіктігі */
 export const lineHeightFor = (size: number) => Math.round(size * 1.21);
 /** Әріп аралығы Figma-дағыдай (Патша, 2026-12-11): мәтін (12–20) −0,6%, тақырып пен дисплей сандары (26+) −2,5% — өлшемге пропорционал */

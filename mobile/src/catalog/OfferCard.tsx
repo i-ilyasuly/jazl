@@ -34,12 +34,13 @@ import { BUDGET, fmtRating, pickBadges, type BadgeKey, type Scarcity } from './b
 import { fmtKm, type OfferVM } from './model';
 import type { Kind } from './types';
 
-export const photoBg: Record<Kind, ColorName> = { food: 'orangeSoft', coffee: 'photoPeach', hair: 'violetSoft' };
+// Duet 04: фото жүктелгенше — warningSoft (тағам, кофе), accentSoft (шаштараз)
+export const photoBg: Record<Kind, ColorName> = { food: 'warningSoft', coffee: 'warningSoft', hair: 'accentSoft' };
 
 // Figma «А»: «Ыстық» — сары, «ТОП» — көк, қалғаны — ақ.
 // Figma 1д · D шешімі (tone="flat", басты бет): барлық карточка бірыңғай #F4F4F2 (қараңғыда #1C1C1E), ТОП/Ыстық тек белгі ретінде қалады.
 function cardBg(o: OfferVM, tone: 'default' | 'flat' = 'default'): ColorName {
-  if (tone === 'flat') return 'homeContainer';
+  if (tone === 'flat') return 'dSurface'; // Duet: surface (#F4F4F2 / #17171A)
   return o.promo === 'hot' ? 'hotCard' : o.promo === 'top' ? 'topCard' : 'surface';
 }
 
@@ -68,8 +69,8 @@ export function PromoTag({ promo }: { promo: OfferVM['promo'] }) {
   const S = useS();
   if (!promo) return null;
   return (
-    <View style={[S.tag, { backgroundColor: promo === 'hot' ? c.orangeInk : c.promoBlue }]}>
-      <Text size={12} weight="bold" style={[S.f12, { color: c.onAccent }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
+    <View style={[S.tag, { backgroundColor: promo === 'hot' ? c.warning : c.accent }]}>
+      <Text size={12} weight="bold" style={[S.f12, { color: c.dOnAccent }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
     </View>
   );
 }
@@ -80,8 +81,8 @@ export function DiscountPill({ pct }: { pct: number }) {
   const S = useS();
   if (pct <= 0) return null;
   return (
-    <Shine style={[S.disc, { backgroundColor: c.greenSoft }]}>
-      <Text size={12} weight="bold" color="greenInk" style={S.f12}>{`−${pct}%`}</Text>
+    <Shine style={[S.disc, { backgroundColor: c.successSoft }]}>
+      <Text size={12} weight="bold" color="success" style={S.f12}>{`−${pct}%`}</Text>
     </Shine>
   );
 }
@@ -92,7 +93,7 @@ function People({ n }: { n: number }) {
   const S = useS();
   if (n <= 0) return null;
   return (
-    <View style={[S.chip, { backgroundColor: c.surface }]} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
+    <View style={[S.chip, { backgroundColor: c.elevated }]} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
       <Icon name="people" size={S.k * 14} />
       <Text size={12} weight="bold" style={S.f12}>{n}</Text>
     </View>
@@ -124,9 +125,9 @@ function Heart({ o, photo }: { o: OfferVM; photo?: boolean }) {
       testID={`fav-${o.slug}`}
       accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
       feedback="selection" hitSlop={photo ? 6 : 13} onPress={() => toggle(o.slug, !on)} // басу аймағы ≥ 48 (22 + 13·2; 36 + 6·2)
-      style={photo ? [S.heartPhoto, { backgroundColor: c.surface }] : S.heartRow}
+      style={photo ? [S.heartPhoto, { backgroundColor: c.elevated }] : S.heartRow}
     >
-      <HeartPop on={on} size={(photo ? 20 : 22) * S.k} offColor="ink" />
+      <HeartPop on={on} size={(photo ? 20 : 22) * S.k} offColor="ink" offOpacity={photo ? 0.6 : 0.45} />
     </Pressable>
   );
 }
@@ -141,7 +142,7 @@ function RatingPill({ value }: { value: number }) {
   const { t } = useT();
   const S = useS();
   return (
-    <View style={[S.chip, { backgroundColor: c.surface }]} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
+    <View style={[S.chip, { backgroundColor: c.elevated }]} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
       <Icon name="starFill" size={S.k * 14} />
       <Text size={12} weight="bold" style={S.f12}>{fmtRating(value)}</Text>
     </View>
@@ -154,12 +155,13 @@ function ScarcePill({ sc }: { sc: Scarcity }) {
   const { t, tt } = useT();
   const S = useS();
   const red = sc.tone === 'red';
-  const bg = red ? c.redSoft : c.orangeSoft;
-  const fg = red ? c.dangerText : c.orangeInk;
+  // Duet ережесі: шұғылдық — сары-қоңыр (warning), қызыл тек қате/қауіпке
+  const bg = c.warningSoft;
+  const fg = c.warning;
   const text = sc.left <= 0 ? t('Таусылды') : red ? tt('Соңғы {0}', [sc.left]) : tt('{0} қалды', [sc.left]);
   return (
     <View style={[S.xPill, { backgroundColor: bg }]}>
-      <Icon name="clock" size={S.k * 12} color={red ? 'dangerText' : 'orangeInk'} />
+      <Icon name="clock" size={S.k * 12} color="warning" />
       <Text size={12} weight="semibold" style={[S.f12, { color: fg }]}>{text}</Text>
     </View>
   );
