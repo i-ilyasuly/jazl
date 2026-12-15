@@ -18,6 +18,7 @@ import { clearPinToken, verifyPin } from '@/packs/api';
 import { dropPin, setPin } from '@/profile/api';
 import { Toggle } from '@/profile/Toggle';
 import { Card, Page } from '@/profile/ui';
+import { useDeleteAccount } from '@/profile/useDeleteAccount';
 import { useTheme } from '@/theme/ThemeProvider';
 import { type ColorName } from '@/theme/tokens';
 import { useShake } from '@/ui/motionHooks';
@@ -45,6 +46,7 @@ export default function Security() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shake = useShake();
+  const del = useDeleteAccount(); // Duet 07: «Аккаунтты жою» Профильден осында көшті
   useEffect(() => {
     void prefs.get('bio').then((v) => setBio(v !== '0'));
     void LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)).then(setBioHw).catch(() => setBioHw(false));
@@ -133,6 +135,9 @@ export default function Security() {
         {row('gPhone', 'blueSoft', 'blue', t('Құрылғылар'), t('Аккаунтқа кірген құрылғылар'), <Icon name="chev" size={18} color="chev" />, false, () => router.push('/devices'))}
         {row('gDoc', 'fill', 'ink2', t('Деректерімді жүктеу'), t('Medeo сақтаған барлық дерек, JSON файл'), <Icon name="chev" size={18} color="chev" />, true, () => void exportData())}
       </Card>
+      <View testID="row-delete"><Card style={{ paddingHorizontal: 16 }}>
+        {row('gTrash', 'dangerSoft', 'dDanger', t('Аккаунтты жою'), t('Пакеттер мен бонус жабылады'), <Icon name="chev" size={18} color="chev" />, true, del.open)}
+      </Card></View>
       <Card style={{ padding: 16, gap: 6 }}>
         <Text size={15} weight="bold">{t('Қашан сұралады')}</Text>
         <Text size={13} color="ink2" lineHeight={19}>{t('Қолданба ашылғанда құлып сұралмайды — пакеттерді көру қауіпсіз. Растау бірлік жұмсалатын сәтте ғана сұралады: алдымен саусақ ізі не Face ID, өтпесе PIN. PIN-ді ұмытсаңыз, кіру аккаунтыңыз арқылы қалпына келтіре аласыз.')}</Text>
@@ -148,6 +153,7 @@ export default function Security() {
           </View>
         ) : null}
       </Sheet>
+      {del.sheet}
     </Page>
   );
 }

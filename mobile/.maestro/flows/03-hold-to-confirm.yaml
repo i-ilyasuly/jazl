@@ -4,6 +4,9 @@ appId: medeo.app
 ---
 - launchApp
 - tapOn: "Профиль"
+# Duet 07: «Аккаунтты жою» — «Қауіпсіздік» ішінде
+- tapOn:
+    id: "row-security"
 - scrollUntilVisible:
     element:
       id: "row-delete"

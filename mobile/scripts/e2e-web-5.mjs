@@ -79,7 +79,7 @@ async function run(scheme) {
   ok(await vis(page.getByTestId('row-savings').getByText('500 ₸')), `[${tag}] «Осы айдағы үнем» — 500 ₸`);
   ok(await vis(page.getByTestId('row-bonus').getByText('1 200 ₸')), `[${tag}] «Medeo бонусы» — 1 200 ₸`);
   ok(await vis(page.getByTestId('quick-inbox').getByText('2')), `[${tag}] «Хабарлар» — оқылмаған 2`);
-  ok(await vis(page.getByTestId('row-favorites').getByText('2 ұсыныс · 2 мекеме')), `[${tag}] «Таңдаулы» — 2 ұсыныс · 2 мекеме`);
+  ok(!(await page.getByTestId('row-favorites').count()), `[${tag}] Duet 07: «Таңдаулы» жолы жоқ (навигацияда бар)`);
   await shot('06-profile');
   await page.mouse.wheel(0, 1200); await page.waitForTimeout(300);
   await shot('06-profile-bottom');
@@ -243,6 +243,9 @@ async function run(scheme) {
   ok(await vis(page.getByTestId('logout-sheet')), `[${tag}] P11: шығу парағы`);
   await shot('23-p11-logout');
   await page.mouse.click(200, 100); await page.waitForTimeout(400);
+  // Duet 07: «Аккаунтты жою» — «Қауіпсіздік» ішінде
+  await nav('/security');
+  await page.mouse.wheel(0, 1500); await page.waitForTimeout(300);
   await tid('row-delete').click();
   ok(await vis(page.getByTestId('delete-sheet').getByText(/^• 1 белсенді пакет \(7 бірлік\) жабылады$/)), `[${tag}] 06: жою парағы — не жоғалатыны (қайта алынған 7 бірлік)`);
   await shot('06-delete');
