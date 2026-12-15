@@ -149,6 +149,11 @@ export default function Scanner() {
       const code = e instanceof ApiError ? e.code : undefined;
       if (code === 'other_venue') return setStage({ k: 'other', qr: s.qr, info: s.info, alt: null });
       fail(t('Төлем өтпеді'), `${t(actionError(code))}. ${t('Бірлік жұмсалған жоқ.')}`);
+    }, {
+      title: t('Бірлікті жұмсау'),
+      pill: { text: `${s.vm.name} · ${s.units} ${s.vm.unitWord(s.units)} · ${s.vm.venueName}`, photo: s.vm.photo },
+      note: tt('Қалған: {0} / {1} {2} → {3} / {1}', [s.vm.pack.unitsLeft, s.vm.pack.unitsTotal, s.vm.unitWord(s.vm.pack.unitsTotal), s.vm.pack.unitsLeft - s.units]),
+      onCancel: () => setStage(s),
     });
   };
 

@@ -80,7 +80,8 @@ export default function PlanScreen() {
       haptic.success();
       void refresh();
       router.replace({ pathname: '/ticket/[id]', params: { id: r.order.id, fresh: '1' } });
-    }, (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); });
+    }, (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
+    { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => setBusy(false) });
   };
 
   const week = lang === 'ru' ? WEEK_RU : WEEK_KK;

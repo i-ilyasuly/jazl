@@ -62,7 +62,8 @@ export default function TicketScreen() {
   const doCancel = () => {
     setBusy(true);
     gate(async () => { await cancelOrder(o.id); setAsk(false); setBusy(false); haptic.success(); toast(t('Бас тартылды — бірлік пакетке қайтты')); await refresh(); close(); },
-      (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); });
+      (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
+      { title: t('Тапсырыстан бас тарту'), onCancel: () => setBusy(false) });
   };
 
   if (o.type === 'plan') {

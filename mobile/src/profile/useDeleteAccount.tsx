@@ -39,7 +39,8 @@ export function useDeleteAccount() {
       toast(t('Аккаунт жойылды'));
       setBusy(false);
       router.replace('/profile' as never);
-    }, (e) => { setBusy(false); toast(e instanceof ApiError && e.code === 'active_orders' ? t('Алдымен белсенді тапсырыстарды аяқтаңыз') : t('Жойылмады. Қайталап көріңіз'), 'error'); });
+    }, (e) => { setBusy(false); toast(e instanceof ApiError && e.code === 'active_orders' ? t('Алдымен белсенді тапсырыстарды аяқтаңыз') : t('Жойылмады. Қайталап көріңіз'), 'error'); },
+    { title: t('Аккаунтты жою'), onCancel: () => setBusy(false) });
   };
 
   const sheet = (

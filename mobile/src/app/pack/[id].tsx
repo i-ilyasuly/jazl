@@ -122,7 +122,8 @@ function PackPage({ k }: { k: number }) {
   const doRefund = () => {
     setBusy(true);
     gate(async () => { await refundPack(pack.id); setSheet(null); setBusy(false); haptic.success(); toast(t('Ақша қайтарылды')); await refresh(); goBack(); },
-      (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); });
+      (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
+      { title: t('Ақшаны қайтару'), onCancel: () => setBusy(false) });
   };
   const doExtend = async () => {
     setBusy(true);
