@@ -1,7 +1,8 @@
 // Батырма — Duet (Figma «Duet» беті, Duet/Батырма 740:2035; 00 · Ортақ негіз ережесі): биіктігі 52, толық дөңгелек (999), ішкі шегініс 0/24,
 // мәтін Duet/Button (16/20 Semi Bold, −0,2%).
 // primary («Негізгі») — бренд түсі (accent) + onAccent мәтін; экранда біреу ғана. secondary («Екінші») — surface фон + ink мәтін.
-// plain («Мөлдір») — фонсыз, мәтін-сілтеме (accentInk, Duet/Body strong; мыс. «Нөмірді өзгерту»). danger — тек жою әрекеті (Duet danger).
+// plain — фонсыз, мәтін-сілтеме (accentInk, Duet/Body strong; мыс. «Нөмірді өзгерту»). danger — тек жою әрекеті (Duet danger).
+// ghost («Мөлдір», Duet 10 растау парағы «Бас тарту») — фонсыз, ink мәтін, бірақ биіктігі мен мәтіні негізгі батырмадай (52, Duet/Button).
 // Барлық өлшем бет масштабымен k кішірейеді (TextScale — Figma 393 енге салынған беттер тар телефонда бүтіндей кішірейеді).
 // kaspi — тек Kaspi Pay әрекеттері (Kaspi брендінің ресми қызыл түсі, ақ мәтін — екі тақырыпта да бірдей).
 // Жүктелу күйі: басылмайды, айналатын белгі (Figma 08 «Төлеу батырмасы · күйлер» — қайта басу екінші сұрау жасамайды).
@@ -16,7 +17,7 @@ import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { Text, TextScale } from './Text';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'plain' | 'kaspi';
+type Variant = 'primary' | 'secondary' | 'danger' | 'plain' | 'ghost' | 'kaspi';
 type Props = {
   title: string;
   onPress?: () => void;
@@ -37,6 +38,7 @@ const V: Record<Variant, { bg: ColorName | null; fg: ColorName; raw?: string }> 
   secondary: { bg: 'dSurface', fg: 'ink' },
   danger: { bg: 'dDanger', fg: 'dOnAccent' },
   plain: { bg: null, fg: 'accentInk' },
+  ghost: { bg: null, fg: 'ink' },
   kaspi: { bg: null, fg: 'onAccent', raw: KASPI_RED },
 };
 
