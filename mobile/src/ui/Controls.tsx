@@ -77,7 +77,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   return (
     <GestureDetector gesture={pan}>
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }, R]}>
-        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : c.dSurface, top: P, bottom: P, left: P }, ink ? { borderRadius: sc(12, k), boxShadow: 'none' } : null, thumb]} /> : null}
+        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : c.dSurface, top: P, bottom: P, left: P }, ink ? { borderRadius: sc(12, k) } : sg.thumbShadow, thumb]} /> : null}
         {items.map((it, i) => {
           const on = it.key === value;
           return (
@@ -107,7 +107,8 @@ function SegLabel({ pos, x, w, label, ink }: { pos: SharedValue<number>; x: numb
 const sg = StyleSheet.create({
   labelTop: { position: 'absolute', left: -8, right: -8, top: 0, alignItems: 'center' },
   track: { flexDirection: 'row', borderRadius: 999 },
-  thumb: { position: 'absolute', borderRadius: 999, boxShadow: '0 1px 3px rgba(0,0,0,0.06)' },
+  thumb: { position: 'absolute', borderRadius: 999 },
+  thumbShadow: { boxShadow: '0 1px 3px rgba(0,0,0,0.06)' },
   item: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });
 

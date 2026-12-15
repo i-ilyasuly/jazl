@@ -101,12 +101,13 @@ export function SortSheet({ open, onClose, keys, value, onApply, countFor, hints
 
 /** Іздеу чипі (Duet 13 түпнұсқа): биіктігі 36, бұрыш 18, шегініс 9/14, аралық 6; мәтін 13 Semi Bold. Таңдалғаны — ink фон + elevated мәтін
  *  (сұрыптауда — 16-лық сұрыптау белгісі), қалғаны — elevated + 1 px line жиек. */
+// Таңдалғанда жиек жоқ (Figma: «Сәйкестігі» 117, келесі чип x=141) — биіктік тұрақты, сондықтан жол секірмейді
 export function SearchChip({ label, on, onPress, icon, testID, role = 'radio' }: { label: string; on: boolean; onPress: () => void; icon?: IconName; testID?: string; role?: 'radio' | 'button' }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
   return (
     <Pressable testID={testID} accessibilityRole={role} aria-checked={role === 'radio' ? on : undefined} aria-selected={on} feedback="selection" hitSlop={{ top: 4, bottom: 4 }} onPress={onPress}
-      style={[s.sChip, { height: sc(36, k), borderRadius: sc(18, k), paddingHorizontal: sc(14, k), gap: sc(6, k), backgroundColor: on ? c.ink : c.elevated, borderColor: on ? c.ink : c.line }]}>
+      style={[s.sChip, { height: sc(36, k), borderRadius: sc(18, k), paddingHorizontal: sc(14, k), gap: sc(6, k), backgroundColor: on ? c.ink : c.elevated, borderColor: c.line }, on ? { borderWidth: 0 } : null]}>
       {icon ? <Icon name={icon} size={sc(16, k)} color={on ? 'elevated' : 'ink'} strokePx={1.33} /> : null}
       <Text exact size={13} weight="semibold" color={on ? 'elevated' : 'ink'} numberOfLines={1}>{label}</Text>
     </Pressable>
@@ -156,7 +157,7 @@ export function SortFilterSheet({ open, onClose, keys, sort, filter, onApply, co
             const on = key === pk;
             return (
               <Pressable key={key} testID={`sort-${key}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={0.97} onPress={() => setPk(key)}
-                style={[s.method, { height: z(44), paddingHorizontal: z(14), backgroundColor: on ? c.ink : c.dBg, borderColor: on ? c.ink : c.line }]}>
+                style={[s.method, { height: z(44), paddingHorizontal: z(14), backgroundColor: on ? c.ink : c.dBg, borderColor: c.line }, on ? { borderWidth: 0 } : null]}>
                 <Text type="body" color={on ? 'dBg' : 'ink'} numberOfLines={1}>{sortName(key)}</Text>
               </Pressable>
             );

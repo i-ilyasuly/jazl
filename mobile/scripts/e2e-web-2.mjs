@@ -143,7 +143,8 @@ async function run({ scheme, lang, full }) {
   await page.getByRole('tab', { name: T('Басты', 'Главная') }).click();
   await page.waitForTimeout(1200);
   ok(await vis(page.locator('[data-testid^="ring-"]')), `[${tag}] пакеті бар: сақиналар`);
-  ok(await vis(page.getByText(T('2 күн қалды!', 'Осталось 2 дня!'))), `[${tag}] мерзімі жақын пакет — «2 күн қалды!»`);
+  // Duet (27-блок · 04): басты беттегі сақина астында «2 күн қалды» (леп белгісіз, сары түспен)
+  ok(await vis(page.getByText(T('2 күн қалды', 'Осталось 2 дня')).first()), `[${tag}] мерзімі жақын пакет — «2 күн қалды»`);
   ok(await vis(page.getByTestId('banner-save')), `[${tag}] ауыспалы жарнама`);
 
   await shot('02-1-home-packs');
@@ -155,7 +156,8 @@ async function run({ scheme, lang, full }) {
   await page.getByTestId('offer-pay').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('buy-sheet')), `[${tag}] төлем парағы ашылды`);
   ok(!(await page.getByText(T('Сынақ режимі · ақша алынбайды', 'Тестовый режим · деньги не списываются')).count()), `[${tag}] сынақ/ескерту жазуы жоқ`);
-  ok(await vis(page.getByText(T('Medeo бонусы · осы мекемеде', 'Бонус Medeo · здесь'))), `[${tag}] Medeo бонусы жолы әрқашан көрінеді`);
+  // Duet (27-блок · 05): бонус жолы екі қатар — «Medeo бонусы» және астында «Тек осы мекемеде»
+  ok(await vis(page.getByTestId('buy-sheet').getByText(T('Medeo бонусы', 'Бонус Medeo'), { exact: true })) && await vis(page.getByText(T('Тек осы мекемеде', 'Только в этом заведении'))), `[${tag}] Medeo бонусы жолы әрқашан көрінеді`);
   ok(await vis(page.getByTestId('pay-bonus')), `[${tag}] бонус қосқышы`);
   await page.waitForTimeout(500);
   await shot('08-pay-sheet');
@@ -199,7 +201,8 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId(`pack-${latteId}`)), `[${tag}] Пакеттерім: латте пакеті көрінеді`);
   ok(await vis(page.getByTestId(`pack-${hairId}`)) && await vis(page.getByText(T('2 күн қалды', 'Осталось 2 дня')).first()), `[${tag}] мерзімі жақын пакет — «2 күн қалды»`);
   await shot('05-A-packs');
-  await page.getByTestId(`pack-${latteId}`).locator('visible=true').first().click();
+  // Карточканың жоғарғы сол жағын басамыз: орысшада «Использование» батырмасы ұзын, ортаны басса сканер ашылады
+  await page.getByTestId(`pack-${latteId}`).locator('visible=true').first().click({ position: { x: 24, y: 24 } });
   ok(await vis(page.getByTestId('pack-main')) && ((await page.getByTestId('pack-left').locator('visible=true').first().getAttribute('aria-label')) ?? '').includes('8 / 12'), `[${tag}] пакет беті: «8 / 12»`);
   await shot('11-A-pack');
   // Сканер: сынақ режиміндегі динамикалық QR (кассир 1 стақан енгізді)

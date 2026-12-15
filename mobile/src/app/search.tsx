@@ -64,7 +64,7 @@ export default function Search() {
   const reduceMotion = useReducedMotion();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { model } = useCatalogModel();
-  const { perm, asked } = useLocation();
+  const { perm, asked, coords } = useLocation();
   // Басты беттен: санат (?kind=food) не «ең тиімділері» (?sort=best) — сұраусыз да тізім көрінеді
   const p = useLocalSearchParams<{ kind?: string; sort?: string }>();
   const [kind, setKind] = useState<Kind | null>(p.kind === 'food' || p.kind === 'coffee' || p.kind === 'hair' ? p.kind : null);
@@ -73,6 +73,10 @@ export default function Search() {
   const [focus, setFocus] = useState(true);
   const [sort, setSort] = useState<SortKey>(p.sort === 'best' ? 'best' : 'relevance');
   const [filter, setFilter] = useState<SearchFilter>(NO_FILTER);
+  // Қашықтық сүзгісі орынсыз жұмыс істемейді (барлық km = null): орын жоқ кезде «500 м» таңдалса — рұқсат беті ашылады, сүзгі күтіп тұрады
+  // да, орын анықталған сәтте қосылады. Әйтпесе чип «белсенді» болып көрініп, қаланың бәрі шыға берер еді.
+  const [pendingDist, setPendingDist] = useState(0);
+  if (coords && pendingDist) { setPendingDist(0); setFilter({ ...filter, dist: pendingDist }); }
   const [sheet, setSheet] = useState(false);
   const [suggest, setSuggest] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
@@ -108,8 +112,11 @@ export default function Search() {
   const run = (v: string) => { setQ(v); remember(v); Keyboard.dismiss(); };
   const needLoc = () => { if (perm !== 'granted' && !asked) router.push('/location'); };
   const pickSort = (key: SortKey) => { if (key === 'near') needLoc(); setSort(key); };
-  const apply = (key: SortKey, f: SearchFilter) => { if (f.dist && !filter.dist) needLoc(); pickSort(key); setFilter(f); };
-  const reset = () => { if (filtered || sort !== 'relevance') { setFilter(NO_FILTER); setSort('relevance'); } else { setQ(''); input.current?.focus(); } };
+  const apply = (key: SortKey, f: SearchFilter) => {
+    if (f.dist && !coords) { setSort(key); setPendingDist(f.dist); setFilter({ ...f, dist: 0 }); router.push('/location'); return; }
+    pickSort(key); setPendingDist(0); setFilter(f);
+  };
+  const reset = () => { if (filtered || sort !== 'relevance') { setFilter(NO_FILTER); setSort('relevance'); setPendingDist(0); } else { setQ(''); input.current?.focus(); } };
 
   // Басты беттегі іздеу жолағынан «өсіп» ашылу (анимация №13): оң жақта «Болдырмау» ені 0-ден ашылады
   const morph = useSharedValue(reduceMotion ? 1 : 0);

@@ -89,7 +89,8 @@ async function run(scheme) {
   ok(await vis(page.getByTestId('lang-sheet')), `[${tag}] тіл парағы`);
   await shot('23-p6-lang');
   await tid('lang-ru').click(); await page.waitForTimeout(600);
-  ok(await vis(page.getByText('Экономия в этом месяце')), `[${tag}] тіл ауысты: «Экономия в этом месяце»`);
+  // Duet 07: үнем карточкасы «Осы айда үнемдедіңіз» → «Сэкономлено в этом месяце»
+  ok(await vis(page.getByText('Сэкономлено в этом месяце')), `[${tag}] тіл ауысты: «Сэкономлено в этом месяце»`);
   ok(sql(`select lang from app.users where id = '${uid}'`) === 'ru', `[${tag}] тіл серверге жазылды (users.lang = ru)`);
   await tid('row-lang').click(); await tid('lang-kk').click(); await page.waitForTimeout(600);
   // Қала, тақырып
