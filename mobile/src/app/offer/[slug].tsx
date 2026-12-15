@@ -275,7 +275,11 @@ export default function OfferScreen() {
                             <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{`${x.units} ${qtyWord}`}</Text>
                             {dd > 0 ? <Text type="micro" color="success" maxFontSizeMultiplier={1.1} style={{ flexShrink: 0 }}>{`−${dd}%`}</Text> : null}
                           </View>
-                          <Text type="caption" color={on ? 'accentInk' : 'ink2'} numberOfLines={1} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
+                          {/* «1 000 ₸ / кесе» 360-та 0,5 px-ке сыймай қалды — бұл жол да оң шегіністі алады (View арқылы: вебте бір жолды Text ені 100%-бен шектеледі),
+                              нативте қажет болса кішірейеді */}
+                          <View style={{ marginRight: -sc(12, k) }}>
+                            <Text type="caption" color={on ? 'accentInk' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
+                          </View>
                         </Pressable>
                       );
                     })}

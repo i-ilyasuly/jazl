@@ -104,8 +104,9 @@ export default function PacksScreen() {
     setTimeout(() => setPulling(false), Math.max(0, 600 - (Date.now() - t0)));
   };
   const refreshCtl = () => <RefreshControl refreshing={pulling} onRefresh={() => void onPull()} tintColor={c.ink3} colors={[c.ink2]} progressBackgroundColor={c.elevated} />;
-  // Duet: ықшам бағалау жолы пакеттердің астында; ✕ жоқ — жолды елемеу жеткілікті, 3 күннен кейін өзі жоғалады
-  const rateCard = toRate ? <RateCard title={tt('{0} қалай болды?', [toRate.name])} sub={[toRate.venueName, t('бағаңыз басқаларға көмектеседі')].filter(Boolean).join(' · ')} onRate={(n) => void rate(toRate, n)} /> : null;
+  // Duet: ықшам бағалау жолы пакеттердің астында; ✕ жоқ — жолды елемеу жеткілікті, 3 күннен кейін өзі жоғалады.
+  // Атауында — өнім (Figma: «… шаш қию қалай болды?»), өнім белгісіз болса — пакет атауы.
+  const rateCard = toRate ? <RateCard title={tt('{0} қалай болды?', [toRate.product || toRate.name])} sub={[toRate.venueName, t('бағаңыз басқаларға көмектеседі')].filter(Boolean).join(' · ')} onRate={(n) => void rate(toRate, n)} /> : null;
 
   return (
     <TextScale.Provider value={k}>

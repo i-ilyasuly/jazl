@@ -139,7 +139,7 @@ export function Stars({ value, onPick, size = 30, gap = 8 }: { value: number; on
     <View style={{ flexDirection: 'row', gap }} accessibilityRole="adjustable" accessibilityLabel={t('Баға беру')}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} testID={`star-${n}`} accessibilityLabel={tt('{0} жұлдыз', [n])} hitSlop={4} scaleTo={0.85} onPress={() => onPick(n)} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={n <= value ? 'starFill' : 'starLine'} size={size - 4} color={n <= value ? 'yellow' : 'track'} />
+          <Icon name={n <= value ? 'starFill' : 'starLine'} size={size - 4} color={n <= value ? 'warning' : 'line'} />
         </Pressable>
       ))}
     </View>

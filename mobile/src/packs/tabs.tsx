@@ -1,6 +1,7 @@
 // «Пакеттерім» қойындыларының мазмұны — Duet (27-блок, 06 v1-a 832:6762): тақырып H1 + бонус белгісі ($surface, толық дөңгелек, Caption);
-// «Тапсырыстар», «Тарих», «Бос күй» Duet-те жеке салынбаған — пакет карточкасының тілімен: $surface, бұрыш 16, шегініс 16, Body strong / Caption ink2,
-// белгілер Micro (successSoft / warningSoft). Барлық өлшем × k (TextScale).
+// «Тапсырыстар» — Duet 14 «Жіберілді · күту» (834:9267) тілімен: код әр цифры бөлек accentSoft тақтайшада (56×64, бұрыш 14, H1 accentInk),
+// күту — accent, дайын — success. «Тарих» — Duet 21 «Сатып алу тарихы» (834:14820) тізімі: $surface, бұрыш 24, жол 12/14, сызық $line.
+// Бос күй Duet-те салынбаған — осы беттің тілімен. Барлық өлшем × k (TextScale).
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo, useContext, useState } from 'react';
@@ -72,21 +73,22 @@ export const OfferThumb = memo(function OfferThumb({ kind, slug, size = 44 }: { 
   );
 });
 
-function Pill({ text, tone }: { text: string; tone: 'success' | 'warning' }) {
+const PILL = { success: ['successSoft', 'success'], accent: ['accentSoft', 'accentInk'] } as const;
+function Pill({ text, tone }: { text: string; tone: keyof typeof PILL }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
   return (
-    <View style={{ borderRadius: 999, paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: tone === 'success' ? c.successSoft : c.warningSoft }}>
-      <Text type="micro" color={tone} numberOfLines={1}>{text}</Text>
+    <View style={{ borderRadius: 999, paddingVertical: sc(3, k), paddingHorizontal: sc(8, k), backgroundColor: c[PILL[tone][0]] }}>
+      <Text type="micro" color={PILL[tone][1]} numberOfLines={1}>{text}</Text>
     </View>
   );
 }
 
-// Дайын — жасыл; күтуде (жіберілді / дайындалуда) — сары (Duet: шұғылдық пен күту — warning, қызыл тек қауіпке)
+// Дайын — жасыл; күтуде (жіберілді / дайындалуда) — көк, Duet 14-тегі «Дайындалып жатыр» сияқты (сары — тек шұғылдыққа)
 export function StatusPill({ status }: { status: Order['status'] }) {
   const { t } = useT();
   const ready = status === 'ready';
-  return <Pill tone={ready ? 'success' : 'warning'} text={ready ? t('Дайын') : status === 'accepted' ? t('Дайындалуда') : t('Жіберілді')} />;
+  return <Pill tone={ready ? 'success' : 'accent'} text={ready ? t('Дайын') : status === 'accepted' ? t('Дайындалуда') : t('Жіберілді')} />;
 }
 
 const titleOf = (o: Order, lang: string) => (lang === 'ru' && o.titleRu ? o.titleRu : (o.title ?? '')).split(' · ')[0];
@@ -116,9 +118,13 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
             <StatusPill status={o.status} />
           </View>
           <Pressable testID={`code-${o.id}`} accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => copy(o.code)} scaleTo={0.98}
-            style={[s.codeBox, { backgroundColor: c.elevated, borderRadius: z(12), paddingVertical: z(14), gap: z(4) }]}>
+            style={[s.codeBox, { gap: z(12) }]}>
             <Text type="caption" color="ink2">{t('Кассирге айтатын код')}</Text>
-            <Text type="display" style={{ letterSpacing: z(8) }}>{o.code}</Text>
+            <View style={[s.row, { gap: z(8) }]}>
+              {o.code.split('').map((ch, i) => (
+                <View key={i} style={[s.center, { width: z(56), height: z(64), borderRadius: z(14), backgroundColor: c.accentSoft }]}><Text type="h1" color="accentInk">{ch}</Text></View>
+              ))}
+            </View>
             <Text type="micro" color="ink3">{t('Басып көшіріңіз')}</Text>
           </Pressable>
         </Pressable>
@@ -145,7 +151,9 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
 
 type Row = { rc?: string | null; key: string; at: number; vm?: PackVM; title: string; sub: string; right: 'rate' | 'again' | { stars: number } | null; kind?: string; slug?: string };
 
-export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; items: HistoryItem[] | undefined; loading: boolean; onRate: (vm: PackVM, n: number) => void }) {
+// bg — тізім фоны: Пакеттерімде $surface (Duet); «Сатып алу тарихы» беті әлі ескі ($bg ақ карточкалармен) — сонда 'surface' беріледі (Z4-ке дейін),
+// ал ақ тізімде «Бағалау» батырмасы көрінуі үшін $elevated емес, $surface (сұр) алады
+export function HistoryTab({ all, items, loading, onRate, bg = 'dSurface' }: { all: PackVM[]; items: HistoryItem[] | undefined; loading: boolean; onRate: (vm: PackVM, n: number) => void; bg?: 'dSurface' | 'surface' }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const k = useContext(TextScale);
@@ -173,25 +181,25 @@ export function HistoryTab({ all, items, loading, onRate }: { all: PackVM[]; ite
   if (loading) return <Skeleton height={z(260)} radius={z(16)} />;
   if (!rows.length) return <EmptyState title={t('Тарих бос')} text={t('Пакетті қолданғанда не тапсырыс бергенде осында сақталады')} />;
   return (
-    <View style={[s.list, { backgroundColor: c.dSurface, borderRadius: z(16) }]}>
+    <View style={[s.list, { backgroundColor: c[bg], borderRadius: z(24) }]}>
       {rows.map((r, i) => (
-        <View key={r.key} style={i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line } : null}>
+        <View key={r.key} style={i ? { borderTopWidth: 1, borderTopColor: c.line } : null}>
           <Pressable testID={`hist-${i}`} disabled={!r.vm && !r.rc} onPress={() => (r.rc ? router.push({ pathname: '/receipt/[no]', params: { no: r.rc } }) : r.vm && router.push({ pathname: '/pack/[id]', params: { id: r.vm.pack.id } }))} scaleTo={0.995}
-            style={[s.row, { gap: z(12), paddingVertical: z(12), paddingHorizontal: z(16), minHeight: z(64) }]}>
-            <OfferThumb kind={r.kind} slug={r.slug} size={40} />
+            style={[s.row, { gap: z(12), paddingVertical: z(12), paddingHorizontal: z(14), minHeight: z(68) }]}>
+            <OfferThumb kind={r.kind} slug={r.slug} size={44} />
             <View style={{ flex: 1, gap: z(2) }}>
               <Text type="bodyStrong" numberOfLines={1}>{r.title}</Text>
               <Text type="caption" color="ink2" numberOfLines={1}>{r.sub}</Text>
             </View>
             {r.right === 'rate' ? (
-              <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[small, { backgroundColor: c.elevated }]}><Text type="caption" weight="semibold">{t('Бағалау')}</Text></Pressable>
+              <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[small, { backgroundColor: bg === 'surface' ? c.dSurface : c.elevated }]}><Text type="caption" weight="semibold">{t('Бағалау')}</Text></Pressable>
             ) : r.right === 'again' ? (
               <Pressable onPress={() => (carryOpen(r.vm!.pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: r.vm!.pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } }))} style={[small, { backgroundColor: c.accentSoft }]}><Text type="caption" weight="semibold" color="accentInk">{t('Қайта алу')}</Text></Pressable>
             ) : r.right ? (
               <View style={[s.row, { gap: z(3) }]}><Icon name="starFill" size={z(14)} color="warning" /><Text type="bodyStrong" color="warning">{r.right.stars}</Text></View>
             ) : null}
           </Pressable>
-          {rating === r.key && r.vm ? <View style={{ paddingHorizontal: z(16), paddingBottom: z(12) }}><Stars value={0} size={z(30)} gap={z(8)} onPick={(n) => { setRating(null); onRate(r.vm!, n); }} /></View> : null}
+          {rating === r.key && r.vm ? <View style={{ paddingHorizontal: z(14), paddingBottom: z(12) }}><Stars value={0} size={z(30)} gap={z(8)} onPick={(n) => { setRating(null); onRate(r.vm!, n); }} /></View> : null}
         </View>
       ))}
     </View>

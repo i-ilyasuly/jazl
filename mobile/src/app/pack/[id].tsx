@@ -1,14 +1,13 @@
-// Пакет беті (Figma 11 «A — Классикалық» және күйлері К1–К4):
-// навбар (‹, «Пакет», …) → бас карточка: фото 64 (бұрыш 14), атауы 19 Bold, «4 донер · 30 күн», мекеме ›, күй белгісі; сызық;
-// «3 / 4» 40 Bold + «донер қалды» 16; шкала; «22.12 дейін · 24 күн қалды»; қалай қолдану (сұр, бұрыш 12) →
-// «Пайдалану тарихы» (нүкте: қолдану — жасыл, сатып алу — қара) → «Ақпарат» (бағасы, чек ›) → көмек (бағалау, шағым) →
-// төменде: «Тапсырыс» / «Жазылу» + «Сканерлеу» (пакет түріне қарай).
-// К1 (≤ 3 күн): сары шкала, «Қайта алсаңыз… көшеді» + «Қайта алу», «Мерзімін ұзарту» (бір рет тегін 7 күн).
-// К2 (толық пайдаланылды): жасыл белгі, «Жарайсыз!…», жұлдыздар, «Қайта алу · баға».
-// К3 (мерзімі өтті): сұр белгі, «26.11 аяқталды», сары ескерту (3 күн ішінде көшеді), «Қайта алу · баға».
-// К4 (бірде-бір бірлік жұмсалмаған, 14 күн ішінде): «Ақшаны қайтару» → растау парағы.
+// Пакет беті — Duet 11 v1-a (Figma 834:5931). Барлық өлшем × k (k = ені / 393 ≤ 1, TextScale + sc) — 360-та Figma-ның дәл кішірейтілгені.
+// Беттің мәтіндері Duet рөлдеріне байланбаған — Figma-дағы нақты өлшем (exact): 20/17/15/13, сан «3 / 4» 40 Bold −2,5%.
+// навбар 52 ($bg; ‹ және ⋯ — 44 $surface дөңгелек; «Пакет» 17 SemiBold) → бас карточка ($surface, бұрыш 16, шегініс 16, аралық 14):
+// фото 64 (бұрыш 12), атауы 20 Bold, «4 донер · 30 күн» 13, мекеме › 13 SemiBold, «Белсенді» (successSoft, бұрыш 8); сызық; «3 / 4» + «донер қалды» 15;
+// шкала 8 (accent / line); «22.12 дейін · 24 күн қалды» 13; қалай қолдану — infoSoft, бұрыш 12, 13/19 →
+// «Пайдалану тарихы» (нүкте: қолдану — accent, сатып алу — ink3) → «Ақпарат» (бағасы, төлем тәсілі, чек ›) → «Автожаңарту» (Duet ауыстырғышы)
+// → көмек (баға беру, шағым) → төменде бір негізгі батырма «Қолдану» (elevated жолақ; тәсілін Пайдалану парағы таңдатады).
+// Figma салмаған күйлер (К1 ≤ 3 күн, К2 толық пайдаланылды, К3 мерзімі өтті, К4 ақшаны қайтару) — осы беттің тілімен (Duet түстері, сары — шұғылдық).
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -19,28 +18,37 @@ import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
 import { actionError, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
-import { DaysPill, Stars, Thumb, Units } from '@/packs/parts';
+import { Stars, Thumb, Units } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { ddmm, when } from '@/packs/time';
-import { go, waysOf } from '@/packs/UseSheet';
+import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
-import { Toggle } from '@/profile/Toggle';
+import { usePurchases } from '@/profile/api';
 import { useCards } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts } from '@/theme/tokens';
+import { fonts, type ColorName } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
 import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
-import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
+import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
 import { RollNumber } from '@/ui/RollNumber';
+import { sc, usePageScale } from '@/ui/scale';
+import { Sheet } from '@/ui/Sheet';
+import { Text, TextScale } from '@/ui/Text';
+import { Toggle } from '@/ui/Toggle';
 
 export default function PackScreen() {
+  const k = usePageScale();
+  return <TextScale.Provider value={k}><PackPage k={k} /></TextScale.Provider>;
+}
+
+function PackPage({ k }: { k: number }) {
   const { id, rate: rateParam } = useLocalSearchParams<{ id: string; rate?: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const z = (n: number) => sc(n, k);
   const ins = useSafeAreaInsets();
   const toast = useToast();
   const packsQ = usePacks();
@@ -49,19 +57,25 @@ export default function PackScreen() {
   const events = usePackEvents(id);
   const refresh = useRefreshPacks();
   const { gate, sheet: pinSheet } = usePinGate();
+  const { start, sheet: useSheet } = useUse();
+  // Төлем тәсілі (Figma «Ақпарат»): сатып алу тарихынан осы пакеттің төлемі табылса ғана көрінеді (мыс. «Visa •• 4417», «Kaspi Pay»)
+  const purchases = usePurchases();
+  const paidWith = useMemo(() => purchases.data?.pages.flatMap((p) => p.items).find((x) => x.packId === id)?.label ?? null, [purchases.data, id]);
   // rate=1 — ұсыныс бетіндегі «Бірінші болып бағалау»: бағалау парағы бірден ашылады
   const cards = useCards();
   const [renewSet, setRenew] = useState<boolean | null>(null);
   const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain' | 'why'>(rateParam === '1' ? 'more' : null);
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
+  const padB = Math.max(ins.bottom, z(34));
+  const barH = 1 + z(12) + z(52) + padB;
 
   if (!pack || !vm) {
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="pack-loading">
+      <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top }} testID="pack-loading">
         <Nav title={t('Пакет')} />
-        <View style={{ padding: 8, gap: 8 }}><Skeleton height={324} radius={16} /><Skeleton height={165} radius={16} /></View>
-        {packsQ.data && !pack ? <Text size={15} color="ink2" align="center">{t('Пакет табылмады')}</Text> : null}
+        <View style={{ paddingHorizontal: z(8), paddingTop: z(6), gap: z(8) }}><Skeleton height={z(320)} radius={z(16)} /><Skeleton height={z(165)} radius={z(16)} /></View>
+        {packsQ.data && !pack ? <Text type="body" color="ink2" align="center">{t('Пакет табылмады')}</Text> : null}
       </View>
     );
   }
@@ -69,7 +83,6 @@ export default function PackScreen() {
   const st = packState(pack);
   const d = daysLeft(pack.validUntil);
   const until = new Date(pack.validUntil);
-  const ways = waysOf(vm);
   const refundable = canRefund(pack);
   const extendable = st === 'soon' && !pack.freeExtendUsed && (pack.extendLeft ?? 7) >= 7;
   const rated = pack.rated ?? stars;
@@ -96,7 +109,7 @@ export default function PackScreen() {
     setSheet(null);
     void api.post('/v1/feedback', { kind: 'renew_off', reason, packId: pack.id }).then(() => toast(t('Рақмет! Жауабыңыз бізге көмектеседі'))).catch(() => undefined);
   };
-  const receipt = async () => {
+  const receipt = () => {
     if (!pack.receipt) return;
     // Чек алдымен экранда ашылады (mini app-тағыдай), PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
     router.push({ pathname: '/receipt/[no]', params: { no: pack.receipt.no } });
@@ -118,228 +131,249 @@ export default function PackScreen() {
     finally { setBusy(false); }
   };
 
-  const pill = st === 'soon' ? <DaysPill soon text={tt('{0} күн қалды', [d])} />
-    : st === 'expired' ? <DaysPill muted text={t('Мерзімі өтті')} />
-      : st === 'used' ? <DaysPill muted text={t('Аяқталды')} />
-        : <View style={[s.pill, { backgroundColor: c.greenSoft }]}><Text size={12} weight="semibold" color="greenInk">{t('Белсенді')}</Text></View>;
-  const tone = st === 'soon' ? 'yellow' : 'green';
+  // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — сары (шұғылдық), өткен/біткен — сұр.
+  const pill: [string, ColorName, ColorName] = st === 'soon' ? [tt('{0} күн қалды', [d]), 'warningSoft', 'warning']
+    : st === 'expired' ? [t('Мерзімі өтті'), 'surface2', 'ink2']
+      : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
+        : [t('Белсенді'), 'successSoft', 'success'];
+  const card16 = { backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16) };
+  const numStyle = { fontFamily: fonts.bold, fontSize: z(40), lineHeight: z(48), letterSpacing: Math.round(z(40) * -2.5) / 100, color: c.ink };
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} testID="pack">
-      <View style={{ paddingTop: ins.top, backgroundColor: c.bg }}><Nav title={t('Пакет')} onMore={() => setSheet('more')} /></View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 120 + ins.bottom, gap: 8 }} showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1, backgroundColor: c.dBg }} testID="pack">
+      <View style={{ paddingTop: ins.top, backgroundColor: c.dBg }}><Nav title={t('Пакет')} onMore={() => setSheet('more')} /></View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: z(8), paddingTop: z(6), paddingBottom: barH + z(40), gap: z(8) }} showsVerticalScrollIndicator={false}>
         {st === 'used' ? (
           // К2 — толық пайдаланылды
           <>
-            <View style={[s.card, { backgroundColor: c.surface, alignItems: 'center', paddingVertical: 24, gap: 10 }]} testID="pack-done">
-              <View style={[s.bigCheck, { backgroundColor: c.green }]}>
-                <Svg width={40} height={40} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
+            <View style={[card16, { alignItems: 'center', paddingVertical: z(24), gap: z(10) }]} testID="pack-done">
+              <View style={[s.center, { width: z(80), height: z(80), borderRadius: 999, backgroundColor: c.success, marginBottom: z(6) }]}>
+                <Svg width={z(40)} height={z(40)} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={c.dBg} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
               </View>
-              <Text size={22} weight="bold" align="center">{t('Жарайсыз! Пакетті толық пайдаландыңыз')}</Text>
-              <Text size={13} color="ink2" align="center">{[vm.name, vm.venueName, `${pack.unitsTotal} / ${pack.unitsTotal} ${vm.unitWord(pack.unitsTotal)}`].join(' · ')}</Text>
+              <Text type="h2" align="center">{t('Жарайсыз! Пакетті толық пайдаландыңыз')}</Text>
+              <Text exact size={13} color="ink2" align="center">{[vm.name, vm.venueName, `${pack.unitsTotal} / ${pack.unitsTotal} ${vm.unitWord(pack.unitsTotal)}`].join(' · ')}</Text>
             </View>
-            <View style={[s.card, { backgroundColor: c.surface, alignItems: 'center', gap: 12 }]}>
-              <Text size={16} weight="semibold">{rated ? t('Бағаңыз үшін рақмет!') : t('Мекемеге баға беріңіз')}</Text>
-              <Stars value={rated} onPick={(n) => void rate(n)} size={34} gap={10} />
+            <View style={[card16, { alignItems: 'center', gap: z(12) }]}>
+              <Text exact size={17} weight="bold">{rated ? t('Бағаңыз үшін рақмет!') : t('Мекемеге баға беріңіз')}</Text>
+              <Stars value={rated} onPick={(n) => void rate(n)} size={z(34)} gap={z(10)} />
             </View>
           </>
         ) : (
-          <View style={[s.card, { backgroundColor: c.surface, gap: 14 }]} testID="pack-main">
-            <View style={s.head}>
-              <Thumb vm={vm} size={64} r={14} />
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text size={19} weight="bold" numberOfLines={1}>{vm.name}</Text>
-                <Text size={14} color="ink2" numberOfLines={1}>{st === 'active' ? `${pack.unitsTotal} ${vm.unitWord(pack.unitsTotal)} · ${tt('{0} күн', [Math.max(1, Math.round((Date.parse(pack.validUntil) - Date.parse(pack.createdAt)) / 86_400_000))])}` : `${vm.venueName} · ${pack.unitsTotal} ${vm.unitWord(pack.unitsTotal)}`}</Text>
+          <View style={[card16, { gap: z(14) }]} testID="pack-main">
+            <View style={[s.row, { gap: z(12) }]}>
+              <Thumb vm={vm} size={z(64)} r={z(12)} />
+              <View style={{ flex: 1, gap: z(3) }}>
+                <Text exact size={20} weight="bold" numberOfLines={1}>{vm.name}</Text>
+                <Text exact size={13} color="ink2" numberOfLines={1}>{st === 'active' ? `${pack.unitsTotal} ${vm.unitWord(pack.unitsTotal)} · ${tt('{0} күн', [Math.max(1, Math.round((Date.parse(pack.validUntil) - Date.parse(pack.createdAt)) / 86_400_000))])}` : `${vm.venueName} · ${pack.unitsTotal} ${vm.unitWord(pack.unitsTotal)}`}</Text>
                 {st === 'active' && vm.venueSlug ? (
-                  <Pressable testID="pack-venue" onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: vm.venueSlug! } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }} scaleTo={0.98}>
-                    <Text size={14} weight="semibold">{vm.venueName}</Text><Icon name="chev" size={16} color="ink" />
+                  <Pressable testID="pack-venue" onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: vm.venueSlug! } })} style={[s.row, { gap: z(2) }]} scaleTo={0.98}>
+                    <Text exact size={13} weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{vm.venueName}</Text><Icon name="chev" size={z(16)} color="ink3" />
                   </Pressable>
                 ) : null}
               </View>
-              {pill}
+              <View style={{ borderRadius: z(8), paddingVertical: z(5), paddingHorizontal: z(10), backgroundColor: c[pill[1]] }} testID="pack-state">
+                <Text exact size={12} weight="semibold" color={pill[2]} numberOfLines={1}>{pill[0]}</Text>
+              </View>
             </View>
             {st === 'active' ? <View style={{ height: 1, backgroundColor: c.line }} /> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <RollNumber value={pack.unitsLeft} suffix={` / ${pack.unitsTotal}`} testID="pack-left" textStyle={{ fontFamily: fonts.bold, fontSize: 40, lineHeight: 48, color: c.ink }} />
-              <Text size={16} weight="medium" color="ink2">{tt('{0} қалды', [vm.unitWord(pack.unitsLeft)])}</Text>
+            {/* RollNumber — View (айналатын цифрлар), оның «baseline»-ы жоқ: жазуды астынан 5-ке көтереміз (Figma: сан 48 биік, жазу асты сан астынан 5 жоғары) */}
+            <View style={[s.end, { gap: z(8) }]}>
+              <RollNumber value={pack.unitsLeft} suffix={` / ${pack.unitsTotal}`} testID="pack-left" textStyle={numStyle} />
+              <Text exact size={15} weight="medium" color="ink2" numberOfLines={1} style={{ flexShrink: 1, marginBottom: z(5) }}>{tt('{0} қалды', [vm.unitWord(pack.unitsLeft)])}</Text>
             </View>
-            <Units left={pack.unitsLeft} total={pack.unitsTotal} tone={st === 'expired' ? 'green' : tone} />
-            <Text size={14} weight="medium" style={{ color: st === 'soon' ? '#B45309' : c.ink2 }}>
+            <Units left={pack.unitsLeft} total={pack.unitsTotal} tone={st === 'soon' ? 'warning' : st === 'expired' ? 'ink3' : 'accent'} h={z(8)} />
+            <Text exact size={13} weight="medium" color={st === 'soon' ? 'warning' : 'ink2'}>
               {st === 'expired' ? tt('{0} аяқталды', [ddmm(until)]) : `${tt('{0} дейін', [ddmm(until)])} · ${tt('{0} күн қалды', [d])}`}
             </Text>
             {st === 'active' ? (
-              <View style={[s.note, { backgroundColor: c.fill }]}>
-                <Text size={14}>{vm.planOnly ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Кассада «Medeo бойынша» деп айтып, QR-ды сканерлеңіз. Ақша төленбейді — бірлік пакеттен шегеріледі.')}</Text>
+              <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.infoSoft }}>
+                <Text exact size={13} lineHeight={19} color="ink2">{vm.planOnly ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Кассада «Medeo бойынша» деп айтып, QR-ды сканерлеңіз. Ақша төленбейді, бірлік пакеттен шегеріледі.')}</Text>
               </View>
             ) : st === 'soon' && vm.offerActive ? (
-              <View style={[s.again, { backgroundColor: c.greenSoft }]}>
-                <Text size={14} style={{ flex: 1 }}>{tt('Қайта алсаңыз, қалған {0} {1} келесі пакетке көшеді', [pack.unitsLeft, vm.unitWord(pack.unitsLeft)])}</Text>
-                <Pressable testID="pack-again" onPress={again} style={[s.againBtn, { backgroundColor: c.ink }]}><Text size={14} weight="semibold" style={{ color: c.bg }}>{t('Қайта алу')}</Text></Pressable>
+              // К1: Пакеттерімдегі «Қазір қайта алсаңыз…» жолағымен бір тіл — accentSoft + «Қайта алу ›»
+              <View style={[s.row, { borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8), backgroundColor: c.accentSoft }]}>
+                <Text exact size={13} lineHeight={19} style={{ flex: 1 }}>{tt('Қайта алсаңыз, қалған {0} {1} келесі пакетке көшеді', [pack.unitsLeft, vm.unitWord(pack.unitsLeft)])}</Text>
+                <Pressable testID="pack-again" hitSlop={8} onPress={again}><Text exact size={15} weight="semibold" color="accentInk">{`${t('Қайта алу')} ›`}</Text></Pressable>
               </View>
             ) : st === 'expired' ? (
               <>
-                <View style={[s.note, { backgroundColor: c.yellowSoft }]}>
-                  <Text size={14}>{carryOpen(pack) ? tt('Пакеттің мерзімі өтті. 3 күн ішінде қайта алсаңыз, пайдаланылмаған {0} {1} жаңа пакетке көшеді.', [pack.unitsLeft, vm.unitWord(pack.unitsLeft)]) : t('Пакеттің мерзімі өтті. Пайдаланылмаған бірліктер Medeo бонусына айналады.')}</Text>
+                <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.warningSoft }}>
+                  <Text exact size={13} lineHeight={19}>{carryOpen(pack) ? tt('Пакеттің мерзімі өтті. 3 күн ішінде қайта алсаңыз, пайдаланылмаған {0} {1} жаңа пакетке көшеді.', [pack.unitsLeft, vm.unitWord(pack.unitsLeft)]) : t('Пакеттің мерзімі өтті. Пайдаланылмаған бірліктер Medeo бонусына айналады.')}</Text>
                 </View>
-                <Pressable onPress={() => openLegal(lang, 'refund')}><Text size={14} weight="semibold" style={{ textDecorationLine: 'underline' }}>{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable>
+                <Pressable onPress={() => openLegal(lang, 'refund')}><Text exact size={13} weight="semibold" color="accentInk">{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable>
               </>
             ) : null}
           </View>
         )}
 
         {st === 'soon' && extendable ? (
-          <Row testID="pack-extend" title={t('Мерзімін ұзарту')} sub={t('Бір рет тегін, кейін ақылы')} onPress={() => setSheet('extend')} />
+          <View style={[card16, { paddingVertical: z(4) }]}>
+            <Row last testID="pack-extend" title={t('Мерзімін ұзарту')} sub={t('Бір рет тегін, кейін ақылы')} onPress={() => setSheet('extend')} />
+          </View>
         ) : null}
         {/* «Ақшаны қайтару» — тек ⋯ мәзірінде (Патша, 2026-12-01: көзге түспесін) */}
 
         {st === 'active' || st === 'soon' ? (
           <>
             <History events={events.data} unitWord={vm.unitWord} loading={events.isLoading && !events.data} />
-            <View style={[s.card, { backgroundColor: c.surface, gap: 0 }]}>
-              <Text size={17} weight="bold">{t('Ақпарат')}</Text>
-              <KV k={t('Бағасы')} v={money(pack.pricePaid)} />
-              <KV k={t('Мерзімі')} v={tt('{0} дейін', [ddmm(until)])} />
+            <View style={card16} testID="pack-info">
+              <Text exact size={17} weight="bold">{t('Ақпарат')}</Text>
+              <KV k={t('Бағасы')} v={money(pack.pricePaid)} line={Boolean(paidWith || pack.receipt)} />
+              {paidWith ? <KV k={t('Төлем тәсілі')} v={paidWith} line={Boolean(pack.receipt)} /> : null}
               {pack.receipt ? (
-                <Pressable testID="pack-receipt" onPress={() => void receipt()} style={s.kv}>
-                  <Text size={15} weight="semibold" style={{ flex: 1 }}>{`${t('Чек')} · ${pack.receipt.no}`}</Text>
-                  <Icon name="chev" size={20} color="chev" />
+                <Pressable testID="pack-receipt" onPress={receipt} style={[s.row, { paddingVertical: z(12), gap: z(8) }]}>
+                  <Text exact size={15} weight="semibold" style={{ flex: 1 }}>{`${t('Чек')} · ${pack.receipt.no}`}</Text>
+                  <Icon name="chev" size={z(20)} color="ink3" />
                 </Pressable>
               ) : null}
             </View>
-            {/* Автожаңарту (Figma 11 A «Автожаңарту» 73:54): тақырып 17 Bold + ауыстырғыш, астында 13 ink2 түсіндірме; Ақпарат пен Көмек арасында */}
-            <View style={[s.card, { backgroundColor: c.surface, gap: 12 }]}>
-              <View style={s.renew}>
-                <Text size={17} weight="bold" style={{ flex: 1 }}>{t('Автожаңарту')}</Text>
+            {/* Автожаңарту (Figma «Автожаңарту»): тақырып 17 Bold + Duet ауыстырғышы, астында 13/19 ink2 түсіндірме */}
+            <View style={[card16, { gap: z(12) }]}>
+              <View style={[s.row, { gap: z(12) }]}>
+                <Text exact size={17} weight="bold" style={{ flex: 1 }}>{t('Автожаңарту')}</Text>
                 <Toggle testID="pack-renew" label={t('Автожаңарту')} value={renewOn} onChange={(v) => void toggleRenew(v)} />
               </View>
-              <Text size={13} color="ink2">{renewOn
+              <Text exact size={13} lineHeight={19} color="ink2">{renewOn
                 ? tt('Пакет біткенде {0} арқылы {1} алынады. Қалған бірлік жаңасына көшеді.', [card ? `${card.brand} •• ${card.last4}` : t('сақталған карта'), money(vm.price)])
-                : t('Ешқашан толық баға төлемейсіз: пакет біткенде сол жеңілдікпен өзі жаңарады. Тоқтату — бір батырма.')}</Text>
+                : t('Ешқашан толық баға төлемейсіз: пакет біткенде сол жеңілдікпен өзі жаңарады. Кез келген уақытта өшіресіз.')}</Text>
             </View>
-            <View style={[s.card, { backgroundColor: c.surface, paddingVertical: 4 }]}>
-              <Row bare title={t('Мекемеге баға беру')} sub={pack.usedAt ? (pack.rated ? tt('Сіздің бағаңыз: {0}', [pack.rated]) : t('Бір рет — пакет бойынша')) : t('Пакетті пайдаланғаннан кейін')} onPress={() => { if (pack.usedAt) setSheet('more'); else toast(t('Бағалау пакетті пайдаланғаннан кейін ашылады')); }} />
-              <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />
-              <Row bare testID="pack-complain" title={t('Мекеме қабылдамады ма?')} sub={t('Мәселе туралы жазу')} onPress={() => setSheet('complain')} />
+            {/* Көмек: Figma-дағы «Достыңызға сыйлау» әзірге жоқ — қалған бірлікті басқа адамға беру серверде әлі жасалмаған */}
+            <View style={[card16, { paddingVertical: z(4) }]}>
+              <Row title={t('Мекемеге баға беру')} sub={pack.usedAt ? (pack.rated ? tt('Сіздің бағаңыз: {0}', [pack.rated]) : t('Бір рет — пакет бойынша')) : t('Пакетті пайдаланғаннан кейін')} onPress={() => { if (pack.usedAt) setSheet('more'); else toast(t('Бағалау пакетті пайдаланғаннан кейін ашылады')); }} />
+              <Row last testID="pack-complain" title={t('Мекеме қабылдамады ма?')} sub={t('Мәселе туралы жазу')} onPress={() => setSheet('complain')} />
             </View>
           </>
         ) : null}
       </ScrollView>
 
-      {/* Төменгі батырмалар */}
-      <View style={[s.bottom, { paddingBottom: Math.max(ins.bottom, 12) + 22, backgroundColor: c.bg }]}>
-        {st === 'used' || st === 'expired' ? (
-          vm.offerActive ? <Pressable testID="pack-rebuy" onPress={again} style={[s.main, { backgroundColor: c.ink }]}><Text size={17} weight="semibold" style={{ color: c.bg }}>{tt('Қайта алу · {0}', [money(vm.price)])}</Text></Pressable> : null
-        ) : (
-          <>
-            {ways.length > 1 || ways[0] !== 'scan' ? (
-              <Pressable testID="pack-secondary" onPress={() => go(ways.includes('order') ? 'order' : 'plan', pack.id)} style={[s.side, { backgroundColor: c.surface }, ways.length === 1 ? { flex: 1 } : null]}>
-                <Text size={16} weight="semibold">{ways.includes('order') ? t('Тапсырыс') : vm.kind === 'hair' ? t('Жазылу') : t('Жоспарлау')}</Text>
-              </Pressable>
-            ) : null}
-            {ways.includes('scan') ? (
-              <Pressable testID="pack-scan" onPress={() => go('scan', pack.id)} style={[s.main, { backgroundColor: c.ink }]}>
-                <Icon name="qr" size={20} color="bg" />
-                <Text size={16} weight="semibold" style={{ color: c.bg }}>{t('Сканерлеу')}</Text>
-              </Pressable>
-            ) : null}
-          </>
-        )}
-      </View>
+      {/* Төменгі жолақ (Figma «Төменгі батырмалар»): elevated, үстінде сызық, бір негізгі батырма. Біткен/өткен пакетте — «Қайта алу · баға». */}
+      {st === 'used' || st === 'expired' ? (vm.offerActive ? (
+        <View style={[s.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
+          <Button testID="pack-rebuy" title={tt('Қайта алу · {0}', [money(vm.price)])} onPress={again} />
+        </View>
+      ) : null) : (
+        <View style={[s.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
+          <Button testID="pack-use" title={t('Қолдану')} onPress={() => start(vm)} />
+        </View>
+      )}
 
       {/* «…» — қосымша әрекеттер және бағалау */}
       <Sheet open={sheet === 'more'} onClose={() => setSheet(null)}>
-        <View style={{ paddingHorizontal: 16, gap: 10 }}>
-          <Text size={22} weight="bold">{vm.name}</Text>
-          {pack.usedAt ? (
-            <View style={[s.card, { backgroundColor: c.surface, alignItems: 'center', gap: 10 }]}>
-              <Text size={15} weight="semibold">{rated ? t('Бағаңыз үшін рақмет!') : t('Мекемеге баға беріңіз')}</Text>
-              <Stars value={rated} onPick={(n) => { setSheet(null); void rate(n); }} size={34} gap={10} />
-            </View>
-          ) : null}
-          {pack.receipt ? <Row title={`${t('Чек')} · ${pack.receipt.no}`} sub={t('PDF түрінде ашу')} onPress={() => { setSheet(null); void receipt(); }} /> : null}
-          {vm.offerActive ? <Row title={t('Ұсыныс беті')} sub={vm.venueName} onPress={() => { setSheet(null); again(); }} /> : null}
-          {refundable ? <Row testID="pack-refund" danger title={t('Ақшаны қайтару')} sub={t('Бірлік жұмсалмаған — 14 күн ішінде')} onPress={() => setSheet('refund')} /> : null}
+        <Text type="h2" numberOfLines={2}>{vm.name}</Text>
+        {pack.usedAt ? (
+          <View style={[card16, { alignItems: 'center', gap: z(10) }]}>
+            <Text type="bodyStrong">{rated ? t('Бағаңыз үшін рақмет!') : t('Мекемеге баға беріңіз')}</Text>
+            <Stars value={rated} onPick={(n) => { setSheet(null); void rate(n); }} size={z(34)} gap={z(10)} />
+          </View>
+        ) : null}
+        <View style={[card16, { paddingVertical: z(4) }]}>
+          {pack.receipt ? <Row title={`${t('Чек')} · ${pack.receipt.no}`} sub={t('PDF түрінде ашу')} onPress={() => { setSheet(null); receipt(); }} last={!vm.offerActive && !refundable} /> : null}
+          {vm.offerActive ? <Row title={t('Ұсыныс беті')} sub={vm.venueName} onPress={() => { setSheet(null); again(); }} last={!refundable} /> : null}
+          {refundable ? <Row last testID="pack-refund" danger title={t('Ақшаны қайтару')} sub={t('Бірлік жұмсалмаған — 14 күн ішінде')} onPress={() => setSheet('refund')} /> : null}
         </View>
       </Sheet>
 
       {/* Автожаңарту өшірілді — бір сұрақ (міндетті емес; Figma 11 К5) */}
       <Sheet open={sheet === 'why'} onClose={() => setSheet(null)}>
-        <View style={{ paddingHorizontal: 16, gap: 10 }} testID="renew-why">
-          <Text size={22} weight="bold">{t('Бір сұрақ')}</Text>
-          <Text size={15} color="ink2">{t('Автожаңартуды неге өшірдіңіз? Жауабыңыз бізге жақсаруға көмектеседі.')}</Text>
-          <Pressable testID="why-price" onPress={() => why('price')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Қымбат')}</Text></Pressable>
-          <Pressable testID="why-inconvenient" onPress={() => why('inconvenient')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Ыңғайсыз')}</Text></Pressable>
-          <Pressable testID="why-quality" onPress={() => why('quality')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Сапасы ұнамады')}</Text></Pressable>
-          <Pressable testID="why-other" onPress={() => why('other')} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Басқа себеп')}</Text></Pressable>
+        <View style={{ gap: z(10) }} testID="renew-why">
+          <Text type="h2">{t('Бір сұрақ')}</Text>
+          <Text type="body" color="ink2">{t('Автожаңартуды неге өшірдіңіз? Жауабыңыз бізге жақсаруға көмектеседі.')}</Text>
+          <Button variant="secondary" testID="why-price" title={t('Қымбат')} onPress={() => why('price')} />
+          <Button variant="secondary" testID="why-inconvenient" title={t('Ыңғайсыз')} onPress={() => why('inconvenient')} />
+          <Button variant="secondary" testID="why-quality" title={t('Сапасы ұнамады')} onPress={() => why('quality')} />
+          <Button variant="secondary" testID="why-other" title={t('Басқа себеп')} onPress={() => why('other')} />
         </View>
       </Sheet>
 
       {/* К4 — қайтаруды растау */}
       <Sheet open={sheet === 'refund'} onClose={() => { if (!busy) setSheet(null); }}>
-        <View style={{ paddingHorizontal: 16, gap: 14 }} testID="refund-sheet">
-          <Text size={26} weight="bold">{t('Ақшаны қайтару?')}</Text>
-          <Text size={15} color="ink2">{t('Пакеттен бірде-бір бірлік жұмсалмаған — ақша толық қайтарылады, пакет жабылады. Картадан төленген бөлігі картаңызға, Medeo бонусымен төленген бөлігі бонусыңызға оралады.')}</Text>
-          <View style={[s.kvBox, { backgroundColor: c.surface }]}>
-            <Text size={15} color="ink2" style={{ flex: 1 }}>{t('Қайтарылады')}</Text>
-            <Text size={20} weight="bold">{money(pack.pricePaid)}</Text>
+        <View style={{ gap: z(14) }} testID="refund-sheet">
+          <Text type="h2">{t('Ақшаны қайтару?')}</Text>
+          <Text type="body" color="ink2">{t('Пакеттен бірде-бір бірлік жұмсалмаған — ақша толық қайтарылады, пакет жабылады. Картадан төленген бөлігі картаңызға, Medeo бонусымен төленген бөлігі бонусыңызға оралады.')}</Text>
+          <View style={[s.row, { borderRadius: z(16), padding: z(16), backgroundColor: c.dSurface }]}>
+            <Text type="body" color="ink2" style={{ flex: 1 }}>{t('Қайтарылады')}</Text>
+            <Text type="price">{money(pack.pricePaid)}</Text>
           </View>
           <HoldButton testID="refund-yes" title={t('Ұстап тұрып қайтару')} confirmedTitle={t('Қайтарылуда…')} busy={busy} onConfirm={doRefund} />
-          <Pressable onPress={() => setSheet(null)} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Жоқ')}</Text></Pressable>
+          <Button variant="secondary" title={t('Жоқ')} onPress={() => setSheet(null)} />
         </View>
       </Sheet>
 
       {/* К1 — мерзімін ұзарту (бір рет тегін 7 күн) */}
       <Sheet open={sheet === 'extend'} onClose={() => { if (!busy) setSheet(null); }}>
-        <View style={{ paddingHorizontal: 16, gap: 14 }} testID="extend-sheet">
-          <Text size={26} weight="bold">{t('Мерзімін ұзарту')}</Text>
-          <Text size={15} color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(new Date(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
-          <Pressable testID="extend-yes" disabled={busy} onPress={() => void doExtend()} style={[s.sheetBtn, { backgroundColor: c.ink, opacity: busy ? 0.6 : 1 }]}><Text size={17} weight="semibold" style={{ color: c.bg }}>{t('7 күнге тегін ұзарту')}</Text></Pressable>
-          <Pressable onPress={() => setSheet(null)} style={[s.sheetBtn, { backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Жоқ')}</Text></Pressable>
+        <View style={{ gap: z(14) }} testID="extend-sheet">
+          <Text type="h2">{t('Мерзімін ұзарту')}</Text>
+          <Text type="body" color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(new Date(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
+          <Button testID="extend-yes" loading={busy} disabled={busy} title={t('7 күнге тегін ұзарту')} onPress={() => void doExtend()} />
+          <Button variant="secondary" title={t('Жоқ')} onPress={() => setSheet(null)} />
         </View>
       </Sheet>
 
       <Complain open={sheet === 'complain'} packId={pack.id} onClose={() => setSheet(null)} />
+      {useSheet}
       {pinSheet}
     </View>
   );
 }
 
+// Навбар (Figma «Навбар»): биіктігі 52, $bg; ‹ және ⋯ — 44 $surface дөңгелек (шеттен 10), ортада «Пакет» 17 SemiBold
 function Nav({ title, onMore }: { title: string; onMore?: () => void }) {
   const { t } = useT();
+  const k = usePageScale();
   return (
-    <View style={s.nav}>
-      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="pack-back" />
-      <Text size={17} weight="semibold" accessibilityRole="header">{title}</Text>
-      {onMore ? <GlassButton icon="more" label={t('Тағы')} onPress={onMore} testID="pack-more" /> : <View style={{ width: 44 }} />}
+    <View style={[s.row, { height: sc(52, k), justifyContent: 'space-between', paddingHorizontal: sc(10, k) }]}>
+      <Circle icon="back" label={t('Артқа')} onPress={goBack} testID="pack-back" />
+      <Text exact size={17} weight="semibold" accessibilityRole="header">{title}</Text>
+      {onMore ? <Circle icon="more" label={t('Тағы')} onPress={onMore} testID="pack-more" /> : <View style={{ width: sc(44, k) }} />}
     </View>
   );
 }
 
-function Row({ title, sub, onPress, danger, bare, testID }: { title: string; sub?: string; onPress: () => void; danger?: boolean; bare?: boolean; testID?: string }) {
+function Circle({ icon, label, onPress, testID }: { icon: IconName; label: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
+  const k = usePageScale();
+  const d = sc(44, k);
   return (
-    <Pressable testID={testID} onPress={onPress} scaleTo={0.99} style={[s.row, bare ? { paddingHorizontal: 0 } : { backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16 }]}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text size={15} weight="semibold" style={danger ? { color: c.dangerText } : null}>{title}</Text>
-        {sub ? <Text size={13} color="ink2">{sub}</Text> : null}
-      </View>
-      <Icon name="chev" size={20} color="chev" />
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} scaleTo={0.92}
+      style={[s.center, { width: d, height: d, borderRadius: 999, backgroundColor: c.dSurface }]}>
+      <Icon name={icon} size={sc(24, k)} color="ink" />
     </Pressable>
   );
 }
 
-function KV({ k, v }: { k: string; v: string }) {
+// Көмек жолы (Figma «Мекемеге баға беру»): шегініс 12/0, атауы 15 SemiBold, астында 13 ink2, оң жақта › 20 ink3; астында сызық (соңғысынан басқа)
+function Row({ title, sub, onPress, danger, last, testID }: { title: string; sub?: string; onPress: () => void; danger?: boolean; last?: boolean; testID?: string }) {
+  const { c } = useTheme();
+  const k = usePageScale();
   return (
-    <View style={s.kv}>
-      <Text size={15} color="ink2" style={{ flex: 1 }}>{k}</Text>
-      <Text size={15} weight="semibold">{v}</Text>
+    <Pressable testID={testID} onPress={onPress} scaleTo={0.99}
+      style={[s.row, { gap: sc(8, k), paddingVertical: sc(12, k) }, last ? null : { borderBottomWidth: 1, borderBottomColor: c.line }]}>
+      <View style={{ flex: 1, gap: sc(2, k) }}>
+        <Text exact size={15} weight="semibold" color={danger ? 'dDanger' : 'ink'}>{title}</Text>
+        {sub ? <Text exact size={13} color="ink2">{sub}</Text> : null}
+      </View>
+      <Icon name="chev" size={sc(20, k)} color="ink3" />
+    </Pressable>
+  );
+}
+
+// «Ақпарат» жолы: 15 ink2 атауы · 15 SemiBold мәні, шегініс 12/0, астында сызық
+function KV({ k: label, v, line }: { k: string; v: string; line?: boolean }) {
+  const { c } = useTheme();
+  const k = usePageScale();
+  return (
+    <View style={[s.row, { paddingVertical: sc(12, k), gap: sc(8, k) }, line ? { borderBottomWidth: 1, borderBottomColor: c.line } : null]}>
+      <Text exact size={15} color="ink2" style={{ flex: 1 }}>{label}</Text>
+      <Text exact size={15} weight="semibold">{v}</Text>
     </View>
   );
 }
 
+// «Пайдалану тарихы»: тақырып 17 Bold; жол — шегініс 10/0, аралық 12: нүкте 10 (қолдану — accent, қалғаны — ink3), 15 SemiBold + 13 ink2
 function History({ events, unitWord, loading }: { events: PackEvent[] | undefined; unitWord: (n: number) => string; loading: boolean }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const k = usePageScale();
   const label = (e: PackEvent): string | null => {
     const n = Math.abs(e.units);
     switch (e.type) {
@@ -355,17 +389,18 @@ function History({ events, unitWord, loading }: { events: PackEvent[] | undefine
     }
   };
   const list = (events ?? []).map((e) => ({ e, text: label(e) })).filter((x) => x.text);
-  if (loading) return <Skeleton height={165} radius={16} />;
+  if (loading) return <Skeleton height={sc(165, k)} radius={sc(16, k)} />;
   if (!list.length) return null;
+  const dot = sc(10, k);
   return (
-    <View style={[s.card, { backgroundColor: c.surface, gap: 0 }]} testID="pack-history">
-      <Text size={17} weight="bold">{t('Пайдалану тарихы')}</Text>
+    <View style={{ backgroundColor: c.dSurface, borderRadius: sc(16, k), padding: sc(16, k) }} testID="pack-history">
+      <Text exact size={17} weight="bold">{t('Пайдалану тарихы')}</Text>
       {list.slice(0, 12).map(({ e, text }) => (
-        <View key={e.id} style={s.hist}>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: e.units < 0 ? c.green : c.ink }} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={15} weight="semibold">{text}</Text>
-            <Text size={13} color="ink2">{[when(e.at, lang, t), e.price ? money(e.price) : null].filter(Boolean).join(' · ')}</Text>
+        <View key={e.id} style={[s.row, { gap: sc(12, k), paddingVertical: sc(10, k) }]}>
+          <View style={{ width: dot, height: dot, borderRadius: 999, backgroundColor: e.units < 0 ? c.accent : c.ink3 }} />
+          <View style={{ flex: 1, gap: sc(2, k) }}>
+            <Text exact size={15} weight="semibold">{text}</Text>
+            <Text exact size={13} color="ink2">{[when(e.at, lang, t), e.price ? money(e.price) : null].filter(Boolean).join(' · ')}</Text>
           </View>
         </View>
       ))}
@@ -377,6 +412,7 @@ function History({ events, unitWord, loading }: { events: PackEvent[] | undefine
 function Complain({ open, packId, onClose }: { open: boolean; packId: string; onClose: () => void }) {
   const { c } = useTheme();
   const { t } = useT();
+  const k = usePageScale();
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -388,38 +424,21 @@ function Complain({ open, packId, onClose }: { open: boolean; packId: string; on
   };
   return (
     <Sheet open={open} onClose={() => { if (!busy) onClose(); }}>
-      <View style={{ paddingHorizontal: 16, gap: 12 }} testID="complain-sheet">
-        <Text size={24} weight="bold">{t('Мекеме қабылдамады ма?')}</Text>
-        <Text size={14} color="ink2">{t('Не болғанын жазыңыз. Мекеме 24 сағатта жауап береді; шешілмесе — Medeo ақшаны қайтарады.')}</Text>
+      <View style={{ gap: sc(12, k) }} testID="complain-sheet">
+        <Text type="h2">{t('Мекеме қабылдамады ма?')}</Text>
+        <Text type="body" color="ink2">{t('Не болғанын жазыңыз. Мекеме 24 сағатта жауап береді; шешілмесе — Medeo ақшаны қайтарады.')}</Text>
         <TextInput testID="complain-text" value={text} onChangeText={setText} multiline maxLength={500} placeholder={t('Мысалы: кассир Medeo пакетін қабылдамады')} placeholderTextColor={c.ink3}
-          style={[s.input, { backgroundColor: c.surface, color: c.ink, fontFamily: fonts.regular }]} />
-        <Pressable testID="complain-send" disabled={busy || text.trim().length < 5} onPress={() => void send()} style={[s.sheetBtn, { backgroundColor: c.ink, opacity: busy || text.trim().length < 5 ? 0.45 : 1 }]}>
-          <Text size={17} weight="semibold" style={{ color: c.bg }}>{t('Жіберу')}</Text>
-        </Pressable>
+          style={[s.input, { minHeight: sc(110, k), borderRadius: sc(12, k), padding: sc(14, k), fontSize: sc(15, k), backgroundColor: c.dSurface, color: c.ink }]} />
+        <Button testID="complain-send" loading={busy} disabled={busy || text.trim().length < 5} title={t('Жіберу')} onPress={() => void send()} />
       </View>
     </Sheet>
   );
 }
 
-
 const s = StyleSheet.create({
-  nav: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 16, padding: 16 },
-  renew: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pill: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
-  note: { borderRadius: 12, padding: 12 },
-  again: { borderRadius: 12, paddingVertical: 12, paddingLeft: 12, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  againBtn: { borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
-  bigCheck: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  kv: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 8 },
-  kvBox: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
-  hist: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16 },
-  side: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
-  main: { flex: 1, height: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  sheetBtn: { height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 110, borderRadius: 12, padding: 14, fontFamily: fonts.regular, fontSize: 15, textAlignVertical: 'top' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  end: { flexDirection: 'row', alignItems: 'flex-end' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, boxShadow: '0 -4px 16px rgba(0,0,0,0.06)' },
+  input: { fontFamily: fonts.regular, textAlignVertical: 'top' },
 });
