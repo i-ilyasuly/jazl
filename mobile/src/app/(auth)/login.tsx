@@ -1,6 +1,13 @@
-// Кіру (Figma 10 «Кіру»): Telegram (#0088CC, 19 Bold) · Google (ақ + жиек; қараңғыда беттің түсі + жиек) · Apple (жарықта қара, қараңғыда ақ)
-// · «немесе телефон нөмірімен» · телефон өрісі (басқанда E1 ашылады, пернетақтамен) · «Код алу» · келісім мәтіні.
-// Google мен Apple батырмалары тек /v1/app/config рұқсат етсе көрінеді (client ID-лер бапталмаған — әзірге жасырын).
+// Кіру — Duet (27-блок, 01 «Кіру беті», таңдалғаны v1-b «Telegram бірінші», Figma 831:4000 жарық / 831:4040 түнгі).
+// Жоғарыдан: белгі (нүкте + «medeo», 30) → 28 → өнім коллажы (3 тақтайша 108×128, бұрышы 24, аралық 10) → 24 → тақырып (Duet/H1)
+// → 8 → түсініктеме (Duet/Body L, ink2) → бос орын (Figma-да 134; экран биіктігіне қарай созылады) → батырмалар (аралық 12):
+// Telegram (52, accent) · Google + Apple қатар (52, surface) · «Телефон нөмірімен кіру» (Екінші батырма) · Telegram түсініктемесі ·
+// келісім жолы (Caption: ink3, сілтемелер accentInk). Шегіністер: жоғары 16 (күй жолағынан кейін), жан-жағы 24, төмен 34.
+// Логика өзгермеді: Google мен Apple — тек /v1/app/config рұқсат етсе (әзірге өшірулі, сонда қатар мүлде көрінбейді),
+// Telegram сөнсе — оның түсініктемесі де жасырылады; «Телефон нөмірімен кіру» — бұрынғы телефон өрісі (login-phone-field) сияқты /phone-ға.
+// Figma-да жабу батырмасы жоқ, бірақ кіру беті профильден не «кіру керек» әрекетінен ашылады — оң жақ жоғарғы бұрышта 40 дөңгелек «×»
+// белгі қатарының ортасына тураланған, орналасуды ығыстырмайды (absolute).
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -8,99 +15,102 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppConfig } from '@/auth/api';
 import { AppleLogo, GoogleLogo, TelegramLogo } from '@/auth/brand';
+import { DotWordmark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
-import { BackButton } from '@/onboarding/parts';
+import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
+import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
-import { Text } from '@/ui/Text';
+import { sc, usePageScale } from '@/ui/scale';
+import { Text, TextScale } from '@/ui/Text';
+
+// Коллаж суреттері — Figma 831:4009/4010/4011 түпнұсқалары (1536×1024, 1536×1024, 1024×1024 → 3× тақтайшаға кішірейтілген), FILL = cover
+const TILES = [require('@/assets/login/coffee.webp'), require('@/assets/login/hair.webp'), require('@/assets/login/food.webp')];
 
 export default function Login() {
   const { t, lang } = useT();
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const ins = useSafeAreaInsets();
   const toast = useToast();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const { next } = useLocalSearchParams<{ next?: string }>();
   const cfg = useAppConfig();
   const auth = cfg.data?.auth;
-  const dark = scheme === 'dark';
+  const tg = auth?.telegram !== false;
   const toPhone = () => router.push({ pathname: '/phone', params: next ? { next } : {} });
   const enter = (i: number) => FadeInDown.delay(40 * i).duration(220);
+  // Келісім жолы: сөз реті тілге қарай әртүрлі — үлгідегі {0}/{1} орнына сілтемелер қойылады
+  const consent = t('Жалғастыру арқылы {0} мен {1} қабылдайсыз').split(/(\{[01]\})/);
+  const link = (key: 'terms' | 'privacy', label: string) => (
+    <Text key={key} type="caption" color="accentInk" accessibilityRole="link" onPress={() => openLegal(lang, key)}>{label}</Text>
+  );
+  const social = { flex: 1, height: z(52), borderRadius: 999, backgroundColor: c.dSurface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(8), paddingHorizontal: z(12) } as const;
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <ScrollView contentContainerStyle={[s.body, { paddingTop: ins.top + 8, paddingBottom: ins.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-        <View style={{ marginBottom: 8 }}><BackButton size={44} /></View>
-        <View style={s.logo} accessibilityRole="image" accessibilityLabel="Medeo">
-          <View style={[s.dot, { backgroundColor: c.green }]} />
-          <Text size={24} weight="bold">medeo</Text>
-        </View>
-        <Text size={32} weight="bold" accessibilityRole="header" style={{ marginTop: 14 }}>{t('Кіру')}</Text>
-        <Text size={15} color="ink2" style={{ marginTop: 14 }}>{t('Бір басумен кіріңіз немесе телефон нөміріңізді енгізіңіз')}</Text>
-
-        <View style={s.stack}>
-          {auth?.telegram !== false ? (
-            <Animated.View entering={enter(0)}>
-              <Pressable testID="login-telegram" accessibilityLabel={t('Telegram арқылы кіру')} onPress={() => router.push({ pathname: '/telegram', params: next ? { next } : {} })} style={[s.btn, { backgroundColor: c.telegram, height: 54 }]}>
-                <TelegramLogo />
-                <Text size={19} weight="bold" color="onAccent">{t('Telegram арқылы кіру')}</Text>
-              </Pressable>
-            </Animated.View>
-          ) : null}
-          {auth?.google ? (
-            <Animated.View entering={enter(1)}>
-              <Pressable accessibilityLabel={t('Google арқылы кіру')} onPress={() => toast(t('Google арқылы кіру жақында қосылады'), 'info')}
-                style={[s.btn, { height: 54, backgroundColor: dark ? c.bg : c.surface, borderWidth: 1, borderColor: c.googleBorder }]}>
-                <GoogleLogo />
-                <Text size={16} weight="semibold">{t('Google арқылы кіру')}</Text>
-              </Pressable>
-            </Animated.View>
-          ) : null}
-          {auth?.apple ? (
-            <Animated.View entering={enter(2)}>
-              <Pressable accessibilityLabel={t('Apple арқылы кіру')} onPress={() => toast(t('Apple арқылы кіру жақында қосылады'), 'info')}
-                style={[s.btn, { height: 52, backgroundColor: dark ? c.ink : c.black }]}>
-                <AppleLogo color={dark ? c.bg : c.onAccent} />
-                <Text size={16} weight="semibold" style={{ color: dark ? c.bg : c.onAccent }}>{t('Apple арқылы кіру')}</Text>
-              </Pressable>
-            </Animated.View>
-          ) : null}
-
-          <View style={s.or}>
-            <View style={[s.line, { backgroundColor: c.line }]} />
-            <Text size={13} color="ink3">{t('немесе телефон нөмірімен')}</Text>
-            <View style={[s.line, { backgroundColor: c.line }]} />
+    <TextScale.Provider value={k}>
+      <View style={{ flex: 1, backgroundColor: c.dBg }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + z(16), paddingHorizontal: z(24), paddingBottom: Math.max(ins.bottom, z(34)) }}
+          keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <DotWordmark />
+          <View style={{ flexDirection: 'row', gap: z(10), marginTop: z(28) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {TILES.map((src, i) => (
+              <View key={i} style={{ flex: 1, height: z(128), borderRadius: z(24), overflow: 'hidden', backgroundColor: c.dSurface }}>
+                <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+              </View>
+            ))}
           </View>
+          <Text type="h1" accessibilityRole="header" style={{ marginTop: z(24) }}>{t('Сүйікті орындарыңыз — 30%-ға дейін арзан')}</Text>
+          <Text type="bodyL" color="ink2" style={{ marginTop: z(8) }}>{t('Кофе, тамақ, шаштараз. Бір рет төлейсіз, ай бойы қолданасыз.')}</Text>
 
-          <Pressable testID="login-phone-field" accessibilityRole="button" accessibilityLabel={t('Телефон нөміріңіз')} accessibilityHint={t('Нөмір енгізу бетін ашады')}
-            feedback="selection" scaleTo={0.99} onPress={toPhone} style={[s.field, { backgroundColor: c.fill }]}>
-            <Text size={17} weight="semibold">+7</Text>
-            <Text size={17} weight="medium" color="ink3">701 234 45 12</Text>
+          <View style={{ flexGrow: 1, minHeight: z(24) }} />
+
+          <View style={{ gap: z(12) }}>
+            {tg ? (
+              <Animated.View entering={enter(0)}>
+                <Pressable testID="login-telegram" accessibilityRole="button" accessibilityLabel={t('Telegram арқылы кіру')}
+                  onPress={() => router.push({ pathname: '/telegram', params: next ? { next } : {} })}
+                  style={{ height: z(52), borderRadius: 999, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(10), paddingHorizontal: z(12) }}>
+                  <TelegramLogo size={z(20)} />
+                  <Text type="button" color="dOnAccent">{t('Telegram арқылы кіру')}</Text>
+                </Pressable>
+              </Animated.View>
+            ) : null}
+            {auth?.google || auth?.apple ? (
+              <Animated.View entering={enter(1)} style={{ flexDirection: 'row', gap: z(8) }}>
+                {auth?.google ? (
+                  <Pressable testID="login-google" accessibilityRole="button" accessibilityLabel={t('Google арқылы кіру')} onPress={() => toast(t('Google арқылы кіру жақында қосылады'), 'info')} style={social}>
+                    <GoogleLogo size={z(20)} />
+                    <Text type="bodyStrong">Google</Text>
+                  </Pressable>
+                ) : null}
+                {auth?.apple ? (
+                  <Pressable testID="login-apple" accessibilityRole="button" accessibilityLabel={t('Apple арқылы кіру')} onPress={() => toast(t('Apple арқылы кіру жақында қосылады'), 'info')} style={social}>
+                    <AppleLogo size={z(20)} color={c.ink} />
+                    <Text type="bodyStrong">Apple</Text>
+                  </Pressable>
+                ) : null}
+              </Animated.View>
+            ) : null}
+            <Animated.View entering={enter(2)}>
+              <Button title={t('Телефон нөмірімен кіру')} variant="secondary" onPress={toPhone} testID="login-phone-field" />
+            </Animated.View>
+            {tg ? <Text type="caption" color="ink2" align="center">{t('Telegram бір басумен кіргізеді: SMS код та, құпиясөз де керек емес.')}</Text> : null}
+            <Text type="caption" color="ink3" align="center">
+              {consent.map((p) => (p === '{0}' ? link('terms', t('Шарттар')) : p === '{1}' ? link('privacy', t('Құпиялылық саясатын')) : p))}
+            </Text>
+          </View>
+        </ScrollView>
+        {router.canGoBack() ? (
+          <Pressable testID="auth-back" accessibilityRole="button" accessibilityLabel={t('Жабу')} onPress={() => goBack()} hitSlop={8}
+            style={{ position: 'absolute', top: ins.top + z(16) - z(5), right: z(24), width: z(40), height: z(40), borderRadius: 999, backgroundColor: c.dSurface, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="x" size={z(20)} color="ink" />
           </Pressable>
-          <Pressable testID="login-get-code" onPress={toPhone} style={[s.btn, { height: 51, backgroundColor: c.ink }]} accessibilityLabel={t('Код алу')}>
-            <Text size={16} weight="semibold" style={{ color: dark ? c.bg : c.onAccent }}>{t('Код алу')}</Text>
-          </Pressable>
-          <Text size={12} color="ink2" align="center" style={{ marginTop: 0 }}>
-            {t('Кіру арқылы')}{' '}
-            <Text size={12} color="blue" onPress={() => openLegal(lang, 'terms')} accessibilityRole="link">{t('Шарттар')}</Text>
-            {' '}{t('мен')}{' '}
-            <Text size={12} color="blue" onPress={() => openLegal(lang, 'privacy')} accessibilityRole="link">{t('Құпиялылық саясатымен')}</Text>
-            {' '}{t('келісесіз')}
-          </Text>
-        </View>
-      </ScrollView>
-    </View>
+        ) : null}
+      </View>
+    </TextScale.Provider>
   );
 }
-
-const s = StyleSheet.create({
-  body: { paddingHorizontal: 20 },
-  logo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22 },
-  dot: { width: 28, height: 28, borderRadius: 14 },
-  stack: { marginTop: 14, gap: 14 },
-  btn: { borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  or: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  line: { flex: 1, height: 1 },
-  field: { height: 53, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-});

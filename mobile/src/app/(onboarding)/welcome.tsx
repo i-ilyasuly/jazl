@@ -1,14 +1,9 @@
+// Интро (Duet 03 v1-a) → «Medeo-ны баптайық» (1 / 2) → шарттар (2 / 2) → Басты бет (қонақ ретінде).
+// Күй жолағы — тақырыпқа қарай (түбірдегі StatusBar): жарықта аймақ ашық көк, сондықтан ақ жазу керек емес.
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 
 import { Slides } from '@/onboarding/Slides';
 
 export default function Welcome() {
-  return (
-    <>
-      {/* Түсті слайд үстінде — ақ күй жолағы (Figma) */}
-      <StatusBar style="light" />
-      <Slides onDone={() => router.push('/language')} />
-    </>
-  );
+  return <Slides onDone={() => router.push('/setup')} />;
 }

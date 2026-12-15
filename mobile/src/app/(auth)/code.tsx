@@ -51,7 +51,7 @@ function Cell({ ch, active, error }: { ch: string; active: boolean; error: boole
   const caret = useAnimatedStyle(() => ({ opacity: blink.get() }));
   const border = error ? c.red : active ? c.ink : c.line;
   return (
-    <View style={[s.cell, { backgroundColor: c.surface, borderColor: border, borderWidth: error || active ? 2 : 1 }]}>
+    <View style={[s.cell, { backgroundColor: c.dSurface, borderColor: border, borderWidth: error || active ? 2 : 1 }]}>
       {ch ? <Text size={30} weight="bold" color="ink">{ch}</Text> : active ? <Animated.View style={[s.caret, { backgroundColor: c.blue }, caret]} /> : null}
     </View>
   );
@@ -180,7 +180,7 @@ function CodeScreen() {
   const canOther = channels.length > 1;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.dBg }} behavior="padding">
       <View style={[s.page, { paddingTop: ins.top + 8, paddingBottom: Math.max(ins.bottom, 12) + 4 }]}>
         <View style={{ paddingHorizontal: 18 }}><BackButton size={44} /></View>
         <View style={s.pad}>
@@ -240,7 +240,7 @@ function CodeScreen() {
             {ch === channel ? <Text size={13} weight="medium" color="ink2">{t('қазір')}</Text> : null}
           </Pressable>
         ))}
-        <Button title={t('Болдырмау')} variant="secondary" onPress={() => setSheet(false)} style={{ height: 52, borderRadius: 12 }} />
+        <Button title={t('Болдырмау')} variant="secondary" onPress={() => setSheet(false)} />
       </Sheet>
     </KeyboardAvoidingView>
   );

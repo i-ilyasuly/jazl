@@ -1,4 +1,4 @@
-# Сәлемдесу (3 слайд → тіл → қала → шарттар) → қонақ ретінде Басты бет → ұсыныс беті → артқа
+# Сәлемдесу (3 слайд → баптау: тіл мен қала, 1/2 → шарттар, 2/2) → қонақ ретінде Басты бет → ұсыныс беті → артқа
 appId: medeo.app
 ---
 - clearState
@@ -10,10 +10,9 @@ appId: medeo.app
     id: "onboarding-next"
 - tapOn:
     id: "onboarding-next"
+- assertVisible: "Medeo-ны баптайық"
 - tapOn:
-    id: "lang-continue"
-- tapOn:
-    id: "city-continue"
+    id: "setup-continue"
 - tapOn:
     id: "terms-agree"
 - tapOn:

@@ -81,8 +81,8 @@ export default function PayResultScreen() {
         <Row k={t('Жарамды')} v={untilText} />
         {paid.receipt ? <Row k={t('Чек')} v={paid.receipt.no} /> : null}
       </View>
-      <Button title={t('Пакетке өту')} onPress={() => router.replace({ pathname: '/pack/[id]', params: { id: paid.pack.id } })} testID="pay-to-pack" style={{ height: 52, borderRadius: 12 }} />
-      {paid.receipt ? <Button title={t('Чекті жүктеу')} variant="secondary" onPress={() => void receipt()} testID="pay-receipt" style={{ height: 52, borderRadius: 12 }} /> : null}
+      <Button title={t('Пакетке өту')} onPress={() => router.replace({ pathname: '/pack/[id]', params: { id: paid.pack.id } })} testID="pay-to-pack" />
+      {paid.receipt ? <Button title={t('Чекті жүктеу')} variant="secondary" onPress={() => void receipt()} testID="pay-receipt" /> : null}
       <Confetti />
     </View>
   );

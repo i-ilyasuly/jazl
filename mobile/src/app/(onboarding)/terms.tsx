@@ -1,8 +1,10 @@
-// Шарттар (Figma 09 «7 — Шарттар», 3/3). Келісім белгісі әдепкіде БОС (алдын ала белгіленген келісім — заңсыз үлгі):
-// батырма белсенді, белгі қойылмаса — астында қате мәтіні (Figma ережесі). Құжаттар — сайттағы бір нұсқасы (қосымша ішіндегі браузер).
+// Шарттар — сәлемдесудің 2 / 2 қадамы. Duet-те бөлек фрейм жоқ: «Medeo-ны баптайық» (02 v1-b) үлгісімен салынды —
+// сол прогресс қатары (40, мұнда артқа батырмасымен), H1 + Body (ink2), surface топтар (бұрышы 16), Duet батырмасы (52), төмен 34.
+// Келісім белгісі әдепкіде БОС (алдын ала белгіленген келісім — заңсыз үлгі): батырма белсенді, белгі қойылмаса — астында қате мәтіні.
+// Құжаттар — сайттағы бір нұсқасы (қосымша ішіндегі браузер).
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,13 +12,14 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
-import { StepHeader } from '@/onboarding/parts';
+import { StepBar } from '@/onboarding/parts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { DrawCheck } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
-import { Text } from '@/ui/Text';
+import { sc, usePageScale } from '@/ui/scale';
+import { Text, TextScale } from '@/ui/Text';
 
 const DOCS = [
   { key: 'terms', label: 'Қолдану шарттары' },
@@ -26,8 +29,10 @@ const DOCS = [
 
 export default function Terms() {
   const { t, lang } = useT();
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const { finishOnboarding } = useAuth();
   const reduce = useReducedMotion();
   const [agreed, setAgreed] = useState(false);
@@ -45,47 +50,42 @@ export default function Terms() {
     router.replace('/'); // Басты бет (қонақ ретінде); сәлемдесу беттері енді жабық (Stack.Protected)
   };
   return (
-    <View style={[s.page, { paddingTop: ins.top + 10, paddingBottom: Math.max(ins.bottom, 16) + 8 }]}>
-      <View style={s.pad}><StepHeader step={3} /></View>
-      <View style={[s.pad, s.head]}>
-        <Text size={30} weight="bold" accessibilityRole="header">{t('Бастау алдында')}</Text>
-        <Text size={16} color="ink2">{t('Шарттармен танысып, келісіңіз')}</Text>
-      </View>
-      <View style={[s.group, { backgroundColor: c.surface }]}>
-        {DOCS.map((d, i) => (
-          <Pressable key={d.key} accessibilityRole="link" feedback="selection" scaleTo={0.99} onPress={() => openLegal(lang, d.key)}
-            style={[s.docRow, i < DOCS.length - 1 ? { borderBottomWidth: 1, borderBottomColor: c.fillAlt } : null]}>
-            <Text size={16} weight="medium" style={{ flex: 1 }}>{t(d.label)}</Text>
-            <Icon name="chev" size={20} color="ink3" />
+    <TextScale.Provider value={k}>
+      <ScrollView style={{ flex: 1, backgroundColor: c.dBg }} showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + z(8), paddingHorizontal: z(24), paddingBottom: Math.max(ins.bottom, z(34)) }}>
+        <StepBar step={2} back />
+        <Text type="h1" accessibilityRole="header" style={{ marginTop: z(28) }}>{t('Бастау алдында')}</Text>
+        <Text type="body" color="ink2" style={{ marginTop: z(6) }}>{t('Шарттармен танысып, келісіңіз')}</Text>
+
+        <View style={{ marginTop: z(24), borderRadius: z(16), overflow: 'hidden', backgroundColor: c.dSurface }}>
+          {DOCS.map((d, i) => (
+            <Pressable key={d.key} accessibilityRole="link" feedback="selection" scaleTo={0.99} onPress={() => openLegal(lang, d.key)}
+              style={{ minHeight: z(56), flexDirection: 'row', alignItems: 'center', paddingLeft: z(16), paddingRight: z(12), borderTopWidth: i > 0 ? 1 : 0, borderTopColor: c.line }}>
+              <Text type="bodyStrong" style={{ flex: 1 }}>{t(d.label)}</Text>
+              <Icon name="chev" size={z(20)} color="ink3" />
+            </Pressable>
+          ))}
+        </View>
+        <Animated.View style={[{ marginTop: z(10) }, shakeStyle]}>
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} feedback="selection" scaleTo={0.99} testID="terms-agree"
+            onPress={() => { setAgreed(!agreed); setError(false); }}
+            style={{ minHeight: z(56), borderRadius: z(16), borderWidth: 1.5, borderColor: error ? c.dDanger : 'transparent', backgroundColor: c.dSurface, paddingHorizontal: z(16), flexDirection: 'row', alignItems: 'center', gap: z(12) }}>
+            <View style={{ width: z(24), height: z(24), borderRadius: z(8), borderWidth: 2, alignItems: 'center', justifyContent: 'center', ...(agreed ? { backgroundColor: c.accent, borderColor: c.accent } : { borderColor: c.ink3 }) }}>
+              <DrawCheck on={agreed} color={c.dOnAccent} />
+            </View>
+            <Text type="bodyStrong">{t('Шарттармен келісемін')}</Text>
           </Pressable>
-        ))}
-      </View>
-      <Animated.View style={shakeStyle}>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} feedback="selection" scaleTo={0.99} testID="terms-agree"
-          onPress={() => { setAgreed(!agreed); setError(false); }}
-          style={[s.agree, { backgroundColor: c.surface, borderColor: error ? c.red : 'transparent' }]}>
-          <View style={[s.box, agreed ? { backgroundColor: c.ink, borderColor: c.ink } : { borderColor: c.radio }]}>
-            <DrawCheck on={agreed} color={scheme === 'dark' ? c.bg : c.onAccent} />
-          </View>
-          <Text size={16} weight="medium">{t('Шарттармен келісемін')}</Text>
-        </Pressable>
-      </Animated.View>
-      {error ? <Animated.View entering={FadeIn.duration(150)}><Text size={13} color="dangerText" style={s.err} accessibilityLiveRegion="polite">{t('Жалғастыру үшін шарттармен келісіңіз')}</Text></Animated.View> : null}
-      <View style={{ flex: 1 }} />
-      <Text size={13} color="ink2" align="center" style={{ marginBottom: 12 }}>{t('Келесі — Басты бет')}</Text>
-      <View style={s.pad}><Button title={t('Келісемін және бастау')} onPress={submit} style={s.cta} testID="terms-start" /></View>
-    </View>
+        </Animated.View>
+        {error ? (
+          <Animated.View entering={FadeIn.duration(150)}>
+            <Text type="caption" color="dDanger" style={{ marginTop: z(8), paddingHorizontal: z(4) }} accessibilityLiveRegion="polite">{t('Жалғастыру үшін шарттармен келісіңіз')}</Text>
+          </Animated.View>
+        ) : null}
+
+        <View style={{ flexGrow: 1, minHeight: z(24) }} />
+        <Text type="caption" color="ink3" align="center" style={{ marginBottom: z(12) }}>{t('Келесі — Басты бет')}</Text>
+        <Button title={t('Келісемін және бастау')} onPress={() => void submit()} testID="terms-start" />
+      </ScrollView>
+    </TextScale.Provider>
   );
 }
-
-const s = StyleSheet.create({
-  page: { flex: 1 },
-  pad: { paddingHorizontal: 24 },
-  head: { marginTop: 32, gap: 8 },
-  group: { marginTop: 40, marginHorizontal: 16, borderRadius: 16, overflow: 'hidden' },
-  docRow: { minHeight: 55, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 12 },
-  agree: { marginTop: 12, marginHorizontal: 16, minHeight: 56, borderRadius: 16, borderWidth: 2, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  box: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  err: { marginTop: 8, paddingHorizontal: 28 },
-  cta: { height: 55, borderRadius: 16 },
-});

@@ -1,4 +1,5 @@
-// Сәлемдесу (Figma 09): слайдтар → тіл (1/3) → қала (2/3) → шарттар (3/3) → Басты бет (қонақ ретінде).
+// Сәлемдесу (Duet 27-блок): интро (03) → «Medeo-ны баптайық» — тіл мен қала (02, 1 / 2) → шарттар (2 / 2) → Басты бет (қонақ ретінде).
+// Фон — Duet bg (беттер арасында өткенде жыпылықтамайды).
 import { Stack } from 'expo-router';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -8,5 +9,5 @@ export const unstable_settings = { initialRouteName: 'welcome' };
 
 export default function OnboardingLayout() {
   const { c } = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: Platform.OS === 'android' ? 'slide_from_right' : 'default', animationDuration: 220, fullScreenGestureEnabled: true }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.dBg }, animation: Platform.OS === 'android' ? 'slide_from_right' : 'default', animationDuration: 220, fullScreenGestureEnabled: true }} />;
 }

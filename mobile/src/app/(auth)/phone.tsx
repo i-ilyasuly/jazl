@@ -47,13 +47,13 @@ export default function Phone() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior="padding">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.dBg }} behavior="padding">
       <View style={[s.page, { paddingTop: ins.top + 8, paddingBottom: Math.max(ins.bottom, 12) + 4 }]}>
         <View style={{ paddingHorizontal: 18 }}><BackButton size={44} /></View>
         <View style={s.pad}>
           <Text size={28} weight="bold" accessibilityRole="header" style={{ marginTop: 18 }}>{t('Телефон нөміріңіз')}</Text>
           <Text size={15} color="ink2" style={{ marginTop: 8 }}>{t('Кодты Telegram, WhatsApp не SMS арқылы жібереміз')}</Text>
-          <View style={[s.field, { backgroundColor: c.surface, borderColor: error ? c.red : c.ink }]}>
+          <View style={[s.field, { backgroundColor: c.dSurface, borderColor: error ? c.red : c.ink }]}>
             <View style={s.prefix}>
               <Text size={13} weight="bold" color="ink2">KZ</Text>
               <Text size={20} weight="semibold">+7</Text>
@@ -87,7 +87,7 @@ export default function Phone() {
         </View>
         <View style={{ flex: 1 }} />
         <View style={s.pad}>
-          <Button title={t('Код алу')} onPress={submit} loading={busy} style={{ height: 53, borderRadius: 16 }} testID="phone-submit" />
+          <Button title={t('Код алу')} onPress={submit} loading={busy} testID="phone-submit" />
         </View>
       </View>
     </KeyboardAvoidingView>

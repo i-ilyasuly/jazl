@@ -1,4 +1,4 @@
-// 1-кезеңнің web e2e тексерісі (Playwright, 393×852): сәлемдесу → басты бет (қонақ) → профиль → кіру → телефон → код (қате, сосын дұрыс) → кірді → шығу.
+// 1-кезеңнің web e2e тексерісі (Playwright, 393×852): сәлемдесу (интро → баптау 1/2 → шарттар 2/2) → басты бет (қонақ) → профиль → кіру → телефон → код (қате, сосын дұрыс) → кірді → шығу.
 // Бэкенд: жергілікті, SMS_PROVIDER=test (devCode жауапта келеді), ALLOWED_ORIGINS=http://localhost:8090.
 // Экспорт: EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo export -p web --output-dir dist-web
 // Іске қосу: node scripts/e2e-web.mjs <скриншот-бумасы>
@@ -45,13 +45,12 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByText(T('Кассада сканерлеңіз', 'Сканируйте на кассе'))), `[${tag}] 2-слайд`);
   await page.getByTestId('onboarding-next').click(); await shot('09-B3');
   await page.getByTestId('onboarding-next').click();
-  ok(await vis(page.getByText(T('Тілді таңдаңыз', 'Выберите язык'))), `[${tag}] тіл таңдау (1/3)`);
-  await shot('09-5-lang');
-  await page.getByTestId('lang-continue').click();
-  ok(await vis(page.getByText(T('Қалаңызды таңдаңыз', 'Выберите город'))), `[${tag}] қала таңдау (2/3)`);
-  await shot('09-6-city');
-  await page.getByTestId('city-continue').click();
-  ok(await vis(page.getByText(T('Бастау алдында', 'Перед началом'))), `[${tag}] шарттар (3/3)`);
+  // Duet 02 (v1-b): тіл мен қала бір экранда (1 / 2)
+  ok(await vis(page.getByText(T('Medeo-ны баптайық', 'Настроим Medeo'))), `[${tag}] баптау: тіл мен қала (1/2)`);
+  ok(await vis(page.getByTestId('setup-lang-kk')) && await vis(page.getByTestId('setup-city-karaganda')), `[${tag}] тіл ауыстырғыш пен қалалар тізімі`);
+  await shot('09-5-setup');
+  await page.getByTestId('setup-continue').click();
+  ok(await vis(page.getByText(T('Бастау алдында', 'Перед началом'))), `[${tag}] шарттар (2/2)`);
   await shot('09-7-terms');
   if (!full) { if (errs.length) console.log('ERRORS', errs.slice(0, 3)); await ctx.close(); return; }
 
@@ -66,7 +65,7 @@ async function run({ scheme, lang, full }) {
   await page.getByRole('tab', { name: T('Профиль', 'Профиль') }).click();
   await page.getByTestId('profile-login').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('login-telegram')), `[${tag}] кіру беті: Telegram батырмасы`);
-  ok(!(await vis(page.getByText(T('Google арқылы кіру', 'Войти через Google'))).catch(() => false)), `[${tag}] Google — конфигте өшірулі, көрінбейді`);
+  ok(!(await vis(page.getByTestId('login-google')).catch(() => false)), `[${tag}] Google — конфигте өшірулі, көрінбейді`);
   await shot('10-login');
   await page.getByTestId('login-phone-field').click();
   await page.waitForTimeout(500);

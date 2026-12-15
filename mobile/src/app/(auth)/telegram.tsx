@@ -23,7 +23,6 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { BackButton } from '@/onboarding/parts';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
@@ -116,7 +115,7 @@ export default function TelegramLogin() {
   useEffect(() => { if (!opened.current) { opened.current = true; void open(); } }, [open]);
 
   return (
-    <View style={[s.page, { backgroundColor: c.bg, paddingTop: ins.top + 8, paddingBottom: Math.max(ins.bottom, 12) + 4 }]}>
+    <View style={[s.page, { backgroundColor: c.dBg, paddingTop: ins.top + 8, paddingBottom: Math.max(ins.bottom, 12) + 4 }]}>
       <View style={{ paddingHorizontal: 18 }}><BackButton size={44} /></View>
       <View style={s.center}>
         <Ring />
@@ -125,10 +124,10 @@ export default function TelegramLogin() {
         {err ? <Text size={15} weight="medium" color="dangerText" align="center" style={{ marginTop: 12 }} accessibilityLiveRegion="polite">{err}</Text> : null}
       </View>
       <View style={s.pad}>
-        <Pressable onPress={open} disabled={busy} testID="tg-reopen" accessibilityLabel={t('Telegram-ды қайта ашу')} style={[s.tg, { backgroundColor: c.telegram }]}>
-          <Text size={19} weight="bold" style={{ color: palette.light.onAccent }}>{t('Telegram-ды қайта ашу')}</Text>
+        <Pressable onPress={open} disabled={busy} testID="tg-reopen" accessibilityLabel={t('Telegram-ды қайта ашу')} style={[s.tg, { backgroundColor: c.accent }]}>
+          <Text type="button" style={{ color: c.dOnAccent }}>{t('Telegram-ды қайта ашу')}</Text>
         </Pressable>
-        <Button title={t('Басқа тәсілмен кіру')} variant="secondary" onPress={goBack} style={{ height: 53, borderRadius: 16, backgroundColor: c.surface }} />
+        <Button title={t('Басқа тәсілмен кіру')} variant="secondary" onPress={goBack} />
       </View>
     </View>
   );
@@ -138,5 +137,5 @@ const s = StyleSheet.create({
   page: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
   pad: { paddingHorizontal: 24, gap: 8 },
-  tg: { height: 55, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  tg: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }, // Duet: кіру бетіндегі Telegram батырмасымен бірдей
 });
