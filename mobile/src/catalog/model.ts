@@ -164,7 +164,7 @@ export function score(o: OfferVM, q: string): number {
 }
 
 // ── Сұрыптау ── Дүкен: Жақын / Арзан / Тиімді / Жаңа (02-3). Іздеу: Сәйкестігі / Жақын / Бағасы төмен / Үнемі көп / Жаңа (14-E).
-export type SortKey = 'relevance' | 'near' | 'cheap' | 'best' | 'new';
+export type SortKey = 'relevance' | 'near' | 'cheap' | 'best' | 'new' | 'rating';
 export function sortOffers(list: OfferVM[], key: SortKey, q = ''): OfferVM[] {
   const a = [...list];
   const byOrder = (x: OfferVM, y: OfferVM) => x.order - y.order;
@@ -172,6 +172,8 @@ export function sortOffers(list: OfferVM[], key: SortKey, q = ''): OfferVM[] {
   else if (key === 'cheap') a.sort((x, y) => x.price - y.price || byOrder(x, y));
   else if (key === 'best') a.sort((x, y) => y.discount - x.discount || byOrder(x, y));
   else if (key === 'new') a.sort((x, y) => y.createdAt.localeCompare(x.createdAt) || byOrder(x, y));
+  // «Рейтингі жоғары» (Duet 13, сұрыптау парағы v1-a): мекеме рейтингі, тең болса — пікір саны көбі; рейтингсіздер соңында
+  else if (key === 'rating') a.sort((x, y) => (y.rating ?? -1) - (x.rating ?? -1) || y.reviews - x.reviews || byOrder(x, y));
   else if (q) a.sort((x, y) => score(y, q) - score(x, q) || byOrder(x, y));
   else a.sort(byOrder);
   return a;

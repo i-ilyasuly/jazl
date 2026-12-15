@@ -7,7 +7,7 @@
 //   Мәтін (екі шеті 4, аралық 4): [атау 17 Semi Bold + ТОП/Ыстық оңында] … −N% оң шетте; өнім · мекеме · км 13 (Figma-дағыдай сыймаса 2-жолға);
 //   баға 20 + ескі баға 13 (табаны бір) … бір бірлік.
 // • ТОП/Ыстық белгісі — әрқашан атаудың ОҢ жағында (Патшаның жаңа ережесі, 2026-12-11).
-// • Фон: «Ыстық» — hotCard (сары), «ТОП» — topCard (көк), қалғаны — surface (Figma «А»).
+// • Фон: «Ыстық» — warningSoft (сары), «ТОП» — accentSoft (көк), қалғаны — elevated (Duet 13 түпнұсқа); tone="flat" — бәрі dSurface.
 // • Белгі ережелері (catalog/badges.ts): бюджет row 3 / large 4; артығы мәтінге; рейтинг 4,7+ және ≥10 пікір; «қалды» тек ≤30% қалғанда.
 // • Мәтін әріп аралығы −0,6% (Figma «А»-дағыдай).
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -41,7 +41,8 @@ export const photoBg: Record<Kind, ColorName> = { food: 'warningSoft', coffee: '
 // Figma 1д · D шешімі (tone="flat", басты бет): барлық карточка бірыңғай #F4F4F2 (қараңғыда #1C1C1E), ТОП/Ыстық тек белгі ретінде қалады.
 function cardBg(o: OfferVM, tone: 'default' | 'flat' = 'default'): ColorName {
   if (tone === 'flat') return 'dSurface'; // Duet: surface (#F4F4F2 / #17171A)
-  return o.promo === 'hot' ? 'hotCard' : o.promo === 'top' ? 'topCard' : 'surface';
+  // Duet 13/16 (іздеу, таңдаулылар — «түпнұсқа, түстері Duet негізінде»): Ыстық — warningSoft, ТОП — accentSoft, қалғаны — elevated
+  return o.promo === 'hot' ? 'warningSoft' : o.promo === 'top' ? 'accentSoft' : 'elevated';
 }
 
 /** Карточка масштабы (Патша 2026-12-11): Figma 393 ені бойынша салынған — тар экранда бәрі (мәтін, белгі, фото, шегініс)

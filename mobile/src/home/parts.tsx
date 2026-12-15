@@ -4,7 +4,6 @@
 // • CategoryShelf — басты бет (Figma 02 «1г», Патша 2026-12-11: Лавка үлгісі, 3 тақтайша): сол бағанда Кофе мен Шаштараз (159×57),
 //   оң жақта биік Тағам (159×158); бағандар арасы 43, қатар қадамы 101, бұрыш 18, түсі catTile. Сурет тақтайшаның астыңғы жиегімен
 //   кесіледі, ал үстінен шығып тұрады (Кофе, Шаштараз — 13 pt). Атауы тақтайшаның астында, ортада, 13 Medium. Блок биіктігі 191.
-// • CategoryTiles — 3 тең санат (114×125, бұрыш 24, сурет 90×64, атау 15 SemiBold, «N ұсыныс» 12) — іздеу бетінде (14-A).
 // • PackRings — «Белсенді пакеттерім» (Duet v1-a): тақырып (Body strong) + оң жақта «Барлығы» (accentInk) → Пакеттерім; астында чиптер
 //   (биіктігі 60, бұрыш 16, шегініс 10/14/10/10, аралық 10; чиптер арасы 8): сақина 40 (4 px, екі бөлік, арасы 3 pt), ішінде қалған бірлік
 //   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Мерзімі ≤ 3 күн — чип warningSoft, сақина warning, «N күн қалды» warning;
@@ -41,22 +40,6 @@ export const TILE_ART: Record<Kind, number> = {
 export const KIND_LABEL: Record<Kind, string> = { food: 'Тағам', coffee: 'Кофе', hair: 'Шаштараз' };
 
 // bg — тақтайша түсі: әдетте surface (сұр бетте ақ); ақ бетте (D шешімі, іздеу беті) — homeContainer.
-export function CategoryTiles({ counts, onPick, bg = 'surface' }: { counts: Record<Kind, number>; onPick: (k: Kind) => void; bg?: ColorName }) {
-  const { c } = useTheme();
-  const { t, tt } = useT();
-  return (
-    <View style={s.tiles}>
-      {(['food', 'coffee', 'hair'] as Kind[]).map((k) => (
-        <Pressable key={k} testID={`cat-${k}`} accessibilityLabel={`${t(KIND_LABEL[k])}, ${tt('{0} ұсыныс', [counts[k]])}`} onPress={() => onPick(k)} style={[s.tile, { backgroundColor: c[bg] }]}>
-          <Image source={TILE_ART[k]} style={s.tileArt} contentFit="contain" />
-          <Text size={15} weight="semibold" numberOfLines={1}>{t(KIND_LABEL[k])}</Text>
-          <Text size={12} color="ink3" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{tt('{0} ұсыныс', [counts[k]])}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 // Санат суреттері 1г (Figma 548:5088, мөлдір фон): мөлдір шеттері кесілген, ені/биіктігі — экрандағы өлшемнің 3 есесі
 export const CAT_ART: Record<Kind, number> = {
   food: require('../../assets/cats/food.webp'),
@@ -301,9 +284,6 @@ export function SectionHead({ title, action, onAction, testID, filter, k = 1 }: 
 }
 
 const s = StyleSheet.create({
-  tiles: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, height: 125, borderRadius: 16, padding: 12, gap: 2 }, // Figma: шегініс 12, сурет 90×64, атау 78-де, сан 98-де
-  tileArt: { width: 90, height: 64, flexShrink: 0 },
   ring: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   ringCard: { flexDirection: 'row', alignItems: 'center' }, // Duet v1-a: 60 биік, бұрыш 16, шегініс 10/14/10/10, аралық 10 (× k — PackRings ішінде)
   packsHead: { flexDirection: 'row', alignItems: 'center' },
