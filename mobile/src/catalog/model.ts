@@ -17,6 +17,8 @@ export type Promo = 'hot' | 'top' | null;
 export type OfferVM = {
   slug: string; kind: Kind; venueSlug: string; venueName: string;
   name: string; product: string; base: string; qty: string; unitWord: string; units: number;
+  /** «4 донер», «10 американо» (орысшада көпше түрімен) — Duet 16 «Сізге ұнауы мүмкін» жолы */
+  unitsText: string;
   price: number; oldPrice: number; discount: number; unitPrice: number;
   /** sold — барлық сатылған пакет («48 адам алды»); active — қазір белсенді пакеттер (карточкадағы 👥 белгісі, mini app activeOf) */
   promo: Promo; photo: string | null; sold: number; active: number; km: number | null; createdAt: string; order: number; validDays: number;
@@ -105,7 +107,7 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): Offe
       slug: o.slug, kind: o.kind, venueSlug: o.venueSlug, venueName: vv.v.name,
       name: (lang === 'ru' ? pkRu || pkKk : pkKk) || product.split(' · ')[0],
       product, base: product.split(' · ')[0], qty: product.split(' · ')[1] ?? `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
-      unitWord: unitWord(o.unitName, 1, lang), units: o.units,
+      unitWord: unitWord(o.unitName, 1, lang), units: o.units, unitsText: `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
       price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
       promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
       photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km: vv.km, validDays: o.validDays, createdAt: o.createdAt, order: i,

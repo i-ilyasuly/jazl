@@ -21,7 +21,8 @@ import { Text, TextScale } from './Text';
  *  Reacticx «Segmented Control» сабағы (2026-12-04): таңдау пішінін саусақпен сүйреп ауыстыруға болады — ұстағанда сәл кішірейеді (0,95),
  *  әр бөліктен өткенде жеңіл діріл (selection haptic), жібергенде ең жақын бөлікке серіппемен жабысады. */
 /** track — жолақ түсі: әдетте Duet $surface2. */
-export function Segmented<T extends string>({ items, value, onChange, progress, track = 'surface2' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName }) {
+// variant 'ink' — Duet 16 (Таңдаулы қойындылары): $elevated жолақ, бұрыш 12, таңдалғаны қара (ink) + $elevated жазу, 13 Semi Bold, биіктік 36.
+export function Segmented<T extends string>({ items, value, onChange, progress, track = 'surface2', variant = 'pill' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName; variant?: 'pill' | 'ink' }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
   const P = sc(4, k); // шегініс те, аралық та 4
@@ -67,19 +68,22 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   // Сығылу ені бойынша (Патша, 2026-12-04: сыйлау бетіндегі «Телефон / @username» индикаторы «қатты анимацияланады»):
   // 2 қойындыда фон ≈170 px, 5% сығылу әр шетінен ≈8 px еді. Енді ең көбі ≈6 px барлық енінде, серіппе асып кетпейді.
   const squeeze = seg > 0 ? Math.min(0.04, 6 / seg) : 0;
+  const ink = variant === 'ink';
+  const R = ink ? { borderRadius: sc(12, k) } : null;
   const thumb = useAnimatedStyle(() => {
     const sc = 1 - press.get() * squeeze;
     return { width: seg, transform: [{ translateX: pos.get() }, { scale: sc }] };
   }, [seg, squeeze]);
   return (
     <GestureDetector gesture={pan}>
-      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }]}>
-        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: c.dSurface, top: P, bottom: P, left: P }, thumb]} /> : null}
+      <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }, R]}>
+        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : c.dSurface, top: P, bottom: P, left: P }, ink ? { borderRadius: sc(12, k), boxShadow: 'none' } : null, thumb]} /> : null}
         {items.map((it, i) => {
           const on = it.key === value;
           return (
-            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={1} onPress={() => onChange(it.key)} style={[sg.item, { height: sc(38, k) }]}>
-              {seg > 0 ? <SegLabel pos={pos} x={i * step} w={step} label={it.label} />
+            <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} feedback="selection" scaleTo={1} onPress={() => onChange(it.key)} style={[sg.item, { height: sc(ink ? 36 : 38, k) }, R]}>
+              {seg > 0 ? <SegLabel pos={pos} x={i * step} w={step} label={it.label} ink={ink} />
+                : ink ? <Text exact size={13} weight="semibold" color={on ? 'elevated' : 'ink2'} numberOfLines={1}>{it.label}</Text>
                 : <Text type={on ? 'bodyStrong' : 'body'} color={on ? 'ink' : 'ink2'} numberOfLines={1}>{it.label}</Text>}
             </Pressable>
           );
@@ -90,13 +94,13 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
 }
 // 2.4 «masked tab label»: таңдау фоны жазудың үстіне жылжыған сайын жазу ink2 → ink (Semi Bold) біртіндеп ауысады —
 // iOS-тағыдай түс фонмен бірге «ағып» өтеді, секірмейді. Екі қабат, мөлдірлігі фонның қашықтығымен (UI-ағында).
-function SegLabel({ pos, x, w, label }: { pos: SharedValue<number>; x: number; w: number; label: string }) {
+function SegLabel({ pos, x, w, label, ink }: { pos: SharedValue<number>; x: number; w: number; label: string; ink?: boolean }) {
   const top = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - Math.abs(pos.get() - x) / w) }), [x, w]);
   const base = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.abs(pos.get() - x) / w) }), [x, w]);
   return (
     <View>
-      <Animated.View style={base}><Text type="body" color="ink2" numberOfLines={1}>{label}</Text></Animated.View>
-      <Animated.View pointerEvents="none" style={[sg.labelTop, top]}><Text type="bodyStrong" color="ink" numberOfLines={1}>{label}</Text></Animated.View>
+      <Animated.View style={base}>{ink ? <Text exact size={13} weight="semibold" color="ink2" numberOfLines={1}>{label}</Text> : <Text type="body" color="ink2" numberOfLines={1}>{label}</Text>}</Animated.View>
+      <Animated.View pointerEvents="none" style={[sg.labelTop, top]}>{ink ? <Text exact size={13} weight="semibold" color="elevated" numberOfLines={1}>{label}</Text> : <Text type="bodyStrong" color="ink" numberOfLines={1}>{label}</Text>}</Animated.View>
     </View>
   );
 }
@@ -110,8 +114,10 @@ const sg = StyleSheet.create({
 // 2.7 (Reacticx «Animated Chip»): таңдалғанда қара фон серіппемен «толып» шығады (0,6 → 1 масштаб + мөлдірлік), жазу түсі
 // ақырын ауысады, чиптің өзі сәл серпіледі. Таңдау алынса — фон жұмсақ сөнеді. Екі қабат (фон мен жазу), UI-ағында.
 // outline — ақ беттегі чип (D шешімі, Патша 2026-12-14): ақ + жұқа жиек line (таңдалғанда — ink), әйтпесе ақ бетте ақ чип көрінбейді.
-export function Chip({ label, selected, onPress, right, outline }: { label: string; selected?: boolean; onPress?: () => void; right?: ReactNode; outline?: boolean }) {
+// duet — Duet 16 (Таңдаулы сұрыптау чиптері): биіктік 32, бұрыш 16, шегініс 14, 13 Semi Bold, фоны $elevated (жиексіз), таңдалғаны ink + $elevated жазу; Figma × k.
+export function Chip({ label, selected, onPress, right, outline, duet, testID }: { label: string; selected?: boolean; onPress?: () => void; right?: ReactNode; outline?: boolean; duet?: boolean; testID?: string }) {
   const { c, scheme } = useTheme();
+  const k = useContext(TextScale);
   const reduce = useReducedMotion();
   const on = Boolean(selected);
   const p = useSharedValue(on ? 1 : 0);
@@ -121,13 +127,15 @@ export function Chip({ label, selected, onPress, right, outline }: { label: stri
   const fill = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()), transform: [{ scale: 0.6 + Math.min(1.05, p.get()) * 0.4 }] }));
   const inkTxt = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - p.get()) }));
   const onTxt = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()) }));
-  const onColor = scheme === 'dark' ? c.bg : c.onAccent;
+  const onColor = duet ? c.elevated : scheme === 'dark' ? c.bg : c.onAccent;
+  const D = duet ? { height: sc(32, k), borderRadius: sc(16, k), paddingLeft: sc(14, k), paddingRight: sc(14, k) } : null;
+  const label2 = (color: string) => (duet ? <Text exact size={13} weight="semibold" style={{ color }}>{label}</Text> : <Text size={14} weight="semibold" style={{ color }}>{label}</Text>);
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.line } : null]}>
-      <Animated.View pointerEvents="none" style={[ch.fill, { backgroundColor: c.ink }, fill]} />
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: duet ? c.elevated : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.line } : null, D]}>
+      <Animated.View pointerEvents="none" style={[ch.fill, { backgroundColor: c.ink }, D ? { borderRadius: D.borderRadius } : null, fill]} />
       <View>
-        <Animated.View style={inkTxt}><Text size={14} weight="semibold" style={{ color: c.ink }}>{label}</Text></Animated.View>
-        <Animated.View pointerEvents="none" style={[ch.txtTop, onTxt]}><Text size={14} weight="semibold" style={{ color: onColor }}>{label}</Text></Animated.View>
+        <Animated.View style={inkTxt}>{label2(c.ink)}</Animated.View>
+        <Animated.View pointerEvents="none" style={[ch.txtTop, onTxt]}>{label2(onColor)}</Animated.View>
       </View>
       {right}
     </Pressable>
