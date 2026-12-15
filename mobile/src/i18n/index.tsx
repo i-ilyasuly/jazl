@@ -18,8 +18,14 @@ export function plural(n: number, one: string, few: string, many: string) {
   return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
 }
 
+/** Мәнмәтінді кілт: 'Жоспарлау|ctx:tile' — қазақшасы бірдей, ал орысшасы орнына қарай басқа болғанда
+ *  (жоспар бетінде батырма «Запланировать», «Қолдану» парағының тақтайшасында қысқа «План»). Қазақшада белгі көрінбейді. */
+const CTX = '|ctx:';
+
 export function translate(lang: Lang, key: string, vals?: readonly unknown[]): string {
-  const tpl = lang === 'ru' ? RU[key] ?? key : key;
+  const i = key.indexOf(CTX);
+  const bare = i < 0 ? key : key.slice(0, i);
+  const tpl = lang === 'ru' ? RU[key] ?? RU[bare] ?? bare : bare;
   if (!vals) return tpl;
   return tpl.replace(/\{(\d+)\|([^|}]*)\|([^|}]*)\|([^}]*)\}|\{(\d+)\}/g, (_m, pi, one, few, many, i) =>
     pi !== undefined ? plural(Number(vals[Number(pi)]), one, few, many) : String(vals[Number(i)]));
