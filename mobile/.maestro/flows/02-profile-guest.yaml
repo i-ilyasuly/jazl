@@ -1,4 +1,4 @@
-# Профиль (қонақ): тіл парағы → орысша → қайта қазақша; тақырып парағы
+# Профиль (қонақ): тіл парағы → орысша → қайта қазақша; тақырып парағы → «Түнгі» → «Дайын»
 appId: medeo.app
 ---
 - launchApp
@@ -20,3 +20,8 @@ appId: medeo.app
     id: "theme-sheet"
 - tapOn:
     id: "theme-dark"
+# Duet 22: тақырып бірден қолданылады, парақ «Дайын» басылғанда жабылады
+- tapOn:
+    id: "theme-done"
+- assertNotVisible:
+    id: "theme-sheet"

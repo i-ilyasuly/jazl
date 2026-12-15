@@ -1,6 +1,9 @@
-// P2 — Төлем тәсілдері (Figma 23, 107:59): ақ топ — Kaspi Pay (қызыл белгі 44×32) және сақталған карталар (VISA белгісі, «•• 4417»,
-// бірінші карта — «Әдепкі», ⋯ → «Картаны жою»); «Карта қосу» (жиекті, бұрыш 16); Halyk ePay талабы — «Medeo карта деректерін көрмейді» + логотиптер.
-// Карта Medeo-ға енгізілмейді: ол төлем кезінде банк бетінде «Картаны келесі төлемдер үшін сақтау» арқылы қосылады.
+// Төлем тәсілдері — Duet (Figma 27-блок, 21 бөлім, v1-a 834:14715): бір топ (dSurface, бұрыш 24) — Kaspi Pay (логотип 48×32, бұрыш 8, dDanger),
+// сақталған карталар (VISA — ink фон, «Visa •• 4417» Duet/Body strong, «Әдепкі · Мерзімі 08/28» Caption accentInk), «Карта қосу» (+ accentSoft тақта, accentInk);
+// жол шегінісі 14, аралық 12, жолдар арасы 1 px line. Астында қауіпсіздік блогы (dSurface, бұрыш 16, шегініс 14): құлып + «Medeo карта нөмірін көрмейді»
+// және белгілер (elevated, бұрыш 6, Duet/Micro ink2). Аралық 16.
+// Figma-дағы «Әдепкі тәсілді таңдаңыз» радиосы салынбады: әдепкі — соңғы сақталған карта, оны таңдау серверде әлі жоқ (есепте айтылады).
+// Карта Medeo-ға енгізілмейді (Figma «Карта қосу» 834:14765 формасы да салынбады): карта төлем кезінде банк бетінде «Картаны сақтау» арқылы қосылады.
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -8,29 +11,34 @@ import { StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
 import { removeCard } from '@/profile/api';
-import { Card, Note, Page, StatusTag } from '@/profile/ui';
+import { Card, Note, Page, Sep } from '@/profile/ui';
 import { useCards, type SavedCard } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
-import { HoldButton } from '@/ui/HoldButton';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
+import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
-function Brand({ label, bg }: { label: string; bg: ColorName }) {
+/** Логотип тақтасы (Figma «Логотип»: 48×32, бұрыш 8, мәтіні Duet/Micro) */
+function Brand({ label, bg, fg = 'dOnAccent' }: { label: string; bg: ColorName; fg?: ColorName }) {
   const { c } = useTheme();
-  return <View style={[s.brand, { backgroundColor: c[bg] }]}><Text size={11} weight="bold" color="onAccent">{label}</Text></View>;
+  const k = usePageScale();
+  return <View style={[s.brand, { width: sc(48, k), height: sc(32, k), borderRadius: sc(8, k), backgroundColor: c[bg] }]}><Text type="micro" color={fg}>{label}</Text></View>;
 }
-const brandOf = (b: string): [string, ColorName] => (/master/i.test(b) ? ['MC', 'orangeInk'] : /visa/i.test(b) ? ['VISA', 'visa'] : [b.slice(0, 4).toUpperCase(), 'ink2']);
+const brandOf = (b: string): string => (/master/i.test(b) ? 'MC' : /visa/i.test(b) ? 'VISA' : b.slice(0, 4).toUpperCase());
 
 export default function Cards() {
   const { c } = useTheme();
   const { t, tt } = useT();
   const toast = useToast();
   const qc = useQueryClient();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const cards = useCards();
   const [menu, setMenu] = useState<SavedCard | null>(null);
   const [add, setAdd] = useState(false);
@@ -44,59 +52,61 @@ export default function Cards() {
     finally { setBusy(false); }
   };
 
-  const chip = (label: string, bg: string, fg: string) => <View key={label} style={[s.chip, { backgroundColor: bg }]}><Text size={11} weight="bold" style={{ color: fg }}>{label}</Text></View>;
+  const row = { flexDirection: 'row', alignItems: 'center', padding: z(14), gap: z(12) } as const;
+  const chip = (label: string) => <View key={label} style={{ backgroundColor: c.elevated, borderRadius: z(6), paddingVertical: z(4), paddingHorizontal: z(8) }}><Text type="micro" color="ink2">{label}</Text></View>;
 
   return (
-    <Page title={t('Төлем тәсілдері')} gap={8} testID="cards-page">
-      <Card style={{ paddingVertical: 4, paddingHorizontal: 16 }}>
-        <View style={[s.row, list.length ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line } : null]}>
-          <Brand label="Kaspi" bg="danger" />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={15} weight="semibold">Kaspi Pay</Text>
-            <Text size={13} color="ink2">{t('Kaspi қосымшасында растайсыз')}</Text>
+    <Page title={t('Төлем тәсілдері')} gap={16} testID="cards-page">
+      <Card style={{ overflow: 'hidden' }}>
+        <View style={row}>
+          <Brand label="Kaspi" bg="dDanger" />
+          <View style={{ flex: 1, gap: z(2) }}>
+            <Text type="bodyStrong">Kaspi Pay</Text>
+            <Text type="caption" color="ink2">{t('Kaspi қосымшасында растайсыз')}</Text>
           </View>
         </View>
-        {list.map((x, i) => {
-          const [label, bg] = brandOf(x.brand);
-          return (
-            <View key={x.id} testID={`card-${x.id}`} style={[s.row, i < list.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line } : null]}>
-              <Brand label={label} bg={bg} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text size={15} weight="semibold">{`${x.brand} •• ${x.last4}`}</Text>
-                  {i === 0 ? <StatusTag tone="green" text={t('Әдепкі')} /> : null}
-                </View>
-                {x.exp ? <Text size={13} color="ink2">{tt('Мерзімі {0}', [x.exp])}</Text> : null}
+        {list.map((x, i) => (
+          <View key={x.id}>
+            <Sep />
+            <View testID={`card-${x.id}`} style={row}>
+              <Brand label={brandOf(x.brand)} bg="ink" fg="dBg" />
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text type="bodyStrong" numberOfLines={1}>{`${x.brand} •• ${x.last4}`}</Text>
+                <Text type="caption" color={i === 0 ? 'accentInk' : 'ink2'} numberOfLines={1}>{[i === 0 ? t('Әдепкі') : null, x.exp ? tt('Мерзімі {0}', [x.exp]) : null].filter(Boolean).join(' · ')}</Text>
               </View>
-              <Pressable testID={`card-more-${x.id}`} hitSlop={12} onPress={() => setMenu(x)} accessibilityLabel={t('Тағы')}><Icon name="more" size={20} color="ink3" /></Pressable>
+              <Pressable testID={`card-more-${x.id}`} hitSlop={12} onPress={() => setMenu(x)} accessibilityRole="button" accessibilityLabel={t('Тағы')}><Icon name="more" size={z(22)} color="ink3" /></Pressable>
             </View>
-          );
-        })}
+          </View>
+        ))}
+        <Sep />
+        <Pressable testID="card-add" onPress={() => setAdd(true)} scaleTo={0.99} accessibilityRole="button" style={row}>
+          <View style={[s.brand, { width: z(48), height: z(32), borderRadius: z(8), backgroundColor: c.accentSoft }]}><Icon name="plus" size={z(18)} color="accentInk" /></View>
+          <Text type="bodyStrong" color="accentInk">{t('Карта қосу')}</Text>
+        </Pressable>
       </Card>
-      <Pressable testID="card-add" onPress={() => setAdd(true)} style={[s.add, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityRole="button">
-        <Icon name="plus" size={18} />
-        <Text size={15} weight="semibold">{t('Карта қосу')}</Text>
-      </Pressable>
-      <Card style={{ padding: 14, gap: 10 }}>
-        <Note>{t('Карта деректері төлем провайдеріне (Halyk ePay) қауіпсіз жіберіледі. Medeo карта деректерін көрмейді.')}</Note>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 26 }}>
-          {chip('VISA', c.visa, c.onAccent)}{chip('Mastercard', c.orangeInk, c.onAccent)}{chip('Visa Secure', c.bg, c.ink2)}{chip('ID Check', c.bg, c.ink2)}{chip('Halyk ePay', c.greenInk, c.onAccent)}
+      <Card r={16} style={{ padding: z(14), gap: z(10) }}>
+        <View style={{ flexDirection: 'row', gap: z(10) }}>
+          <Icon name="gLock" size={z(19.8)} color="ink2" strokePx={1.65} />
+          <Text type="caption" color="ink2" style={{ flex: 1 }}>{t('Карта деректерін Halyk ePay сақтайды. Medeo карта нөмірін көрмейді.')}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: z(6) }}>
+          {['VISA', 'Mastercard', '3-D Secure', 'Halyk ePay'].map(chip)}
         </View>
       </Card>
 
       <Sheet open={Boolean(menu)} onClose={() => { if (!busy) setMenu(null); }}>
         {menu ? (
-          <View style={{ gap: 12 }} testID="card-menu">
-            <Text size={22} weight="bold">{`${menu.brand} •• ${menu.last4}`}</Text>
+          <View style={{ gap: z(14) }} testID="card-menu">
+            <Text type="h2" accessibilityRole="header">{`${menu.brand} •• ${menu.last4}`}</Text>
             <HoldButton title={t('Ұстап тұрып жою')} confirmedTitle={t('Жойылуда…')} busy={busy} onConfirm={() => void drop(menu)} testID="card-remove" />
-            <Button title={t('Бас тарту')} variant="secondary" onPress={() => setMenu(null)} />
+            <Button title={t('Бас тарту')} variant="ghost" onPress={() => setMenu(null)} />
           </View>
         ) : null}
       </Sheet>
       <Sheet open={add} onClose={() => setAdd(false)}>
-        <View style={{ gap: 12 }} testID="card-add-sheet">
-          <Text size={22} weight="bold">{t('Карта қосу')}</Text>
-          <Text size={15} color="ink2">{t('Карта алғашқы төлемде банк бетінде қосылады: «Картаны келесі төлемдер үшін сақтау» белгісін қойыңыз.')}</Text>
+        <View style={{ gap: z(14) }} testID="card-add-sheet">
+          <Text type="h2" accessibilityRole="header">{t('Карта қосу')}</Text>
+          <Note icon="gLock">{t('Карта алғашқы төлемде банк бетінде қосылады: «Картаны келесі төлемдер үшін сақтау» белгісін қойыңыз.')}</Note>
           <Button title={t('Ұсыныстарды көру')} onPress={() => { setAdd(false); router.navigate('/'); }} />
         </View>
       </Sheet>
@@ -105,8 +115,5 @@ export default function Cards() {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  brand: { width: 44, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  add: { height: 51, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  chip: { borderRadius: 5, paddingVertical: 3, paddingHorizontal: 6 },
+  brand: { alignItems: 'center', justifyContent: 'center' },
 });

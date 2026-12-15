@@ -1,51 +1,78 @@
-// P5 — Қалай жұмыс істейді? (Figma 23, 107:234): сәлемдесудегі 3 қадам толық мәтінмен — әр карточка ақ (бұрыш 18, шегініс 16, аралық 14):
-// белгіше-тақта 52 (бұрыш 16: күлгін / қызғылт сары / жасыл), нөмір белгісі (soft фон) + атауы 16 Bold, мәтіні 14 ink2;
-// төменде «Мысал» (greenSoft) және «Ұсыныстарды көру».
+// Қалай жұмыс істейді — Duet (Figma 27-блок, 22 бөлім, v1-a 834:15667): тақырып Duet/H2; 3 қадам — нөмір 32 (accent, Body strong dOnAccent),
+// астында 2×10 accentSoft жалғаушы (соңғысында жоқ); мәтін бағаны: үсті 4, асты 22 (соңғысында 0), аралық 4 — атауы Duet/H3, мәтіні Duet/Body ink2; жол аралығы 14.
+// «Мысал» — successSoft, бұрыш 24, шегініс 16, аралық 12: екі жолақ (8 биік, бұрыш 4, фоны elevated; толуы ink3 / success), қорытынды Body strong success.
+// Беттің аралығы 16. Төменде «Ұсыныстарды көру» (негізгі) және «Жиі қойылатын сұрақтар» (мөлдір) → Көмек.
+// 2-қадамның мәтіні қосымшадағыдай қалды (клиент кассирдің QR-ын сканерлейді); Figma-да «кассир сканерлейді» деп тұр — есепте Патшаға айтылады.
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { useT } from '@/i18n';
+import { money, useT } from '@/i18n';
 import { BigButton, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
+import { Button } from '@/ui/Button';
+import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-const STEPS: { icon: IconName; bg: ColorName; soft: ColorName; ink: ColorName; title: string; text: string }[] = [
-  { icon: 'bag', bg: 'violet', soft: 'violetSoft', ink: 'violetInk', title: 'Пакетті алдын ала алыңыз', text: '4–12 бірлік, бір төлеммен — жеңілдікпен.' },
-  { icon: 'qr', bg: 'orangeInk', soft: 'orangeSoft', ink: 'orangeInk', title: 'Кассада сканерлеңіз', text: '«Medeo бойынша» деп айтыңыз — кассир QR көрсетеді, сіз сканерлейсіз. Бірлік пакеттен шегеріледі.' },
-  { icon: 'gClock', bg: 'greenInk', soft: 'greenSoft', ink: 'greenInk', title: 'Қалғанын бақылаңыз', text: 'Мерзімі мен бірліктер әрдайым көз алдыңызда. Мерзімі өтсе, пайдаланылмаған бірліктің құны бонус болып түседі.' },
+const STEPS: { title: string; text: string }[] = [
+  { title: 'Пакетті алдын ала алыңыз', text: '4–12 бірлік, бір төлеммен, жеңілдікпен' },
+  { title: 'Кассада сканерлеңіз', text: '«Medeo бойынша» деп айтыңыз — кассир QR көрсетеді, сіз сканерлейсіз. Бірлік пакеттен шегеріледі.' },
+  { title: 'Қалғанын бақылаңыз', text: 'Мерзімі өтсе, пайдаланылмаған бірліктің құны бонус болып қайтады' },
 ];
+// Мысал (Figma «Мысал»): жеке-жеке 4 × 2 000 ₸, пакетпен 6 000 ₸ — көрнекі сандар
+const SINGLE = 8000;
+const PACK = 6000;
+const UNITS = 4;
 
 export default function How() {
   const { c } = useTheme();
-  const { t } = useT();
+  const { t, tt } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  const bar = (label: string, sum: number, fill: 'ink3' | 'success') => (
+    <View style={{ gap: z(6) }}>
+      <View style={s.between}>
+        <Text type="body">{label}</Text>
+        <Text type="bodyStrong">{money(sum)}</Text>
+      </View>
+      <View style={{ height: z(8), borderRadius: z(4), backgroundColor: c.elevated, overflow: 'hidden' }}>
+        <View style={{ height: '100%', width: `${(sum / SINGLE) * 100}%`, borderRadius: z(4), backgroundColor: c[fill] }} />
+      </View>
+    </View>
+  );
   return (
-    <Page title={t('Қалай жұмыс істейді?')} testID="how-page" bottom={<BigButton title={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />}>
-      {STEPS.map((x, i) => (
-        <View key={x.title} style={[s.card, { backgroundColor: c.surface }]}>
-          <View style={[s.tile, { backgroundColor: c[x.bg] }]}><Icon name={x.icon} size={26} color="onAccent" /></View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[s.num, { backgroundColor: c[x.soft] }]}><Text size={12} weight="semibold" color={x.ink}>{String(i + 1)}</Text></View>
-              <Text size={16} weight="bold" style={{ flexShrink: 1 }}>{t(x.title)}</Text>
+    <Page title={t('Қалай жұмыс істейді?')} gap={16} testID="how-page" bottom={<>
+      <BigButton title={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />
+      <Button title={t('Жиі қойылатын сұрақтар')} variant="ghost" onPress={() => router.push('/help')} testID="how-faq" />
+    </>}>
+      <Text type="h2" accessibilityRole="header">{t('Бір рет төлейсіз, бірнеше рет арзанырақ аласыз')}</Text>
+      <View>
+        {STEPS.map((x, i) => {
+          const last = i === STEPS.length - 1;
+          return (
+            <View key={x.title} style={{ flexDirection: 'row', gap: z(14) }}>
+              <View style={{ alignItems: 'center' }}>
+                <View style={[s.num, { width: z(32), height: z(32), backgroundColor: c.accent }]}><Text type="bodyStrong" color="dOnAccent">{String(i + 1)}</Text></View>
+                {last ? null : <View style={{ width: z(2), height: z(10), backgroundColor: c.accentSoft }} />}
+              </View>
+              <View style={{ flex: 1, gap: z(4), paddingTop: z(4), paddingBottom: last ? 0 : z(22) }}>
+                <Text type="h3">{t(x.title)}</Text>
+                <Text type="body" color="ink2">{t(x.text)}</Text>
+              </View>
             </View>
-            <Text size={14} color="ink2" lineHeight={20}>{t(x.text)}</Text>
-          </View>
-        </View>
-      ))}
-      <View style={[s.example, { backgroundColor: c.greenSoft }]}>
-        <Text size={13} weight="semibold" color="greenInk">{t('Мысал')}</Text>
-        <Text size={15} weight="semibold" lineHeight={21}>{t('«Тойымды»: 4 донер 8 000 ₸ емес, 6 000 ₸ — бір донер 1 500 ₸.')}</Text>
+          );
+        })}
+      </View>
+      <View style={{ backgroundColor: c.successSoft, borderRadius: z(24), padding: z(16), gap: z(12) }}>
+        <Text type="caption" color="success">{tt('Мысал · «{0}», {1} донер', ['Тойымды', UNITS])}</Text>
+        {bar(t('Жеке-жеке'), SINGLE, 'ink3')}
+        {bar(t('Medeo пакетімен'), PACK, 'success')}
+        <Text type="bodyStrong" color="success">{tt('{0} үнем, бір донер {1}', [money(SINGLE - PACK), money(PACK / UNITS)])}</Text>
       </View>
     </Page>
   );
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: 16, padding: 16, flexDirection: 'row', gap: 14 },
-  tile: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  num: { height: 23, minWidth: 24, borderRadius: 12, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  example: { borderRadius: 16, padding: 16, gap: 8 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  num: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });

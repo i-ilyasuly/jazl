@@ -1,4 +1,7 @@
-// Құрылғылар (Қауіпсіздік → Құрылғылар): аккаунтқа кірген құрылғылар (сервер: GET /v1/me/sessions), осы құрылғы — «Осы құрылғы» белгісімен.
+// Құрылғылар — Duet (Figma 27-блок, 23 бөлім, v1-a 834:16698): аккаунтқа кірген құрылғылар (сервер: GET /v1/me/sessions).
+// Осы құрылғы — бөлек блок (dSurface, бұрыш 24, шегініс 16, аралық 12): тақта 44 (бұрыш 14, successSoft), атауы Body strong, «Телефон · қазір белсенді» Caption ink2,
+// «Осы құрылғы» белгісі. «Басқа кірулер» тобы — жол шегінісі 12/14, тақта 40 (бұрыш 12, surface2), оң жақта «Шығару» (Body strong danger);
+// «Басқа құрылғылардың бәрінен шығу» (dangerSoft, бұрыш 16, 50 биік); ескерту (dSurface, бұрыш 16, шегініс 14, қалқан белгішесі + Caption ink2). Аралық 14.
 // Басқа құрылғы басылса — «Құрылғыдан шығару» парағы (ұстап тұрып растау; DELETE /v1/me/sessions/:id, push токені де өшеді).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,25 +11,28 @@ import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { dayWord } from '@/packs/time';
-import { Card, Page, StatusTag } from '@/profile/ui';
+import { Card, Note, Page, Section, Sep, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
 
 type Session = { id: string; provider: string; platform: string | null; device: string | null; appVersion: string | null; createdAt: string; lastUsedAt: string | null; current: boolean };
 const PROVIDER: Record<string, string> = { telegram: 'Telegram', phone: 'Телефон', apple: 'Apple', google: 'Google' };
-const PLATFORM: Record<string, string> = { ios: 'iPhone', android: 'Android', web: 'Веб' };
+const PLATFORM: Record<string, string> = { ios: 'iPhone', android: 'Android', web: 'Веб-браузер' };
 
 export default function Devices() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const { status } = useAuth();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ['sessions'], enabled: status === 'signedIn', queryFn: () => api.get<{ sessions: Session[] }>('/v1/me/sessions').then((r) => r.sessions) });
@@ -45,47 +51,77 @@ export default function Devices() {
     catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); } finally { setBusy(false); }
   };
   const list = q.data ?? [];
-  const others = list.filter((x) => !x.current).length;
+  const me = list.find((x) => x.current);
+  const rest = list.filter((x) => !x.current);
+  const others = rest.length;
+  const tile = (size: number, r: number, bg: 'successSoft' | 'surface2', x: Session) => (
+    <View style={{ width: z(size), height: z(size), borderRadius: z(r), backgroundColor: c[bg], alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={x.platform === 'web' ? 'gGlobe' : 'gPhone'} size={z(19.8)} color={bg === 'successSoft' ? 'success' : 'ink2'} strokePx={1.65} />
+    </View>
+  );
   return (
-    <Page title={t('Құрылғылар')} testID="devices-page">
-      {q.isLoading && !q.data ? <Skeleton height={180} radius={16} />
+    <Page title={t('Құрылғылар')} gap={14} testID="devices-page">
+      {q.isLoading && !q.data ? <Skeleton height={z(76)} radius={z(24)} />
         : q.isError && !q.data ? <ErrorBlock onRetry={() => void q.refetch()} />
           : (
-            <Card style={{ paddingHorizontal: 16 }}>
-              {list.map((x, i) => (
-                <Pressable key={x.id} disabled={x.current} onPress={() => setMenu(x)} scaleTo={0.99} testID={`device-${i}`}
-                  style={[s.row, i === list.length - 1 ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-                  <View style={[s.tile, { backgroundColor: c.fill }]}><Icon name="gPhone" size={18} color="ink2" /></View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text size={15} weight="semibold" numberOfLines={1}>{name(x)}</Text>
-                    <Text size={12} color="ink2" numberOfLines={1}>{`${t(PROVIDER[x.provider] ?? x.provider)} · ${dayWord(x.lastUsedAt ?? x.createdAt, lang, t)}`}</Text>
+            <>
+              {me ? (
+                <Card style={[s.row, { padding: z(16), gap: z(12) }]}>
+                  <View testID="device-0" style={[s.row, { flex: 1, gap: z(12) }]}>
+                    {tile(44, 14, 'successSoft', me)}
+                    <View style={{ flex: 1, gap: z(2) }}>
+                      <Text type="bodyStrong" numberOfLines={1}>{name(me)}</Text>
+                      <Text type="caption" color="ink2" numberOfLines={1}>{`${t(me.platform === 'web' ? 'Браузер' : 'Телефон')} · ${t('қазір белсенді')}`}</Text>
+                    </View>
+                    <StatusTag tone="green" text={t('Осы құрылғы')} style={{ alignSelf: 'center' }} />
                   </View>
-                  {x.current ? <StatusTag tone="green" text={t('Осы құрылғы')} /> : <Icon name="chev" size={18} color="chev" />}
-                </Pressable>
-              ))}
-            </Card>
+                </Card>
+              ) : null}
+              {others > 0 ? (
+                <>
+                  <Section>{t('Басқа кірулер')}</Section>
+                  <Card style={{ overflow: 'hidden' }}>
+                    {rest.map((x, i) => (
+                      <View key={x.id}>
+                        {i > 0 ? <Sep /> : null}
+                        <View style={[s.row, { paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12) }]}>
+                          {tile(40, 12, 'surface2', x)}
+                          <View style={{ flex: 1, gap: z(2) }}>
+                            <Text type="bodyStrong" numberOfLines={1}>{name(x)}</Text>
+                            <Text type="caption" color="ink2" numberOfLines={1}>{`${tt('{0} арқылы', [t(PROVIDER[x.provider] ?? x.provider)])} · ${dayWord(x.lastUsedAt ?? x.createdAt, lang, t)}`}</Text>
+                          </View>
+                          <Pressable testID={`device-${i + 1}`} onPress={() => setMenu(x)} hitSlop={10} scaleTo={0.96} accessibilityRole="button" accessibilityLabel={`${t('Шығару')}: ${name(x)}`}>
+                            <Text type="bodyStrong" color="dDanger">{t('Шығару')}</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ))}
+                  </Card>
+                  <Pressable testID="devices-revoke-others" onPress={() => setAllOpen(true)} scaleTo={0.99} accessibilityRole="button"
+                    style={[s.center, { height: z(50), borderRadius: z(16), backgroundColor: c.dangerSoft }]}>
+                    <Text type="bodyStrong" color="dDanger">{t('Басқа құрылғылардың бәрінен шығу')}</Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </>
           )}
-      {others > 0 ? <Button title={t('Басқа құрылғылардың бәрінен шығу')} variant="secondary" onPress={() => setAllOpen(true)} testID="devices-revoke-others" /> : null}
-      <Card style={{ padding: 16, gap: 6 }}>
-        <Text size={15} weight="bold">{t('Танымайтын құрылғы')}</Text>
-        <Text size={13} color="ink2" lineHeight={19}>{t('Танымайтын құрылғыны көрсеңіз — оны шығарып, кіру тәсіліңізді тексеріңіз.')}</Text>
-      </Card>
+      <Note icon="gShield">{t('Танымайтын құрылғыны көрсеңіз — оны шығарып, кіру тәсіліңізді тексеріңіз.')}</Note>
       <Sheet open={Boolean(menu)} onClose={() => { if (!busy) setMenu(null); }}>
         {menu ? (
-          <View style={{ gap: 12 }} testID="device-menu">
-            <Text size={22} weight="bold">{name(menu)}</Text>
-            <Text size={15} color="ink2">{t('Бұл құрылғыда аккаунттан шығады. Қайта кіру үшін кіру коды керек болады.')}</Text>
+          <View style={{ gap: z(14) }} testID="device-menu">
+            <Text type="h2" accessibilityRole="header">{name(menu)}</Text>
+            <Text type="body" color="ink2">{t('Бұл құрылғыда аккаунттан шығады. Қайта кіру үшін кіру коды керек болады.')}</Text>
             <HoldButton title={t('Ұстап тұрып шығару')} confirmedTitle={t('Шығарылуда…')} busy={busy} onConfirm={() => void drop(menu)} testID="device-revoke" />
-            <Button title={t('Бас тарту')} variant="secondary" onPress={() => setMenu(null)} />
+            <Button title={t('Бас тарту')} variant="ghost" onPress={() => setMenu(null)} />
           </View>
         ) : null}
       </Sheet>
       <Sheet open={allOpen} onClose={() => { if (!busy) setAllOpen(false); }}>
-        <View style={{ gap: 12 }} testID="devices-others-sheet">
-          <Text size={22} weight="bold">{t('Басқа құрылғылардан шығу')}</Text>
-          <Text size={15} color="ink2">{tt('Осы телефоннан басқа {0} құрылғыда аккаунттан шығады. Осы телефонда кірген күйіңіз қалады.', [others])}</Text>
+        <View style={{ gap: z(14) }} testID="devices-others-sheet">
+          <Text type="h2" accessibilityRole="header">{t('Басқа құрылғылардан шығу')}</Text>
+          <Text type="body" color="ink2">{tt('Осы телефоннан басқа {0} құрылғыда аккаунттан шығады. Осы телефонда кірген күйіңіз қалады.', [others])}</Text>
           <HoldButton title={t('Ұстап тұрып шығару')} confirmedTitle={t('Шығарылуда…')} busy={busy} onConfirm={() => void dropOthers()} testID="devices-others-confirm" />
-          <Button title={t('Бас тарту')} variant="secondary" onPress={() => setAllOpen(false)} />
+          <Button title={t('Бас тарту')} variant="ghost" onPress={() => setAllOpen(false)} />
         </View>
       </Sheet>
     </Page>
@@ -93,6 +129,6 @@ export default function Devices() {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
-  tile: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
 });

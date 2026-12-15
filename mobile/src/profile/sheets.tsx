@@ -1,146 +1,242 @@
-// Профильдің төменгі парақтары (Figma 23 P6 «Тіл», P7 «Қала», P8 «Тақырып», P11 «Шығу»; 06 «Аккаунтты жою · растау»).
-// P6–P11: парақ фоны bg (сұр), шегініс 16, аралық 12; тақырып 22 Bold, түсініктеме 14 ink2 (сол жақтан 4); топ — ақ, бұрыш 16,
-// жол 53 (шегініс 14), атауы 16 SemiBold; таңдалғаны — қара дөңгелек 24 + ақ ✓, таңдалмағаны — 2 px line жиегі.
-// Жою: ақ парақ, шегініс 20; қызыл ескерту (redSoft, бұрыш 14) — не жоғалатыны; «Иә, жоямын» (danger) / «Бас тарту» (fill), 51 биік, бұрыш 16.
-import { StyleSheet, View } from 'react-native';
+// Профильдің төменгі парақтары — Duet (27-блок): 23 «Тіл» (834:16583), 23 «Қала» (834:16615), 22 «Тақырып» (834:15725), 22 «Шығу» (834:15858);
+// жою парағы (06 «Аккаунтты жою · растау») бұрынғыдай.
+// Ортақ қаңқа: парақ elevated, бұрышы 24, шегініс 10/16/34/16, аралық 14, тұтқа 36×5 (Sheet padX=16).
+// Тақырып блогы: H2 + 4 + Caption ink2. Топ — surface, бұрышы 24, жолдар арасы 1 px line.
+// Таңдау дөңгелегі 22: таңдалғаны — elevated + 7 px accent сақина; таңдалмағаны — 1.5 px ink3 жиек.
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { useT, type Lang } from '@/i18n';
-import { CITIES } from '@/onboarding/cities';
+import { useLocation } from '@/location/LocationProvider';
+import { CITIES, nearestCity, type City } from '@/onboarding/cities';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
 import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
+/** Тақырып блогы (Figma «Тақырып»): H2 → 4 → Caption ink2 */
 function Head({ title, sub }: { title: string; sub?: string }) {
+  const k = usePageScale();
   return (
-    <View style={{ gap: 3, paddingLeft: 4 }}>
-      <Text size={22} weight="bold" accessibilityRole="header">{title}</Text>
-      {sub ? <Text size={14} color="ink2">{sub}</Text> : null}
+    <View style={{ gap: sc(4, k) }}>
+      <Text type="h2" accessibilityRole="header">{title}</Text>
+      {sub ? <Text type="caption" color="ink2">{sub}</Text> : null}
     </View>
   );
 }
 
-export function Tick({ on }: { on: boolean }) {
+/** Таңдау дөңгелегі 22 (Figma «Таңдау») */
+export function Radio({ on }: { on: boolean }) {
   const { c } = useTheme();
-  return on
-    ? <View style={[u.tick, { backgroundColor: c.ink }]}><Icon name="checkBold" size={14} color="bg" /></View>
-    : <View style={[u.tick, { borderWidth: 2, borderColor: c.line }]} />;
+  const k = usePageScale();
+  const d = sc(22, k);
+  return <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: c.elevated, borderWidth: on ? sc(7, k) : 1.5, borderColor: on ? c.accent : c.ink3 }} />;
 }
 
-function Option({ title, sub, on, onPress, right, last, disabled, testID }: { title: string; sub?: string; on?: boolean; onPress?: () => void; right?: React.ReactNode; last?: boolean; disabled?: boolean; testID?: string }) {
+/** Топ (Figma «Тілдер», «Қалалар»): surface, бұрышы 24 */
+function Group({ children }: { children: React.ReactNode }) {
   const { c } = useTheme();
-  return (
-    <Pressable testID={testID} disabled={disabled} onPress={onPress} scaleTo={0.99} accessibilityRole="radio" accessibilityState={{ selected: Boolean(on), disabled }}
-      style={[u.opt, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text size={16} weight="semibold" color={disabled ? 'ink3' : 'ink'}>{title}</Text>
-        {sub ? <Text size={13} color="greenInk">{sub}</Text> : null}
-      </View>
-      {right ?? <Tick on={Boolean(on)} />}
-    </Pressable>
-  );
+  const k = usePageScale();
+  return <View style={{ backgroundColor: c.dSurface, borderRadius: sc(24, k), overflow: 'hidden' }} accessibilityRole="radiogroup">{children}</View>;
 }
 
+/** Тіл парағы (Figma 23 «Қосымша тілі»): жол 14/14, аралық 12 — код тақташасы 40 (бұрыш 12) + атауы + екінші тілдегі атауы + дөңгелек */
 export function LangSheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: Lang; onPick: (l: Lang) => void }) {
   const { c } = useTheme();
   const { t } = useT();
-  return (
-    <Sheet open={open} onClose={onClose} bg="bg">
-      <View style={u.body} testID="lang-sheet">
-        <Head title={t('Тіл')} sub={t('Қолданба тілі бірден ауысады')} />
-        <View style={[u.group, { backgroundColor: c.surface }]}>
-          <Option testID="lang-kk" title="Қазақша" on={value === 'kk'} onPress={() => onPick('kk')} />
-          <Option testID="lang-ru" title="Русский" on={value === 'ru'} onPress={() => onPick('ru')} last />
-        </View>
-      </View>
-    </Sheet>
-  );
-}
-
-export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: string | null; onPick: (k: string) => void }) {
-  const { c } = useTheme();
-  const { t } = useT();
-  return (
-    <Sheet open={open} onClose={onClose} bg="bg">
-      <View style={u.body} testID="city-sheet">
-        <Head title={t('Қала')} sub={t('Ұсыныстар таңдалған қала бойынша көрсетіледі')} />
-        <View style={[u.group, { backgroundColor: c.surface }]}>
-          {CITIES.map((x, i) => (
-            <Option key={x.key} testID={`city-${x.key}`} title={t(x.label)} sub={x.open ? t('Ашық') : undefined} disabled={!x.open} last={i === CITIES.length - 1}
-              on={(value ?? 'karaganda') === x.key} onPress={() => onPick(x.key)}
-              right={x.open ? undefined : <View style={[u.soon, { backgroundColor: c.fill }]}><Text size={12} weight="semibold" color="ink2">{t('жуырда')}</Text></View>} />
-          ))}
-        </View>
-        <Text size={13} color="ink3" style={{ paddingLeft: 6 }}>{t('Басқа қалалар ашылғанда хабарлаймыз.')}</Text>
-      </View>
-    </Sheet>
-  );
-}
-
-/** Кішкене алдын ала көрініс (Figma P8): 84×120, бұрыш 14; жолақтар 22 биік (бұрыш 6) + сызық 5; астында батырма 14 */
-function Preview({ mode }: { mode: ThemeChoice }) {
-  const L = { bg: '#F4F4F2', card: '#FFFFFF', ink: '#121212' };
-  const D = { bg: '#0E0E0F', card: '#1C1C1F', ink: '#F2F2F2' };
-  const half = (p: typeof L, w: number) => (
-    <View style={{ width: w, height: 120, backgroundColor: p.bg, paddingHorizontal: 6, paddingTop: 8, gap: 6 }}>
-      {[0, 1, 2].map((k) => <View key={k} style={{ height: 22, borderRadius: 8, backgroundColor: p.card, justifyContent: 'center', paddingLeft: 6 }}><View style={{ width: w / 2.3, height: 5, borderRadius: 3, backgroundColor: p.ink }} /></View>)}
-      <View style={{ height: 14, borderRadius: 5, backgroundColor: p.ink, marginTop: 2 }} />
-    </View>
-  );
-  return (
-    <View style={{ width: 84, height: 120, borderRadius: 12, overflow: 'hidden', flexDirection: 'row' }} accessibilityElementsHidden>
-      {mode === 'system' ? <>{half(L, 42)}{half(D, 42)}</> : half(mode === 'dark' ? D : L, 84)}
-    </View>
-  );
-}
-
-export function ThemeSheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: ThemeChoice; onPick: (v: ThemeChoice) => void }) {
-  const { c } = useTheme();
-  const { t } = useT();
-  const items: { k: ThemeChoice; label: string; icon: 'gPhone' | 'gSun' | 'gMoon' }[] = [
-    { k: 'system', label: t('Жүйе'), icon: 'gPhone' }, { k: 'light', label: t('Жарық'), icon: 'gSun' }, { k: 'dark', label: t('Қараңғы'), icon: 'gMoon' },
+  const k = usePageScale();
+  const items: { key: Lang; code: string; title: string; sub: string }[] = [
+    { key: 'kk', code: 'ҚАЗ', title: 'Қазақша', sub: 'Казахский' },
+    { key: 'ru', code: 'РУС', title: 'Русский', sub: 'Орысша' },
   ];
   return (
-    <Sheet open={open} onClose={onClose} bg="bg">
-      <View style={u.body} testID="theme-sheet">
-        <Head title={t('Тақырып')} />
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+    <Sheet open={open} onClose={onClose} padX={16}>
+      <View style={{ gap: sc(14, k) }} testID="lang-sheet">
+        <Head title={t('Қосымша тілі')} sub={t('Ұсыныстар, хабарламалар және чектер де осы тілде көрсетіледі')} />
+        <Group>
+          {items.map((x, i) => {
+            const on = value === x.key;
+            return (
+              <Pressable key={x.key} testID={`lang-${x.key}`} onPress={() => onPick(x.key)} scaleTo={0.99} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={x.title}
+                style={[{ flexDirection: 'row', alignItems: 'center', gap: sc(12, k), padding: sc(14, k) }, i < items.length - 1 ? { borderBottomWidth: 1, borderBottomColor: c.line } : null]}>
+                <View style={{ width: sc(40, k), height: sc(40, k), borderRadius: sc(12, k), alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accentSoft : c.surface2 }}>
+                  <Text type="micro" color={on ? 'accentInk' : 'ink2'}>{x.code}</Text>
+                </View>
+                <View style={{ flex: 1, gap: sc(2, k) }}>
+                  <Text type="bodyStrong">{x.title}</Text>
+                  <Text type="caption" color="ink2">{x.sub}</Text>
+                </View>
+                <Radio on={on} />
+              </Pressable>
+            );
+          })}
+        </Group>
+        <Text type="caption" color="ink3">{t('Тіл бірден ауысады, қосымшаны қайта ашудың қажеті жоқ.')}</Text>
+      </View>
+    </Sheet>
+  );
+}
+
+/** Қала парағы (Figma 23 «Қала»): «Орнымды анықтау» (accentSoft, бұрыш 16, 12/14) → қалалар тобы.
+ *  Ашық қала: жол 14/14, атауы + «Қазір жұмыс істейді» (success) + дөңгелек. Ашылмағаны: 12/14, атауы ink2 + «Жуырда» ink3.
+ *  Figma-дағы «Хабарлау» батырмасы әзірге жоқ (хабарлау қызметі бэкендте жоқ).
+ *  «Орнымды анықтау» — онбордингтегідей (setup.tsx): координата серверге жіберілмейді; ашық қала табылса — таңдалады,
+ *  ашылмаған қала не рұқсат жоқ болса — жауап осы парақтың ішінде жазылады (тост парақтың астында қалып қоюы мүмкін). */
+export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: string | null; onPick: (k: string) => void }) {
+  const { c } = useTheme();
+  const { t, tt } = useT();
+  const k = usePageScale();
+  const { request, coords } = useLocation();
+  const [locating, setLocating] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [found, setFound] = useState<City | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Координата келген сәтте (рендер кезінде) ең жақын қаланы табамыз; таңдауды эффект жасайды (парақ жабылады)
+  if (locating && coords) {
+    setLocating(false);
+    const near = nearestCity(coords);
+    if (near.open) setFound(near);
+    else setNote(tt('{0} қаласында жуырда ашыламыз. Әзірге басқа қаланы таңдаңыз.', [t(near.label)]));
+  }
+  if (!open && (note || found || locating)) { setNote(null); setFound(null); setLocating(false); }
+  useEffect(() => {
+    if (timer.current && !locating) { clearTimeout(timer.current); timer.current = null; }
+    if (found) onPick(found.key);
+  }, [found, locating, onPick]);
+  const fail = t('Орныңызды анықтай алмадық. Қаланы тізімнен таңдаңыз.');
+  const locate = async () => {
+    if (locating) return;
+    setNote(null);
+    const ok = await request();
+    if (!ok) { setNote(fail); return; }
+    setLocating(true);
+    timer.current = setTimeout(() => { setLocating(false); setNote(fail); }, 8000);
+  };
+  const current = value ?? 'karaganda';
+  return (
+    <Sheet open={open} onClose={onClose} padX={16}>
+      <View style={{ gap: sc(14, k) }} testID="city-sheet">
+        <Head title={t('Қала')} sub={t('Ұсыныстар таңдалған қала бойынша көрсетіледі')} />
+        <View style={{ gap: sc(8, k) }}>
+          <Pressable testID="city-locate" onPress={() => void locate()} scaleTo={0.98} feedback="selection" accessibilityRole="button" accessibilityState={{ busy: locating }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: sc(10, k), paddingVertical: sc(12, k), paddingHorizontal: sc(14, k), borderRadius: sc(16, k), backgroundColor: c.accentSoft, opacity: locating ? 0.6 : 1 }}>
+            <Icon name="locate" size={sc(22, k)} color="accentInk" />
+            <Text type="bodyStrong" color="accentInk" style={{ flex: 1 }}>{t('Орнымды анықтау')}</Text>
+          </Pressable>
+          {note ? <Text type="caption" color="ink2" testID="city-locate-note" accessibilityLiveRegion="polite">{note}</Text> : null}
+        </View>
+        <Group>
+          {CITIES.map((x, i) => {
+            const on = x.open && current === x.key;
+            const line = i < CITIES.length - 1 ? { borderBottomWidth: 1, borderBottomColor: c.line } : null;
+            return x.open ? (
+              <Pressable key={x.key} testID={`city-${x.key}`} onPress={() => onPick(x.key)} scaleTo={0.99} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                style={[u.row, { gap: sc(12, k), padding: sc(14, k) }, line]}>
+                <View style={{ flex: 1, gap: sc(2, k) }}>
+                  <Text type="bodyStrong">{t(x.label)}</Text>
+                  <Text type="caption" color="success">{t('Қазір жұмыс істейді')}</Text>
+                </View>
+                <Radio on={on} />
+              </Pressable>
+            ) : (
+              <View key={x.key} testID={`city-${x.key}`} accessible accessibilityLabel={`${t(x.label)}, ${t('Жуырда')}`} accessibilityState={{ disabled: true }}
+                style={[u.row, { gap: sc(12, k), paddingVertical: sc(12, k), paddingHorizontal: sc(14, k) }, line]}>
+                <View style={{ flex: 1, gap: sc(2, k) }}>
+                  <Text type="bodyStrong" color="ink2">{t(x.label)}</Text>
+                  <Text type="caption" color="ink3">{t('Жуырда')}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </Group>
+      </View>
+    </Sheet>
+  );
+}
+
+/** Тақырыптың кішкене көрінісі (Figma «Көрініс»): 110 биік, бұрышы 12; ішінде 8/14 шегініспен 3 жолақ 14 (бұрышы 5, аралық 8),
+ *  12-ден кейін accent жолақ 16 (бұрышы 8). Жарық: #f5f7fa + ақ жолақ; түнгі: #12141a + #333842; жүйе: оң жартысы түнгі, жолақтар ақ 85%. */
+function Preview({ mode }: { mode: ThemeChoice }) {
+  const { c } = useTheme();
+  const k = usePageScale();
+  const dark = mode === 'dark';
+  const bar = dark ? '#333842' : '#ffffff';
+  return (
+    <View style={{ height: sc(110, k), borderRadius: sc(12, k), overflow: 'hidden', backgroundColor: dark ? '#12141a' : '#f5f7fa', paddingHorizontal: sc(8, k), paddingTop: sc(14, k) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {mode === 'system' ? <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '50.5%', backgroundColor: '#12141a' }} /> : null}
+      {[0, 1, 2].map((i) => <View key={i} style={{ height: sc(14, k), borderRadius: sc(5, k), backgroundColor: bar, opacity: mode === 'system' ? 0.85 : 1, marginBottom: sc(8, k) }} />)}
+      <View style={{ height: sc(16, k), borderRadius: sc(8, k), backgroundColor: c.accent, marginTop: sc(4, k) }} />
+    </View>
+  );
+}
+
+/** Тақырып парағы (Figma 22 «Тақырып»): бас жолы — H2 + «Дайын» (accentInk, жабады); 3 карта (аралық 8, шегініс 8, бұрышы 16):
+ *  таңдалғаны — accentSoft + 2 px accent жиек, атауы accentInk; қалғаны — surface + 1 px line. «Жүйе» астында — «Қазір: …» (Micro ink2).
+ *  Таңдау бірден қолданылады, парақ «Дайын» басылғанда не сыртын басқанда жабылады. */
+export function ThemeSheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: ThemeChoice; onPick: (v: ThemeChoice) => void }) {
+  const { c } = useTheme();
+  const phone = useColorScheme(); // «Қазір: …» — телефонның өз баптауы (жүйе таңдалса, қосымша соған ереді)
+  const { t, tt } = useT();
+  const k = usePageScale();
+  const items: { k: ThemeChoice; label: string }[] = [{ k: 'system', label: t('Жүйе') }, { k: 'light', label: t('Жарық') }, { k: 'dark', label: t('Түнгі') }];
+  return (
+    <Sheet open={open} onClose={onClose} padX={16}>
+      <View style={{ gap: sc(14, k) }} testID="theme-sheet">
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text type="h2" accessibilityRole="header">{t('Тақырып')}</Text>
+          <Pressable testID="theme-done" onPress={onClose} hitSlop={10} accessibilityRole="button">
+            <Text type="bodyStrong" color="accentInk">{t('Дайын')}</Text>
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: sc(8, k) }} accessibilityRole="radiogroup">
           {items.map((x) => {
             const on = value === x.k;
             return (
               <Pressable key={x.k} testID={`theme-${x.k}`} onPress={() => onPick(x.k)} scaleTo={0.97} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={x.label}
-                style={[u.themeCard, { backgroundColor: c.surface, borderColor: on ? c.ink : 'transparent' }]}>
+                style={{ flex: 1, padding: sc(8, k), gap: sc(8, k), borderRadius: sc(16, k), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : c.line }}>
                 <Preview mode={x.k} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Icon name={x.icon} size={16} />
-                  <Text size={13} weight="semibold">{x.label}</Text>
-                </View>
-                <Tick on={on} />
+                <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} align="center">{x.label}</Text>
+                <Text type="micro" color="ink2" align="center">{x.k === 'system' ? tt('Қазір: {0}', [phone === 'dark' ? t('Түнгі') : t('Жарық')]) : ' '}</Text>
               </Pressable>
             );
           })}
         </View>
+        <Text type="caption" color="ink2">{t('«Жүйе» телефоныңыздың баптауына қарай кешке өздігінен түнгі режимге ауысады. Таңдағаныңыз бірден қолданылады.')}</Text>
       </View>
     </Sheet>
   );
 }
 
-export function LogoutSheet({ open, onClose, onConfirm, busy }: { open: boolean; onClose: () => void; onConfirm: () => void; busy?: boolean }) {
+/** Шығу парағы (Figma 22 «Шығу»): ортада dangerSoft дөңгелек 56 + жебе 24 (danger) → H2 → Body ink2 →
+ *  «Қайта кіру: …» (surface, бұрышы 16, 12/14, кілт 19.8 + Caption ink2) → «Шығу» (dangerSoft, бұрышы 16, 52) → «Қалу» (мөлдір). */
+export function LogoutSheet({ open, onClose, onConfirm, busy, relogin }: { open: boolean; onClose: () => void; onConfirm: () => void; busy?: boolean; relogin?: string | null }) {
   const { c } = useTheme();
-  const { t } = useT();
+  const { t, tt } = useT();
+  const k = usePageScale();
   return (
-    <Sheet open={open} onClose={onClose} bg="bg">
-      <View style={u.body} testID="logout-sheet">
-        <Head title={t('Шығасыз ба?')} />
-        <Text size={15} color="ink2" lineHeight={21}>{t('Пакеттеріңіз бен бонусыңыз аккаунтта сақталады. Қайта кіргенде бәрі орнында болады.')}</Text>
-        <Pressable testID="logout-confirm" disabled={busy} onPress={onConfirm} style={[u.btn, { backgroundColor: c.ink, borderRadius: 16 }]} accessibilityRole="button">
-          <Icon name="gOut" size={18} color="bg" />
-          <Text size={16} weight="semibold" color="bg">{t('Шығу')}</Text>
+    <Sheet open={open} onClose={onClose} padX={16}>
+      <View style={{ gap: sc(14, k) }} testID="logout-sheet">
+        <View style={{ alignSelf: 'center', width: sc(56, k), height: sc(56, k), borderRadius: sc(28, k), backgroundColor: c.dangerSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="back" size={sc(24, k)} color="dDanger" />
+        </View>
+        <Text type="h2" align="center" accessibilityRole="header">{t('Аккаунттан шығасыз ба?')}</Text>
+        <Text type="body" color="ink2" align="center">{t('Пакеттеріңіз бен бонусыңыз сақталады. Қайта кіргенде бәрі орнында болады.')}</Text>
+        {relogin ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(8, k), paddingVertical: sc(12, k), paddingHorizontal: sc(14, k), borderRadius: sc(16, k), backgroundColor: c.dSurface }}>
+            <Icon name="gKeyR" size={sc(19.8, k)} color="ink2" strokePx={1.65 * k} />
+            <Text type="caption" color="ink2" style={{ flex: 1 }}>{tt('Қайта кіру: {0}', [relogin])}</Text>
+          </View>
+        ) : null}
+        <Pressable testID="logout-confirm" disabled={busy} onPress={onConfirm} scaleTo={0.98} accessibilityRole="button" accessibilityState={{ busy: Boolean(busy) }}
+          style={[u.center, { height: sc(52, k), borderRadius: sc(16, k), backgroundColor: c.dangerSoft, opacity: busy ? 0.6 : 1 }]}>
+          <Text type="button" color="dDanger">{t('Шығу')}</Text>
         </Pressable>
-        <Pressable onPress={onClose} style={[u.btn, { backgroundColor: c.surface, borderRadius: 16 }]} accessibilityRole="button">
-          <Text size={16} weight="semibold">{t('Бас тарту')}</Text>
+        <Pressable testID="logout-stay" disabled={busy} onPress={onClose} scaleTo={0.98} accessibilityRole="button" style={[u.center, { height: sc(52, k), borderRadius: 999 }]}>
+          <Text type="button">{t('Қалу')}</Text>
         </Pressable>
       </View>
     </Sheet>
@@ -168,11 +264,7 @@ export function DeleteSheet({ open, onClose, onConfirm, busy, lines }: { open: b
 }
 
 const u = StyleSheet.create({
-  body: { gap: 12 },
-  group: { borderRadius: 16, paddingHorizontal: 16 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, minHeight: 53 },
-  tick: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  soon: { borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
-  themeCard: { flex: 1, borderRadius: 16, borderWidth: 2, paddingTop: 10, paddingHorizontal: 10, paddingBottom: 12, gap: 8, alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
   btn: { height: 51, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 });

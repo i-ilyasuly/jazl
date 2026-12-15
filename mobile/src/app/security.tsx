@@ -1,7 +1,11 @@
-// 22-A — Қауіпсіздік (Figma 104:3): «Растау» тобы — «Бірлік жұмсағанда растау» (PIN, серверде), «Биометрия» (құрылғыда), «PIN-ді өзгерту»;
-// «Қолданба» тобы — «Сақталған картамен төлеу» → Төлем тәсілдері; «Қашан сұралады» түсіндірмесі.
+// Қауіпсіздік — Duet (Figma 27-блок, 20 бөлім, v1-a 834:13923): мазмұн навигациядан 16 төмен, топтар арасы 20 (атауы мен топ арасы 8).
+// «Растау» — «Бірлікті жұмсағанда растау» (PIN, серверде), «Биометрия» (құрылғыда), «PIN-кодты өзгерту»; «Құрылғы» — «Кірген құрылғылар» (саны), «Деректерімді жүктеу».
+// Жол: шегініс 12/14, аралық 12; белгіше-тақта 36 (бұрыш 10, accentSoft, белгіше 19,8 accentInk), атауы Duet/Body, түсініктемесі Caption ink2;
+// оң жақта Duet қосқышы (51×31) не › (Body L ink3). Астында түсіндірме (infoSoft, бұрыш 16, Body) және «Аккаунтты жою» (dSurface, бұрыш 16, Body strong danger).
+// Figma-дағы «Автоқұлып» салынбады: қосымшада құлып экраны жоқ (растау тек бірлік жұмсағанда). «Барлық құрылғыдан шығу» орнында — «Аккаунтты жою»
+// (Duet 07: Профильден осында көшкен); басқа құрылғылардан шығу — «Кірген құрылғылар» бетінде. Төлем тәсілдері — Профильдегі «Төлем» батырмасында.
 // PIN енгізу — 4 нүкте (PinSheet-тегідей); қосу: жаңа PIN × 2, өшіру: қазіргі PIN, өзгерту: ескі → жаңа × 2.
-// Автоқұлып (Figma) — қосымшада құлып экраны жоқ (растау тек бірлік жұмсағанда), сондықтан қойылмады.
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useEffect, useState } from 'react';
@@ -16,19 +20,19 @@ import { prefs } from '@/lib/prefs';
 import { bioAvailable, dropBio, enrollBio } from '@/packs/bio';
 import { clearPinToken, verifyPin } from '@/packs/api';
 import { dropPin, setPin } from '@/profile/api';
-import { Toggle } from '@/profile/Toggle';
-import { Card, Page } from '@/profile/ui';
+import { Card, Page, Section, Sep } from '@/profile/ui';
 import { useDeleteAccount } from '@/profile/useDeleteAccount';
 import { useTheme } from '@/theme/ThemeProvider';
-import { type ColorName } from '@/theme/tokens';
 import { useShake } from '@/ui/motionHooks';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { PinField } from '@/ui/PinField';
 import { Text } from '@/ui/Text';
+import { Toggle } from '@/ui/Toggle';
 
 type Flow = { kind: 'on' | 'off' | 'change'; step: number; pins: string[] } | null;
 
@@ -37,8 +41,12 @@ export default function Security() {
   const { c } = useTheme();
   const { t, tt } = useT();
   const toast = useToast();
-  const { user, updateMe } = useAuth();
+  const { user, updateMe, status } = useAuth();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const on = Boolean(user?.hasPin);
+  // «Кірген құрылғылар» оң жағындағы сан (Құрылғылар бетімен бір сұрау, кэштен)
+  const sessions = useQuery({ queryKey: ['sessions'], enabled: status === 'signedIn', queryFn: () => api.get<{ sessions: unknown[] }>('/v1/me/sessions').then((r) => r.sessions) });
   const [bio, setBio] = useState(true);
   const [bioHw, setBioHw] = useState(false);
   const [flow, setFlow] = useState<Flow>(null);
@@ -105,51 +113,59 @@ export default function Security() {
     }
   };
 
-  const row = (icon: IconName, bg: ColorName, fg: ColorName, title: string, sub: string | null, right: React.ReactNode, last?: boolean, onPress?: () => void) => {
+  // Жол (Figma «Бірлікті жұмсағанда растау»): шегініс 12/14, аралық 12
+  const row = (icon: IconName, title: string, sub: string | null, right: React.ReactNode, onPress?: () => void, testID?: string) => {
     const body = (
-      <View style={[s.row, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-        <View style={[s.tile, { backgroundColor: c[bg] }]}><Icon name={icon} size={18} color={fg} /></View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text size={15} weight="semibold">{title}</Text>
-          {sub ? <Text size={12} color="ink2">{sub}</Text> : null}
+      <View style={[s.row, { paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12), minHeight: z(60) }]}>
+        <View style={[s.tile, { width: z(36), height: z(36), borderRadius: z(10), backgroundColor: c.accentSoft }]}><Icon name={icon} size={z(19.8)} color="accentInk" strokePx={1.65} /></View>
+        <View style={{ flex: 1, gap: z(2) }}>
+          <Text type="body">{title}</Text>
+          {sub ? <Text type="caption" color="ink2">{sub}</Text> : null}
         </View>
         {right}
       </View>
     );
-    return onPress ? <Pressable onPress={onPress} scaleTo={0.99} accessibilityRole="button">{body}</Pressable> : body;
+    return onPress ? <Pressable testID={testID} onPress={onPress} scaleTo={0.99} accessibilityRole="button">{body}</Pressable> : body;
   };
+  const chev = <Text type="bodyL" color="ink3">›</Text>;
+  const count = sessions.data?.length;
 
   return (
-    <Page title={t('Қауіпсіздік')} testID="security-page">
-      <Text size={14} weight="semibold" color="ink3" style={{ paddingLeft: 10, paddingTop: 4 }}>{t('Растау')}</Text>
-      <Card style={{ paddingHorizontal: 16 }}>
-        {row('gShield', 'greenSoft', 'greenInk', t('Бірлік жұмсағанда растау'), t('QR, тапсырыс, жоспар'),
-          <Toggle testID="sec-pin" label={t('Бірлік жұмсағанда растау')} value={on} onChange={(v) => { setErr(null); setP(''); setFlow({ kind: v ? 'on' : 'off', step: 0, pins: [] }); }} />)}
-        {row('gFace', 'blueSoft', 'blue', t('Биометрия'), t('Саусақ ізі / Face ID, болмаса PIN'),
-          <Toggle testID="sec-bio" label={t('Биометрия')} value={bio && bioHw} disabled={!bioHw} onChange={(v) => { setBio(v); void prefs.set('bio', v ? '1' : '0').then(() => (v ? enrollBio() : dropBio())); }} />, !on)}
-        {on ? row('gKey', 'violetSoft', 'violetInk', t('PIN-ді өзгерту'), null, <Icon name="chev" size={18} color="chev" />, true, () => { setErr(null); setP(''); setFlow({ kind: 'change', step: 0, pins: [] }); }) : null}
-      </Card>
-      <Text size={14} weight="semibold" color="ink3" style={{ paddingLeft: 10, paddingTop: 4 }}>{t('Қолданба')}</Text>
-      <Card style={{ paddingHorizontal: 16 }}>
-        {row('gCard', 'yellowSoft', 'yellowInk', t('Сақталған картамен төлеу'), t('Төлем тәсілдерін өзгерту'), <Icon name="chev" size={18} color="chev" />, false, () => router.push('/cards'))}
-        {row('gPhone', 'blueSoft', 'blue', t('Құрылғылар'), t('Аккаунтқа кірген құрылғылар'), <Icon name="chev" size={18} color="chev" />, false, () => router.push('/devices'))}
-        {row('gDoc', 'fill', 'ink2', t('Деректерімді жүктеу'), t('Medeo сақтаған барлық дерек, JSON файл'), <Icon name="chev" size={18} color="chev" />, true, () => void exportData())}
-      </Card>
-      <View testID="row-delete"><Card style={{ paddingHorizontal: 16 }}>
-        {row('gTrash', 'dangerSoft', 'dDanger', t('Аккаунтты жою'), t('Пакеттер мен бонус жабылады'), <Icon name="chev" size={18} color="chev" />, true, del.open)}
-      </Card></View>
-      <Card style={{ padding: 16, gap: 6 }}>
-        <Text size={15} weight="bold">{t('Қашан сұралады')}</Text>
-        <Text size={13} color="ink2" lineHeight={19}>{t('Қолданба ашылғанда құлып сұралмайды — пакеттерді көру қауіпсіз. Растау бірлік жұмсалатын сәтте ғана сұралады: алдымен саусақ ізі не Face ID, өтпесе PIN. PIN-ді ұмытсаңыз, кіру аккаунтыңыз арқылы қалпына келтіре аласыз.')}</Text>
-      </Card>
+    <Page title={t('Қауіпсіздік')} testID="security-page" top={16} gap={20}>
+      <View style={{ gap: z(8) }}>
+        <Section>{t('Растау')}</Section>
+        <Card style={{ overflow: 'hidden' }}>
+          {row('gShield', t('Бірлікті жұмсағанда растау'), t('Пакеттен алған сайын сұралады'),
+            <Toggle testID="sec-pin" label={t('Бірлікті жұмсағанда растау')} value={on} onChange={(v) => { setErr(null); setP(''); setFlow({ kind: v ? 'on' : 'off', step: 0, pins: [] }); }} />)}
+          <Sep />
+          {row('gFace', t('Биометрия'), t('Саусақ ізі / Face ID, болмаса PIN'),
+            <Toggle testID="sec-bio" label={t('Биометрия')} value={bio && bioHw} disabled={!bioHw} onChange={(v) => { setBio(v); void prefs.set('bio', v ? '1' : '0').then(() => (v ? enrollBio() : dropBio())); }} />)}
+          {on ? <><Sep />{row('gKey', t('PIN-кодты өзгерту'), null, chev, () => { setErr(null); setP(''); setFlow({ kind: 'change', step: 0, pins: [] }); }, 'sec-change')}</> : null}
+        </Card>
+      </View>
+      <View style={{ gap: z(8) }}>
+        <Section>{t('Құрылғы')}</Section>
+        <Card style={{ overflow: 'hidden' }}>
+          {row('gPhone', t('Кірген құрылғылар'), null, <View style={[s.row, { gap: z(4) }]}>{count ? <Text type="body" color="ink2">{String(count)}</Text> : null}{chev}</View>, () => router.push('/devices'), 'sec-devices')}
+          <Sep />
+          {row('gDoc', t('Деректерімді жүктеу'), t('Барлық дерек бір файлда'), chev, () => void exportData(), 'sec-export')}
+        </Card>
+      </View>
+      <View style={{ backgroundColor: c.infoSoft, borderRadius: z(16), padding: z(14) }}>
+        <Text type="body">{t('Қосымшаны ашқанда PIN сұралмайды. Ол тек пакеттен бірлік алғанда ғана керек.')}</Text>
+      </View>
+      <Pressable testID="row-delete" onPress={del.open} scaleTo={0.99} accessibilityRole="button"
+        style={[s.tile, { height: z(50), borderRadius: z(16), backgroundColor: c.dSurface }]}>
+        <Text type="bodyStrong" color="dDanger">{t('Аккаунтты жою')}</Text>
+      </Pressable>
 
       <Sheet open={Boolean(flow)} onClose={() => { if (!busy) setFlow(null); }}>
         {flow ? (
-          <View style={{ paddingHorizontal: 20, gap: 14, alignItems: 'center' }} testID="pin-setup">
-            <Text size={22} weight="bold" align="center">{steps[flow.kind][flow.step]}</Text>
+          <View style={{ gap: z(14), alignItems: 'center' }} testID="pin-setup">
+            <Text type="h2" align="center">{steps[flow.kind][flow.step]}</Text>
             <PinField key={`${flow.kind}-${flow.step}-${flow.pins.length}`} testID="pin-setup-input" value={pin} editable={!busy} shakeStyle={shake.style} label={t('PIN-код')}
               onChange={(d) => { setP(d); if (d.length === 4) { setP(''); enter(d); } }} />
-            {err ? <Text size={14} color="red" align="center">{err}</Text> : null}
+            {err ? <Text type="caption" color="dDanger" align="center">{err}</Text> : null}
           </View>
         ) : null}
       </Sheet>
@@ -159,8 +175,8 @@ export default function Security() {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
-  tile: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  tile: { alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 18, paddingVertical: 10 },
   dot: { width: 16, height: 16, borderRadius: 8 },
   hidden: { position: 'absolute', opacity: 0.01, width: 1, height: 1 },

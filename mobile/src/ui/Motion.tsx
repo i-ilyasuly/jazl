@@ -8,7 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
-import type { ColorName } from '@/theme/tokens';
+import type { ColorName, Role } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { Text, type TxtProps } from './Text';
 
@@ -150,15 +150,17 @@ export function DrawCheck({ on, color, size = 16 }: { on: boolean; color: string
 
 // ─── 2.11 Save Button күйлері ────────────────────────────────────────────────────────────────────────────────────────
 // idle → (busy) үш нүкте → (done) ✓ + «Сақталды» серіппемен шығады. Мазмұн ауысқанда жұмсақ алмасады.
-export function SaveLabel({ state, title, doneTitle, color }: { state: 'idle' | 'busy' | 'done'; title: string; doneTitle: string; color: string }) {
+/** role — Duet мәтін стилі (мыс. «button»: 16/20 Semi Bold); берілмесе бұрынғы 16 SemiBold */
+export function SaveLabel({ state, title, doneTitle, color, role }: { state: 'idle' | 'busy' | 'done'; title: string; doneTitle: string; color: string; role?: Role }) {
+  const tx = role ? ({ type: role } as const) : ({ size: 16, weight: 'semibold' } as const);
   return (
     <Animated.View key={state} entering={state === 'idle' ? FadeIn.duration(160) : FadeIn.duration(180).springify()} style={s.saveRow}>
       {state === 'busy' ? <PulsingDots color={color} /> : state === 'done' ? (
         <>
           <DrawCheck on color={color} size={20} />
-          <Text size={16} weight="semibold" style={{ color }}>{doneTitle}</Text>
+          <Text {...tx} style={{ color }}>{doneTitle}</Text>
         </>
-      ) : <Text size={16} weight="semibold" style={{ color }}>{title}</Text>}
+      ) : <Text {...tx} style={{ color }}>{title}</Text>}
     </Animated.View>
   );
 }

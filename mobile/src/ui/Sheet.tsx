@@ -21,7 +21,8 @@ const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 /** bg — парақ фоны: әдепкі elevated (Duet); Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
 /** trayKey (35-құжат 3.1, Reacticx «Tray»): берілсе, парақ қадамнан қадамға (мыс. төлем → тәсіл → Kaspi) биіктігін серіппемен
  *  өзгертіп ауысады, ескі мазмұн сөніп, жаңасы сәл үлкейіп шығады — парақ жабылып-ашылмайды, «бір тірі қорап» сезімі. */
-export function Sheet({ open, onClose, children, bg = 'elevated', grabber = true, corner = 24, trayKey }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string }) {
+/** padX — бүйір шегінісі: әдепкі 20 (Duet 05); профиль парақтары (Figma 22–23: тіл, қала, тақырып, шығу) — 16 */
+export function Sheet({ open, onClose, children, bg = 'elevated', grabber = true, corner = 24, trayKey, padX = 20 }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string; padX?: number }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -89,7 +90,7 @@ export function Sheet({ open, onClose, children, bg = 'elevated', grabber = true
           <RNPressable accessibilityRole="button" accessibilityLabel={t('Жабу')} style={StyleSheet.absoluteFill} onPress={onClose} />
         </Animated.View>
         <GestureDetector gesture={pan}>
-          <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingTop: sc(10, k), paddingHorizontal: sc(20, k), gap: sc(14, k), paddingBottom: Math.max(ins.bottom, sc(20, k)) + sc(14, k), borderTopLeftRadius: sc(corner, k), borderTopRightRadius: sc(corner, k) }, sheetStyle]}>
+          <Animated.View onLayout={onLayout} accessibilityViewIsModal style={[s.sheet, { backgroundColor: c[bg], paddingTop: sc(10, k), paddingHorizontal: sc(padX, k), gap: sc(14, k), paddingBottom: Math.max(ins.bottom, sc(20, k)) + sc(14, k), borderTopLeftRadius: sc(corner, k), borderTopRightRadius: sc(corner, k) }, sheetStyle]}>
             {/* Резеңке созылғанда астынан саңылау көрінбеуі үшін — парақ түсімен төмен қарай жалғасы */}
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -40, height: 40, backgroundColor: c[bg] }} />
             {grabber ? <View style={[s.grabber, { width: sc(36, k), height: sc(5, k), backgroundColor: c.line }]} /> : null}

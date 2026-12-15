@@ -14,6 +14,8 @@ export const LEGAL = {
 
 /** Мекеме өтінімі: сайттағы мекемелер бетінің форма бөлімі (Патша, 2026-12-02: KYC мини аппта қалады, қосымшадан — сайтқа) */
 export const VENUE_APPLY = '/venues#apply';
+/** Қолдау (Telegram бот): «Қолдауға жазу», «Нөмірді ауыстыру керек пе?» */
+export const SUPPORT_BOT = 'https://t.me/Mmedeo_bot';
 
 export const siteUrl = (lang: Lang, path: string) => `${SITE}${lang === 'ru' ? '/ru' : ''}${path}`;
 

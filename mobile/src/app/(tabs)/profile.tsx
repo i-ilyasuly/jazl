@@ -27,19 +27,13 @@ import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { openSite, VENUE_APPLY } from '@/lib/links';
 import { ListGroup, ListRow } from '@/ui/List';
+import { maskPhone } from '@/lib/phone';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { tabBarSpace } from '@/ui/TabBar';
 import { Text, TextScale } from '@/ui/Text';
 
 type SheetKind = 'lang' | 'city' | 'theme' | 'logout' | null;
-
-/** Figma: «+7 701 ••• 45 12» — нөмірдің ортасы жасырылады (экранды біреу көрсе де толық нөмір көрінбейді) */
-function maskPhone(p: string): string {
-  const d = p.replace(/\D/g, '');
-  if (d.length !== 11) return p;
-  return `+${d[0]} ${d.slice(1, 4)} ••• ${d.slice(7, 9)} ${d.slice(9, 11)}`;
-}
 
 export default function Profile() {
   const { c, choice, setChoice } = useTheme();
@@ -89,7 +83,9 @@ export default function Profile() {
   };
   const logout = async () => { setBusy(true); try { await signOut(); } finally { setBusy(false); setSheet(null); } };
 
-  const themeLabel = { system: t('Жүйе бойынша'), light: t('Жарық'), dark: t('Қараңғы') }[choice];
+  const themeLabel = { system: t('Жүйе бойынша'), light: t('Жарық'), dark: t('Түнгі') }[choice];
+  // Шығу парағы (Figma 22): «Қайта кіру: Telegram немесе +7 701 ••• 45 12»
+  const relogin = [user?.telegram ? 'Telegram' : null, user?.phone ? maskPhone(user.phone) : null].filter(Boolean).join(` ${t('немесе')} `) || null;
   const secSub = tt('{0}, аккаунтты жою', [user?.hasPin ? t('PIN: қосулы') : t('Растау өшірулі')]);
 
   return (
@@ -171,8 +167,8 @@ export default function Profile() {
 
       <LangSheet open={sheet === 'lang'} onClose={() => setSheet(null)} value={lang} onPick={pickLang} />
       <CitySheet open={sheet === 'city'} onClose={() => setSheet(null)} value={city} onPick={pickCity} />
-      <ThemeSheet open={sheet === 'theme'} onClose={() => setSheet(null)} value={choice} onPick={(v) => { setChoice(v); setSheet(null); }} />
-      <LogoutSheet open={sheet === 'logout'} onClose={() => setSheet(null)} onConfirm={() => void logout()} busy={busy} />
+      <ThemeSheet open={sheet === 'theme'} onClose={() => setSheet(null)} value={choice} onPick={setChoice} />
+      <LogoutSheet open={sheet === 'logout'} onClose={() => setSheet(null)} onConfirm={() => void logout()} busy={busy} relogin={relogin} />
     </View>
     </TextScale.Provider>
   );

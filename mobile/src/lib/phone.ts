@@ -16,3 +16,10 @@ export const fmtNational = (d: string) => [d.slice(0, 3), d.slice(3, 6), d.slice
 
 /** 77011234567 → «+7 701 234 56 78» */
 export const fmtFull = (full: string) => `+7 ${fmtNational(full.replace(/\D/g, '').slice(1))}`.trim();
+
+/** Figma: «+7 701 ••• 45 12» — нөмірдің ортасы жасырылады (экранды біреу көрсе де толық нөмір көрінбейді) */
+export function maskPhone(p: string): string {
+  const d = p.replace(/\D/g, '');
+  if (d.length !== 11) return p;
+  return `+${d[0]} ${d.slice(1, 4)} ••• ${d.slice(7, 9)} ${d.slice(9, 11)}`;
+}
