@@ -27,6 +27,8 @@ type Props = {
   disabled?: boolean;
   /** Ені: fill — ата-анасына толық, auto — мазмұнына қарай */
   width?: 'fill' | 'auto';
+  /** Биіктігі: l — 52 (әдепкі), m — 48, шегініс 22 (Duet 08 «Пакет таңдау» — төменгі панельде бағамен қатар) */
+  size?: 'l' | 'm';
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
   testID?: string;
@@ -42,7 +44,7 @@ const V: Record<Variant, { bg: ColorName | null; fg: ColorName; raw?: string }> 
   kaspi: { bg: null, fg: 'onAccent', raw: KASPI_RED },
 };
 
-export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, width = 'fill', style, accessibilityHint, testID }: Props) {
+export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, width = 'fill', size = 'l', style, accessibilityHint, testID }: Props) {
   const { c } = useTheme();
   const k = useContext(TextScale);
   const z = (n: number) => Math.round(n * k * 2) / 2;
@@ -59,7 +61,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       testID={testID}
       feedback={plain ? 'selection' : 'light'}
       style={[
-        plain ? [s.plain, { paddingHorizontal: z(8) }] : [s.base, { height: z(52), paddingHorizontal: z(24) }],
+        plain ? [s.plain, { paddingHorizontal: z(8) }] : [s.base, size === 'm' ? { height: z(48), paddingHorizontal: z(22) } : { height: z(52), paddingHorizontal: z(24) }],
         v.bg ? { backgroundColor: c[v.bg] } : v.raw ? { backgroundColor: v.raw } : null,
         width === 'fill' ? s.fill : null,
         style,

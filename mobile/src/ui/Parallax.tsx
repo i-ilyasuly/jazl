@@ -109,9 +109,9 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
   const titleSt = useAnimatedStyle(() => ({ opacity: pv.get(), transform: [{ translateY: (1 - pv.get()) * 10 }] }));
   const list = actions ?? (action ? [action] : []);
   return (
-    <View style={[s.wrap, { height: top + BAR }]} pointerEvents="box-none">
-      <Animated.View pointerEvents="none" style={[s.edge, { height: top + BAR + 18 }, edgeSt]}>
-        <LinearGradient colors={[c.bg, c.bg, withAlpha(c.bg, 0)]} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
+    <View style={[s.wrap, { height: top + sc(BAR, k) }]} pointerEvents="box-none">
+      <Animated.View pointerEvents="none" style={[s.edge, { height: top + sc(BAR, k) + 18 }, edgeSt]}>
+        <LinearGradient colors={[c.dBg, c.dBg, withAlpha(c.dBg, 0)]} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <View style={[s.row, { paddingTop: top, paddingHorizontal: sc(16, k), gap: sc(8, k) }]} pointerEvents="box-none">
         <View style={s.side}>
