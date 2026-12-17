@@ -98,7 +98,7 @@ export default function OrderScreen() {
       <View style={{ gap: z(10) }}>
         <SectionHead title={t('Қайдан аласыз')} />
         {cur ? (
-          <Pressable testID="order-branch" disabled={branches.length < 2} onPress={() => setPick(true)} scaleTo={0.99}
+          <Pressable testID="order-branch" onPress={branches.length > 1 ? () => setPick(true) : undefined} scaleTo={branches.length > 1 ? 0.99 : 1} accessibilityRole={branches.length > 1 ? 'button' : undefined}
             style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>
             <View style={{ width: z(40), height: z(40), borderRadius: z(12), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="gPin20" size={z(20)} color="accentInk" strokePx={1.67 * k} />

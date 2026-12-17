@@ -26,19 +26,19 @@ import { Text, TextScale } from '@/ui/Text';
 export type NavAction = { icon: IconName; label: string; onPress: () => void; testID?: string };
 
 /** Навигациядағы дөңгелек батырма (Figma «Артқа»/«Баптау»: 44, бұрыш 22, dSurface; белгіше 24 / 22) */
-export function NavCircle({ icon, label, onPress, testID, size = 24 }: { icon: IconName; label: string; onPress: () => void; testID?: string; size?: number }) {
+export function NavCircle({ icon, label, onPress, testID, size = 24, strokePx }: { icon: IconName; label: string; onPress: () => void; testID?: string; size?: number; strokePx?: number }) {
   const { c } = useTheme();
   const k = usePageScale();
   const d = sc(44, k);
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} scaleTo={0.92}
       style={[st.center, { width: d, height: d, borderRadius: 999, backgroundColor: c.dSurface }]}>
-      <Icon name={icon} size={sc(size, k)} color="ink" />
+      <Icon name={icon} size={sc(size, k)} color="ink" strokePx={strokePx} />
     </Pressable>
   );
 }
 
-export function Page({ title, right, action, children, bottom, bottomGap = 10, gap = 12, top = 12, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; action?: NavAction; children: ReactNode; bottom?: ReactNode; bottomGap?: number; gap?: number; top?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
+export function Page({ title, lead, right, action, children, bottom, bottomGap = 10, gap = 12, top = 12, testID, scroll = true, ...rest }: { title: string; lead?: ReactNode; right?: ReactNode; action?: NavAction; children: ReactNode; bottom?: ReactNode; bottomGap?: number; gap?: number; top?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -53,7 +53,7 @@ export function Page({ title, right, action, children, bottom, bottomGap = 10, g
     <TextScale.Provider value={k}>
       <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top }} testID={testID}>
         <View style={[st.nav, { marginTop: z(2), height: z(44), paddingHorizontal: z(16), gap: z(8) }]}>
-          <NavCircle icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" />
+          {lead ?? <NavCircle icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" />}
           <Text type="h3" align="center" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
           {right ?? (action ? <NavCircle icon={action.icon} label={action.label} onPress={action.onPress} testID={action.testID} size={22} /> : <View style={{ width: z(44) }} />)}
         </View>
@@ -76,13 +76,14 @@ export function Page({ title, right, action, children, bottom, bottomGap = 10, g
 
 // Негізгі батырма (Duet/Батырма «Негізгі»: 52, бұрыш 999, accent + dOnAccent, Duet/Button). 35-құжат 2.11: busy — үш соғатын нүкте;
 // done (doneTitle берілсе) — ✓ сызылып, «Сақталды» серіппемен шығады. Өшік күйі — Figma «Картаны қосу»-дағыдай 40%.
-export function BigButton({ title, onPress, disabled, busy, done, doneTitle, testID, tone = 'accent' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; done?: boolean; doneTitle?: string; testID?: string; tone?: 'accent' | 'danger' }) {
+// tone 'soft' — Duet/Батырма «Қосымша» (Figma 834:9320 «Тапсырыстан бас тарту»): dSurface + ink мәтін.
+export function BigButton({ title, onPress, disabled, busy, done, doneTitle, testID, tone = 'accent' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; done?: boolean; doneTitle?: string; testID?: string; tone?: 'accent' | 'danger' | 'soft' }) {
   const { c } = useTheme();
   const k = usePageScale();
   return (
     <Pressable testID={testID} disabled={disabled || busy || done} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
-      style={[st.center, { height: sc(52, k), borderRadius: 999, paddingHorizontal: sc(24, k), backgroundColor: tone === 'danger' ? c.dDanger : c.accent, opacity: disabled && !done ? 0.4 : 1 }]}>
-      <SaveLabel state={done && doneTitle ? 'done' : busy ? 'busy' : 'idle'} title={title} doneTitle={doneTitle ?? title} color={c.dOnAccent} role="button" />
+      style={[st.center, { height: sc(52, k), borderRadius: 999, paddingHorizontal: sc(24, k), backgroundColor: tone === 'danger' ? c.dDanger : tone === 'soft' ? c.dSurface : c.accent, opacity: disabled && !done ? 0.4 : 1 }]}>
+      <SaveLabel state={done && doneTitle ? 'done' : busy ? 'busy' : 'idle'} title={title} doneTitle={doneTitle ?? title} color={tone === 'soft' ? c.ink : c.dOnAccent} role="button" />
     </Pressable>
   );
 }

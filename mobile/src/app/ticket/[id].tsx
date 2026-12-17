@@ -1,194 +1,243 @@
-// Тапсырыс билеті және жоспар (Figma 16):
-// • O3-A «Тапсырыс жіберілді · Билет»: жасыл белгі, «Тапсырыс №12 · мекеме · мекенжай», қара карточкада 4 таңбалы код (басып көшіріледі),
-//   мәртебе шкаласы Жіберілді → Қабылданды → Дайын (сервер: sent / accepted / ready; 5 с сайын жаңарады), уақыты / төлем / қалды,
-//   «Дайын болғанда хабарлаймыз», «Мекеме беті» + «Жабу». O4 «Тапсырыс дайын» — шкала толық жасыл.
-// • P2 «Жоспарланды»: күлгін күнтізбе белгісі, қара карточкада күн мен уақыт (64), мекеме / филиал / пакеттен / мәртебе «Расталды»,
-//   2 сағат ережесі, «Бас тарту» + «Ауыстыру». P3 — бас тарту парағы (2 сағаттан көп қалса тегін — жасыл белгі, аз қалса — сары ескерту).
+// Тапсырыс билеті және жоспар — Duet (27-блок, 14 «Жіберілді · күту», Figma 834:9265; түнгісі 834:9675).
+// Навигация: ✕ (44 dSurface, белгіше 14) · H3 «Тапсырыс №12» · «?» (көмек беті). Мазмұн 16 төмен, аралық 16.
+// Уақыт: Body strong accentInk «Дайындалып жатыр», Display «≈ 4 мин», Caption ink2 «Dämdi Doner · дайын болғанда хабарлаймыз» (шегініс 8/0/4, аралық 4).
+// Кезеңдер: үш жолақ (6, бұрышы 3, аралық 6) — өткені accent, ағымдағысы accentSoft + ішінара accent, келесісі line;
+// атаулары Caption: «Қабылданды» ink · «Дайындалуда» accentInk · «Дайын» ink3 (сервер: sent → accepted → ready; 5 с сайын жаңарады).
+// Код картасы: dSurface 24, шегініс 18/16, аралық 12 — «Кассаға айтыңыз», 4 ұяшық 56×64 (бұрышы 14, accentSoft, H1 accentInk, аралық 8),
+// «Тапсырыс нөмірі №12» (басып көшіріледі). Тапсырыс картасы (сурет 44, бұрышы 10) және мекенжай картасы (белгі 44 accentSoft, «Бағыт» accentInk).
+// Төменгі бөлік: «Тапсырыстан бас тарту» (Duet/Батырма «Қосымша») + Caption ink3. Сервердің шын ережесі: «қазір» тапсырысынан мекеме
+// қабылдағанша ғана бас тартуға болады (бірлік пакетке қайтады) — Figma-дағы «2 минут ішінде тегін» ережесі серверде жоқ, сондықтан жазылмады.
+// Жоспар (Figma-да жеке жақтау жоқ — осы стильмен): «Жоспарланды» · Display сағаты · «Сейсенбі, 15 желтоқсан · мекеме», код, карталар,
+// төменде «Бас тарту» + «Ауыстыру» және 2 сағат ережесі; бас тарту парағы (2 сағаттан көп қалса тегін — жасыл, аз қалса — сары ескерту).
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Linking, Platform, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { ApiError } from '@/api';
+import { useCatalog } from '@/catalog/api';
+import { WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
+import { distanceKm, fmtKm } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useSensitive } from '@/lib/sensitive';
-import { actionError, cancelOrder, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
+import { useLocation } from '@/location/LocationProvider';
+import { actionError, cancelOrder, usePackBranches, useOrders, usePacks, useRefreshPacks, type Order } from '@/packs/api';
+import { Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
-import { cap, dayWord, hhmm, useNow } from '@/packs/time';
+import { dayMonth, hhmm, useNow } from '@/packs/time';
+import { usePackVM } from '@/packs/view';
+import { BigButton, NavCircle, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { HoldButton } from '@/ui/HoldButton';
-import { Skeleton, useToast } from '@/ui/Feedback';
 import { Breath } from '@/ui/Breath';
+import { Skeleton, useToast } from '@/ui/Feedback';
+import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 const FREE_MS = 2 * 3600_000;
+const PREP_MS = 15 * 60_000; // «≈15 минутта дайын» (тапсырыс беті) — уақыт осыдан есептеледі
+const LIVE: Order['status'][] = ['sent', 'accepted', 'ready'];
 
 export default function TicketScreen() {
   useSensitive('ticket'); // H5 · P3: тапсырыс коды
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const reduce = useReducedMotion();
   const ins = useSafeAreaInsets();
   const toast = useToast();
+  const { coords } = useLocation();
   const ordersQ = useOrders();
   const packsQ = usePacks();
   const refresh = useRefreshPacks();
+  const cat = useCatalog();
   const { gate, sheet: pinSheet } = usePinGate();
   const [ask, setAsk] = useState(false);
   const now = useNow(30_000);
   const [busy, setBusy] = useState(false);
   const o = ordersQ.data?.find((x) => x.id === id);
   const pack = packsQ.data?.find((p) => p.id === o?.packId);
+  const vm = usePackVM(pack);
+  const brQ = usePackBranches(o?.packId);
+  const branch = brQ.data?.find((b) => b.id === o?.branchId);
   const close = () => { if (router.canGoBack()) router.back(); else router.replace('/packs'); };
+  // Таңдау (соус…) орысша: ұсыныстың choices тізімінен
+  const choiceText = useMemo(() => {
+    if (!o?.choice) return '';
+    const chs = cat.data?.offers.find((x) => x.slug === o.offerSlug)?.details?.choices ?? [];
+    return Object.entries(o.choice).map(([key, v]) => {
+      const ch = chs.find((x) => x.key === key);
+      const i = ch ? ch.items.indexOf(v) : -1;
+      return lang === 'ru' && ch?.itemsRu?.[i] ? ch.itemsRu[i] : v;
+    }).join(' · ');
+  }, [o, cat.data, lang]);
+
+  const lead = <NavCircle icon="x" size={14} strokePx={1.17 * k} label={t('Жабу')} onPress={close} testID="ticket-close" />;
+  const help = (
+    <Pressable testID="ticket-help" accessibilityRole="button" accessibilityLabel={t('Көмек')} onPress={() => router.push('/help')} hitSlop={6} scaleTo={0.92}
+      style={{ width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.dSurface, alignItems: 'center', justifyContent: 'center' }}>
+      <Text type="bodyStrong">?</Text>
+    </Pressable>
+  );
 
   if (!o) {
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 60, paddingHorizontal: 16, gap: 12 }} testID="ticket-loading">
-        <Skeleton height={84} width={84} radius={42} style={{ alignSelf: 'center' }} /><Skeleton height={34} /><Skeleton height={150} radius={20} />
-      </View>
+      <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-loading">
+        <Skeleton height={z(104)} radius={z(16)} /><Skeleton height={z(32)} /><Skeleton height={z(164)} radius={z(24)} />
+      </Page>
     );
   }
 
+  const plan = o.type === 'plan';
+  const live = LIVE.includes(o.status);
   const title = (lang === 'ru' && o.titleRu ? o.titleRu : (o.title ?? '')).split(' · ')[0];
-  const left = pack ? `${pack.unitsLeft} / ${pack.unitsTotal}` : '—';
+  const product = [vm?.product || title, choiceText].filter(Boolean).join(' · ');
+  const unit = vm ? vm.unitWord(1) : t('бірлік');
+  const left = pack ? tt('Пакеттен 1 {0} · {1} / {2} қалады', [unit, pack.unitsLeft, pack.unitsTotal]) : tt('Пакеттен 1 {0}', [unit]);
+  const km = coords && branch?.lat != null && branch.lng != null ? distanceKm(coords, { lat: branch.lat, lng: branch.lng }) : null;
+  const walk = km != null && km <= 3 ? ` · ${tt('жаяу {0} мин', [Math.max(1, Math.round(km * 12))])}` : ''; // 5 км/сағ
+  const directions = () => {
+    if (branch?.lat == null || branch.lng == null) return;
+    const ll = `${branch.lat},${branch.lng}`;
+    const url = Platform.OS === 'ios' ? `maps://?daddr=${ll}` : Platform.OS === 'android' ? `geo:0,0?q=${ll}(${encodeURIComponent(o.venue ?? '')})` : `https://www.google.com/maps/dir/?api=1&destination=${ll}`;
+    Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${ll}`));
+  };
   const doCancel = () => {
     setBusy(true);
     gate(async () => { await cancelOrder(o.id); setAsk(false); setBusy(false); haptic.success(); toast(t('Бас тартылды — бірлік пакетке қайтты')); await refresh(); close(); },
       (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
-      { title: t('Тапсырыстан бас тарту'), onCancel: () => setBusy(false) });
+      { title: t('Тапсырыстан бас тарту'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => setBusy(false) });
   };
 
-  if (o.type === 'plan') {
-    const at = new Date(o.scheduledAt!);
-    const free = at.getTime() - now >= FREE_MS;
-    const ended = !['sent', 'accepted', 'ready'].includes(o.status);
-    return (
-      <View style={{ flex: 1, backgroundColor: c.bg }} testID="ticket-plan">
-        <ScrollView contentContainerStyle={{ paddingTop: ins.top + 56, paddingHorizontal: 12, paddingBottom: 120 + ins.bottom, gap: 14 }}>
-          <View style={[s.badge, { backgroundColor: c.violetSoft }]}><Icon name="calendar" size={30} color="violet" /></View>
-          <Text size={30} weight="bold" align="center" accessibilityRole="header">{o.status === 'cancelled' ? t('Бас тартылды') : o.status === 'done' ? t('Орындалды') : o.kind === 'hair' ? t('Жазылдыңыз') : t('Жоспарланды')}</Text>
-          <Text size={14} color="ink2" align="center">{o.kind === 'hair' ? t('Шебер сізді дәл осы уақытта күтеді') : t('Мекеме дәл осы уақытқа дайындап қояды')}</Text>
-          <View style={[s.dark, { backgroundColor: '#121211' }]}>
-            <Text size={16} weight="medium" style={{ color: 'rgba(255,255,255,0.85)' }}>{cap(dayWord(at, lang, t))}{/^\d/.test(dayWord(at, lang, t)) ? '' : `, ${at.getDate()}.${String(at.getMonth() + 1).padStart(2, '0')}`}</Text>
-            <Text size={64} weight="bold" lineHeight={72} style={{ color: '#FFFFFF' }}>{hhmm(at)}</Text>
+  // ── Уақыт блогы: шағын күй · үлкен уақыт · түсініктеме
+  const at = plan && o.scheduledAt ? new Date(o.scheduledAt) : null;
+  const elapsed = now - Date.parse(o.createdAt);
+  const step = o.status === 'ready' || o.status === 'done' ? 3 : o.status === 'accepted' ? 1 : 0; // ағымдағы кезең (0..2), 3 — бәрі өтті
+  let head: { text: string; tone: 'accentInk' | 'success' | 'dDanger' | 'ink2' };
+  let big: string | null;
+  let sub: string;
+  if (o.status === 'cancelled') { head = { text: t('Бас тартылды'), tone: 'dDanger' }; big = null; sub = t('Бірлік пакетке қайтарылды — ештеңе жоғалтпадыңыз.'); }
+  else if (o.status === 'failed') { head = { text: t('Тапсырыс мекемеге жетпеді'), tone: 'dDanger' }; big = null; sub = t('Бірлік пакетке бірден қайтарылды — ештеңе жоғалтпадыңыз. Жоспарлап көріңіз не мекемеге барып, QR-ды сканерлеңіз.'); }
+  else if (o.status === 'missed') { head = { text: t('Тапсырыс алынбады'), tone: 'dDanger' }; big = null; sub = t('Мекеме дайындады, бірақ тапсырыс алынбады — бірлік пакеттен жұмсалды.'); }
+  else if (plan && at) {
+    head = { text: o.status === 'done' ? t('Орындалды') : o.kind === 'hair' ? t('Жазылдыңыз') : t('Жоспарланды'), tone: o.status === 'done' ? 'success' : 'accentInk' };
+    big = hhmm(at);
+    sub = [`${(lang === 'ru' ? WEEKDAY_RU : WEEKDAY_KK)[(at.getDay() + 6) % 7]}, ${dayMonth(at, lang)}`, o.venue].filter(Boolean).join(' · ');
+  } else if (o.status === 'done') { head = { text: t('Тапсырыс берілді'), tone: 'success' }; big = t('Рақмет!'); sub = o.venue ?? ''; }
+  else if (o.status === 'ready') { head = { text: t('Тапсырыс дайын'), tone: 'success' }; big = t('Алып кетіңіз'); sub = [o.venue, t('кассада кодты айтыңыз')].filter(Boolean).join(' · '); }
+  else {
+    head = { text: o.status === 'accepted' ? t('Дайындалып жатыр') : t('Мекеме қабылдауда'), tone: 'accentInk' };
+    big = `≈ ${tt('{0} мин', [Math.max(1, Math.ceil((PREP_MS - elapsed) / 60_000))])}`;
+    sub = [o.venue, t('дайын болғанда хабарлаймыз')].filter(Boolean).join(' · ');
+  }
+  const progress = Math.min(0.9, Math.max(0.15, elapsed / PREP_MS));
+  const stages = [t('Қабылданды'), t('Дайындалуда'), t('Дайын')];
+  const showCode = live;
+  const free = plan && at ? at.getTime() - now >= FREE_MS : o.status === 'sent';
+
+  const bottom = !live ? undefined : plan ? (
+    <>
+      <View style={{ flexDirection: 'row', gap: z(8) }}>
+        <View style={{ flex: 1 }}><BigButton testID="plan-cancel" tone="soft" title={t('Бас тарту')} onPress={() => setAsk(true)} /></View>
+        <View style={{ flex: 1 }}><BigButton testID="plan-move" title={t('Ауыстыру')} disabled={!free} onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: o.packId, branch: o.branchId, move: o.id } })} /></View>
+      </View>
+      <Text type="caption" color="ink3" align="center">{t('2 сағат бұрынға дейін тегін ауыстыруға не бас тартуға болады')}</Text>
+    </>
+  ) : o.status === 'ready' ? undefined : (
+    <>
+      <BigButton testID="order-cancel" tone="soft" title={t('Тапсырыстан бас тарту')} disabled={!free} busy={busy} onPress={doCancel} />
+      <Text type="caption" color="ink3" align="center">{free ? tt('Мекеме қабылдағанша бас тартуға болады · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
+    </>
+  );
+
+  return (
+    <Page title={tt('Тапсырыс №{0}', [o.no])} lead={lead} right={help} top={16} gap={16} bottom={bottom} bottomGap={8} testID={plan ? 'ticket-plan' : 'ticket-order'}>
+      <View style={{ alignItems: 'center', gap: z(4), paddingTop: z(8), paddingBottom: z(4) }} accessibilityLiveRegion="polite">
+        <Text type="bodyStrong" color={head.tone} align="center" accessibilityRole="header">{head.text}</Text>
+        {big ? <Text type="display" align="center" numberOfLines={1} adjustsFontSizeToFit>{big}</Text> : null}
+        {sub ? <Text type="caption" color="ink2" align="center">{sub}</Text> : null}
+      </View>
+
+      {!plan && (live || o.status === 'done') ? (
+        <View style={{ gap: z(8) }} accessibilityLabel={stages[Math.min(step, 2)]}>
+          <View style={{ flexDirection: 'row', gap: z(6) }}>
+            {stages.map((s, i) => (
+              <View key={s} style={{ flex: 1, height: z(6), borderRadius: z(3), overflow: 'hidden', backgroundColor: i < step ? c.accent : i === step ? c.accentSoft : c.line }}>
+                {i === step ? <View style={{ width: `${progress * 100}%`, height: '100%', borderRadius: z(3), backgroundColor: c.accent }} /> : null}
+              </View>
+            ))}
           </View>
-          <View style={[s.card, { backgroundColor: c.surface }]}>
-            <KV k={t('Мекеме')} v={o.venue ?? ''} />
-            <KV k={t('Филиал')} v={o.address ?? ''} />
-            <KV k={t('Пакеттен')} v={`${t('1 бірлік')} · ${title}`} />
-            <KV k={t('Мәртебе')} v={o.status === 'cancelled' ? t('Бас тартылды') : o.status === 'done' ? t('Орындалды') : t('Расталды')} tone={o.status === 'cancelled' ? 'red' : 'greenInk'} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {stages.map((s, i) => <Text key={s} type="caption" color={i < step ? 'ink' : i === step ? 'accentInk' : 'ink3'}>{s}</Text>)}
           </View>
-          {!ended ? (
-            <View style={s.note}>
-              <Icon name="info" size={16} color="ink3" />
-              <Text size={13} color="ink2" style={{ flex: 1 }}>{t('2 сағат қалғанға дейін тегін ауыстыруға не бас тартуға болады, кейін бірлік жұмсалады.')}</Text>
-            </View>
-          ) : null}
-        </ScrollView>
-        <View style={[s.bottom, { paddingBottom: Math.max(ins.bottom, 12) + 22, backgroundColor: c.bg }]}>
-          {ended ? (
-            <Pressable onPress={close} style={[s.btn, { flex: 1, backgroundColor: c.ink }]}><Text size={17} weight="semibold" style={{ color: c.bg }}>{t('Жабу')}</Text></Pressable>
-          ) : (
-            <>
-              <Pressable testID="plan-cancel" onPress={() => setAsk(true)} style={[s.btn, { flex: 1, backgroundColor: c.surface }]}><Text size={17} weight="semibold" style={{ color: c.dangerText }}>{t('Бас тарту')}</Text></Pressable>
-              <Pressable testID="plan-move" disabled={!free} onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: o.packId, branch: o.branchId, move: o.id } })} style={[s.btn, { flex: 1, backgroundColor: c.ink, opacity: free ? 1 : 0.45 }]}>
-                <Text size={17} weight="semibold" style={{ color: c.bg }}>{t('Ауыстыру')}</Text>
-              </Pressable>
-            </>
-          )}
         </View>
-        <Sheet open={ask} onClose={() => { if (!busy) setAsk(false); }}>
-          <View style={{ paddingHorizontal: 16, gap: 12, alignItems: 'center' }} testID="cancel-sheet">
-            <View style={[s.warnIc, { backgroundColor: c.redSoft }]}><Icon name="warn" size={28} color="red" /></View>
-            <Text size={24} weight="bold" align="center">{t('Жоспардан бас тарту?')}</Text>
-            <Text size={14} color="ink2" align="center">{t('Жоспарға 2 сағат қалғанға дейін тегін бас тарта аласыз. Кейін немесе келмесеңіз, пакеттен бір бірлік жұмсалады.')}</Text>
-            <View style={[s.tag, { backgroundColor: free ? c.greenSoft : c.yellowSoft }]}>
-              <Icon name={free ? 'check' : 'warn'} size={16} color={free ? 'greenInk' : 'yellowInk'} />
-              <Text size={13} weight="semibold" color={free ? 'greenInk' : 'yellowInk'}>{free ? t('Қазір тегін: жоспарға 2 сағаттан артық бар') : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')}</Text>
+      ) : null}
+
+      {showCode ? (
+        <Breath on={o.status !== 'ready'}>
+          <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98}
+            style={{ alignItems: 'center', gap: z(12), paddingVertical: z(18), paddingHorizontal: z(16), borderRadius: z(24), backgroundColor: c.dSurface }}>
+            <Text type="caption" color="ink2">{t('Кассаға айтыңыз')}</Text>
+            <View style={{ flexDirection: 'row', gap: z(8) }}>
+              {o.code.split('').map((d, i) => (
+                <Animated.View key={i} entering={reduce ? undefined : FadeInDown.delay(120 + i * 60).duration(260)}
+                  style={{ width: z(56), height: z(64), borderRadius: z(14), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text type="h1" color="accentInk">{d}</Text>
+                </Animated.View>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
+              <Text type="caption" color="ink2">{t('Тапсырыс нөмірі')}</Text>
+              <Text type="bodyStrong">№{o.no}</Text>
+            </View>
+          </Pressable>
+        </Breath>
+      ) : null}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>
+        {vm ? <Thumb vm={vm} size={z(44)} r={z(10)} /> : <Skeleton height={z(44)} width={z(44)} radius={z(10)} />}
+        <View style={{ flex: 1, gap: z(2) }}>
+          <Text type="bodyStrong" numberOfLines={1}>{product}</Text>
+          <Text type="caption" color="ink2" numberOfLines={1}>{left}</Text>
+        </View>
+      </View>
+
+      <Pressable testID="ticket-dir" onPress={branch?.lat != null ? directions : undefined} scaleTo={branch?.lat != null ? 0.99 : 1} accessibilityRole={branch?.lat != null ? 'button' : undefined}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>
+        <View style={{ width: z(44), height: z(44), borderRadius: z(10), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="gPin20" size={z(20)} color="accentInk" strokePx={1.67 * k} />
+        </View>
+        <View style={{ flex: 1, gap: z(2) }}>
+          <Text type="bodyStrong" numberOfLines={1} selectable>{o.address ?? ''}</Text>
+          <Text type="caption" color="ink2" numberOfLines={1}>{km != null ? `${fmtKm(km)}${walk}` : (o.venue ?? '')}</Text>
+        </View>
+        {branch?.lat != null ? <Text type="bodyStrong" color="accentInk">{t('Бағыт')}</Text> : null}
+      </Pressable>
+
+      {plan ? (
+        <Sheet open={ask} onClose={() => { if (!busy) setAsk(false); }} padX={16}>
+          <View style={{ gap: z(12), alignItems: 'center', paddingBottom: Math.max(0, ins.bottom - z(20)) }} testID="cancel-sheet">
+            <View style={{ width: z(64), height: z(64), borderRadius: 999, backgroundColor: c.dangerSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="warn" size={z(28)} color="dDanger" /></View>
+            <Text type="h2" align="center">{t('Жоспардан бас тарту?')}</Text>
+            <Text type="body" color="ink2" align="center">{t('Жоспарға 2 сағат қалғанға дейін тегін бас тарта аласыз. Кейін немесе келмесеңіз, пакеттен бір бірлік жұмсалады.')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), borderRadius: z(12), paddingVertical: z(8), paddingHorizontal: z(12), backgroundColor: free ? c.successSoft : c.warningSoft }}>
+              <Icon name={free ? 'check' : 'warn'} size={z(16)} color={free ? 'success' : 'warning'} />
+              <Text type="caption" color={free ? 'success' : 'warning'} style={{ flexShrink: 1 }}>{free ? t('Қазір тегін: жоспарға 2 сағаттан артық бар') : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')}</Text>
             </View>
             <HoldButton testID="cancel-yes" title={t('Ұстап тұрып бас тарту')} confirmedTitle={t('Бас тартылуда…')} disabled={!free} busy={busy} onConfirm={doCancel} style={{ alignSelf: 'stretch' }} />
-            <Pressable onPress={() => setAsk(false)} style={[s.btn, { alignSelf: 'stretch', backgroundColor: c.surface }]}><Text size={17} weight="semibold">{t('Жоқ')}</Text></Pressable>
+            <View style={{ alignSelf: 'stretch' }}><BigButton tone="soft" title={t('Жоқ')} onPress={() => setAsk(false)} /></View>
           </View>
         </Sheet>
-        {pinSheet}
-      </View>
-    );
-  }
-
-  // Тапсырыс (қазір)
-  const step = o.status === 'ready' || o.status === 'done' ? 3 : o.status === 'accepted' ? 2 : 1;
-  const ready = step === 3;
-  const failed = o.status === 'cancelled' || o.status === 'failed' || o.status === 'missed';
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} testID="ticket-order">
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top + 56, paddingHorizontal: 12, paddingBottom: 120 + ins.bottom, gap: 14 }}>
-        <View style={[s.badge, { backgroundColor: failed ? c.redSoft : c.green }]}>
-          {failed ? <Icon name="alert" size={36} color="red" /> : <Svg width={40} height={40} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>}
-        </View>
-        <Text size={30} weight="bold" align="center" accessibilityRole="header" accessibilityLiveRegion="polite">{failed ? (o.status === 'cancelled' ? t('Бас тартылды') : t('Тапсырыс мекемеге жетпеді')) : ready ? t('Тапсырыс дайын') : t('Тапсырыс жіберілді')}</Text>
-        <Text size={14} color="ink2" align="center" selectable>{[tt('Тапсырыс №{0}', [o.no]), o.venue, o.address].filter(Boolean).join(' · ')}</Text>
-        {failed ? (
-          <View style={[s.card, { backgroundColor: c.surface }]}><Text size={15}>{t('Бірлік пакетке бірден қайтарылды — ештеңе жоғалтпадыңыз. Жоспарлап көріңіз не мекемеге барып, QR-ды сканерлеңіз.')}</Text></View>
-        ) : (
-          <>
-            <Breath on={!ready}>
-              <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98} style={[s.dark, { backgroundColor: '#121211' }]}>
-                <Text size={14} weight="semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Кассирге айтатын код')}</Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  {o.code.split('').map((d, i) => <Animated.View key={i} entering={reduce ? undefined : FadeInDown.delay(120 + i * 60).duration(260)} style={s.digit}><Text size={44} weight="bold" style={{ color: '#121211' }}>{d}</Text></Animated.View>)}
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="copy" size={16} color="onAccent" /><Text size={13} weight="medium" style={{ color: 'rgba(255,255,255,0.85)' }}>{t('Басып көшіру')}</Text></View>
-              </Pressable>
-            </Breath>
-            <View style={[s.card, { backgroundColor: c.surface, gap: 8 }]} accessibilityLabel={ready ? t('Дайын') : step === 2 ? t('Қабылданды') : t('Жіберілді')}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3].map((k) => <View key={k} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k <= step ? c.green : c.track }} />)}</View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                {[t('Жіберілді'), t('Қабылданды'), t('Дайын')].map((x, k) => <Text key={x} size={13} weight={k + 1 === step ? 'semibold' : 'regular'} color={k + 1 <= step ? 'ink' : 'ink3'}>{x}</Text>)}
-              </View>
-            </View>
-            <View style={[s.card, { backgroundColor: c.surface }]}>
-              <KV k={t('Уақыты')} v={ready ? t('Дайын — алып кетіңіз') : t('Қазір · ≈15 мин')} />
-              <KV k={t('Төлем')} v={t('пакеттен 1 бірлік')} />
-              <KV k={t('Пакетте қалды')} v={left} />
-            </View>
-            {!ready ? <View style={[s.note, { justifyContent: 'center' }]}><Icon name="bell" size={16} color="ink3" /><Text size={13} color="ink2">{t('Дайын болғанда хабарлаймыз')}</Text></View> : null}
-          </>
-        )}
-      </ScrollView>
-      <View style={[s.bottom, { paddingBottom: Math.max(ins.bottom, 12) + 22, backgroundColor: c.bg }]}>
-        {o.venueSlug ? <Pressable onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: o.venueSlug! } })} style={[s.btn, { backgroundColor: c.surface, paddingHorizontal: 20 }]}><Text size={17} weight="semibold">{t('Мекеме беті')}</Text></Pressable> : null}
-        <Pressable testID="ticket-close" onPress={close} style={[s.btn, { flex: 1, backgroundColor: c.ink }]}><Text size={17} weight="semibold" style={{ color: c.bg }}>{t('Жабу')}</Text></Pressable>
-      </View>
+      ) : null}
       {pinSheet}
-    </View>
+    </Page>
   );
 }
-
-function KV({ k, v, tone }: { k: string; v: string; tone?: 'greenInk' | 'red' }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }}>
-      <Text size={14} color="ink2" style={{ flex: 1 }}>{k}</Text>
-      <Text size={15} weight="semibold" color={tone ?? 'ink'} numberOfLines={1} style={{ flexShrink: 1 }} selectable>{v}</Text>
-    </View>
-  );
-}
-
-const s = StyleSheet.create({
-  badge: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  dark: { borderRadius: 16, paddingVertical: 18, alignItems: 'center', gap: 10 },
-  digit: { width: 58, height: 66, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
-  note: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, paddingTop: 12, paddingHorizontal: 16 },
-  btn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  warnIc: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12 },
-});
