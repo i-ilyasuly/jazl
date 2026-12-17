@@ -1,35 +1,43 @@
-// 20-G1 — Пакетті сыйлау (Figma 102:34 «Нөмір: табылды», 102:122 «табылмады»): ұсыныс карточкасы (фото 44, атауы, «мекеме · 30 күн», баға),
-// «Телефон нөмірі / @username» қойындылары, «Кімге» өрісі (ақ, бұрыш 14, қара жиек) — нөмір толық терілген бойда Medeo-дан ізделеді:
-// табылса — жасыл карточка «Әсем Т. · Medeo клиенті · +7 701 ••• •• 12» ✓, табылмаса — «Medeo-да табылмады», сыйлық сілтемемен кетеді.
-// «Құттықтау жазуы (міндетті емес)», «Атымды жасыру» ауыстырғышы, «Неше адамға» (1–50), ескертпе, төменде «Әсемге сыйлау · 6 000 ₸» / «Сілтеме жасау».
+// Duet 2 · 18 «Сыйлық жасау» (Figma 883:16658, түнгі 883:16880): көк сыйлық карточкасы (фото 52, «Тойымды · 4 донер», «мекеме · 30 күн», баға,
+// ішінде ақ құттықтау өрісі), «Кімге» — «Нөмір / Telegram / Сілтеме» қойындылары, нөмір өрісі (көк жиек), табылса — жасыл «Әсем Т. · Medeo-да бар ·
+// хабарлама барады» ✓; «Құттықтау» + «34 / 120» және дайын жазулар (чиптер); баптаулар: «Атымды жасыру», «Бірнеше адамға сыйлау ›» (1–50);
+// төменде «Әсемге сыйлау · 6 000 ₸» және «Әсем 25 желтоқсанға дейін қабылдамаса, пакет сізге қайтады».
+// Figma-дағы «Контактілер» қойындысы — телефон кітабына рұқсат пен жаңа APK керек (Патша шешеді), сондықтан орнында Telegram (@username) тұр.
 // Ұсыныссыз ашылса (басты беттегі жарнамадан) — алдымен сыйлайтын ұсынысты таңдау тізімі.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { fmtNational, nationalDigits } from '@/lib/phone';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
+import { unitWord } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
+import { dativeKk } from '@/lib/kk';
+import { fmtNational, nationalDigits } from '@/lib/phone';
 import { sizesOf } from '@/offer/sizes';
+import { dayTo } from '@/packs/time';
 import { Toggle } from '@/profile/Toggle';
-import { BigButton, Card, Note, Page } from '@/profile/ui';
+import { BigButton, Card, Page, st } from '@/profile/ui';
 import { BuySheet } from '@/purchase/BuySheet';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Segmented } from '@/ui/Controls';
-import { GradientAvatar } from '@/ui/GradientAvatar';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-type Mode = 'phone' | 'user';
+type Mode = 'phone' | 'user' | 'link';
 type Look = { state: 'idle' | 'busy' } | { state: 'found'; name: string | null; phone: string } | { state: 'none'; phone: string } | { state: 'error' };
 const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 /** «+7» өрістің сыртында: 11 таңба (7/8 басталған) болса — ел коды алынады; 7xx… жергілікті нөмір өзгеріссіз */
 const fmt = fmtNational;
+/** Сыйлық қабылданбаса қайтатын күн (сервер: GIFT_DAYS = 7, бірнеше адамға — 30) */
+const GIFT_DAYS = 7, BULK_GIFT_DAYS = 30;
+/** Дайын құттықтаулар (чиптер) */
+const PRESETS = ['Туған күніңмен!', 'Рақмет!', 'Жай ғана 🙂'];
 
 export default function Gift() {
   const { slug, units } = useLocalSearchParams<{ slug?: string; units?: string }>();
@@ -41,7 +49,7 @@ function PickOffer() {
   const { t } = useT();
   const { model } = useCatalogModel();
   return (
-    <Page title={t('Пакетті сыйлау')} testID="gift-pick">
+    <Page title={t('Сыйлық жасау')} testID="gift-pick">
       <Text size={15} color="ink2" style={{ paddingHorizontal: 8 }}>{t('Қай ұсынысты сыйлайсыз?')}</Text>
       <Card style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
         {(model?.offers ?? []).slice(0, 40).map((o, i, a) => (
@@ -62,7 +70,9 @@ function PickOffer() {
 
 function GiftForm({ slug, units }: { slug: string; units: number }) {
   const { c } = useTheme();
-  const { t, tt } = useT();
+  const { t, tt, lang } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const cat = useCatalog();
   const { model } = useCatalogModel();
   const raw = cat.data?.offers.find((o) => o.slug === slug);
@@ -75,8 +85,10 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
   const [msg, setMsg] = useState('');
   const [anon, setAnon] = useState(false);
   const [count, setCount] = useState(1);
+  const [focus, setFocus] = useState(false);
   const [res, setRes] = useState<{ phone: string; look: Look } | null>(null);
   const [buy, setBuy] = useState(false);
+  const [now] = useState(() => Date.now());
 
   // Нөмір толық терілгенде — Medeo-дан іздеу (тек аты мен тегінің бас әрпі; тәулігіне 30 іздеу — серверде)
   const want = mode === 'phone' && phone.length === 10 && count === 1;
@@ -92,110 +104,156 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
   }, [phone, want]);
   const look: Look = !want ? { state: 'idle' } : res?.phone === phone ? res.look : { state: 'busy' };
 
-  if (!raw || !vm || !size) return <Page title={t('Пакетті сыйлау')}><View /></Page>;
+  if (!raw || !vm || !size) return <Page title={t('Сыйлық жасау')}><View /></Page>;
+  const many = count > 1;
   const userOk = /^@?[A-Za-z0-9_]{4,32}$/.test(user);
-  const toPhone = mode === 'phone' && count === 1 && phone.length === 10 ? `+7${phone}` : undefined;
-  const toUsername = mode === 'user' && count === 1 && userOk ? user.replace(/^@/, '') : undefined;
-  const ready = count > 1 || (mode === 'phone' ? phone.length === 0 || look.state === 'found' || look.state === 'none' || look.state === 'error' : user.length === 0 || userOk);
+  const toPhone = mode === 'phone' && !many && phone.length === 10 ? `+7${phone}` : undefined;
+  const toUsername = mode === 'user' && !many && userOk ? user.replace(/^@/, '') : undefined;
+  const ready = many || mode === 'link' || (mode === 'phone' ? phone.length === 0 || look.state === 'found' || look.state === 'none' || look.state === 'error' : user.length === 0 || userOk);
   const total = size.price * count;
-  const who = look.state === 'found' && look.name ? look.name.split(' ')[0] : null;
-  const cta = count > 1 ? tt('{0} адамға сыйлау · {1}', [count, money(total)])
-    : who ? `${tt('{0} — сыйлау', [who])} · ${money(total)}` : `${t('Сілтеме жасау')} · ${money(total)}`;
+  const who = !many && mode === 'phone' && look.state === 'found' && look.name ? look.name.split(' ')[0] : null;
+  const dat = who && lang !== 'ru' ? dativeKk(who) : null;
+  const cta = many ? tt('{0} адамға сыйлау · {1}', [count, money(total)])
+    : dat ? `${tt('{0} сыйлау', [dat])} · ${money(total)}`
+    : who ? `${tt('{0} — сыйлау', [who])} · ${money(total)}`
+    : `${t('Сілтеме жасау')} · ${money(total)}`;
+  const until = dayTo(new Date(now + (many ? BULK_GIFT_DAYS : GIFT_DAYS) * 86_400_000), lang);
+  const note = many ? tt('Сілтемелер {0} дейін қабылданбаса, пакеттер сізге қайтады', [until])
+    : tt('{0} {1} дейін қабылдамаса, пакет сізге қайтады', [who ?? t('Алушы'), until]);
+  const head = `${vm.name} · ${size.units} ${unitWord(raw.unitName, size.units, lang)}`;
+  const onAccent = { color: c.dOnAccent };
 
   return (
-    <Page title={t('Пакетті сыйлау')} gap={10} testID="gift-page" bottom={<BigButton testID="gift-submit" title={cta} disabled={!ready} onPress={() => setBuy(true)} />}>
-      <Card style={s.offer}>
-        <View style={[s.pic, { backgroundColor: c[photoBg[vm.kind]] }]}>{vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text size={16} weight="semibold" numberOfLines={1}>{`${vm.name} · ${size.units} ${vm.unitWord}`}</Text>
-          <Text size={13} color="ink2" numberOfLines={1}>{`${vm.venueName} · ${tt('{0} күн', [raw.validDays])}`}</Text>
-        </View>
-        <Text size={16} weight="bold">{money(size.price)}</Text>
-      </Card>
-      {count === 1 ? (
-        <>
-          <Segmented<Mode> value={mode} onChange={setMode} items={[{ key: 'phone', label: t('Телефон нөмірі') }, { key: 'user', label: '@username' }]} />
-          <Text size={14} weight="semibold" style={{ paddingLeft: 6 }}>{t('Кімге')}</Text>
-          <View style={[s.field, { backgroundColor: c.surface, borderColor: (mode === 'phone' ? phone : user) ? c.ink : 'transparent' }]}>
-            {mode === 'phone' ? (
-              <>
-                <Icon name="gPhone" size={18} color="ink3" />
-                <Text size={17} weight="semibold">+7</Text>
-                <TextInput testID="gift-phone" value={fmt(phone)} onChangeText={(v) => setPhone(nationalDigits(v, phone))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
-                  accessibilityLabel={t('Телефон нөмірі')} style={[s.input, { color: c.ink }, web]} />
-              </>
-            ) : (
-              <TextInput testID="gift-user" value={user} onChangeText={(v) => setUser(v.trim())} autoCapitalize="none" autoCorrect={false} placeholder="@username" placeholderTextColor={c.ink3}
-                accessibilityLabel="Telegram username" style={[s.input, { color: c.ink }, web]} maxLength={33} />
-            )}
-            {(mode === 'phone' ? phone : user) ? (
-              <Pressable accessibilityLabel={t('Тазалау')} hitSlop={10} onPress={() => (mode === 'phone' ? setPhone('') : setUser(''))}><Icon name="clear" size={20} color="ink3" /></Pressable>
-            ) : null}
+    <Page title={t('Сыйлық жасау')} top={8} gap={14} testID="gift-page" bottom={<>
+      <BigButton testID="gift-submit" title={cta} disabled={!ready} onPress={() => setBuy(true)} />
+      <Text type="caption" color="ink2" align="center" testID="gift-note">{note}</Text>
+    </>}>
+      {/* Сыйлық карточкасы: көк, ішінде құттықтау өрісі */}
+      <View style={[s.card, { backgroundColor: c.accent, borderRadius: z(24), paddingHorizontal: z(18), paddingVertical: z(14), gap: z(12) }]} testID="gift-card">
+        <View style={[st.nav, { gap: z(12) }]}>
+          <View style={[s.pic, { width: z(52), height: z(52), borderRadius: z(14), backgroundColor: c[photoBg[vm.kind]] }]}>{vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
+          <View style={{ flex: 1, gap: z(2) }}>
+            <Text type="bodyStrong" style={onAccent} numberOfLines={1}>{head}</Text>
+            <Text type="caption" style={[onAccent, { opacity: 0.8 }]} numberOfLines={1}>{`${vm.venueName} · ${tt('{0} күн', [raw.validDays])}`}</Text>
           </View>
+          <Text type="price" style={onAccent}>{money(size.price)}</Text>
+        </View>
+        <View style={{ backgroundColor: c.elevated, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12) }}>
+          <TextInput testID="gift-msg" value={msg} onChangeText={setMsg} maxLength={120} multiline placeholder={t('Құттықтау жазыңыз')} placeholderTextColor={c.ink3}
+            accessibilityLabel={t('Құттықтау')} style={[s.msg, { color: c.ink, fontSize: z(15), lineHeight: z(22) }, web]} />
+        </View>
+      </View>
+
+      {!many ? (
+        <View style={{ gap: z(10) }}>
+          <Text type="bodyStrong">{t('Кімге')}</Text>
+          <Segmented<Mode> variant="box" track="dSurface" value={mode} onChange={setMode}
+            items={[{ key: 'phone', label: t('Нөмір') }, { key: 'user', label: 'Telegram' }, { key: 'link', label: t('Сілтеме') }]} />
+          {mode === 'link' ? (
+            <View style={[s.info, { backgroundColor: c.dSurface, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12) }]} testID="gift-link-info">
+              <Icon name="share" size={z(18)} color="ink2" />
+              <Text type="caption" color="ink2" style={{ flex: 1 }}>{t('Төлегеннен кейін сілтеме жасалады — оны кез келген адамға жібере аласыз.')}</Text>
+            </View>
+          ) : (
+            <View style={[s.field, { backgroundColor: c.dSurface, borderRadius: z(16), paddingHorizontal: z(16), paddingVertical: z(14), gap: z(8), borderColor: focus || (mode === 'phone' ? phone : user) ? c.accent : 'transparent' }]}>
+              {mode === 'phone' ? (
+                <>
+                  <Text type="bodyL" color="ink2">+7</Text>
+                  <TextInput testID="gift-phone" value={fmt(phone)} onChangeText={(v) => setPhone(nationalDigits(v, phone))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
+                    onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={t('Телефон нөмірі')} style={[s.input, { color: c.ink, fontSize: z(17), lineHeight: z(24) }, web]} />
+                </>
+              ) : (
+                <TextInput testID="gift-user" value={user} onChangeText={(v) => setUser(v.trim())} autoCapitalize="none" autoCorrect={false} placeholder="@username" placeholderTextColor={c.ink3}
+                  onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel="Telegram username" style={[s.input, { color: c.ink, fontSize: z(17), lineHeight: z(24) }, web]} maxLength={33} />
+              )}
+              {(mode === 'phone' ? phone : user) ? (
+                <Pressable accessibilityLabel={t('Тазалау')} hitSlop={12} onPress={() => (mode === 'phone' ? setPhone('') : setUser(''))}><Icon name="clear" size={z(14)} color="ink3" /></Pressable>
+              ) : null}
+            </View>
+          )}
           {mode === 'phone' && look.state === 'found' ? (
-            <View style={[s.found, { backgroundColor: c.greenSoft }]} testID="gift-found">
-              <GradientAvatar size={44} name={look.name ?? 'M'} seed={phone} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text size={16} weight="bold">{look.name ?? t('Medeo клиенті')}</Text>
-                <Text size={13} color="ink2">{`${t('Medeo клиенті')} · ${look.phone}`}</Text>
+            <View style={[s.found, { backgroundColor: c.successSoft, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12), gap: z(12) }]} testID="gift-found">
+              <View style={[s.ava, { width: z(40), height: z(40), borderRadius: z(20), backgroundColor: c.success }]}>
+                <Text type="bodyStrong" color="dOnAccent">{(look.name ?? 'M').slice(0, 1).toUpperCase()}</Text>
               </View>
-              <View style={[s.ok, { backgroundColor: c.greenInk }]}><Icon name="checkBold" size={14} color="onAccent" /></View>
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text type="bodyStrong" numberOfLines={1}>{look.name ?? t('Medeo клиенті')}</Text>
+                <Text type="caption" color="ink2" numberOfLines={1}>{t('Medeo-да бар · хабарлама барады')}</Text>
+              </View>
+              <Icon name="gCheck" size={z(18)} color="success" />
             </View>
           ) : mode === 'phone' && look.state === 'none' ? (
-            <View style={s.none} testID="gift-none">
-              <View style={[s.ava, { backgroundColor: c.surface }]}><Icon name="search" size={20} color="ink2" /></View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text size={16} weight="bold">{t('Medeo-да табылмады')}</Text>
-                <Text size={13} color="ink2">{t('Сыйлықты сілтемемен жібересіз — алушы оны ашып, тіркеліп қабылдайды.')}</Text>
+            <View style={[s.found, { backgroundColor: c.dSurface, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12), gap: z(12) }]} testID="gift-none">
+              <View style={[s.ava, { width: z(40), height: z(40), borderRadius: z(20), backgroundColor: c.surface2 }]}><Icon name="search" size={z(18)} color="ink2" /></View>
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text type="bodyStrong">{t('Medeo-да табылмады')}</Text>
+                <Text type="caption" color="ink2">{t('Сыйлықты сілтемемен жібересіз — алушы оны ашып, тіркеліп қабылдайды.')}</Text>
               </View>
             </View>
           ) : null}
-        </>
+        </View>
       ) : null}
-      <Text size={14} weight="semibold" style={{ paddingLeft: 6 }}>{t('Құттықтау жазуы (міндетті емес)')}</Text>
-      <TextInput testID="gift-msg" value={msg} onChangeText={setMsg} maxLength={120} placeholder={t('Туған күніңізбен!')} placeholderTextColor={c.ink3}
-        style={[s.msg, { backgroundColor: c.surface, color: c.ink }, web]} />
-      <Card style={{ paddingHorizontal: 16 }}>
-        <View style={[s.opt, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-          <View style={[s.tile, { backgroundColor: c.violetSoft }]}><Icon name="gLock" size={18} color="violetInk" /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={15} weight="semibold">{t('Атымды жасыру')}</Text>
-            <Text size={12} color="ink2">{t('Алушы сіздің атыңызды көрмейді')}</Text>
+
+      <View style={{ gap: z(10) }}>
+        <View style={[st.nav, { justifyContent: 'space-between' }]}>
+          <Text type="bodyStrong">{t('Құттықтау')}</Text>
+          <Text type="caption" color="ink3" testID="gift-msg-count">{`${msg.length} / 120`}</Text>
+        </View>
+        <View style={[st.nav, { gap: z(8), flexWrap: 'wrap' }]}>
+          {PRESETS.map((p, i) => {
+            const on = msg.trim().startsWith(t(p));
+            return (
+              <Pressable key={p} testID={`gift-preset-${i}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setMsg(t(p))}
+                style={{ backgroundColor: on ? c.accentSoft : c.dSurface, borderRadius: 999, paddingHorizontal: z(12), paddingVertical: z(7) }}>
+                <Text type="caption" color={on ? 'accentInk' : 'ink2'}>{t(p)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={{ backgroundColor: c.dSurface, borderRadius: z(24), overflow: 'hidden' }}>
+        <View style={[st.nav, { paddingHorizontal: z(16), paddingVertical: z(12), gap: z(12), borderBottomWidth: 1, borderBottomColor: c.line }]}>
+          <View style={{ flex: 1, gap: z(2) }}>
+            <Text type="body">{t('Атымды жасыру')}</Text>
+            <Text type="caption" color="ink2">{t('Алушы кімнен екенін көрмейді')}</Text>
           </View>
           <Toggle testID="gift-anon" label={t('Атымды жасыру')} value={anon} onChange={setAnon} />
         </View>
-        <View style={s.opt}>
-          <View style={[s.tile, { backgroundColor: c.blueSoft }]}><Icon name="people" size={18} color="blue" /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={15} weight="semibold">{t('Неше адамға')}</Text>
-            <Text size={12} color="ink2">{t('Әріптестерге, командаға — 50-ге дейін')}</Text>
+        {many ? (
+          <View style={[st.nav, { paddingHorizontal: z(16), paddingVertical: z(10), gap: z(10) }]}>
+            <View style={{ flex: 1, gap: z(2) }}>
+              <Text type="body">{t('Бірнеше адамға сыйлау')}</Text>
+              <Text type="caption" color="ink2">{t('Әр адамға жеке сілтеме · 50-ге дейін')}</Text>
+            </View>
+            <Pressable testID="gift-minus" accessibilityLabel={t('Азайту')} onPress={() => setCount(count - 1)} style={[s.step, { width: z(36), height: z(36), borderRadius: z(18), backgroundColor: c.surface2 }]}><Text type="bodyL">−</Text></Pressable>
+            <Text type="bodyStrong" style={{ minWidth: z(22), textAlign: 'center' }} testID="gift-count">{String(count)}</Text>
+            <Pressable testID="gift-plus" accessibilityLabel={t('Көбейту')} disabled={count >= 50} onPress={() => setCount(count + 1)} style={[s.step, { width: z(36), height: z(36), borderRadius: z(18), backgroundColor: c.surface2, opacity: count >= 50 ? 0.4 : 1 }]}><Icon name="plus" size={z(18)} /></Pressable>
           </View>
-          <Pressable testID="gift-minus" accessibilityLabel={t('Азайту')} disabled={count <= 1} onPress={() => setCount(count - 1)} style={[s.step, { backgroundColor: c.fill, opacity: count <= 1 ? 0.4 : 1 }]}><Text size={20} weight="semibold">−</Text></Pressable>
-          <Text size={17} weight="bold" style={{ minWidth: 22, textAlign: 'center' }} testID="gift-count">{String(count)}</Text>
-          <Pressable testID="gift-plus" accessibilityLabel={t('Көбейту')} disabled={count >= 50} onPress={() => setCount(count + 1)} style={[s.step, { backgroundColor: c.fill }]}><Icon name="plus" size={18} /></Pressable>
-        </View>
-      </Card>
-      <Note icon="gInfo" bg="bg">{count > 1 ? t('Әр адамға жеке сыйлық сілтемесі жасалады. Алушы 30 күн ішінде қабылдай алады.') : t('Алушы сыйлықты 7 күн ішінде қабылдай алады. Қабылдамаса, пакет өзіңізге қайтады. Мерзім алушы қабылдаған сәттен басталады.')}</Note>
+        ) : (
+          <Pressable testID="gift-many" accessibilityRole="button" onPress={() => setCount(2)} scaleTo={0.99} style={[st.nav, { paddingHorizontal: z(16), paddingVertical: z(14) }]}>
+            <Text type="body" style={{ flex: 1 }}>{t('Бірнеше адамға сыйлау')}</Text>
+            <Text type="bodyL" color="ink3">›</Text>
+          </Pressable>
+        )}
+      </View>
       <BuySheet open={buy} onClose={() => setBuy(false)}
         offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: vm.unitWord, installment: null }}
         size={{ units: size.units, price: total, old: size.old * count }}
-        gift={{ message: msg.trim() || undefined, anonymous: anon, toPhone, toUsername, ...(count > 1 ? { count } : {}) }} />
+        gift={{ message: msg.trim() || undefined, anonymous: anon, toPhone, toUsername, ...(many ? { count } : {}) }} />
     </Page>
   );
 }
 
 const s = StyleSheet.create({
-  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16 },
-  pic: { width: 44, height: 44, borderRadius: 12, overflow: 'hidden' },
+  card: { overflow: 'hidden' },
+  pic: { overflow: 'hidden' },
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  field: { height: 50, borderRadius: 12, borderWidth: 2, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, minWidth: 0, fontFamily: fonts.semibold, fontSize: 17, padding: 0 },
-  found: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  none: { paddingHorizontal: 8, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ava: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  ok: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  msg: { height: 47, borderRadius: 12, paddingHorizontal: 14, fontFamily: fonts.medium, fontSize: 17 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  tile: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  step: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  field: { borderWidth: 1.5, flexDirection: 'row', alignItems: 'center' },
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.medium, padding: 0 },
+  info: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  found: { flexDirection: 'row', alignItems: 'center' },
+  ava: { alignItems: 'center', justifyContent: 'center' },
+  msg: { fontFamily: fonts.regular, padding: 0, minHeight: 22, textAlignVertical: 'top' },
+  step: { alignItems: 'center', justifyContent: 'center' },
 });

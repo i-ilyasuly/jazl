@@ -393,6 +393,13 @@
       "when": 1796600000000,
       "tag": "0055_iiko",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0056_gift_status",
+      "breakpoints": true
     }
   ]
 }

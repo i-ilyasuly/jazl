@@ -114,6 +114,25 @@ d("B4", () => {
     expect(owner[0]).toEqual({ t: "702", status: "active" });
     expect((await post(`/v1/gifts/${g.gift.code}/accept`, {}, 703)).status).toBe(409);
   });
+  it("сыйлық жолы (Duet 2 · 18): алушы ашқанда «Ашылды», «Рақмет айту» бір рет — жіберушіге хабар; өзіне рақмет айта алмайды", async () => {
+    const g = await buy({ gift: { message: "Рақмет!" } });
+    const mine0 = (await get(`/v1/gifts/${g.gift.code}`)).gift;
+    expect(mine0).toMatchObject({ mine: true, openedAt: null, thanked: false, units: 4 });
+    expect((await get(`/v1/gifts/${g.gift.code}`)).gift.openedAt).toBeNull(); // жіберуші өзі ашса — есептелмейді
+    const seen = (await get(`/v1/gifts/${g.gift.code}`, 731)).gift;
+    expect(seen).toMatchObject({ mine: false, toName: null });
+    expect((await get(`/v1/gifts/${g.gift.code}`)).gift.openedAt).toBeTruthy();
+    expect((await post(`/v1/gifts/${g.gift.code}/thanks`, {})).status).toBe(409);
+    expect((await post(`/v1/gifts/${g.gift.code}/thanks`, {}, 731)).status).toBe(200);
+    expect((await post(`/v1/gifts/${g.gift.code}/thanks`, {}, 731)).status).toBe(200); // қайталанса — үнсіз
+    expect((await get(`/v1/gifts/${g.gift.code}`)).gift.thanked).toBe(true);
+    let inbox: { text_kk: string }[] = [];
+    for (let i = 0; i < 20 && !inbox.length; i++) { await new Promise((r) => setTimeout(r, 50)); inbox = await q("select text_kk from app.user_inbox i join app.users u on u.id=i.user_id where u.telegram_id=701 and text_kk like '🙏%'"); }
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0].text_kk).toContain("К731 сыйлығыңызға рақмет айтты");
+    await post(`/v1/gifts/${g.gift.code}/accept`, {}, 731);
+    expect((await get(`/v1/gifts/${g.gift.code}`)).gift).toMatchObject({ status: "accepted", toName: "К731" });
+  });
   it("сыйлық белгілі адамға (@username): тек сол қабылдай алады; басқаға — 409 not_for_you", async () => {
     const g = await buy({ gift: { toUsername: "@Aigerim_N" } });
     const other = app.request(`/v1/gifts/${g.gift.code}/accept`, { method: "POST", headers: { Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 801, first_name: "Бөтен", username: "someone" }) }, TOKEN) } });

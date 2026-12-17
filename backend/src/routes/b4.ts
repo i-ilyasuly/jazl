@@ -183,13 +183,27 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   r.get("/gifts/:code", async (c) => {
-    const [x] = await db.select({ g: gifts, o: offers, v: venues, from: users }).from(gifts).innerJoin(packs, eq(gifts.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
+    const [x] = await db.select({ g: gifts, o: offers, v: venues, from: users, p: { unitsTotal: packs.unitsTotal } }).from(gifts).innerJoin(packs, eq(gifts.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
       .innerJoin(venues, eq(offers.venueId, venues.id)).innerJoin(users, eq(gifts.fromUserId, users.id)).where(eq(gifts.code, c.req.param("code"))).limit(1);
     if (!x) return c.json({ ok: false, error: "not_found" }, 404);
     if (x.g.status === "sent" && x.g.expiresAt.getTime() < Date.now()) { await expireGift(x.g.id); x.g.status = "returned"; }
-    return c.json({ ok: true, gift: { code: x.g.code, status: x.g.status, title: x.o.title, offerSlug: x.o.slug, venue: x.v.name, units: x.o.units, validDays: x.o.validDays,
-      from: x.g.anonymous ? null : x.from.firstName, message: x.g.message, expiresAt: x.g.expiresAt, mine: x.g.fromUserId === c.get("user").id,
-      toUsername: x.g.toUsername, forMe: !x.g.toUsername || x.g.toUsername === (c.get("user").username ?? "").toLowerCase() } });
+    const me = c.get("user");
+    const mine = x.g.fromUserId === me.id;
+    // Duet 2 · 18: алушы алғаш ашқанда «Ашылды» қадамы белгіленеді (жіберушінің өзі ашқаны есепке алынбайды)
+    if (!mine && !x.g.openedAt && x.g.status === "sent") { x.g.openedAt = new Date(); await db.update(gifts).set({ openedAt: x.g.openedAt }).where(eq(gifts.id, x.g.id)); }
+    // Жіберушіге — алушының аты (аты + тегінің бас әрпі, іздеудегідей): қабылдаған адам не нөмірі Medeo-да тіркелген клиент
+    let toName: string | null = null;
+    if (mine && (x.g.toUserId || x.g.toPhone)) {
+      const r = await db.execute(x.g.toUserId ? sql`select first_name, last_name from app.users where id = ${x.g.toUserId}`
+        : sql`select x.first_name, x.last_name from app.users x where x.deleted_at is null and x.id <> ${me.id} and (x.phone = ${x.g.toPhone}
+          or exists (select 1 from app.user_identities i where i.user_id = x.id and i.provider = 'phone' and i.subject = ${x.g.toPhone})) limit 1`);
+      const f = r.rows[0] as { first_name: string | null; last_name: string | null } | undefined;
+      toName = f ? [f.first_name, f.last_name ? f.last_name.slice(0, 1) + "." : null].filter(Boolean).join(" ") || null : null;
+    }
+    return c.json({ ok: true, gift: { code: x.g.code, status: x.g.status, title: x.o.title, titleRu: x.o.titleRu, offerSlug: x.o.slug, venue: x.v.name, units: x.p.unitsTotal, validDays: x.o.validDays,
+      photo: x.o.photos[0] ?? null, from: x.g.anonymous ? null : x.from.firstName, message: x.g.message, expiresAt: x.g.expiresAt, createdAt: x.g.createdAt, mine,
+      openedAt: x.g.openedAt, thanked: Boolean(x.g.thankedAt), toName: mine ? toName : null, anonymous: x.g.anonymous,
+      toUsername: x.g.toUsername, forMe: !x.g.toUsername || x.g.toUsername === (me.username ?? "").toLowerCase() } });
   });
 
   // Нөмір бойынша сыйлау (Figma 20 G1-C / G1-D): алушы Medeo-да бар ма — тек аты мен тегінің бас әрпі (жеке дерек ашылмайды).
@@ -240,6 +254,31 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         return { packId: g.pack_id, validUntil: until };
       });
       return c.json({ ok: true, ...out });
+    } catch (e) { return fail(c, e); }
+  });
+
+  // «Рақмет айту» (Duet 2 · 18, алушы беті): алушы сыйлықты ашқан соң, қабылдамай-ақ, бір рет. Жіберушіге хабар барады.
+  r.post("/gifts/:code/thanks", async (c) => {
+    const u = c.get("user");
+    try {
+      const id = await db.transaction(async (tx) => {
+        const res = await tx.execute(sql`select * from app.gifts where code = ${c.req.param("code")} for update`);
+        const g = res.rows[0] as { id: string; status: string; from_user_id: string; to_user_id: string | null; to_username: string | null; to_phone: string | null; thanked_at: Date | null } | undefined;
+        if (!g) throw new B4Error("not_found", 404);
+        if (g.from_user_id === u.id) throw new B4Error("own_gift");
+        if (g.to_user_id ? g.to_user_id !== u.id : g.to_username ? g.to_username !== (u.username ?? "").toLowerCase() : false) throw new B4Error("not_for_you");
+        if (g.to_phone && !g.to_user_id) {
+          const own = await tx.execute(sql`select 1 from app.users where id = ${u.id} and phone = ${g.to_phone}
+            union all select 1 from app.user_identities where user_id = ${u.id} and provider = 'phone' and subject = ${g.to_phone} limit 1`);
+          if (!own.rows.length) throw new B4Error("not_for_you");
+        }
+        if (g.status === "cancelled" || g.status === "returned") throw new B4Error("gift_" + g.status);
+        if (g.thanked_at) return null; // бір рет қана — қайталанса үнсіз «ok»
+        await tx.update(gifts).set({ thankedAt: new Date(), thankedBy: u.id }).where(eq(gifts.id, g.id));
+        return g.id;
+      });
+      if (id) void notify?.giftThanks(id);
+      return c.json({ ok: true });
     } catch (e) { return fail(c, e); }
   });
 

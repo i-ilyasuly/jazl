@@ -147,6 +147,16 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       if (o) await send({ chatId: Number(o.tg), userId: o.uid, text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`), button: { text: L("Пакетті ашу", "Открыть пакет"), start: `pk_${o.pack_id}` } });
     }),
 
+    /** Жіберушіге: алушы сыйлыққа «Рақмет» айтты (Duet 2 · 18, алушы беті) */
+    giftThanks: (giftId: string) => safe("giftThanks", async () => {
+      const [g] = await rows<{ tg: string | null; uid: string; title: string; title_ru: string | null; first_name: string | null; last_name: string | null }>(sql`
+        select s.telegram_id as tg, s.id as uid, f.title, f.title_ru, r.first_name, r.last_name from app.gifts g join app.users s on s.id = g.from_user_id
+        join app.packs p on p.id = g.pack_id join app.offers f on f.id = p.offer_id left join app.users r on r.id = g.thanked_by where g.id = ${giftId}`);
+      if (!g) return;
+      const who = g.first_name ? short(g.first_name, g.last_name) : null;
+      await send({ chatId: Number(g.tg ?? 0), userId: g.uid,
+        text: L(`🙏 ${who ?? "Алушы"} сыйлығыңызға рақмет айтты: «${head(g.title)}».`, `🙏 ${who ?? "Получатель"} благодарит вас за подарок: «${g.title_ru ?? head(g.title)}».`) });
+    }),
     /** Клиентке: ✅ Қолданылды (Figma клиент хабарламасы) */
     used: (redemptionId: string, receiptNo: string) => safe("used", async () => {
       const [x] = await rows<{ tg: string; uid?: string; name: string; units: number; left: number; unit_name: string }>(sql`

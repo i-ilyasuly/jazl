@@ -416,6 +416,11 @@ export const gifts = app.table("gifts", {
   /** sent | accepted | returned | cancelled */
   status: text("status").notNull().default("sent"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Duet 2 · 18 (0056): алушы сілтемені алғаш ашқан сәт — жіберуші «Жіберілді → Ашылды → Қабылданды» қадамдарын көреді */
+  openedAt: timestamp("opened_at", { withTimezone: true }),
+  /** «Рақмет айту» (0056): бір рет, кім айтты */
+  thankedAt: timestamp("thanked_at", { withTimezone: true }),
+  thankedBy: uuid("thanked_by").references(() => users.id),
   createdAt: created(),
 }, (t) => [uniqueIndex("gifts_code").on(t.code)]);
 

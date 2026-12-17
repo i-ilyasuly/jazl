@@ -22,8 +22,9 @@ import { Text, TextScale } from './Text';
  *  әр бөліктен өткенде жеңіл діріл (selection haptic), жібергенде ең жақын бөлікке серіппемен жабысады. */
 /** track — жолақ түсі: әдетте Duet $surface2. */
 // variant 'ink' — Duet 16 (Таңдаулы қойындылары): $elevated жолақ, бұрыш 12, таңдалғаны қара (ink) + $elevated жазу, 13 Semi Bold, биіктік 36.
+// variant 'box' — Duet 2 · 18 (Сыйлық жасау, 883:16658): жолақ бұрышы 16 (түсі track, әдетте $surface), таңдалғаны $elevated бұрышы 12, көлеңкесіз, биіктігі 38.
 // variant 'rect' — Duet 21 (Сатып алу тарихы, 834:14818): жолақ $surface2 бұрышы 12, таңдалғаны $elevated бұрышы 9 (көлеңкесіз), мәтіні pill-дегідей.
-export function Segmented<T extends string>({ items, value, onChange, progress, track = 'surface2', variant = 'pill' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName; variant?: 'pill' | 'ink' | 'rect' }) {
+export function Segmented<T extends string>({ items, value, onChange, progress, track = 'surface2', variant = 'pill' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName; variant?: 'pill' | 'ink' | 'rect' | 'box' }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
   const P = sc(4, k); // шегініс те, аралық та 4
@@ -71,7 +72,8 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   const squeeze = seg > 0 ? Math.min(0.04, 6 / seg) : 0;
   const ink = variant === 'ink';
   const rect = variant === 'rect';
-  const R = ink || rect ? { borderRadius: sc(12, k) } : null;
+  const box = variant === 'box';
+  const R = ink || rect ? { borderRadius: sc(12, k) } : box ? { borderRadius: sc(16, k) } : null;
   const thumb = useAnimatedStyle(() => {
     const sc = 1 - press.get() * squeeze;
     return { width: seg, transform: [{ translateX: pos.get() }, { scale: sc }] };
@@ -79,7 +81,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   return (
     <GestureDetector gesture={pan}>
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }, R]}>
-        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : rect ? c.elevated : c.dSurface, top: P, bottom: P, left: P }, ink ? { borderRadius: sc(12, k) } : rect ? { borderRadius: sc(9, k) } : sg.thumbShadow, thumb]} /> : null}
+        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : rect || box ? c.elevated : c.dSurface, top: P, bottom: P, left: P }, ink || box ? { borderRadius: sc(12, k) } : rect ? { borderRadius: sc(9, k) } : sg.thumbShadow, thumb]} /> : null}
         {items.map((it, i) => {
           const on = it.key === value;
           return (

@@ -1,6 +1,6 @@
-// 20-R1 — Қайта алу (Figma 100:64 «1 + 2 = 3», mini app логикасы): пакет басы (фото + атауы · мекеме + сары «Қазіргі пакет · N күн қалды»),
-// «Ештеңе жоғалмайды» — сары «1 қалған» + «2 жаңа» = жасыл «3 барлығы», астында бірлік плиткалары, «Қалған 1 рет жаңа пакетке көшеді. Мерзімі — 28.12 дейін.»;
-// бағасы, ескертпе + «Көшіру ережесі туралы толығырақ», төменде «Қайта алу · 4 000 ₸» → төлем парағы (fromPackId) → R2.
+// Duet 2 · 18 «Қайта алу» (Figma 883:16787, түнгі 883:17009): қазіргі пакет (фото 48, «Ұқыпты · Qala Barber», «Ерлер шаш қию», сары «3 күнде бітеді»),
+// «Қалған қию жоғалмайды» — ұяшықтар (қалғаны — accentInk, жаңасы — accent) және түсіндірме; «Пакетті таңдаңыз»: «Сол пакет» / «Үлкенірек · N ₸ үнем»;
+// «Төлем тәсілі ›»; төменде «Қайта алу · 4 000 ₸» және «Қалған қию жаңа пакетке бірден қосылады». Төлем парағы (fromPackId) → R2.
 // Мерзімі өткеніне 3 күннен асса не бірлік қалмаса — көшу жоқ, ұсыныс бетіне апарамыз.
 import { Image } from 'expo-image';
 import { Redirect, useLocalSearchParams } from 'expo-router';
@@ -10,22 +10,31 @@ import { StyleSheet, View } from 'react-native';
 import { useCatalog } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
-import { openLegal } from '@/lib/links';
-import { sizesOf } from '@/offer/sizes';
+import { sizesOf, type OfferSize } from '@/offer/sizes';
 import { carryOpen, daysLeft, usePacks } from '@/packs/api';
-import { ddmm, useNow } from '@/packs/time';
+import { useNow } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
-import { BigButton, Card, Note, Page, StatusTag } from '@/profile/ui';
+import { BigButton, Page } from '@/profile/ui';
 import { BuySheet } from '@/purchase/BuySheet';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
 import { Skeleton } from '@/ui/Feedback';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
+
+/** Ұяшықтар саны 10-нан аспайды: көп бірлікті пакетте үлес сақталады (қалғаны кемінде 1 ұяшық) */
+export function cells(left: number, add: number): ('left' | 'new')[] {
+  const all = left + add;
+  if (all <= 10) return [...Array<'left'>(left).fill('left'), ...Array<'new'>(add).fill('new')];
+  const l = Math.min(9, Math.max(left > 0 ? 1 : 0, Math.round((left / all) * 10)));
+  return [...Array<'left'>(l).fill('left'), ...Array<'new'>(10 - l).fill('new')];
+}
 
 export default function Rebuy() {
   const { c } = useTheme();
-  const { t, tt, lang } = useT();
+  const { t, tt } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const now = useNow();
   const { pack: id } = useLocalSearchParams<{ pack: string }>();
   const packs = usePacks();
@@ -34,64 +43,76 @@ export default function Rebuy() {
   const cat = useCatalog();
   const raw = cat.data?.offers.find((o) => o.slug === pack?.offerSlug);
   const sizes = useMemo(() => sizesOf(raw), [raw]);
+  const [pick, setPick] = useState<number | null>(null);
   const [buy, setBuy] = useState(false);
-  if (packs.isLoading || !cat.data) return <Page title={t('Қайта алу')}><Skeleton height={80} radius={16} /><Skeleton height={260} radius={16} /></Page>;
+  if (packs.isLoading || !cat.data) return <Page title={t('Қайта алу')}><Skeleton height={76} radius={24} /><Skeleton height={170} radius={24} /><Skeleton height={140} radius={16} /></Page>;
   if (!pack || !vm || !raw || raw.status !== 'active') return <Redirect href="/packs" />;
   if (!carryOpen(pack, now)) return <Redirect href={{ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }} />;
 
-  const size = sizes.find((x) => x.units === pack.unitsTotal) ?? sizes[0];
+  const same = sizes.find((x) => x.units === pack.unitsTotal) ?? sizes[0];
+  const bigger = sizes.filter((x) => x.units > same.units).sort((a, b) => a.units - b.units)[0];
+  const options: { key: string; title: string; size: OfferSize; save: number }[] = [
+    { key: 'same', title: t('Сол пакет'), size: same, save: 0 },
+    ...(bigger ? [{ key: 'big', title: t('Үлкенірек'), size: bigger, save: Math.round((same.price / same.units) * bigger.units - bigger.price) }] : []),
+  ];
+  const opt = options.find((o) => o.size.units === pick) ?? options[0];
+  const size = opt.size;
   const left = pack.unitsLeft;
   const all = left + size.units;
-  const until = new Date(now + raw.validDays * 86_400_000);
   const d = daysLeft(pack.validUntil);
   const expired = Date.parse(pack.validUntil) < now;
-  const word = vm.unitWord(all);
-  const box = (n: number, label: string, bg: ColorName, ink: ColorName) => (
-    <View style={[s.box, { backgroundColor: c[bg] }]}>
-      <Text size={32} weight="bold" color={ink}>{String(n)}</Text>
-      <Text size={12} weight="medium" color={ink}>{label}</Text>
-    </View>
-  );
+  const w1 = vm.unitWord(1);
   return (
-    <Page title={t('Қайта алу')} gap={8} testID="rebuy-page" bottom={<BigButton testID="rebuy-submit" title={`${t('Қайта алу')} · ${money(size.price)}`} onPress={() => setBuy(true)} />}>
-      <Card style={s.head}>
-        <View style={[s.pic, { backgroundColor: c[photoBg[vm.kind]] }]}>{vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text size={16} weight="semibold" numberOfLines={1}>{`${vm.name} · ${vm.venueName}`}</Text>
-          <StatusTag tone="yellow" icon="gClock" text={expired ? t('Мерзімі өтті · 3 күн ішінде') : `${t('Қазіргі пакет')} · ${tt('{0} күн қалды', [d])}`} />
+    <Page title={t('Қайта алу')} gap={16} testID="rebuy-page" bottom={<>
+      <BigButton testID="rebuy-submit" title={`${t('Қайта алу')} · ${money(size.price)}`} onPress={() => setBuy(true)} />
+      <Text type="caption" color="ink2" align="center">{tt('Қалған {0} жаңа пакетке бірден қосылады', [w1])}</Text>
+    </>}>
+      <View style={[s.row, { backgroundColor: c.dSurface, borderRadius: z(24), padding: z(14), gap: z(12) }]} testID="rebuy-head">
+        <View style={{ width: z(48), height: z(48), borderRadius: z(12), overflow: 'hidden', backgroundColor: c[photoBg[vm.kind]] }}>{vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
+        <View style={{ flex: 1, gap: z(2) }}>
+          <Text type="bodyStrong" numberOfLines={1}>{`${vm.name} · ${vm.venueName}`}</Text>
+          {vm.product ? <Text type="caption" color="ink2" numberOfLines={1}>{vm.product}</Text> : null}
         </View>
-      </Card>
-      <Card style={{ padding: 16, gap: 14, alignItems: 'center' }}>
-        <Text size={20} weight="bold">{t('Ештеңе жоғалмайды')}</Text>
-        <View style={s.eq} testID="rebuy-sum">
-          {box(left, t('қалған'), 'yellowSoft', 'yellowInk')}
-          <Text size={22} weight="semibold" color="ink3">+</Text>
-          {box(size.units, t('жаңа'), 'fill', 'ink')}
-          <Text size={22} weight="semibold" color="ink3">=</Text>
-          {box(all, t('барлығы'), 'greenSoft', 'greenInk')}
+        <View style={{ backgroundColor: c.warningSoft, borderRadius: 999, paddingHorizontal: z(10), paddingVertical: z(5) }}>
+          <Text type="caption" color="warning">{expired ? t('Мерзімі өтті') : d <= 0 ? t('Бүгін бітеді') : tt('{0} күнде бітеді', [d])}</Text>
         </View>
-        <View style={s.tiles}>
-          {Array.from({ length: Math.min(all, 12) }, (_, i) => (
-            <View key={i} style={[s.tile, { borderColor: i < left ? c.yellow : c.green, backgroundColor: c[photoBg[vm.kind]] }]}>
-              {vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      </View>
+      <View style={{ backgroundColor: c.dSurface, borderRadius: z(24), padding: z(16), gap: z(12) }} testID="rebuy-sum">
+        <Text type="h3">{tt('Қалған {0} жоғалмайды', [w1])}</Text>
+        <View style={[s.row, { gap: z(6) }]}>
+          {cells(left, size.units).map((x, i) => (
+            <View key={i} testID={`rebuy-cell-${x}`} style={[s.cell, { height: z(40), borderRadius: z(10), backgroundColor: x === 'left' ? c.accentInk : c.accent }]}>
+              {all <= 6 ? <Text type="caption" color="dOnAccent" numberOfLines={1}>{x === 'left' ? t('қалған') : t('жаңа')}</Text> : null}
             </View>
           ))}
-          {all > 12 ? <Text size={13} weight="semibold" color="ink2">{`+${all - 12}`}</Text> : null}
         </View>
-        <Text size={14} color="ink2" align="center">{tt('Қалған {0} {1} жаңа пакетке көшеді. Мерзімі — {2} дейін.', [left, vm.unitWord(left), ddmm(until)])}</Text>
-      </Card>
-      <Card style={{ paddingHorizontal: 16 }}>
-        <View style={[s.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
-          <Text size={14} color="ink2" style={{ flex: 1 }}>{t('Жаңа пакетте')}</Text>
-          <Text size={14} weight="semibold">{`${all} ${word}`}</Text>
-        </View>
-        <View style={s.row}>
-          <Text size={14} color="ink2" style={{ flex: 1 }}>{t('Бағасы')}</Text>
-          <Text size={17} weight="bold">{money(size.price)}</Text>
-        </View>
-      </Card>
-      <Note icon="gInfo" bg="bg">{t('Көшкен бірлік жаңа пакеттің мерзімімен бірге жаңарады. Қайта алу бағасы мекеменің ағымдағы бағасымен жүргізіледі.')}</Note>
-      <Pressable onPress={() => void openLegal(lang, 'refund')} style={{ paddingLeft: 34 }}><Text size={13} weight="semibold" style={{ textDecorationLine: 'underline' }}>{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable>
+        <Text type="body" color="ink2">{tt('Қалған {0} {1} жаңа пакетке қосылады. Барлығы {2} {3}, бәрінің мерзімі жаңа пакетпен бірге басталады.', [left, vm.unitWord(left), all, vm.unitWord(all)])}</Text>
+      </View>
+      <View style={{ gap: z(10) }}>
+        <Text type="bodyStrong">{t('Пакетті таңдаңыз')}</Text>
+        {options.map((o) => {
+          const on = o === opt;
+          return (
+            <Pressable key={o.key} testID={`rebuy-opt-${o.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setPick(o.size.units)} scaleTo={0.99}
+              style={[s.row, { gap: z(12), paddingHorizontal: z(16), paddingVertical: z(14), borderRadius: z(16), borderWidth: 1.5, borderColor: on ? c.accent : 'transparent', backgroundColor: on ? c.accentSoft : c.dSurface }]}>
+              <View style={[s.radio, { width: z(20), height: z(20), borderRadius: z(10), borderWidth: on ? z(6) : 1.5, borderColor: on ? c.accent : c.line, backgroundColor: c.elevated }]} />
+              <View style={{ flex: 1, gap: z(2) }}>
+                <View style={[s.row, { gap: z(6) }]}>
+                  <Text type="bodyStrong">{o.title}</Text>
+                  {o.save > 0 ? <View style={{ backgroundColor: c.successSoft, borderRadius: 999, paddingHorizontal: z(8), paddingVertical: z(3) }}><Text type="micro" color="success">{tt('{0} үнем', [money(o.save)])}</Text></View> : null}
+                </View>
+                <Text type="caption" color="ink2">{`${o.size.units} ${vm.unitWord(o.size.units)} · ${tt('{0} күн', [raw.validDays])}`}</Text>
+              </View>
+              <Text type="bodyStrong">{money(o.size.price)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable testID="rebuy-method" onPress={() => setBuy(true)} accessibilityRole="button"
+        style={[s.row, { justifyContent: 'space-between', backgroundColor: c.dSurface, borderRadius: z(16), paddingHorizontal: z(16), paddingVertical: z(14) }]}>
+        <Text type="body" color="ink2">{t('Төлем тәсілі')}</Text>
+        <Text type="bodyStrong">{`${t('Таңдау')}  ›`}</Text>
+      </Pressable>
       <BuySheet open={buy} onClose={() => setBuy(false)} fromPackId={pack.id}
         offer={{ slug: pack.offerSlug, name: vm.name, venueName: vm.venueName, kind: vm.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: vm.unitWord(size.units), installment: null }}
         size={size} />
@@ -100,11 +121,7 @@ export default function Rebuy() {
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  pic: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden' },
-  eq: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  box: { width: 68, height: 76, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', alignItems: 'center' },
-  tile: { width: 40, height: 40, borderRadius: 12, borderWidth: 2, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  cell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  radio: {},
 });
