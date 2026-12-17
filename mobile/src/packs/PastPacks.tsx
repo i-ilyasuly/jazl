@@ -8,7 +8,6 @@ import { router } from 'expo-router';
 import { useContext, useMemo } from 'react';
 import { View } from 'react-native';
 
-import { MON_KK } from '@/catalog/dict';
 import { money, useT } from '@/i18n';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
