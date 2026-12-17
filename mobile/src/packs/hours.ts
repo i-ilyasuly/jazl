@@ -1,4 +1,5 @@
-// Филиал жұмыс уақыты → жоспарлау уақыттары (Figma 16 P1-A). Сағат сайын: ашылғаннан жабылардан 1 сағат бұрынға дейін.
+// Филиал жұмыс уақыты → жоспарлау уақыттары. Duet (27-блок, 14 «Жоспарлау», Figma 834:9323): әр 30 минут, ашылғаннан жабылардан
+// 30 минут бұрынға дейін (10:00–22:00 → 10:00 … 21:30).
 // Бүгін — қазірден кемінде 1 сағаттан кейін (сервер 15 минуттан кейінгісін қабылдайды; кассаға дайындалуға уақыт қалсын).
 // Пакет мерзімінен кейінгі уақыт ұсынылмайды. Құрылғы уақыты — Алматы (клиенттер Қазақстанда).
 import type { Day } from '@/catalog/types';
@@ -27,7 +28,7 @@ export function slotsFor(h: BranchHours, date: Date, until: number, now = Date.n
   const r = dayRange(h, date);
   if (!r) return [];
   const out: { time: string; at: Date; ok: boolean }[] = [];
-  for (let m = Math.ceil(r[0] / 60) * 60; m <= r[1] - 60; m += 60) {
+  for (let m = Math.ceil(r[0] / 30) * 30; m <= r[1] - 30; m += 30) {
     const at = new Date(date); at.setHours(Math.floor(m / 60), m % 60, 0, 0);
     out.push({ time: fmt(m), at, ok: at.getTime() >= now + 60 * 60_000 && at.getTime() <= until });
   }

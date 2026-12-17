@@ -1,11 +1,15 @@
-// Тапсырыс (Figma 16 «O1-A — Тапсырыс · Тізім»): навбар «Тапсырыс» → пакет карточкасы («Шегеріледі: 1 бірлік · Қалады: 2 / 4») →
-// «Қайдан аласыз» (филиал: мекенжай, км · Ашық · дейін; бірнеше филиал болса — «N филиал ›» парағы) →
-// «Қашан аласыз»: «Қазір · ≈15 мин» (таңдалған — қара жиек + ✓) не «Күнін таңдау ›» (жоспарлау бетіне) → ⓘ түсіндірме → «Тапсырыс беру».
-// O2 «Жіберілуде» — батырмадағы жүктеу; сәтті болса — билет (ticket/[id]). E1: мекеме қазір жабық не «қазір» тапсырысын қабылдамайды — «Қазір» сөнік, жоспарлауға жол ашық.
+// Тапсырыс — Duet (27-блок, 14 «Тапсырыс», Figma 834:9194). Бет қаңқасы — profile/ui Page (‹ + «Тапсырыс», мазмұн 12 төмен, бөлімдер арасы 20).
+// Өнім: surface, бұрышы 16, шегініс 12, сурет 56 (бұрышы 12) + Body strong «Тауық донері» + Caption ink2 «Тойымды пакеті · 2 / 4 қалды».
+// «Соус» (ұсыныста таңдау болса) — packs/Choice. «Қайдан аласыз»: H3 + 10 төмен филиал картасы (surface 16, шегініс 12; белгі 40 accentSoft,
+// бұрышы 12, белгіше 20 accentInk; Body strong мекенжай + Caption «Ашық · 22:00-ге дейін · 1,2 км» («Ашық» — success); бірнеше филиал болса —
+// оң жақта Caption accentInk «Ауыстыру» → филиал парағы). «Қашан аласыз»: екі карта қатар (аралық 8; шегініс 14, аралық 8, бұрышы 16):
+// «Қазір · ≈15 минутта дайын» (таңдалған: accentSoft + 1,5 accent, бәрі accentInk) және «Басқа уақыт · күн мен сағат» (surface → жоспарлау беті).
+// Қорытынды: surface 16, шегініс 14/16, аралық 8 — «Төлем: ақша төленбейді» (success), «Пакеттен: 1 донер», «Кейін қалады: 1 / 4».
+// Төменгі бөлік: «Тапсырыс беру» + Caption ink3 «Кассада нөмір мен кодты айтсаңыз жеткілікті» (аралық 8).
+// E1: мекеме қазір жабық не «қазір» тапсырысын қабылдамайды — «Қазір» таңдалмайды, астында себебі; батырма сөнік, «Басқа уақыт» ашық.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 
 import { ApiError } from '@/api';
 import { useCatalog } from '@/catalog/api';
@@ -14,14 +18,18 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useLocation } from '@/location/LocationProvider';
 import { actionError, newKey, placeOrder, usePackBranches, usePacks, useRefreshPacks, type Branch } from '@/packs/api';
-import { ChoicePicker, useOfferChoices } from '@/packs/Choice';
-import { Nav, Thumb } from '@/packs/parts';
+import { ChoicePicker, SectionHead, useOfferChoices } from '@/packs/Choice';
+import { Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { usePackVM } from '@/packs/view';
+import { Radio } from '@/profile/sheets';
+import { BigButton, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
+import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
@@ -29,7 +37,8 @@ export default function OrderScreen() {
   const { pack: packId } = useLocalSearchParams<{ pack: string }>();
   const { c } = useTheme();
   const { t, tt } = useT();
-  const ins = useSafeAreaInsets();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const toast = useToast();
   const { coords } = useLocation();
   const packsQ = usePacks();
@@ -66,97 +75,114 @@ export default function OrderScreen() {
     }, (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
     { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => setBusy(false) });
   };
+  const toPlan = () => router.push({ pathname: '/plan/[pack]', params: { pack: packId, branch: cur?.b.id ?? '', choice: choices.value ? JSON.stringify(choices.value) : '' } });
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }} testID="order">
-      <Nav title={t('Тапсырыс')} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 120 + ins.bottom, gap: 12 }}>
-        {vm && pack ? (
-          <View style={[s.card, s.row, { backgroundColor: c.surface }]}>
-            <Thumb vm={vm} size={48} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={17} weight="semibold" numberOfLines={1}>{[vm.name, vm.product].filter(Boolean).join(' · ')}</Text>
-              <Text size={13} color="ink2">{tt('Шегеріледі: 1 бірлік · Қалады: {0} / {1}', [Math.max(0, pack.unitsLeft - 1), pack.unitsTotal])}</Text>
-            </View>
+    <Page title={t('Тапсырыс')} gap={20} testID="order" bottomGap={8}
+      bottom={<>
+        <BigButton testID="order-submit" title={t('Тапсырыс беру')} onPress={submit} disabled={!open || !pack} busy={busy} />
+        <Text type="caption" color="ink3" align="center">{t('Кассада нөмір мен кодты айтсаңыз жеткілікті')}</Text>
+      </>}>
+      {vm && pack ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>
+          <Thumb vm={vm} size={z(56)} r={z(12)} />
+          <View style={{ flex: 1, gap: z(2) }}>
+            <Text type="bodyStrong" numberOfLines={1}>{vm.product || vm.name}</Text>
+            <Text type="caption" color="ink2" numberOfLines={1}>{tt('{0} пакеті · {1} / {2} қалды', [vm.name, pack.unitsLeft, pack.unitsTotal])}</Text>
           </View>
-        ) : <Skeleton height={80} radius={16} />}
+        </View>
+      ) : <Skeleton height={z(80)} radius={z(16)} />}
 
-        <ChoicePicker list={choices.list} value={choices.value} onPick={choices.set} />
+      <ChoicePicker list={choices.list} value={choices.value} onPick={choices.set} />
 
-        <Text size={20} weight="semibold" style={s.h}>{t('Қайдан аласыз')}</Text>
+      <View style={{ gap: z(10) }}>
+        <SectionHead title={t('Қайдан аласыз')} />
         {cur ? (
-          <Pressable testID="order-branch" disabled={branches.length < 2} onPress={() => setPick(true)} scaleTo={0.99} style={[s.card, s.row, { backgroundColor: c.surface }]}>
-            <View style={[s.ic, { backgroundColor: c.blueSoft }]}><Icon name="pinLine" size={22} color="blue" /></View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text size={17} weight="semibold" numberOfLines={1}>{cur.b.address}</Text>
+          <Pressable testID="order-branch" disabled={branches.length < 2} onPress={() => setPick(true)} scaleTo={0.99}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>
+            <View style={{ width: z(40), height: z(40), borderRadius: z(12), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="gPin20" size={z(20)} color="accentInk" strokePx={1.67 * k} />
+            </View>
+            <View style={{ flex: 1, gap: z(2) }}>
+              <Text type="bodyStrong" numberOfLines={1}>{cur.b.address}</Text>
               <BranchMeta b={cur.b} km={cur.km} />
             </View>
-            {branches.length > 1 ? <><Text size={13} weight="semibold" color="ink2">{tt('{0} филиал', [branches.length])}</Text><Icon name="chev" size={18} color="chev" /></> : null}
+            {branches.length > 1 ? <Text type="caption" color="accentInk">{t('Ауыстыру|ctx:branch')}</Text> : null}
           </Pressable>
-        ) : <Skeleton height={72} radius={16} />}
-
-        <Text size={20} weight="semibold" style={s.h}>{t('Қашан аласыз')}</Text>
-        <View style={[s.card, s.row, { backgroundColor: c.surface, borderWidth: 2, borderColor: open ? c.ink : 'transparent', opacity: open ? 1 : 0.5 }]} testID="order-now">
-          <View style={[s.ic, { backgroundColor: c.orangeSoft }]}><Icon name="bag" size={22} color="orange" /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={17} weight="semibold">{t('Қазір · ≈15 мин')}</Text>
-            <Text size={13} color="ink2">{open ? tt('Дайын болғанда {0} мекенжайынан аласыз', [cur?.b.address ?? '']) : !preorder ? t('Мекеме тек алдын ала жоспарланған тапсырыс қабылдайды — күнін таңдаңыз') : t('Мекеме қазір жабық — күнін таңдап жоспарлаңыз')}</Text>
-          </View>
-          {open ? <View style={[s.radio, { backgroundColor: c.ink }]}><Icon name="checkBold" size={14} color="bg" /></View> : null}
-        </View>
-        <Pressable testID="order-plan" onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: packId, branch: cur?.b.id ?? '', choice: choices.value ? JSON.stringify(choices.value) : '' } })} scaleTo={0.99} style={[s.card, s.row, { backgroundColor: c.surface }]}>
-          <View style={[s.ic, { backgroundColor: c.violetSoft }]}><Icon name="calendar" size={22} color="violet" /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text size={17} weight="semibold">{t('Күнін таңдау')}</Text>
-            <Text size={13} color="ink2">{t('Күн мен уақытты белгілеңіз — мекеме дәл сол уақытқа дайындайды')}</Text>
-          </View>
-          <Icon name="chev" size={20} color="chev" />
-        </Pressable>
-        <View style={s.note}>
-          <Icon name="info" size={16} color="ink3" />
-          <Text size={13} color="ink2" style={{ flex: 1 }}>{t('Ақша төленбейді: пакеттен 1 бірлік шегеріледі. Кассирге «Medeo, тапсырыс нөмірі» және 4 таңбалы кодты айтасыз.')}</Text>
-        </View>
-      </ScrollView>
-      <View style={[s.bottom, { paddingBottom: Math.max(ins.bottom, 12) + 22, backgroundColor: c.bg }]}>
-        <Pressable testID="order-submit" disabled={!open || busy || !pack} onPress={submit} style={[s.btn, { backgroundColor: c.ink, opacity: !open || !pack ? 0.45 : 1 }]}>
-          <Text size={17} weight="semibold" style={{ color: c.bg }}>{busy ? t('Жіберілуде…') : t('Тапсырыс беру')}</Text>
-        </Pressable>
+        ) : <Skeleton height={z(66)} radius={z(16)} />}
       </View>
-      <Sheet open={pick} onClose={() => setPick(false)}>
-        <View style={{ paddingHorizontal: 16, gap: 8 }}>
-          <Text size={22} weight="bold">{t('Филиалды таңдаңыз')}</Text>
-          {branches.map((x) => (
-            <Pressable key={x.b.id} onPress={() => { setBranchId(x.b.id); setPick(false); }} style={[s.card, s.row, { backgroundColor: c.surface, borderWidth: 2, borderColor: x.b.id === cur?.b.id ? c.ink : 'transparent' }]}>
-              <View style={{ flex: 1, gap: 2 }}><Text size={16} weight="semibold">{x.b.address}</Text><BranchMeta b={x.b} km={x.km} /></View>
+
+      <View style={{ gap: z(10) }}>
+        <SectionHead title={t('Қашан аласыз')} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: z(8) }}>
+          <When testID="order-now" on={open} icon="gBag20" title={t('Қазір')}
+            sub={open ? t('≈15 минутта дайын') : !preorder ? t('Мекеме тек алдын ала жоспарланған тапсырыс қабылдайды — күнін таңдаңыз') : t('Мекеме қазір жабық — күнін таңдап жоспарлаңыз')} />
+          <When testID="order-plan" on={false} icon="gCal20" title={t('Басқа уақыт')} sub={t('күн мен сағат')} onPress={toPlan} />
+        </View>
+      </View>
+
+      {pack && vm ? (
+        <View style={{ gap: z(8), paddingVertical: z(14), paddingHorizontal: z(16), borderRadius: z(16), backgroundColor: c.dSurface }} testID="order-sum">
+          <SumRow label={t('Төлем')} v={t('ақша төленбейді')} tone="success" />
+          <SumRow label={t('Пакеттен')} v={`1 ${vm.unitWord(1)}`} />
+          <SumRow label={t('Кейін қалады')} v={`${Math.max(0, pack.unitsLeft - 1)} / ${pack.unitsTotal}`} />
+        </View>
+      ) : null}
+
+      <Sheet open={pick} onClose={() => setPick(false)} padX={16}>
+        <Text type="h2" accessibilityRole="header">{t('Филиалды таңдаңыз')}</Text>
+        <View style={{ borderRadius: z(24), backgroundColor: c.dSurface, overflow: 'hidden' }} accessibilityRole="radiogroup">
+          {branches.map((x, i) => (
+            <Pressable key={x.b.id} accessibilityRole="radio" accessibilityState={{ selected: x.b.id === cur?.b.id }} onPress={() => { setBranchId(x.b.id); setPick(false); }} scaleTo={0.99}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), paddingVertical: z(14), paddingHorizontal: z(16), borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+              <View style={{ flex: 1, gap: z(2) }}><Text type="bodyStrong" numberOfLines={1}>{x.b.address}</Text><BranchMeta b={x.b} km={x.km} /></View>
+              <Radio on={x.b.id === cur?.b.id} />
             </Pressable>
           ))}
         </View>
       </Sheet>
       {pinSheet}
-    </View>
+    </Page>
   );
 }
 
-function BranchMeta({ b, km }: { b: Branch; km: number | null }) {
+/** «Қашан аласыз» картасы (Figma «Нұсқа · Қазір» / «Нұсқа · Басқа уақыт»). Таңдалғанының 1,5 жиегі сырттан қосылады (Figma: 178 / 175 ен),
+ *  сондықтан негізі 3 + бірдей өсу: екеуі де 175, таңдалғанына +3. */
+function When({ on, icon, title, sub, onPress, testID }: { on: boolean; icon: IconName; title: string; sub: string; onPress?: () => void; testID: string }) {
   const { c } = useTheme();
-  const { t, tt } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  const style = { flexGrow: 1, flexShrink: 1, flexBasis: on ? 3 : 0, gap: z(8), padding: z(14), borderRadius: z(16), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 1.5 : 0, borderColor: c.accent };
+  const body = (
+    <>
+      <Icon name={icon} size={z(20)} color={on ? 'accentInk' : 'ink2'} strokePx={1.67 * k} />
+      <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'}>{title}</Text>
+      <Text type="caption" color={on ? 'accentInk' : 'ink2'}>{sub}</Text>
+    </>
+  );
+  return onPress
+    ? <Pressable testID={testID} onPress={onPress} scaleTo={0.98} accessibilityRole="button" style={style}>{body}</Pressable>
+    : <View testID={testID} accessibilityState={{ selected: on }} style={style}>{body}</View>;
+}
+
+function SumRow({ label, v, tone }: { label: string; v: string; tone?: 'success' }) {
+  const k = usePageScale();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-      {km != null ? <Text size={13} color="ink2">{fmtKm(km)}</Text> : null}
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: b.open ? c.green : c.red }} />
-      <Text size={13} weight="semibold" style={{ color: b.open ? c.greenInk : c.red }}>{b.open ? t('Ашық') : t('Жабық')}</Text>
-      {b.until ? <Text size={13} color="ink2">{`· ${b.open ? tt('{0}-ге дейін', [b.until]) : tt('{0}-де ашылады', [b.until])}`}</Text> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sc(8, k) }}>
+      <Text type="body" color="ink2">{label}</Text>
+      <Text type="bodyStrong" color={tone ?? 'ink'} numberOfLines={1} style={{ flexShrink: 1 }}>{v}</Text>
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  card: { borderRadius: 16, padding: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  h: { marginTop: 4, marginLeft: 2 },
-  ic: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  radio: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  note: { flexDirection: 'row', gap: 8, paddingHorizontal: 8, paddingTop: 4 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: 16 },
-  btn: { height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-});
+/** Филиал жолы (Figma: Caption — «Ашық» success / «Жабық» dDanger, қалғаны ink2): «Ашық · 22:00-ге дейін · 1,2 км» */
+function BranchMeta({ b, km }: { b: Branch; km: number | null }) {
+  const { t, tt } = useT();
+  const rest = [b.until ? (b.open ? tt('{0}-ге дейін', [b.until]) : tt('{0}-де ашылады', [b.until])) : null, km != null ? fmtKm(km) : null].filter(Boolean).join(' · ');
+  return (
+    <Text type="caption" color="ink2" numberOfLines={1}>
+      <Text type="caption" color={b.open ? 'success' : 'dDanger'}>{b.open ? t('Ашық') : t('Жабық')}</Text>
+      {rest ? ` · ${rest}` : ''}
+    </Text>
+  );
+}

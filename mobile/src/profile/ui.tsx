@@ -38,7 +38,7 @@ export function NavCircle({ icon, label, onPress, testID, size = 24 }: { icon: I
   );
 }
 
-export function Page({ title, right, action, children, bottom, gap = 12, top = 12, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; action?: NavAction; children: ReactNode; bottom?: ReactNode; gap?: number; top?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
+export function Page({ title, right, action, children, bottom, bottomGap = 10, gap = 12, top = 12, testID, scroll = true, ...rest }: { title: string; right?: ReactNode; action?: NavAction; children: ReactNode; bottom?: ReactNode; bottomGap?: number; gap?: number; top?: number; testID?: string; scroll?: boolean } & ScrollViewProps) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -66,7 +66,7 @@ export function Page({ title, right, action, children, bottom, gap = 12, top = 1
               keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" {...rest}>{children}</Animated.ScrollView>
           ) : <View style={[body, { flex: 1 }]}>{children}</View>}
           {bottom ? (
-            <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(10), backgroundColor: c.elevated, borderTopWidth: 1, borderTopColor: c.line }}>{bottom}</View>
+            <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(bottomGap), backgroundColor: c.elevated, borderTopWidth: 1, borderTopColor: c.line }}>{bottom}</View>
           ) : null}
         </KeyboardAvoidingView>
       </View>
