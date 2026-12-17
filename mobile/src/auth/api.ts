@@ -69,7 +69,7 @@ export function otpError(e: unknown): { key: string; vals?: unknown[] } {
     case 'too_soon': return { key: 'Жаңа кодты {0} секундтан кейін сұрауға болады', vals: [Number(e.data.retryIn ?? 60)] };
     case 'too_many':
     case 'too_many_requests': return { key: 'Тым көп әрекет. Біраз уақыттан кейін қайталаңыз' };
-    case 'bad_code': return { key: 'Код қате. Тағы {0} мүмкіндік қалды', vals: [Number(e.data.left ?? 0)] };
+    case 'bad_code': return { key: 'Код қате. Тағы {0} рет енгізуге болады', vals: [Number(e.data.left ?? 0)] };
     case 'code_expired': return { key: 'Кодтың мерзімі өтті. Жаңа код сұраңыз' };
     case 'too_many_attempts': return { key: 'Қате код тым көп енгізілді. Жаңа код сұраңыз' };
     case 'sms_failed': return { key: 'Кодты жіберу мүмкін болмады. Басқа жолмен алып көріңіз' };

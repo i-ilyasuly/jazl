@@ -1,12 +1,15 @@
-// E2/E3 — Кодты енгізу (Figma 10) + E5 «Кодты басқа жолмен алу» парағы.
-// • 6 ұяшық (48×60, бұрыш 14, аралық 8) бір жасырын өріске байланған: iOS «Хабарламалардан» (oneTimeCode) / Android SMS autofill жұмыс істейді.
-//   Белсенді ұяшық — 2px ink жиек + жыпылықтайтын курсор; қатеде — барлығы қызыл жиек + шайқалу + діріл «error».
-// • Таймер серверден (resendIn/retryIn), арна да серверден (channel) — тақырыпша соған сай: «Telegram-ға / WhatsApp-қа / SMS арқылы…».
-// • E5 тізімі /v1/app/config → auth.otpChannels-тан құрылады; бір ғана арна болса сілтеме көрінбейді.
-//   Бэкенд кез келген арнаға 60 с шегін қояды — таймер біткенше басқа арна да сұралмайды (парақта айтылады).
-// • 6 цифр толғанда бірден тексеріледі (батырмасыз). devCode тек әзірлеу режимінде (__DEV__) толтырылады.
+// Duet 2 · 31 «Кіру коды» (Figma v3-s 916:7559, қате коды v3-t 916:7629; түнгісі 916:7470 қатарында).
+// • Кіру/тіркелу коды — 6 таңба (Патша, 2026-12-17: «тек тіркеліп не кіріп жатқанда 6 сан»; Figma-да 4 ұяшық). 6 ұяшық бір жолда, аралық 10,
+//   биіктік 60, бұрыш 14, surface + 1px line; белсендісі 2px accent жиек + accent курсор 2×26; қатеде — dangerSoft + 2px dDanger, сан dDanger.
+// • Бір жасырын өріс: iOS «Хабарламалардан» (oneTimeCode) / Android SMS autofill. 6-шы таңбадан кейін өзі тексереді (батырма жоқ).
+// • «Хабарламадан қою» (accentSoft пилюля, 14 semibold accentInk) — алмасу буферінде 6 сан болса бір түртумен қояды.
+// • Қате: 22 dDanger дөңгелек «!» + «Код қате. Тағы N рет енгізуге болады» 14 semibold dDanger, астында «Жаңа код жіберу» (surface пилюля).
+// • Таймер серверден (resendIn/retryIn), арна да серверден (channel). Төменде «Код келмей ме?» → «Telegram арқылы кіру»;
+//   телефонды аккаунтқа байлау кезінде (link=1) не Telegram өшік болса — «Кодты басқа жолмен алу» парағы (арна бірнешеу болса).
+// • devCode тек әзірлеу режимінде (__DEV__) толтырылады.
+import * as Clipboard from 'expo-clipboard';
 import { useQueryClient } from '@tanstack/react-query';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable as RNPressable, StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -20,28 +23,37 @@ import { useAuth } from '@/auth/AuthProvider';
 import { linkPhone, otpError, startOtp, useAppConfig, verifyOtp, type OtpChannel } from '@/auth/api';
 import { TelegramLogo } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
-import { displayPhone, isComplete, toE164 } from '@/auth/phone';
+import { formatNational, isComplete, toE164 } from '@/auth/phone';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
-import { BackButton } from '@/onboarding/parts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
+import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { Text, TextScale } from '@/ui/Text';
 
 const LEN = 6;
 const SENT_TO: Record<OtpChannel | 'auto', string> = {
-  telegram: 'Telegram-ға 6 таңбалы код жібердік:',
-  whatsapp: 'WhatsApp-қа 6 таңбалы код жібердік:',
-  sms: 'SMS арқылы 6 таңбалы код жібердік:',
-  auto: '6 таңбалы код жібердік:',
+  telegram: '{0} нөмірінің Telegram-ына 6 таңбалы код жібердік',
+  whatsapp: '{0} нөмірінің WhatsApp-ына 6 таңбалы код жібердік',
+  sms: '{0} нөміріне 6 таңбалы код жібердік',
+  auto: '{0} нөміріне 6 таңбалы код жібердік',
 };
+
+/** Figma: «+7 701 ••• 45 12» — ортаңғы үш сан жасырылады */
+export const maskPhone = (digits: string) => {
+  const [a, , c2, d] = formatNational(digits).split(' ');
+  return `+7 ${a} ••• ${c2 ?? ''} ${d ?? ''}`.trim();
+};
+const mmss = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 
 function Cell({ ch, active, error }: { ch: string; active: boolean; error: boolean }) {
   const { c } = useTheme();
+  const k = usePageScale();
   const reduce = useReducedMotion();
   const blink = useSharedValue(1);
   useEffect(() => {
@@ -49,10 +61,11 @@ function Cell({ ch, active, error }: { ch: string; active: boolean; error: boole
     else blink.set(1);
   }, [active, reduce, blink]);
   const caret = useAnimatedStyle(() => ({ opacity: blink.get() }));
-  const border = error ? c.red : active ? c.ink : c.line;
+  const border = error ? c.dDanger : active ? c.accent : c.line;
   return (
-    <View style={[s.cell, { backgroundColor: c.dSurface, borderColor: border, borderWidth: error || active ? 2 : 1 }]}>
-      {ch ? <Text size={30} weight="bold" color="ink">{ch}</Text> : active ? <Animated.View style={[s.caret, { backgroundColor: c.blue }, caret]} /> : null}
+    <View style={{ flex: 1, height: sc(60, k), borderRadius: sc(14, k), alignItems: 'center', justifyContent: 'center', backgroundColor: error ? c.dangerSoft : c.dSurface, borderColor: border, borderWidth: error || active ? 2 : 1 }}>
+      {ch ? <Text exact size={26} weight="semibold" tracking={0} color={error ? 'dDanger' : 'ink'}>{ch}</Text>
+        : active ? <Animated.View style={[{ width: 2, height: sc(26, k), borderRadius: 1, backgroundColor: c.accent }, caret]} /> : null}
     </View>
   );
 }
@@ -92,6 +105,8 @@ function CodeScreen() {
   const { t, tt, lang } = useT();
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const toast = useToast();
   const reduce = useReducedMotion();
   const { signIn, updateMe } = useAuth();
@@ -101,7 +116,7 @@ function CodeScreen() {
   const linking = p.link === '1';
   const digits = String(p.phone ?? '');
   const phone = toE164(digits);
-  const shown = displayPhone(digits);
+  const shown = maskPhone(digits);
 
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
@@ -111,6 +126,7 @@ function CodeScreen() {
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [clip, setClip] = useState(false);
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
 
@@ -120,6 +136,15 @@ function CodeScreen() {
     const id = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000);
     return () => clearInterval(id);
   }, [left > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // «Хабарламадан қою»: буферде мәтін бар ма — тек бар/жоғын сұраймыз (iOS «Қоюға рұқсат» терезесі шықпайды), оқу — басқанда ғана
+  useEffect(() => {
+    let alive = true;
+    const look = () => { Clipboard.hasStringAsync().then((v) => { if (alive) setClip(v); }).catch(() => undefined); };
+    look();
+    const id = setInterval(look, 2000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
 
   // Әзірлеу режимі: сервердің devCode-ы (тек SMS_PROVIDER=test) — iOS автотолтыруына ұқсас
   useEffect(() => {
@@ -162,6 +187,14 @@ function CodeScreen() {
     if (v.length === LEN && !busy) void verify(v);
   }
 
+  const paste = async () => {
+    const txt = await Clipboard.getStringAsync().catch(() => '');
+    const m = /(?<!\d)\d{6}(?!\d)/.exec(txt);
+    if (!m) { toast(t('Көшірілген код табылмады'), 'error'); return; }
+    haptic.selection();
+    onChange(m[0]);
+  };
+
   const resend = async (ch: OtpChannel | 'auto' = channel) => {
     setSheet(false);
     try {
@@ -178,51 +211,86 @@ function CodeScreen() {
 
   const channels = cfg.data?.auth.otpChannels ?? [];
   const canOther = channels.length > 1;
+  const tgLogin = !linking && cfg.data?.auth.telegram !== false;
+  const toTelegram = () => router.replace({ pathname: '/telegram', params: p.next ? { next: p.next } : {} });
 
   return (
+    <TextScale.Provider value={k}>
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.dBg }} behavior="padding">
-      <View style={[s.page, { paddingTop: ins.top + 8, paddingBottom: Math.max(ins.bottom, 12) + 4 }]}>
-        <View style={{ paddingHorizontal: 18 }}><BackButton size={44} /></View>
-        <View style={s.pad}>
-          <Text size={28} weight="bold" accessibilityRole="header" style={{ marginTop: 18 }}>{t('Кодты енгізіңіз')}</Text>
-          <Text size={15} color="ink2" style={{ marginTop: 8 }}>{t(SENT_TO[channel])}{'\n'}{shown}</Text>
-          <Button title={t('Нөмірді өзгерту')} variant="plain" width="auto" onPress={goBack} style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 32 }} />
-        </View>
+      <View style={{ flex: 1, paddingTop: ins.top + z(6), paddingBottom: Math.max(ins.bottom, z(12)) + z(12) }}>
+        <Pressable testID="auth-back" accessibilityRole="button" accessibilityLabel={t('Артқа')} onPress={goBack} hitSlop={6}
+          style={{ marginLeft: z(16), width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.dSurface, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="back" size={z(22)} color="ink" />
+        </Pressable>
 
-        <RNPressable onPress={() => input.current?.focus()} accessible={false}>
-          <Animated.View style={[s.cells, shakeStyle]}>
-            {Array.from({ length: LEN }).map((_, i) => <Cell key={i} ch={code[i] ?? ''} active={!bad && i === Math.min(code.length, LEN - 1) && code.length < LEN} error={bad} />)}
-          </Animated.View>
-        </RNPressable>
-        <TextInput
-          ref={input}
-          testID="code-input"
-          value={code}
-          onChangeText={onChange}
-          autoFocus
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
-          maxLength={LEN}
-          caretHidden
-          editable={!busy}
-          accessibilityLabel={t('Растау коды, 6 цифр')}
-          style={s.hidden}
-        />
+        <View style={{ marginTop: z(24), paddingHorizontal: z(20), gap: z(22) }}>
+          <View style={{ gap: z(8), alignItems: 'flex-start' }}>
+            <Text exact size={28} weight="bold" tracking={0} accessibilityRole="header">{t('Кодты енгізіңіз')}</Text>
+            <Text exact size={15} lineHeight={22} tracking={0} color="ink2">{tt(SENT_TO[channel], [shown])}</Text>
+            <Pressable testID="code-change-phone" accessibilityRole="button" onPress={goBack} hitSlop={8}>
+              <Text exact size={15} weight="semibold" tracking={0} color="accent">{t('Нөмірді өзгерту')}</Text>
+            </Pressable>
+          </View>
 
-        <View style={s.under}>
-          {err ? (
-            <Animated.View entering={FadeIn.duration(150)}>
-              <Text size={15} weight="medium" color="dangerText" align="center" accessibilityLiveRegion="polite">{err.vals ? tt(err.key, err.vals) : t(err.key)}</Text>
+          <RNPressable onPress={() => input.current?.focus()} accessible={false}>
+            <Animated.View style={[{ flexDirection: 'row', gap: z(10) }, shakeStyle]}>
+              {Array.from({ length: LEN }).map((_, i) => <Cell key={i} ch={code[i] ?? ''} active={!bad && i === Math.min(code.length, LEN - 1) && code.length < LEN} error={bad} />)}
             </Animated.View>
+          </RNPressable>
+          <TextInput
+            ref={input}
+            testID="code-input"
+            value={code}
+            onChangeText={onChange}
+            autoFocus
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
+            maxLength={LEN}
+            caretHidden
+            editable={!busy}
+            accessibilityLabel={t('Растау коды, 6 цифр')}
+            style={s.hidden}
+          />
+
+          {err ? (
+            <Animated.View entering={FadeIn.duration(150)} style={{ flexDirection: 'row', alignItems: 'center', gap: z(8) }} testID="code-error">
+              <View style={{ width: z(22), height: z(22), borderRadius: 999, backgroundColor: c.dDanger, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="alert" size={z(14)} color="dOnAccent" />
+              </View>
+              <Text exact size={14} weight="semibold" tracking={0} color="dDanger" style={{ flexShrink: 1 }} accessibilityLiveRegion="polite">{err.vals ? tt(err.key, err.vals) : t(err.key)}</Text>
+            </Animated.View>
+          ) : clip && code.length < LEN ? (
+            <Pressable testID="code-paste" accessibilityRole="button" onPress={() => void paste()} scaleTo={0.97}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: z(10), paddingLeft: z(14), paddingRight: z(16), paddingVertical: z(12), borderRadius: 999, backgroundColor: c.accentSoft }}>
+              <Icon name="gChat" size={z(18)} color="accentInk" />
+              <Text exact size={14} weight="semibold" tracking={0} color="accentInk">{t('Хабарламадан қою')}</Text>
+            </Pressable>
           ) : null}
-          {left > 0 ? (
-            <Text size={15} weight="medium" color="ink2" align="center" tabular>{t('Кодты қайта жіберу')} · {`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</Text>
+
+          {err || left <= 0 ? (
+            <Pressable testID="code-resend" accessibilityRole="button" disabled={left > 0} onPress={() => void resend()} scaleTo={0.97}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(14), paddingRight: z(16), paddingVertical: z(10), borderRadius: 999, backgroundColor: c.dSurface, opacity: left > 0 ? 0.4 : 1 }}>
+              <Icon name="gRenew" size={z(16)} color="accent" />
+              <Text exact size={14} weight="semibold" tracking={0} color="accent" tabular>{left > 0 ? `${t('Жаңа код жіберу')} · ${mmss(left)}` : t('Жаңа код жіберу')}</Text>
+            </Pressable>
           ) : (
-            <Button title={t('Кодты қайта жіберу')} variant="plain" width="auto" onPress={() => resend()} style={{ alignSelf: 'center', minHeight: 32 }} testID="code-resend" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(8) }} testID="code-timer">
+              <Icon name="gClock" size={z(16)} color="ink3" />
+              <Text exact size={14} weight="medium" tracking={0} color="ink3" tabular>{`${t('Кодты қайта жіберу')} · ${mmss(left)}`}</Text>
+            </View>
           )}
-          {canOther ? <Button title={t('Кодты басқа жолмен алу')} variant="plain" width="auto" onPress={() => setSheet(true)} style={{ alignSelf: 'center', minHeight: 32 }} /> : null}
         </View>
+
+        <View style={{ flex: 1 }} />
+        {tgLogin || canOther ? (
+          <View style={{ alignItems: 'center', gap: z(6), paddingHorizontal: z(20) }}>
+            <Text exact size={13} tracking={0} color="ink3">{t('Код келмей ме?')}</Text>
+            <Pressable testID={tgLogin ? 'code-telegram' : 'code-other'} accessibilityRole="button" hitSlop={8} onPress={tgLogin ? toTelegram : () => setSheet(true)}>
+              <Text exact size={15} weight="semibold" tracking={0} color="accent">{tgLogin ? t('Telegram арқылы кіру') : t('Кодты басқа жолмен алу')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       <Sheet open={sheet} onClose={() => setSheet(false)}>
@@ -243,17 +311,12 @@ function CodeScreen() {
         <Button title={t('Болдырмау')} variant="secondary" onPress={() => setSheet(false)} />
       </Sheet>
     </KeyboardAvoidingView>
+    </TextScale.Provider>
   );
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1 },
-  pad: { paddingHorizontal: 24 },
-  cells: { marginTop: 24, flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  cell: { width: 48, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  caret: { width: 2, height: 30, borderRadius: 1 },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1, left: -100 },
-  under: { marginTop: 22, gap: 6, alignItems: 'center', paddingHorizontal: 24 },
   chRow: { minHeight: 64, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   chIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 });
