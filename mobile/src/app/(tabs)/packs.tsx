@@ -1,7 +1,7 @@
 // Пакеттерім — Duet 06 v1-a (Figma 832:6762): $bg, шегініс 16; «Пакеттерім» H1 + бонус белгісі → қойындылар «Белсенді · N / Тапсырыстар /
 // Тарих» (сегмент, саусақпен де сырғиды) → Белсенді: пакет карточкалары (мерзімі жақыны бірінші, аралық 16), ең астында ықшам бағалау жолы;
 // Тапсырыстар: код + алдағы жазылу; Тарих. Барлық өлшем × k (k = ені / 393 ≤ 1, TextScale + sc) — 360-та Figma-ның дәл кішірейтілгені.
-// Бос күй: сыйлық суреті, «Әзірге пакет жоқ», «Ұсыныстарды көру». Мазмұн: packs/tabs.tsx, packs/parts.tsx.
+// Бос күй: сыйлық суреті, «Әзірге пакет жоқ», «Ұсыныстарды көру». Бұрын алған, бірақ белсенді пакеті жоқ клиентке — Duet 2 · 29 v3-o (packs/PastPacks.tsx). Мазмұн: packs/tabs.tsx, packs/parts.tsx.
 // Жылдамдық: каталог жергілікті кэштен, үш қойынды бірге монтаждалады (ауысу — бірден), бетке оралғанда фонда жаңарады.
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect, useScrollToTop } from 'expo-router';
@@ -16,6 +16,7 @@ import { useT } from '@/i18n';
 import { prefs } from '@/lib/prefs';
 import { activePacks, ratePack, useBonusBalance, useHistory, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
 import { PackCard, RateCard } from '@/packs/parts';
+import { PastPacks } from '@/packs/PastPacks';
 import { EmptyState, Header, HistoryTab, OrdersTab } from '@/packs/tabs';
 import { useNow } from '@/packs/time';
 import { useUse } from '@/packs/UseSheet';
@@ -128,7 +129,8 @@ export default function PacksScreen() {
                   {active.length ? active.map((vm) => (
                     // Сырғытып «Қолдану» (ұсыныс №10): оңға — пейджердің солға сырғытуымен қақтығыспайды
                     <SwipeRow key={vm.pack.id} side="left" buzz={false} radius={z(16)} label={t('Қолдану')} icon="qr" color="accent" onAction={() => start(vm)}><PackCard vm={vm} onUse={start} /></SwipeRow>))
-                    : <EmptyState title={noPacks ? t('Әзірге пакет жоқ') : t('Белсенді пакет жоқ')} text={t('Сүйікті кофеханаңыз бен донерханаңыздан пакет алып, 30%-ға дейін үнемдеңіз')} cta={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />}
+                    : noPacks ? <EmptyState title={t('Әзірге пакет жоқ')} text={t('Сүйікті кофеханаңыз бен донерханаңыздан пакет алып, 30%-ға дейін үнемдеңіз')} cta={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />
+                      : <PastPacks all={all} />}
                   {rateCard}
                 </>
               )}
