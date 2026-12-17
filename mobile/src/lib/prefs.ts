@@ -1,18 +1,18 @@
 // Құпия емес баптаулар (тіл, тақырып, қала, сәлемдесуді көрді ме, соңғы іздеулер, каталог кэші, орналасу сұралды ма). Құпиялар (refresh токен) — тек api/session.ts → SecureStore.
 // H5 · S3 (2026-12-06): клиенттің Kaspi нөмірі (kaspiPhone) — жеке дерек, AsyncStorage-те емес, SecureStore-да (Keychain/Keystore, сақтық көшірмеге түспейді).
-// H5 · S5: шыққанда жеке кілттер (нөмір, соңғы іздеулер, жасырылған хабарламалар, биометрия белгісі) өшіріледі — clearPersonal().
+// H5 · S5: шыққанда жеке кілттер (нөмір, соңғы іздеулер, жасырылған хабарламалар, биометрия белгісі, пакеттер көшірмесі) өшіріледі — clearPersonal().
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-type Keys = { theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string; rateHidden: string; kaspiPhone: string; bio: string; bioSet: string; inboxHidden: string };
+type Keys = { theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string; rateHidden: string; kaspiPhone: string; bio: string; bioSet: string; inboxHidden: string; packsCache: string };
 const P = 'medeo.';
 const SECURE = new Set<keyof Keys>(['kaspiPhone']);
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
 const sk = (k: string) => `medeo.p.${k}`; // SecureStore кілтінде тек [A-Za-z0-9._-]
 const SOPT: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 /** Аккаунтқа тиесілі кілттер — шыққанда өшеді (тіл, тақырып, қала, каталог кэші қалады) */
-const PERSONAL: (keyof Keys)[] = ['kaspiPhone', 'recentSearches', 'inboxHidden', 'rateHidden', 'bioSet'];
+const PERSONAL: (keyof Keys)[] = ['kaspiPhone', 'recentSearches', 'inboxHidden', 'rateHidden', 'bioSet', 'packsCache'];
 
 export const prefs = {
   async get<K extends keyof Keys>(k: K): Promise<string | null> {

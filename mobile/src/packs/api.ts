@@ -9,8 +9,9 @@
 // Мерзімі жақын (≤ 3 күн) — mini app packState «soon» ережесі.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api } from '@/api';
+import { api, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { prefs } from '@/lib/prefs';
 
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
@@ -45,7 +46,21 @@ export function usePacks() {
   const { status } = useAuth();
   return useQuery({
     queryKey: ['packs'],
-    queryFn: () => api.get<{ packs: Pack[] }>('/v1/packs').then((r) => r.packs),
+    // Duet 2 · 25 «Интернет жоқ»: «Сатып алған пакеттеріңіз … интернетсіз де ашылады» — соңғы тізім телефонда сақталады
+    // (шыққанда өшеді: prefs.clearPersonal), желі жоқ болса сол көрсетіледі.
+    queryFn: async () => {
+      try {
+        const r = await api.get<{ packs: Pack[] }>('/v1/packs');
+        void prefs.set('packsCache', JSON.stringify(r.packs));
+        return r.packs;
+      } catch (e) {
+        if (e instanceof NetworkError) {
+          const raw = await prefs.get('packsCache').catch(() => null);
+          if (raw) { try { const l = JSON.parse(raw) as unknown; if (Array.isArray(l)) return l as Pack[]; } catch { /* бүлінген */ } }
+        }
+        throw e;
+      }
+    },
     enabled: status === 'signedIn',
     staleTime: 30_000,
   });

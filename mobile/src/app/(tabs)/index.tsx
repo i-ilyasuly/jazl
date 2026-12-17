@@ -14,6 +14,7 @@ import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-nati
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
 import { useCatalogModel } from '@/catalog/api';
@@ -32,6 +33,7 @@ import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
 import { searchHint } from '@/ui/searchHint';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
+import { OfflineState } from '@/ui/Offline';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
 import { MapFab } from '@/ui/MapFab';
 import { tabBarSpace } from '@/ui/TabBar';
@@ -51,7 +53,7 @@ export default function Home() {
   const k = usePageScale();
   const reduce = useReducedMotion();
   const { status, requireAuth } = useAuth();
-  const { model, isLoading, isError, refetch, isRefetching } = useCatalogModel();
+  const { model, isLoading, isError, error, refetch, isRefetching } = useCatalogModel();
   const packsQ = usePacks();
   const mine = activePacks(packsQ.data);
   const hasPacks = status === 'signedIn' && mine.length > 0;
@@ -65,6 +67,7 @@ export default function Home() {
   const unread = useUnread();
   // Басты бетке оралғанда (сатып алудан, пакет бетінен) пакеттер жаңарады
   const refetchPacks = packsQ.refetch;
+  const retryAll = useCallback(() => { void refetch(); if (status === 'signedIn') void refetchPacks(); }, [refetch, refetchPacks, status]);
   // Бетке оралғанда — өту анимациясы біткен соң ғана (артқа сырғу кезінде қайта салу кадр тастамасын)
   useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refetchPacks(), 400); return () => clearTimeout(id); }, [status, refetchPacks]));
 
@@ -104,6 +107,8 @@ export default function Home() {
     </View>
   );
 
+  // Duet 2 · 25: интернет жоқ, каталогтың сақталған көшірмесі де жоқ — толық бет «Интернет жоқ»
+  if (isError && !model && error instanceof NetworkError) return <OfflineState onRetry={retryAll} onPacks={status === 'signedIn' ? () => router.navigate('/packs') : undefined} />;
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }}>
