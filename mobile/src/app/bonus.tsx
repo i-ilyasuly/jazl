@@ -3,7 +3,7 @@
 // Мазмұн навигациядан 16 төмен, аралық 12:
 //  1) Әмиян: градиент walletFrom → walletTo (151.66°, 0 → 71.4%), бұрыш 24, шегініс 20, аралық 6; «Қолжетімді бонус» (Body),
 //     сома Duet/Display, екі таблетка (ақ 18%, Caption): «2 мекемеде», «келесі сатып алуда шегеріледі». Мәтін түсі — dOnAccent.
-//  2) Ең жақын күйетін бонус (30 күннен аз қалса): warningSoft, бұрыш 16, шегініс 14/12; 36 дөңгелек (elevated) ішінде сағат (warning);
+//  2) Ең жақын күйетін бонус (Figma-да 76 күн қалса да көрінеді — әрқашан): warningSoft, бұрыш 16, шегініс 14/12; 36 дөңгелек (elevated) ішінде сағат (warning);
 //     «1 600 ₸ 28 ақпанда күйеді» (Body strong) + «Coffee Lab · 12 күн қалды» (Caption ink2); оң жақта «Жұмсау» (Body strong accentInk) → мекеме беті.
 //  3) «Мекемелер бойынша» (dSurface, бұрыш 24, шегініс 16, аралық 14): фото 40 (бұрыш 10), мекеме (Body strong), «28.02 дейін · тек осы мекемеде»
 //     (Caption ink2), сома (Body strong); астында мерзім жолағы 4 (line фонда accent — қалған уақыт үлесі), сол жақтан 52 шегініс.
@@ -36,7 +36,6 @@ import { Text } from '@/ui/Text';
 
 const COIN = require('../../assets/tiles/b_coins.webp');
 const DAY = 86_400_000;
-const SOON_MS = 30 * DAY;
 
 /** «28 ақпанда» / «28 февраля» */
 const onDay = (d: Date, lang: Lang) => `${d.getDate()} ${lang === 'ru' ? MONTHS_RU[d.getMonth()] : MONTH_IN_KK[d.getMonth()].toLowerCase()}`;
@@ -99,7 +98,7 @@ function Body({ d, onMore }: { d: Bonus; onMore: () => void }) {
         ) : null}
       </LinearGradient>
 
-      {soon && soonLeft < SOON_MS ? (
+      {soon ? (
         <View style={[s.row, { backgroundColor: c.warningSoft, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12), gap: z(12) }]} testID="bonus-soon">
           <View style={[st.center, { width: z(36), height: z(36), borderRadius: 999, backgroundColor: c.elevated }]}>
             <Icon name="gClock" size={z(20)} color="warning" />
@@ -182,7 +181,7 @@ function HowCard({ onMore }: { onMore: () => void }) {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   return (
-    <Card style={{ padding: z(16), gap: z(14) }}>
+    <Card style={{ padding: z(16), gap: z(12) }}>
       <View style={[s.row, { justifyContent: 'space-between' }]}>
         <Text type="bodyStrong">{t('Бонус қалай түседі')}</Text>
         <Pressable testID="bonus-how-more" accessibilityRole="button" hitSlop={8} onPress={onMore} scaleTo={0.94}>

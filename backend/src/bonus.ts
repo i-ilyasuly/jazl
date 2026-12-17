@@ -31,7 +31,7 @@ export async function bonusOf(db: Q, userId: string, offerSlug?: string) {
     balance: live.reduce((a, x) => a + Number(x.left), 0),
     ...(offerSlug ? { usable: live.filter((x) => !x.venue_id || x.venue_id === target?.venue_id).reduce((a, x) => a + Number(x.left), 0) } : {}),
     nextExpiry: soonest,
-    items: items.map((x) => ({ id: x.id, kind: x.kind, amount: Number(x.amount), left: Number(x.left), units: Number(x.units), expiresAt: x.expires_at, at: x.created_at,
+    items: items.map((x) => ({ id: x.id, kind: x.kind, amount: Number(x.amount), left: Number(x.left), units: Number(x.units), expiresAt: new Date(x.expires_at).toISOString(), at: new Date(x.created_at).toISOString(),
       title: x.title ? x.title.split(" · ")[0] : null, venue: x.venue, onlyAt: x.venue_id ? x.only : null, venueSlug: x.slug, photo: x.photo, expired: new Date(x.expires_at).getTime() <= now })),
   };
 }
