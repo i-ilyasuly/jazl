@@ -211,6 +211,38 @@ function locSuffix(time: string): string {
   const n = mm ? mm : hh;
   return n % 10 ? LOC_DIGIT[n % 10] : LOC_TENS[n] ?? LOC_DIGIT[1];
 }
+/** Ашық кезде бүгін жабылатын уақыт (түнгі ауысымда — кешегі күннің жабылуы), Алматы уақыты */
+export function closesAt(h: Hours, now = new Date()): string | null {
+  if (!h || !isOpen(h, now)) return null;
+  let p: { min: number; dow: number };
+  try { p = almaty(now); } catch { return null; }
+  if (Array.isArray(h.days) && h.days.length === 7) {
+    const d: Day = h.days[p.dow], y: Day = h.days[(p.dow + 6) % 7];
+    if (y.on && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return y.close;
+    return d.close;
+  }
+  if (Array.isArray(h.daily)) return h.daily[1];
+  return null;
+}
+// Барыс септігі жатыстан: -да → -ға, -де → -ге, -та → -қа, -те → -ке (22:00-ге, 10:00-ға, 14:40-қа)
+const DAT: Record<string, string> = { да: `ға`, де: `ге`, та: `қа`, те: `ке` };
+/** Duet 2 · 05 v2-a «Орын»: «бүгін 22:00-ге дейін» / «сегодня до 22:00» */
+export function untilText(h: Hours, lang: Lang, now = new Date()): string | null {
+  const t = closesAt(h, now);
+  if (!t) return null;
+  return lang === 'ru' ? `сегодня до ${t}` : `бүгін ${t}-${DAT[locSuffix(t)] ?? `ге`} дейін`;
+}
+
+/** Duet 2 · 05 v2-a «Пакетке не кіреді»: аптаның 7 күні бірдей уақытта ашық болса — [ашылу, жабылу], әйтпесе null */
+export function dailyHours(h: Hours): [string, string] | null {
+  if (!h) return null;
+  if (Array.isArray(h.days) && h.days.length === 7) {
+    const f = h.days[0];
+    return h.days.every((x) => x.on && x.open === f.open && x.close === f.close) ? [f.open, f.close] : null;
+  }
+  return Array.isArray(h.daily) ? h.daily : null;
+}
+
 /** «Жабық» орнына: «10:00-да ашылады» / «Ертең 10:00-да ашылады» / «Откроется в 10:00» */
 export function closedText(h: Hours, lang: Lang, now = new Date()): string | null {
   const n = nextOpen(h, now);
