@@ -10,6 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, ApiError, NetworkError, onSignedOut } from '@/api';
 import type { Tokens } from '@/api/tokens';
 import { useT } from '@/i18n';
+import { applyNotifyIntro } from '@/lib/notifyIntro';
 import { prefs } from '@/lib/prefs';
 
 export type Notify = { expiry: boolean; rating: boolean; offers: boolean; promo: boolean };
@@ -74,6 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (u.lang !== lang) patch.lang = lang;
     if (city && u.city !== city) patch.city = city;
     if (Object.keys(patch).length) api.request<{ user: User }>('/v1/me', { method: 'PATCH', body: patch }).then((r) => setUser(r.user)).catch(() => undefined);
+    // Интрода таңдалған хабарландыру (Duet 2 · 03 v2-b) — бір рет аккаунтқа жазамыз
+    void applyNotifyIntro((b) => api.request<{ user: User }>('/v1/me', { method: 'PATCH', body: b }).then((r) => setUser(r.user)));
   }, [qc, lang]);
 
   const signOut = useCallback(async () => { await api.logout(); }, []);

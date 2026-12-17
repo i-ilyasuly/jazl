@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-type Keys = { theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string; rateHidden: string; kaspiPhone: string; bio: string; bioSet: string; inboxHidden: string; packsCache: string };
+type Keys = { theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string; rateHidden: string; kaspiPhone: string; bio: string; bioSet: string; inboxHidden: string; packsCache: string; notifyIntro: string };
 const P = 'medeo.';
 const SECURE = new Set<keyof Keys>(['kaspiPhone']);
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
