@@ -1,7 +1,7 @@
 // Уақыт мәтіні (Алматы уақыты, құрылғы белдеуі): «бүгін, 08:45», «кеше, 18:20», «ертең, 13:00», «12 қараша»; «22.12 дейін».
 import { useEffect, useState } from 'react';
 
-import { MON_KK, MON_RU, MONTH_FULL_KK, MONTH_FULL_RU, MONTH_SHORT_KK, MONTH_SHORT_RU } from '@/catalog/dict';
+import { MON_KK, MON_RU, MONTH_FULL_KK, MONTH_FULL_RU, MONTH_IN_KK, MONTH_IN_RU, MONTH_SHORT_KK, MONTH_SHORT_RU } from '@/catalog/dict';
 import type { Lang } from '@/i18n';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -11,6 +11,7 @@ export const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export const dayMonth = (d: Date, lang: Lang) => `${d.getDate()} ${(lang === 'ru' ? MON_RU : MON_KK)[d.getMonth()]}`;
 export const ddmm = (d: Date) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
 export const monthName = (m: number, lang: Lang) => (lang === 'ru' ? MONTH_FULL_RU : MONTH_FULL_KK)[m];
+export const monthIn = (m: number, lang: Lang) => (lang === 'ru' ? MONTH_IN_RU : MONTH_IN_KK)[m];
 export const monthShort = (m: number, lang: Lang) => (lang === 'ru' ? MONTH_SHORT_RU : MONTH_SHORT_KK)[m];
 
 /** Күн сөзі: бүгін / кеше / ертең, әйтпесе «12 қараша» */

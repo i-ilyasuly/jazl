@@ -4,7 +4,7 @@
 //    POST /v1/me/inbox/read { ids?: uuid[], all?: true } → { unread }
 //    POST /v1/me/inbox/hide { ids: uuid[] } → { unread }   (жасыру: жәшікте көрінбейді, экспортта қалады)
 // 2) Үнем — Figma 17-B «Айлар бағаны»: әр ай бағаны санат түсіне бөлінген (Тағам / Кофе / Шаштараз) + санат блоктары.
-//    GET  /v1/me/savings?months=6 → { months: [{ month, total, byKind }], current: { month, total, byKind, units, activePacks, avgPerUnit, deltaPrev } }
+//    GET  /v1/me/savings?months=6 → { months: [{ month, total, byKind }], current: { month, total, full, paid, byKind, units, activePacks, avgPerUnit, deltaPrev }, allTime, lattePrice, byOffer }
 //    Үнем = (бөлек баға × бірлік) − пакеттен жұмсалған құн. QR қолдану (болдырылмаған) + берілген тапсырыстар есептеледі.
 // 3) Таңдаулылар — Figma 18-A: GET /v1/favorites → { count: { offers, venues }, items }; POST /v1/offers/:slug/favorite { on }
 // 4) Мекемеге жазылу — Figma 12 A1/A2: GET /v1/follows; POST /v1/venues/:slug/follow { on } (жаңа ұсыныс хабары — notify.tick)
@@ -78,7 +78,7 @@ export function meExtraRoutes(db: Db) {
     const [cy, cm] = ym(now).split("-").map(Number);
     for (let i = months - 1; i >= 0; i--) keys.push(ym(new Date(Date.UTC(cy, cm - 1 - i, 15))));
     const from = `${keys[0]}-01`;
-    const list = await rows<{ m: string; kind: Kind; saving: number; units: number }>(sql`
+    const list = await rows<{ m: string; kind: Kind; saving: number; units: number; full: number; paid: number }>(sql`
       with used as (
         select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
         where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
@@ -87,17 +87,18 @@ export function meExtraRoutes(db: Db) {
         where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
       )
       select to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') as m, v.kind,
-        greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
+        greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units,
+        sum(f.regular_unit_price * x.units)::int as full, sum(x.amount)::int as paid
       from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
       where timezone('Asia/Almaty', x.at) >= ${from}::date
       group by 1, 2`);
-    const by = new Map(keys.map((k) => [k, { month: k, total: 0, units: 0, byKind: zero() }]));
-    for (const x of list) { const e = by.get(x.m); if (!e || !KINDS.includes(x.kind)) continue; e.byKind[x.kind] += x.saving; e.total += x.saving; e.units += x.units; }
+    const by = new Map(keys.map((k) => [k, { month: k, total: 0, units: 0, full: 0, paid: 0, byKind: zero() }]));
+    for (const x of list) { const e = by.get(x.m); if (!e || !KINDS.includes(x.kind)) continue; e.byKind[x.kind] += x.saving; e.total += x.saving; e.units += x.units; e.full += x.full; e.paid += x.paid; }
     const out = keys.map((k) => by.get(k)!);
     const cur = out[out.length - 1], prev = out.length > 1 ? out[out.length - 2] : null;
     const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.packs where user_id = ${u.id} and status = 'active' and units_left > 0`);
     // «Пакеттер бойынша» (Figma 17-B): ағымдағы айдағы үнем ұсыныс бойынша, көбі жоғарыда
-    const byOffer = await rows<{ slug: string; title: string; title_ru: string | null; kind: Kind; photo: string | null; saving: number; units: number }>(sql`
+    const byOffer = await rows<{ slug: string; title: string; title_ru: string | null; venue: string; kind: Kind; photo: string | null; saving: number; units: number }>(sql`
       with used as (
         select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
         where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
@@ -105,14 +106,31 @@ export function meExtraRoutes(db: Db) {
         select o.done_at as at, 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
         where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
       )
-      select f.slug, f.title, f.title_ru, v.kind, f.photos[1] as photo, greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
+      select f.slug, f.title, f.title_ru, v.name as venue, v.kind, f.photos[1] as photo, greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
       from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
       where to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') = ${keys[keys.length - 1]}
-      group by f.slug, f.title, f.title_ru, v.kind, f.photos[1] order by 6 desc limit 20`);
+      group by f.slug, f.title, f.title_ru, v.name, v.kind, f.photos[1] order by 7 desc limit 20`);
+    // Duet 2 · 15 «Үнем» (883:14798): Medeo-мен барлық уақыттағы үнем және оны «шамамен N латте» деп көрсету үшін бір латтенің
+    // әдеттегі бағасы (латте ұсыныстарының орташасы; жоқ болса — кофе санатының орташасы). Ақша ережесі емес — тек көрсету.
+    const [{ alltime }] = await rows<{ alltime: number }>(sql`
+      with used as (
+        select r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
+        where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
+        union all
+        select 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
+        where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
+      )
+      select coalesce(greatest(0, sum(f.regular_unit_price * x.units - x.amount)), 0)::int as alltime from used x join app.offers f on f.id = x.offer_id`);
+    const [{ latte }] = await rows<{ latte: number | null }>(sql`
+      select coalesce(
+        (select round(avg(f.regular_unit_price)) from app.offers f where f.status = 'active' and (f.title ilike '%латте%' or f.title ilike '%latte%') and f.regular_unit_price > 0),
+        (select round(avg(f.regular_unit_price)) from app.offers f join app.venues v on v.id = f.venue_id where f.status = 'active' and v.kind = 'coffee' and f.regular_unit_price > 0)
+      )::int as latte`);
     return c.json({
-      ok: true, currency: "KZT",
-      byOffer: byOffer.map((x) => ({ slug: x.slug, title: (u.lang === "ru" && x.title_ru ? x.title_ru : x.title).split(" · ")[0], kind: x.kind, photo: x.photo, saving: x.saving, units: x.units })),
+      ok: true, currency: "KZT", allTime: alltime, lattePrice: latte ?? null,
+      byOffer: byOffer.map((x) => ({ slug: x.slug, title: (u.lang === "ru" && x.title_ru ? x.title_ru : x.title).split(" · ")[0], venue: x.venue, kind: x.kind, photo: x.photo, saving: x.saving, units: x.units })),
       months: out.map(({ month, total, byKind }) => ({ month, total, byKind })),
+      // full — пакетсіз төлер еді (бөлек баға × бірлік), paid — пакетпен төлегені (Duet 2 · 15 «Пакетсіз … төлер едіңіз, … төледіңіз»)
       current: { ...cur, activePacks: n, avgPerUnit: cur.units ? Math.round(cur.total / cur.units) : 0, deltaPrev: prev ? cur.total - prev.total : null },
     });
   });

@@ -54,6 +54,8 @@ export const palette = {
     // tabPill — навигация көлеңкесі: Claude-тағыдай бейтарап сұр (6-раунд A, Патша 2026-12-14; бұрын #F0F0EC)
     tabPill: '#F3F3F3', tabOff: '#9A9A9E', searchFill: '#E9E9E5',
     shadow: '#000000',
+    // Duet 2 · 15 «Medeo бонусы» әмияны (883:14921): көк градиент (151,7°, 0 → 71,4%), белгі фоны — ақ 18%; түнгіде де дәл осы
+    walletFrom: '#0841C3', walletTo: '#308AFF', walletChip: 'rgba(255,255,255,0.18)',
   },
   dark: {
     bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#8E8E95', line: '#2C2C31', fill: '#2A2A2C', // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
@@ -98,6 +100,7 @@ export const palette = {
     glassFlat: 'rgba(28,28,30,0.94)',
     tabPill: '#2E2E30', tabOff: '#8A8A8F', searchFill: '#323234',
     shadow: '#000000',
+    walletFrom: '#0841C3', walletTo: '#308AFF', walletChip: 'rgba(255,255,255,0.18)',
   },
 } as const;
 

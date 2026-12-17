@@ -1,60 +1,94 @@
-// 17-B — Үнем · айлар бағаны (Figma 94:87): ақ карточка (шегініс 16, аралық 12) — «Қараша айында үнемдедіңіз» 14 Medium ink2,
-// сома 40 ExtraBold + өткен аймен айырма (greenSoft белгі), 6 ай бағаны (ені 49, аралық 10; санат бойынша бөлінген: шаштараз — күлгін,
-// кофе — жасыл, тағам — қызғылт сары; аралығы 2, бұрыш 2; ағымдағы ай — қою жазу және үстінде мәні), санат блоктары (soft фон, бұрыш 12);
-// 3 көрсеткіш (бірлік, белсенді пакет, орташа үнем / бірлік — жасыл); «Пакеттер бойынша» тізімі; ереже ескертпесі.
-// 17-E1 — бос: теңге суреті, «Әзірге үнем жоқ», «Ұсыныстарды көру».
+// Duet 2 · 15 «Үнем» (Figma 27-блок, 883:14798 жарық / 883:15103 түнгі, v1-a 15.12). Бәрі бет масштабымен k (Figma 393 енге салынған).
+// Бет ақ (dBg); навигация — ‹ / «Үнем» (Duet/H3) / ↗ бөлісу (44 дөңгелек, dSurface, «↗» Body strong). Мазмұн навигациядан 16 төмен, аралық 12.
+// Блоктар — dSurface, бұрыш 24, шегініс 16:
+//  1) «Қарашада үнемдедіңіз» (Body ink2), сома Duet/Display + өткен аймен айырма (successSoft таблетка, Caption success);
+//     «Пакетсіз … төлер едіңіз, … төледіңіз» (Caption ink2); салыстыру жолағы 10 (бұрыш 5): төлегені — accent, үнемі — success 45%;
+//     аңыз (нүкте 8 + Caption ink2, аралық 16).
+//  2) «Соңғы 6 ай» + «барлығы …»; бағандар (аралық 10, бұрыш 8, ең биігі 120): өткен айлар accentSoft, ағымдағысы accent,
+//     үстінде мәні (Micro accentInk, «8,4 мың»); ай атауы Caption ink3 (ағымдағысы ink).
+//  3) «Санаттар бойынша»: үлес жолағы 12 (аралық 3, бұрыш 6; accent 100% / 55% / 28%), жолдар — нүкте 10, атауы Body, пайыз Caption ink3, сома Body strong.
+//  4) Көрсеткіштер: үш баған (арасында 1 px line), сан Duet/H2 (үнемі — success), атауы Caption ink2.
+//  5) «Ең тиімді пакеттеріңіз»: фото 40 (бұрыш 10), «Латте · Coffee Lab» Body strong, «5 рет» Caption ink2, оң жақта +үнем Body strong success.
+//  6) «Medeo-мен барлығы …» — accentSoft, бұрыш 24, шегініс 14/16, мәтін accentInk; «Есеп ›» → Сатып алу тарихы.
+// Бос күй (үнем жоқ) — бұрынғыдай (17-E1): теңге суреті, «Әзірге үнем жоқ», «Ұсыныстарды көру».
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
-import { cap, monthName, monthShort } from '@/packs/time';
+import { cap, monthIn, monthShort } from '@/packs/time';
 import { useSavings, type Savings } from '@/profile/api';
-import { BigButton, Card, Note, Page } from '@/profile/ui';
+import { BigButton, Card, Page, st } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
-import { Sway } from '@/ui/Sway';
+import { fonts, roles, type ColorName } from '@/theme/tokens';
 import { Skeleton } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import { ErrorBlock } from '@/ui/States';
-import { Text } from '@/ui/Text';
+import { Pressable } from '@/ui/Pressable';
 import { RollNumber } from '@/ui/RollNumber';
-import { fonts } from '@/theme/tokens';
+import { sc, usePageScale } from '@/ui/scale';
+import { ErrorBlock } from '@/ui/States';
+import { Sway } from '@/ui/Sway';
+import { Text } from '@/ui/Text';
 
 const COIN = require('../../assets/tiles/b_coins.webp');
 type Kind = 'food' | 'coffee' | 'hair';
-const KIND: Record<Kind, { label: string; color: ColorName; soft: ColorName }> = {
-  food: { label: 'Тағам', color: 'orange', soft: 'orangeSoft' },
-  coffee: { label: 'Кофе', color: 'green', soft: 'greenSoft' },
-  hair: { label: 'Шаштараз', color: 'violet', soft: 'violetSoft' },
-};
-const ORDER: Kind[] = ['hair', 'coffee', 'food']; // жоғарыдан төмен
-const BAR_MAX = 156;
+const KIND: Record<Kind, string> = { food: 'Тағам', coffee: 'Кофе', hair: 'Шаштараз' };
+// Figma «Үлес»: орны бойынша accent мөлдірлігі (1-ші — толық, 2-ші — 55%, 3-ші — 28%)
+const SHARE_OPACITY = [1, 0.55, 0.28];
+const BAR_MAX = 120;
+
+/** «8,4 мың» / «8,4 тыс.» — бағанның үстіндегі қысқа сан */
+function short(n: number, t: (s: string) => string) {
+  if (n < 1000) return money(n);
+  const v = Math.round(n / 100) / 10;
+  return `${String(v).replace('.', ',')} ${t('мың')}`;
+}
 
 export default function SavingsScreen() {
-  const { t } = useT();
+  const { t, tt, lang } = useT();
   const q = useSavings();
   const d = q.data;
   const empty = d && d.months.every((m) => m.total === 0);
+  const share = () => {
+    if (!d) return;
+    const m = Number(d.current.month.slice(5, 7)) - 1;
+    void Share.share({ message: tt('{0} Medeo-мен {1} үнемдедім', [monthIn(m, lang), money(d.current.total)]) }).catch(() => undefined);
+  };
   return (
-    <Page title={t('Үнем')} gap={8} testID="savings-page" bottom={empty ? <BigButton title={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} /> : undefined}>
-      {q.isLoading && !d ? <><Skeleton height={375} radius={16} /><Skeleton height={87} radius={16} /></>
+    <Page title={t('Үнем')} top={16} gap={12} testID="savings-page"
+      right={d && !empty ? <ShareCircle onPress={share} /> : undefined}
+      bottom={empty ? <BigButton title={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} /> : undefined}>
+      {q.isLoading && !d ? <><Skeleton height={190} radius={24} /><Skeleton height={232} radius={24} /></>
         : q.isError && !d ? <ErrorBlock onRetry={() => void q.refetch()} />
           : empty ? <EmptySavings /> : d ? <Body d={d} /> : null}
     </Page>
   );
 }
 
+/** Figma «Бөлісу» (883:14807): 44 дөңгелек, dSurface, ішінде «↗» (Body strong) */
+function ShareCircle({ onPress }: { onPress: () => void }) {
+  const { c } = useTheme();
+  const { t } = useT();
+  const k = usePageScale();
+  const d = sc(44, k);
+  return (
+    <Pressable testID="savings-share" accessibilityRole="button" accessibilityLabel={t('Бөлісу')} onPress={onPress} hitSlop={6} scaleTo={0.92}
+      style={[st.center, { width: d, height: d, borderRadius: 999, backgroundColor: c.dSurface }]}>
+      <Text type="bodyStrong">↗</Text>
+    </Pressable>
+  );
+}
+
 function EmptySavings() {
   const { t } = useT();
+  const k = usePageScale();
   return (
-    <View style={{ alignItems: 'center', gap: 10, paddingTop: 110, paddingHorizontal: 24 }} testID="savings-empty">
-      <Sway><Image source={COIN} style={{ width: 150, height: 150 }} contentFit="contain" /></Sway>
-      <Text size={22} weight="bold" style={{ textAlign: 'center' }}>{t('Әзірге үнем жоқ')}</Text>
-      <Text size={15} color="ink2" style={{ textAlign: 'center' }} lineHeight={21}>{t('Алғашқы пакетті сатып алып, пайдаланыңыз — үнем осында көрінеді.')}</Text>
+    <View style={{ alignItems: 'center', gap: sc(10, k), paddingTop: sc(110, k), paddingHorizontal: sc(24, k) }} testID="savings-empty">
+      <Sway><Image source={COIN} style={{ width: sc(150, k), height: sc(150, k) }} contentFit="contain" /></Sway>
+      <Text type="h2" align="center">{t('Әзірге үнем жоқ')}</Text>
+      <Text type="body" color="ink2" align="center">{t('Алғашқы пакетті сатып алып, пайдаланыңыз — үнем осында көрінеді.')}</Text>
     </View>
   );
 }
@@ -62,108 +96,155 @@ function EmptySavings() {
 function Body({ d }: { d: Savings }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
   const cur = d.current;
   const m = Number(cur.month.slice(5, 7)) - 1;
   const max = Math.max(1, ...d.months.map((x) => x.total));
-  const kinds = (Object.keys(KIND) as Kind[]).filter((k) => cur.byKind[k] > 0);
+  const sum6 = d.months.reduce((a, x) => a + x.total, 0);
+  const kinds = (Object.keys(KIND) as Kind[]).filter((x) => cur.byKind[x] > 0).sort((a, b) => cur.byKind[b] - cur.byKind[a]);
+  const kindSum = kinds.reduce((a, x) => a + cur.byKind[x], 0);
+  const full = cur.full ?? 0;
+  const paid = cur.paid ?? 0;
+  const top = (d.byOffer ?? []).slice(0, 3);
+  const lattes = d.lattePrice ? Math.floor((d.allTime ?? 0) / d.lattePrice) : 0;
+  const card = { padding: z(16) };
   return (
     <>
-      <Card style={{ padding: 16, gap: 12 }}>
-        <Text size={14} weight="medium" color="ink2">{tt('{0} айында үнемдедіңіз', [monthName(m, lang)])}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <RollNumber money from0 value={cur.total} testID="savings-total" textStyle={{ fontFamily: fonts.bold, fontSize: 40, color: c.ink }} />
+      <Card style={[card, { gap: z(6) }]}>
+        <Text type="body" color="ink2">{tt('{0} үнемдедіңіз', [monthIn(m, lang)])}</Text>
+        <View style={[s.row, { gap: z(10) }]}>
+          <RollNumber money from0 value={cur.total} testID="savings-total"
+            textStyle={{ fontFamily: fonts.bold, fontSize: z(roles.display.size), lineHeight: z(roles.display.lineHeight), letterSpacing: Math.round(z(roles.display.size) * roles.display.tracking) / 100, color: c.ink }} />
           {cur.deltaPrev ? (
-            <View style={[s.delta, { backgroundColor: cur.deltaPrev > 0 ? c.greenSoft : c.fill }]}>
-              <Icon name="trend" size={14} color={cur.deltaPrev > 0 ? 'greenInk' : 'ink2'} />
-              <Text size={13} weight="semibold" color={cur.deltaPrev > 0 ? 'greenInk' : 'ink2'}>{`${cur.deltaPrev > 0 ? '+' : '−'}${money(Math.abs(cur.deltaPrev))}`}</Text>
+            <View style={{ paddingHorizontal: z(10), paddingVertical: z(5), borderRadius: 999, backgroundColor: cur.deltaPrev > 0 ? c.successSoft : c.surface2 }}>
+              <Text type="caption" color={cur.deltaPrev > 0 ? 'success' : 'ink2'}>{`${cur.deltaPrev > 0 ? '+' : '−'}${money(Math.abs(cur.deltaPrev))}`}</Text>
             </View>
           ) : null}
         </View>
-        <View style={s.bars} accessibilityElementsHidden>
+        {full > 0 ? (
+          <>
+            <Text type="caption" color="ink2">{tt('Пакетсіз {0} төлер едіңіз, {1} төледіңіз', [money(full), money(paid)])}</Text>
+            <View style={{ flexDirection: 'row', height: z(10), borderRadius: z(5), overflow: 'hidden' }} accessibilityElementsHidden>
+              <View style={{ flex: paid, backgroundColor: c.accent }} />
+              <View style={{ flex: Math.max(0, full - paid), backgroundColor: c.success, opacity: 0.45 }} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: z(16) }}>
+              <Legend color="accent" label={t('Төледіңіз')} />
+              <Legend color="success" faded label={t('Үнем')} />
+            </View>
+          </>
+        ) : null}
+      </Card>
+
+      <Card style={[card, { gap: z(12) }]}>
+        <View style={s.between}>
+          <Text type="bodyStrong">{t('Соңғы 6 ай')}</Text>
+          <Text type="caption" color="ink2">{tt('барлығы {0}', [money(sum6)])}</Text>
+        </View>
+        <View style={[s.bars, { gap: z(10) }]} accessibilityElementsHidden>
           {d.months.map((x, i) => {
             const last = i === d.months.length - 1;
-            const h = Math.round((x.total / max) * BAR_MAX);
             const mi = Number(x.month.slice(5, 7)) - 1;
             return (
-              <View key={x.month} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-                {last && x.total ? <Text size={12} weight="semibold">{money(x.total).replace(' ₸', '')}</Text> : null}
-                <GrowBar h={Math.max(h, x.total ? 6 : 2)} i={i}>
-                  {x.total ? ORDER.filter((k) => x.byKind[k] > 0).map((k, j) => (
-                    <View key={k} style={{ flex: x.byKind[k], minHeight: 2, borderRadius: j ? 2 : 0, borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: c[KIND[k].color], opacity: last ? 1 : 0.45 }} />
-                  )) : <View style={{ height: 2, borderRadius: 1, backgroundColor: c.track }} />}
-                </GrowBar>
-                <Text size={12} weight={last ? 'bold' : 'medium'} color={last ? 'ink' : 'ink3'}>{cap(monthShort(mi, lang).toLowerCase())}</Text>
+              <View key={x.month} style={{ flex: 1, alignItems: 'center', gap: z(6) }}>
+                {last && x.total ? <Text type="micro" color="accentInk" numberOfLines={1}>{short(x.total, t)}</Text> : null}
+                <GrowBar h={z(Math.max(4, Math.round((x.total / max) * BAR_MAX)))} i={i} color={last ? c.accent : c.accentSoft} r={z(8)} />
+                <Text type="caption" color={last ? 'ink' : 'ink3'}>{cap(monthShort(mi, lang).toLowerCase())}</Text>
               </View>
             );
           })}
         </View>
-        {kinds.length ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {kinds.map((k) => (
-              <View key={k} style={[s.kind, { backgroundColor: c[KIND[k].soft] }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={[s.dot, { backgroundColor: c[KIND[k].color] }]} />
-                  <Text size={12} weight="semibold" color="ink2">{t(KIND[k].label)}</Text>
-                </View>
-                <Text size={15} weight="bold">{money(cur.byKind[k])}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </Card>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Stat n={String(cur.units)} label={t('бірлік пайдаланылды')} />
-        <Stat n={String(cur.activePacks)} label={t('пакет белсенді')} />
-        <Stat n={money(cur.avgPerUnit)} label={t('орташа үнем / бірлік')} green />
-      </View>
-      {d.byOffer?.length ? (
-        <Card style={{ padding: 16 }}>
-          <Text size={17} weight="bold">{t('Пакеттер бойынша')}</Text>
-          {d.byOffer.map((x, i) => (
-            <View key={x.slug} style={[s.row, i < d.byOffer!.length - 1 ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line } : null]}>
-              <View style={[s.pic, { backgroundColor: c[photoBg[x.kind]] }]}>{x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text size={15} weight="semibold" numberOfLines={1}>{x.title}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={[s.dot, { backgroundColor: c[KIND[x.kind].color] }]} />
-                  <Text size={13} color="ink2">{`${t(KIND[x.kind].label)} · ${tt('{0} рет', [x.units])}`}</Text>
-                </View>
-              </View>
-              <Text size={15} weight="bold" color="greenInk">{`+${money(x.saving)}`}</Text>
+
+      {kinds.length ? (
+        <Card style={[card, { gap: z(12) }]}>
+          <Text type="bodyStrong">{t('Санаттар бойынша')}</Text>
+          <View style={{ flexDirection: 'row', gap: z(3), height: z(12) }} accessibilityElementsHidden>
+            {kinds.map((x, i) => <View key={x} style={{ flex: cur.byKind[x], borderRadius: z(6), backgroundColor: c.accent, opacity: SHARE_OPACITY[i] }} />)}
+          </View>
+          {kinds.map((x, i) => (
+            <View key={x} style={[s.row, { gap: z(8) }]}>
+              <View style={{ width: z(10), height: z(10), borderRadius: 999, backgroundColor: c.accent, opacity: SHARE_OPACITY[i] }} />
+              <Text type="body" style={{ flex: 1 }} numberOfLines={1}>{t(KIND[x])}</Text>
+              <Text type="caption" color="ink3">{`${Math.round((cur.byKind[x] / kindSum) * 100)}%`}</Text>
+              <Text type="bodyStrong">{money(cur.byKind[x])}</Text>
             </View>
           ))}
         </Card>
       ) : null}
-      <Note icon="gInfo" bg="fill">{t('Үнем = бөлек баға мен пакет бағасының айырмасы × пайдаланылған бірлік саны.')}</Note>
+
+      <Card style={{ flexDirection: 'row', paddingVertical: z(14) }}>
+        <Stat n={String(cur.units)} label={t('бірлік алдыңыз')} />
+        <Stat n={String(cur.activePacks)} label={t('белсенді пакет')} />
+        <Stat n={money(cur.avgPerUnit)} label={t('бір бірліктен')} green last />
+      </Card>
+
+      {top.length ? (
+        <Card style={[card, { gap: z(12) }]}>
+          <Text type="bodyStrong">{t('Ең тиімді пакеттеріңіз')}</Text>
+          {top.map((x) => (
+            <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} accessibilityRole="button" style={[s.row, { gap: z(12) }]}>
+              <View style={{ width: z(40), height: z(40), borderRadius: z(10), overflow: 'hidden', backgroundColor: c[photoBg[x.kind]] }}>
+                {x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              </View>
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text type="bodyStrong" numberOfLines={1}>{x.venue ? `${x.title} · ${x.venue}` : x.title}</Text>
+                <Text type="caption" color="ink2">{tt('{0} рет', [x.units])}</Text>
+              </View>
+              <Text type="bodyStrong" color="success">{`+${money(x.saving)}`}</Text>
+            </Pressable>
+          ))}
+        </Card>
+      ) : null}
+
+      {d.allTime ? (
+        <Pressable onPress={() => router.push('/purchases')} accessibilityRole="button" testID="savings-total-all"
+          style={[s.row, { gap: z(12), paddingHorizontal: z(16), paddingVertical: z(14), borderRadius: z(24), backgroundColor: c.accentSoft }]}>
+          <View style={{ flex: 1, gap: z(2) }}>
+            <Text type="bodyStrong" color="accentInk">{tt('Medeo-мен барлығы {0}', [money(d.allTime)])}</Text>
+            {lattes >= 1 ? <Text type="caption" color="accentInk">{tt('Бұл шамамен {0} латте', [lattes])}</Text> : null}
+          </View>
+          <Text type="caption" color="accentInk">{`${t('Есеп')} ›`}</Text>
+        </Pressable>
+      ) : null}
     </>
   );
 }
 
-function Stat({ n, label, green }: { n: string; label: string; green?: boolean }) {
+function Legend({ color, label, faded }: { color: ColorName; label: string; faded?: boolean }) {
   const { c } = useTheme();
+  const k = usePageScale();
   return (
-    <View style={[s.stat, { backgroundColor: c.surface }]}>
-      <Text size={22} weight="bold" color={green ? 'greenInk' : 'ink'} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
-      <Text size={12} weight="medium" color="ink2">{label}</Text>
+    <View style={[s.row, { gap: sc(6, k) }]}>
+      <View style={{ width: sc(8, k), height: sc(8, k), borderRadius: 999, backgroundColor: c[color], opacity: faded ? 0.45 : 1 }} />
+      <Text type="caption" color="ink2">{label}</Text>
+    </View>
+  );
+}
+
+function Stat({ n, label, green, last }: { n: string; label: string; green?: boolean; last?: boolean }) {
+  const { c } = useTheme();
+  const k = usePageScale();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', gap: sc(2, k), borderRightWidth: last ? 0 : 1, borderRightColor: c.line }}>
+      <Text type="h2" color={green ? 'success' : 'ink'} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+      <Text type="caption" color="ink2" numberOfLines={1}>{label}</Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  delta: { height: 26, borderRadius: 12, paddingLeft: 8, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingTop: 10, minHeight: 187 },
-  kind: { flex: 1, borderRadius: 12, padding: 10, gap: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  stat: { flex: 1, borderRadius: 16, padding: 14, gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  pic: { width: 44, height: 44, borderRadius: 12, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  between: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  bars: { flexDirection: 'row', alignItems: 'flex-end' },
 });
 
 // Баған (анимация №9, Патша 2026-12-01): ашылғанда төменнен кезекпен өседі (0 → биіктігі, 70 мс аралықпен), UI-ағында.
-function GrowBar({ h, i, children }: { h: number; i: number; children: React.ReactNode }) {
+function GrowBar({ h, i, color, r }: { h: number; i: number; color: string; r: number }) {
   const reduce = useReducedMotion();
   const v = useSharedValue(reduce ? h : 0);
   useEffect(() => { v.set(reduce ? h : withDelay(120 + i * 70, withTiming(h, { duration: 600, easing: Easing.out(Easing.cubic) }))); }, [h, i, reduce, v]);
   const a = useAnimatedStyle(() => ({ height: v.get() }));
-  return <Animated.View style={[{ width: '100%', gap: 2, justifyContent: 'flex-end', overflow: 'hidden' }, a]}>{children}</Animated.View>;
+  return <Animated.View style={[{ width: '100%', borderRadius: r, backgroundColor: color }, a]} />;
 }

@@ -12,10 +12,12 @@ import { pinHeaders } from '@/packs/api';
 type Kind = 'food' | 'coffee' | 'hair';
 export type Savings = {
   months: { month: string; total: number; byKind: Record<Kind, number> }[];
-  current: { month: string; total: number; units: number; byKind: Record<Kind, number>; activePacks: number; avgPerUnit: number; deltaPrev: number | null };
-  byOffer?: { slug: string; title: string; kind: Kind; photo: string | null; saving: number; units: number }[];
+  current: { month: string; total: number; units: number; byKind: Record<Kind, number>; activePacks: number; avgPerUnit: number; deltaPrev: number | null; full?: number; paid?: number };
+  byOffer?: { slug: string; title: string; venue?: string; kind: Kind; photo: string | null; saving: number; units: number }[];
+  /** Medeo-мен барлық уақыттағы үнем; lattePrice — «шамамен N латте» үшін бір латтенің әдеттегі бағасы (Duet 2 · 15) */
+  allTime?: number; lattePrice?: number | null;
 };
-export type BonusItem = { id: string; kind: string; amount: number; left: number; units: number; expiresAt: string; at: string; title: string | null; venue: string | null; onlyAt: string | null; expired: boolean };
+export type BonusItem = { id: string; kind: string; amount: number; left: number; units: number; expiresAt: string; at: string; title: string | null; venue: string | null; onlyAt: string | null; venueSlug?: string | null; photo?: string | null; expired: boolean };
 export type Bonus = { balance: number; nextExpiry: string | null; items: BonusItem[] };
 export type Favorite = { slug: string; title: string; status: string; price: number; units: number; unitName: string; discountPct: number; photo: string | null; venue: { name: string; slug: string; kind: Kind }; addedAt: string };
 export type InboxItem = { id: string; text: string; start: string | null; url: string | null; read: boolean; createdAt: string };

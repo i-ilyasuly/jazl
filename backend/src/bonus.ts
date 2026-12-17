@@ -16,8 +16,9 @@ const rows = async <T>(db: Q, q: ReturnType<typeof sql>) => (await db.execute(q)
 
 /** Жарамды бонус қалдығы және тарихы (мини апптағы «Medeo бонусы» беті) */
 export async function bonusOf(db: Q, userId: string, offerSlug?: string) {
-  const items = await rows<{ id: string; kind: string; amount: number; left: number; units: number; expires_at: Date; created_at: Date; title: string | null; venue: string | null; venue_id: string | null; only: string | null }>(db, sql`
-    select b.id, b.kind, b.amount, b."left", b.units, b.expires_at, b.created_at, o.title, v.name as venue, b.venue_id, vo.name as only from app.bonuses b
+  const items = await rows<{ id: string; kind: string; amount: number; left: number; units: number; expires_at: Date; created_at: Date; title: string | null; venue: string | null; venue_id: string | null; only: string | null; slug: string | null; photo: string | null }>(db, sql`
+    select b.id, b.kind, b.amount, b."left", b.units, b.expires_at, b.created_at, o.title, v.name as venue, b.venue_id, vo.name as only,
+      coalesce(vo.slug, v.slug) as slug, o.photos[1] as photo from app.bonuses b
     left join app.packs p on p.id = b.pack_id left join app.offers o on o.id = p.offer_id left join app.venues v on v.id = o.venue_id
     left join app.venues vo on vo.id = b.venue_id
     where b.user_id = ${userId} order by b.created_at desc limit 100`);
@@ -31,7 +32,7 @@ export async function bonusOf(db: Q, userId: string, offerSlug?: string) {
     ...(offerSlug ? { usable: live.filter((x) => !x.venue_id || x.venue_id === target?.venue_id).reduce((a, x) => a + Number(x.left), 0) } : {}),
     nextExpiry: soonest,
     items: items.map((x) => ({ id: x.id, kind: x.kind, amount: Number(x.amount), left: Number(x.left), units: Number(x.units), expiresAt: x.expires_at, at: x.created_at,
-      title: x.title ? x.title.split(" · ")[0] : null, venue: x.venue, onlyAt: x.venue_id ? x.only : null, expired: new Date(x.expires_at).getTime() <= now })),
+      title: x.title ? x.title.split(" · ")[0] : null, venue: x.venue, onlyAt: x.venue_id ? x.only : null, venueSlug: x.slug, photo: x.photo, expired: new Date(x.expires_at).getTime() <= now })),
   };
 }
 
