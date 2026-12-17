@@ -31,7 +31,6 @@ import { dayMonth, hhmm, useNow } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
 import { BigButton, NavCircle, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Breath } from '@/ui/Breath';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
@@ -149,12 +148,12 @@ export default function TicketScreen() {
         <View style={{ flex: 1 }}><BigButton testID="plan-cancel" tone="soft" title={t('Бас тарту')} onPress={() => setAsk(true)} /></View>
         <View style={{ flex: 1 }}><BigButton testID="plan-move" title={t('Ауыстыру')} disabled={!free} onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: o.packId, branch: o.branchId, move: o.id } })} /></View>
       </View>
-      <Text type="caption" color="ink3" align="center">{t('2 сағат бұрынға дейін тегін ауыстыруға не бас тартуға болады')}</Text>
+      <Text type="caption" color="ink3" align="center">{t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
     </>
   ) : o.status === 'ready' ? undefined : (
     <>
       <BigButton testID="order-cancel" tone="soft" title={t('Тапсырыстан бас тарту')} disabled={!free} busy={busy} onPress={doCancel} />
-      <Text type="caption" color="ink3" align="center">{free ? tt('Мекеме қабылдағанша бас тартуға болады · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
+      <Text type="caption" color="ink3" align="center">{free ? tt('Мекеме қабылдағанша · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
     </>
   );
 
@@ -182,24 +181,22 @@ export default function TicketScreen() {
       ) : null}
 
       {showCode ? (
-        <Breath on={o.status !== 'ready'}>
-          <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98}
-            style={{ alignItems: 'center', gap: z(12), paddingVertical: z(18), paddingHorizontal: z(16), borderRadius: z(24), backgroundColor: c.dSurface }}>
-            <Text type="caption" color="ink2">{t('Кассаға айтыңыз')}</Text>
-            <View style={{ flexDirection: 'row', gap: z(8) }}>
-              {o.code.split('').map((d, i) => (
-                <Animated.View key={i} entering={reduce ? undefined : FadeInDown.delay(120 + i * 60).duration(260)}
-                  style={{ width: z(56), height: z(64), borderRadius: z(14), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text type="h1" color="accentInk">{d}</Text>
-                </Animated.View>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
-              <Text type="caption" color="ink2">{t('Тапсырыс нөмірі')}</Text>
-              <Text type="bodyStrong">№{o.no}</Text>
-            </View>
-          </Pressable>
-        </Breath>
+        <Pressable testID="ticket-code" accessibilityLabel={tt('Код {0}. Басып көшіріңіз', [o.code.split('').join(' ')])} onPress={() => { void Clipboard.setStringAsync(o.code); toast(t('Код көшірілді')); }} scaleTo={0.98}
+          style={{ alignItems: 'center', gap: z(12), paddingVertical: z(18), paddingHorizontal: z(16), borderRadius: z(24), backgroundColor: c.dSurface }}>
+          <Text type="caption" color="ink2">{t('Кассаға айтыңыз')}</Text>
+          <View style={{ flexDirection: 'row', gap: z(8) }}>
+            {o.code.split('').map((d, i) => (
+              <Animated.View key={i} entering={reduce ? undefined : FadeInDown.delay(120 + i * 60).duration(260)}
+                style={{ width: z(56), height: z(64), borderRadius: z(14), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Text type="h1" color="accentInk">{d}</Text>
+              </Animated.View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
+            <Text type="caption" color="ink2">{t('Тапсырыс нөмірі')}</Text>
+            <Text type="bodyStrong">№{o.no}</Text>
+          </View>
+        </Pressable>
       ) : null}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>

@@ -111,7 +111,7 @@ export default function PlanScreen() {
     <Page title={hair ? t('Қашан келесіз?') : t('Қашан аласыз?')} gap={20} top={16} testID="plan" bottomGap={8}
       bottom={<>
         <BigButton testID="plan-submit" title={at ? `${dayMonth(at, lang)}, ${hhmm(at)} · ${move ? t('ауыстыру') : hair ? t('жазылу') : t('жоспарлау')}` : t('Уақытты таңдаңыз')} onPress={submit} disabled={!at || !pack} busy={busy} />
-        <Text type="caption" color="ink3" align="center">{t('2 сағат бұрынға дейін тегін ауыстыруға не бас тартуға болады')}</Text>
+        <Text type="caption" color="ink3" align="center">{t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
       </>}>
       <View style={{ gap: z(20) }}>
         <SectionHead title={monthName(day.getMonth(), lang)} right={pack ? <Text type="caption" color="ink2">{tt('Пакет {0}-ге дейін', [ddmm(new Date(until))])}</Text> : undefined} />
@@ -120,7 +120,7 @@ export default function PlanScreen() {
             const off = d.getTime() > until || !slotsFor(hours, d, until, now).some((x) => x.ok);
             const on = d.getTime() === day0(day).getTime();
             const n = dots.get(d.getTime()) ?? 0;
-            const label = d.getTime() === t0 ? t('Бүгін') : week[dow(d)].charAt(0) + week[dow(d)].slice(1).toLowerCase();
+            const label = d.getTime() === t0 ? t('Бүгін|ctx:day') : week[dow(d)].charAt(0) + week[dow(d)].slice(1).toLowerCase();
             return (
               <Pressable key={d.getTime()} testID={`day-${d.getDate()}`} disabled={off} accessibilityState={{ selected: on, disabled: off }} accessibilityLabel={`${weekday[dow(d)]}, ${dayMonth(d, lang)}`}
                 onPress={() => { setDay(d); setTime(null); }} scaleTo={0.94}
