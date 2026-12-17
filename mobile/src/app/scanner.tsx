@@ -27,12 +27,11 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { actionError, activePacks, daysLeft, newKey, qrByCode, redeem, resolveQr, usePacks, useRefreshPacks, type QrInfo, type RedeemOut } from '@/packs/api';
-import { LiveShow } from '@/packs/LiveShow';
 import { Thumb } from '@/packs/parts';
 import { hasBioSecret, tryBio } from '@/packs/bio';
 import { usePinGate } from '@/packs/PinSheet';
-import { hhmm } from '@/packs/time';
 import { usePackVMs, type PackVM } from '@/packs/view';
+import { ScanDone } from '@/packs/ScanDone';
 import { AltBody, CodeBody, EmptyBody, FailBody, OtherBody, PERM_BG, PermBody } from '@/packs/ScanSheets';
 import type { OfferSize } from '@/offer/sizes';
 import { BuySheet } from '@/purchase/BuySheet';
@@ -164,7 +163,8 @@ export default function Scanner() {
     });
   };
 
-  if (stage.k === 'done') return <Paid stage={stage} />;
+  // Duet 2 · 10 v2-c «Дайын!» + 28 v3-l бағалау парағы (packs/ScanDone)
+  if (stage.k === 'done') return <ScanDone vm={stage.vm} out={stage.out} venue={stage.info.venue.name} />;
 
   // Рұқсат бұрын берілсе (lib/camera — қосымша ашылғанда білінген) — хук жауабын күтпей бірден камера
   const showCam = (perm ? perm.granted : cameraGranted() === true) && Platform.OS !== 'web';
@@ -461,43 +461,6 @@ function TakeBar({ total, left, take, k }: { total: number; left: number; take: 
   );
 }
 
-/** «Төленді!» (Figma 07): толық экран жасыл, үлкен белгі, не төленді, мекеме / уақыты / қалды / түбіртек №, «Дайын». Кассир экраннан көреді. */
-function Paid({ stage }: { stage: Extract<Stage, { k: 'done' }> }) {
-  const { t, tt } = useT();
-  const ins = useSafeAreaInsets();
-  const { vm, out, info } = stage;
-  const left = out.left;
-  const [at] = useState(() => new Date().toISOString());
-  const [show, setShow] = useState(true); // Патша, 2026-12-01: төлегеннен кейін бірден кассирге көрсету экраны ашылады
-  return (
-    <View style={[s.paid, { paddingTop: ins.top + 120, paddingBottom: ins.bottom + 24 }]} testID="scan-paid" accessibilityLiveRegion="assertive">
-      <View style={s.paidIc}><Svg width={46} height={46} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#15803D" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg></View>
-      <Text size={34} weight="bold" align="center" style={{ color: '#FFFFFF' }}>{t('Төленді!')}</Text>
-      <Text size={16} weight="medium" align="center" style={{ color: 'rgba(255,255,255,0.85)' }}>{`${vm.name} · ${out.units} ${vm.unitWord(out.units)}`}</Text>
-      <View style={s.paidBox}>
-        <PaidRow k={t('Мекеме')} v={info.venue.name} />
-        <PaidRow k={t('Уақыты')} v={`${t('Бүгін')}, ${hhmm(new Date())}`} />
-        <PaidRow k={t('Қалды')} v={`${left} ${vm.unitWord(left)} · ${tt('{0} күн', [daysLeft(vm.pack.validUntil)])}`} />
-        {out.receipt ? <PaidRow k={t('Түбіртек №')} v={out.receipt.no} /> : null}
-      </View>
-      <Pressable testID="paid-show" onPress={() => setShow(true)} style={s.paidBtn}><Text size={17} weight="semibold" style={{ color: '#15803D' }}>{t('Кассирге көрсету')}</Text></Pressable>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {out.receipt ? <Pressable testID="paid-receipt" onPress={() => router.push({ pathname: '/receipt/[no]', params: { no: out.receipt!.no } })} style={[s.paidBtn2, { flex: 1 }]}><Text size={16} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Чекті көру')}</Text></Pressable> : null}
-        <Pressable testID="paid-done" onPress={() => router.back()} style={[s.paidBtn2, { flex: 1 }]}><Text size={16} weight="semibold" style={{ color: '#FFFFFF' }}>{t('Дайын')}</Text></Pressable>
-      </View>
-      <LiveShow open={show} at={at} units={out.units} title={vm.name} venue={info.venue.name} left={left} total={vm.pack.unitsTotal} word={vm.unitWord(vm.pack.unitsTotal)} onClose={() => setShow(false)} />
-    </View>
-  );
-}
-function PaidRow({ k, v }: { k: string; v: string }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 }}>
-      <Text size={14} style={{ flex: 1, color: 'rgba(255,255,255,0.8)' }}>{k}</Text>
-      <Text size={14} weight="semibold" style={{ color: '#FFFFFF' }}>{v}</Text>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   topBar: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between' },
   title: { position: 'absolute' },
@@ -509,9 +472,4 @@ const s = StyleSheet.create({
   pillPhoto: { borderRadius: 999, overflow: 'hidden', backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },
   pickRow: { flexDirection: 'row', alignItems: 'center' },
   busy: {},
-  paid: { flex: 1, backgroundColor: '#15803D', paddingHorizontal: 24, gap: 14, alignItems: 'stretch' },
-  paidIc: { width: 92, height: 92, borderRadius: 46, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 6 },
-  paidBox: { borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.14)', paddingHorizontal: 16, paddingVertical: 10, marginTop: 6 },
-  paidBtn2: { height: 48, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.16)', alignItems: 'center', justifyContent: 'center' },
-  paidBtn: { height: 52, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
 });

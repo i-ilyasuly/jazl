@@ -124,7 +124,7 @@ export const redeem = (b: { packId: string; qr: string; units: number; idempoten
 export type OrderOut = { order: Order; left: number; receipt: { id: string; no: string } };
 export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; idempotencyKey: string; choice?: Record<string, string> }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
 export const cancelOrder = (id: string) => api.post<{ returned: number }>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {}, { headers: pinHeaders() });
-export const ratePack = (packId: string, stars: number) => api.post('/v1/ratings', { packId, stars, tags: [] });
+export const ratePack = (packId: string, stars: number, tags: string[] = [], text?: string) => api.post('/v1/ratings', { packId, stars, tags, ...(text?.trim() ? { text: text.trim() } : {}) });
 export const refundPack = (id: string) => api.post<{ refunded?: number }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
 export const extendPack = (id: string, days: 7 | 14 | 30) => api.post(`/v1/packs/${encodeURIComponent(id)}/extend`, { days, idempotencyKey: newKey() });
 
