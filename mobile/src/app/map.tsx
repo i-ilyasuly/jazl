@@ -4,7 +4,9 @@
 // (312 · r20: сурет 56, «Тағам · 1,2 км · ★ 4,8 · Ашық», «3 пакет · 6 000 ₸-дан», «Бағыт» және «Пакеттер»), астында беттер нүктесі;
 // үстінде «Тізім · N» және «Менің орным». Карточка ауысса — картадағы белгі де ауысады, белгі басылса — карточка соған келеді.
 // Тізімде: сол жоғарғы бөлік (сұр, көлеңкесіз), «10 мекеме · 2 км ішінде» · «Жақыннан ▾», сұр тізім (r20) және ортада «Картада».
-// Орналасу рұқсаты болмаса — алдымен түсіндірме (/location), бас тартса — А–Я, қашықтықсыз.
+// Орналасу рұқсаты болмаса — алдымен түсіндірме (/location, Duet 2 · 30 v3-p). Бас тартса — Duet 2 · 30 v3-r (Figma 916:7232):
+// «Алматы · 48 мекеме» · «Танымал ▾», сары ескерту «Орныңыз белгісіз / {қала} бойынша көрсетіп тұрмыз» + «Қосу»,
+// тізім рейтинг бойынша, оң жақта қашықтықтың орнына мекеменің мекенжайы (бэкендте аудан жоқ — көшесі).
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -18,7 +20,9 @@ import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
 import { money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
+import { useCity } from '@/location/city';
 import { useLocation } from '@/location/LocationProvider';
+import { CITIES } from '@/onboarding/cities';
 import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
 import { BigButton } from '@/profile/ui';
@@ -37,6 +41,13 @@ const CHIPS: { key: Chip; label: string }[] = [
 ];
 const SHADOW = '0 4px 14px rgba(0,0,0,0.12)';
 const rating = (r: number) => String(r).replace('.', ',');
+type Sort = 'near' | 'popular' | 'name';
+const SORT_LABEL: Record<Sort, string> = { near: 'Жақыннан', popular: 'Танымал', name: 'А–Я' };
+const SORTERS: Record<Sort, (a: Pin, b: Pin) => number> = {
+  near: (a, b) => (a.km ?? 99) - (b.km ?? 99),
+  popular: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.reviews - a.reviews || a.name.localeCompare(b.name),
+  name: (a, b) => a.name.localeCompare(b.name),
+};
 
 export default function MapScreen() {
   const { c, scheme } = useTheme();
@@ -46,7 +57,9 @@ export default function MapScreen() {
   const z = (n: number) => sc(n, k);
   const { width: winW } = useWindowDimensions();
   const { model } = useCatalogModel();
-  const { perm, asked, coords } = useLocation();
+  const { perm, asked, coords, request } = useLocation();
+  const [city] = useCity();
+  const cityName = t(CITIES.find((x) => x.key === city)?.label ?? 'Қарағанды');
   const canvas = useRef<MapCanvasHandle>(null);
   const cards = useRef<FlatList<Pin>>(null);
   const toast = useToast();
@@ -54,7 +67,7 @@ export default function MapScreen() {
   const [chip, setChip] = useState<Chip>('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
-  const [byName, setByName] = useState(false);
+  const [sortPick, setSortPick] = useState<Sort | null>(null);
   const [sortSheet, setSortSheet] = useState(false);
 
   // Бірінші ашылғанда: рұқсат әлі сұралмаған болса — түсіндірме
@@ -66,13 +79,14 @@ export default function MapScreen() {
     if (!s) return null;
     return new Set((model?.offers ?? []).filter((o) => norm(o.name).includes(s)).map((o) => o.venueSlug));
   }, [model, q]);
-  const sortByName = byName || !coords;
+  // Орын белгісіз болса — «Танымал» (рейтинг), белгілі болса — «Жақыннан»
+  const sort: Sort = sortPick === 'name' ? 'name' : sortPick === 'popular' || !coords ? 'popular' : 'near';
   const pins: Pin[] = useMemo(() => (model?.venues ?? [])
     .filter((v) => v.branch?.lat != null && v.branch?.lng != null)
     .filter((v) => chip === 'all' || (chip === 'open' ? v.open === true : v.kind === chip))
     .filter((v) => !hit || hit.has(v.slug) || norm(v.name).includes(norm(q).trim()))
     .map((v) => ({ ...v, lat: v.branch!.lat!, lng: v.branch!.lng! }))
-    .sort((a, b) => (sortByName ? a.name.localeCompare(b.name) : (a.km ?? 99) - (b.km ?? 99))), [model, chip, hit, q, sortByName]);
+    .sort(SORTERS[sort]), [model, chip, hit, q, sort]);
   const selIdx = Math.max(0, pins.findIndex((p) => p.slug === sel));
   const current = pins[selIdx] ?? null;
 
@@ -132,11 +146,12 @@ export default function MapScreen() {
   const sortSheetEl = (
     <Sheet open={sortSheet} onClose={() => setSortSheet(false)}>
       <View style={{ paddingHorizontal: 16, gap: 8 }}>
-        {([[false, 'Қашықтық бойынша'], [true, 'А–Я бойынша']] as const).map(([v, label]) => {
-          const on = sortByName === v;
+        {([['near', 'Қашықтық бойынша'], ['popular', 'Танымал'], ['name', 'А–Я бойынша']] as const).map(([v, label]) => {
+          const on = sort === v;
+          const off = v === 'near' && !coords;
           return (
-            <Pressable key={label} testID={`map-sort-${v ? 'name' : 'near'}`} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !v && !coords }} disabled={!v && !coords}
-              onPress={() => { setByName(v); setSortSheet(false); }} style={[s.sortOpt, { backgroundColor: c.dSurface, opacity: !v && !coords ? 0.4 : 1 }]}>
+            <Pressable key={label} testID={`map-sort-${v}`} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: off }} disabled={off}
+              onPress={() => { setSortPick(v); setSortSheet(false); }} style={[s.sortOpt, { backgroundColor: c.dSurface, opacity: off ? 0.4 : 1 }]}>
               <Text type={on ? 'bodyStrong' : 'body'} style={{ flex: 1 }}>{t(label)}</Text>
               {on ? <Icon name="gCheck" size={18} color="accent" /> : null}
             </Pressable>
@@ -152,12 +167,26 @@ export default function MapScreen() {
       <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top + z(2) }} testID="map-list">
         {top(false)}
         <View style={[s.row, { justifyContent: 'space-between', paddingHorizontal: z(16), marginTop: z(16), marginBottom: z(12) }]}>
-          <Text type="caption" color="ink2" testID="map-summary">{coords && far > 0 ? tt('{0} мекеме · {1} км ішінде', [pins.length, Math.max(1, Math.ceil(far))]) : tt('{0} мекеме', [pins.length])}</Text>
+          <Text type="caption" color="ink2" testID="map-summary">{coords && far > 0 ? tt('{0} мекеме · {1} км ішінде', [pins.length, Math.max(1, Math.ceil(far))]) : `${cityName} · ${tt('{0} мекеме', [pins.length])}`}</Text>
           <Pressable testID="map-sort-row" accessibilityRole="button" onPress={() => setSortSheet(true)} hitSlop={8}>
-            <Text type="caption">{`${sortByName ? t('А–Я') : t('Жақыннан')} ▾`}</Text>
+            <Text type="caption">{`${t(SORT_LABEL[sort])} ▾`}</Text>
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: z(16), paddingBottom: ins.bottom + z(80) }} showsVerticalScrollIndicator={false}>
+          {perm !== 'granted' && perm !== 'unknown' ? (
+            <View testID="map-noloc" style={[s.row, { gap: z(12), paddingLeft: z(14), paddingRight: z(12), paddingVertical: z(12), borderRadius: z(16), backgroundColor: c.warningSoft, marginBottom: z(12) }]}>
+              <View style={[s.center, { width: z(36), height: z(36), borderRadius: 999, backgroundColor: c.dBg }]}><Icon name="gPin" size={z(20)} color="warning" /></View>
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text exact size={14} weight="semibold" tracking={0}>{t('Орныңыз белгісіз')}</Text>
+                <Text exact size={13} tracking={0} color="ink2">{tt('{0} бойынша көрсетіп тұрмыз', [cityName])}</Text>
+              </View>
+              <Pressable testID="map-noloc-on" accessibilityRole="button" hitSlop={6} scaleTo={0.96}
+                onPress={() => { if (perm === 'denied') void Linking.openSettings(); else void request(); }}
+                style={{ paddingHorizontal: z(14), paddingVertical: z(8), borderRadius: 999, backgroundColor: c.dBg }}>
+                <Text exact size={13} weight="semibold" tracking={0} color="accent">{t('Қосу')}</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {pins.length ? (
             <View style={{ backgroundColor: c.dSurface, borderRadius: z(20), paddingHorizontal: z(14) }}>
               {pins.map((p, i) => (
@@ -173,7 +202,8 @@ export default function MapScreen() {
                     </Text>
                     <Text type="caption" color="accentInk" numberOfLines={1}>{packsLine(p)}</Text>
                   </View>
-                  {p.km != null ? <Text type="bodyStrong">{fmtKm(p.km)}</Text> : null}
+                  {p.km != null ? <Text type="bodyStrong">{fmtKm(p.km)}</Text>
+                    : p.branch?.address ? <Text exact size={13} lineHeight={22} weight="medium" tracking={0} color="ink2" numberOfLines={1} style={{ maxWidth: z(110) }}>{p.branch.address.split(',')[0].trim()}</Text> : null}
                 </Pressable>
               ))}
             </View>
