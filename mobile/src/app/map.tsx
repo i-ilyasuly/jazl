@@ -1,17 +1,18 @@
-// Карта (Figma 21): A — картада (белгілер: сурет + ұсыныс саны, таңдалғаны қара + атауы; санат чиптері; «Менің орным»;
-// төменде таңдалған мекеме: сурет, санат · км · ★ · Ашық/Жабық, «N ұсыныс · X ₸-дан», «Бағыт» және «Мекемеге өту»);
-// B — тізімде (картаның мәтіндік баламасы: экран оқу құралы үшін; қашықтық не А–Я бойынша, санат түсті нүктемен).
-// Іздеу мен санат сүзгісі екеуінде бірдей. Орналасу рұқсаты болмаса — алдымен түсіндірме (21-C), бас тартса — А–Я, қашықтықсыз.
+// Карта (Duet 2 · 19, Figma 883:17360 карта / 883:17456 тізім; қараңғы — 883:17563 / 883:17659).
+// Картада: жоғарыда «Артқа» · «Мекеме немесе тағам» іздеуі · «Сүзгі» (сұрыптау); санаттар — Барлығы / Тағам / Кофе / Шаштараз / Қазір ашық
+// (ақ қалқыма, көлеңкемен). Белгілер — баға капсуласы («6 000 ₸»; таңдалғаны — көк). Төменде мекеме карточкалары көлденең айналады
+// (312 · r20: сурет 56, «Тағам · 1,2 км · ★ 4,8 · Ашық», «3 пакет · 6 000 ₸-дан», «Бағыт» және «Пакеттер»), астында беттер нүктесі;
+// үстінде «Тізім · N» және «Менің орным». Карточка ауысса — картадағы белгі де ауысады, белгі басылса — карточка соған келеді.
+// Тізімде: сол жоғарғы бөлік (сұр, көлеңкесіз), «10 мекеме · 2 км ішінде» · «Жақыннан ▾», сұр тізім (r20) және ортада «Картада».
+// Орналасу рұқсаты болмаса — алдымен түсіндірме (/location), бас тартса — А–Я, қашықтықсыз.
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import { FlatList, Linking, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCatalogModel } from '@/catalog/api';
-import { ChipRow, FilterChip } from '@/catalog/Filters';
-import { closedText, fmtKm, norm } from '@/catalog/model';
+import { fmtKm, norm } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
@@ -20,210 +21,262 @@ import { goBack } from '@/lib/nav';
 import { useLocation } from '@/location/LocationProvider';
 import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
+import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
-import { GlassButton } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
-import { SearchField } from '@/ui/SearchField';
+import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
-import { SplitPanel } from '@/ui/SplitPanel';
 import { Text } from '@/ui/Text';
 
-const KIND_DOT: Record<Kind, ColorName> = { food: 'orange', coffee: 'green', hair: 'violet' };
+type Chip = Kind | 'all' | 'open';
+const CHIPS: { key: Chip; label: string }[] = [
+  { key: 'all', label: 'Барлығы' }, { key: 'food', label: KIND_LABEL.food }, { key: 'coffee', label: KIND_LABEL.coffee }, { key: 'hair', label: KIND_LABEL.hair }, { key: 'open', label: 'Қазір ашық' },
+];
+const SHADOW = '0 4px 14px rgba(0,0,0,0.12)';
+const rating = (r: number) => String(r).replace('.', ',');
 
 export default function MapScreen() {
   const { c, scheme } = useTheme();
-  const { t, tt, lang } = useT();
+  const { t, tt } = useT();
   const ins = useSafeAreaInsets();
-  const reduce = useReducedMotion();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  const { width: winW } = useWindowDimensions();
   const { model } = useCatalogModel();
   const { perm, asked, coords } = useLocation();
   const canvas = useRef<MapCanvasHandle>(null);
+  const cards = useRef<FlatList<Pin>>(null);
   const toast = useToast();
   const [mode, setMode] = useState<'map' | 'list'>(mapAvailable ? 'map' : 'list');
-  const [kind, setKind] = useState<Kind | 'all'>('all');
+  const [chip, setChip] = useState<Chip>('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
   const [byName, setByName] = useState(false);
   const [sortSheet, setSortSheet] = useState(false);
-  const { height: winH } = useWindowDimensions();
-  const [panel, setPanel] = useState(0);
-  const panelH = useSharedValue(0);
-  const fabSt = useAnimatedStyle(() => ({ bottom: Math.min(panelH.get(), winH * 0.55) + 12, opacity: panelH.get() > winH * 0.55 ? 0 : 1 }));
 
-  // Бірінші ашылғанда: рұқсат әлі сұралмаған болса — түсіндірме (Figma 21-C)
+  // Бірінші ашылғанда: рұқсат әлі сұралмаған болса — түсіндірме
   useFocusEffect(useCallback(() => { if (perm === 'undetermined' && !asked) router.push('/location'); }, [perm, asked]));
 
+  // «Мекеме немесе тағам»: мекеме атауы немесе оның ұсынысының атауы сәйкес келсе
+  const hit = useMemo(() => {
+    const s = norm(q).trim();
+    if (!s) return null;
+    return new Set((model?.offers ?? []).filter((o) => norm(o.name).includes(s)).map((o) => o.venueSlug));
+  }, [model, q]);
+  const sortByName = byName || !coords;
   const pins: Pin[] = useMemo(() => (model?.venues ?? [])
     .filter((v) => v.branch?.lat != null && v.branch?.lng != null)
-    .filter((v) => kind === 'all' || v.kind === kind)
-    .filter((v) => !q.trim() || norm(v.name).includes(norm(q).trim()))
-    .map((v) => ({ ...v, lat: v.branch!.lat!, lng: v.branch!.lng! })), [model, kind, q]);
-  const sortByName = byName || !coords;
-  const list = useMemo(() => [...pins].sort((a, b) => (sortByName ? a.name.localeCompare(b.name) : (a.km ?? 99) - (b.km ?? 99))), [pins, sortByName]);
-  const picked = pins.find((p) => p.slug === sel) ?? null;
-  // Карта енді жеке бет (таб емес, Навигация 4-раунд): астында таб-бар жоқ — тек жүйелік шегініс
-  const tabSpace = Math.max(ins.bottom, 12) + 14;
+    .filter((v) => chip === 'all' || (chip === 'open' ? v.open === true : v.kind === chip))
+    .filter((v) => !hit || hit.has(v.slug) || norm(v.name).includes(norm(q).trim()))
+    .map((v) => ({ ...v, lat: v.branch!.lat!, lng: v.branch!.lng! }))
+    .sort((a, b) => (sortByName ? a.name.localeCompare(b.name) : (a.km ?? 99) - (b.km ?? 99))), [model, chip, hit, q, sortByName]);
+  const selIdx = Math.max(0, pins.findIndex((p) => p.slug === sel));
+  const current = pins[selIdx] ?? null;
 
   const directions = (p: Pin) => {
     const ll = `${p.lat},${p.lng}`;
     const url = Platform.OS === 'ios' ? `maps://?daddr=${ll}` : Platform.OS === 'android' ? `geo:0,0?q=${ll}(${encodeURIComponent(p.name)})` : `https://www.google.com/maps/dir/?api=1&destination=${ll}`;
     Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${ll}`));
   };
+  const openVenue = (p: Pin) => router.push({ pathname: '/venue/[slug]', params: { slug: p.slug } });
+  const packsLine = (p: Pin) => (p.fromPrice != null ? tt('{0} пакет · {1}-дан', [p.offers, money(p.fromPrice)]) : tt('{0} пакет', [p.offers]));
+  const pickChip = (x: Chip) => { setChip(x); setSel(null); cards.current?.scrollToOffset({ offset: 0, animated: false }); };
 
-  const venueRow = (p: Pin) => (
-            <Pressable testID={`venue-${p.slug}`} accessibilityLabel={`${p.name}. ${t(KIND_LABEL[p.kind])}. ${tt('{0} ұсыныс', [p.offers])}${p.km != null ? '. ' + fmtKm(p.km) : ''}`}
-              onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: p.slug } })} scaleTo={0.99} style={s.vRow}>
-              <View style={[s.vArt, { backgroundColor: c[photoBg[p.kind]] }]}>{p.photo ? <Image source={{ uri: p.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Image source={TILE_ART[p.kind]} style={{ width: 36, height: 36 }} contentFit="contain" />}</View>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text size={16} weight="semibold" numberOfLines={1}>{p.name}</Text>
-                <View style={s.meta}>
-                  <View style={[s.dot, { backgroundColor: c[KIND_DOT[p.kind]] }]} />
-                  <Text size={13} color="ink2" numberOfLines={1}>{`${t(KIND_LABEL[p.kind])} · ${tt('{0} ұсыныс', [p.offers])}`}</Text>
-                  {p.rating ? <><Text size={13} color="ink2"> · </Text><Icon name="star" size={12} /><Text size={13} color="ink2"> {String(p.rating).replace('.', ',')}</Text></> : null}
-                </View>
-              </View>
-              {p.km != null ? <Text size={15} weight="semibold">{fmtKm(p.km)}</Text> : null}
-            </Pressable>
+  const art = (p: Pin, d: number) => (
+    <View style={{ width: z(d), height: z(d), borderRadius: z(14), overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: c[photoBg[p.kind]] }}>
+      {p.photo ? <Image source={{ uri: p.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Image source={TILE_ART[p.kind]} style={{ width: z(d * 0.7), height: z(d * 0.7) }} contentFit="contain" />}
+    </View>
   );
 
-  const sortRow = (
-    <Pressable testID="map-sort" accessibilityRole="button" onPress={() => setSortSheet(true)} disabled={!coords} feedback="selection" scaleTo={1} style={s.sortRow}>
-      <Text size={14} color="ink3">{tt('{0} мекеме', [list.length])} · </Text>
-      <Text size={14} weight="semibold">{sortByName ? t('А–Я бойынша') : t('Қашықтық бойынша')}</Text>
-      {coords ? <Icon name="chevDown" size={16} /> : null}
-    </Pressable>
-  );
+  // Жоғарғы бөлік: картада — ақ қалқыма көлеңкемен, тізімде — сұр, көлеңкесіз (Figma 883:17394 / 883:17460)
+  const top = (float: boolean) => {
+    const bg = float ? c.elevated : c.dSurface;
+    const shadow = float ? { boxShadow: SHADOW } : null;
+    return (
+      <View style={{ gap: z(12) }} pointerEvents="box-none">
+        <View style={[s.row, { gap: z(8), paddingHorizontal: z(16) }]}>
+          <Pressable testID="map-back" accessibilityRole="button" accessibilityLabel={t('Артқа')} onPress={goBack} hitSlop={6} scaleTo={0.92}
+            style={[s.center, shadow, { width: z(44), height: z(44), borderRadius: 999, backgroundColor: bg }]}>
+            <Icon name="back" size={z(24)} />
+          </Pressable>
+          <View style={[s.row, shadow, { flex: 1, height: z(44), borderRadius: z(22), paddingHorizontal: z(14), gap: z(8), backgroundColor: bg }]}>
+            <Icon name="search" size={z(20)} color="ink3" />
+            <TextInput testID="map-search" value={q} onChangeText={setQ} placeholder={t('Мекеме немесе тағам')} placeholderTextColor={c.ink3} accessibilityLabel={t('Мекемені іздеу')}
+              returnKeyType="search" autoCorrect={false} style={{ flex: 1, padding: 0, color: c.ink, fontFamily: fonts.regular, fontSize: z(15), lineHeight: z(20) }} />
+            {q ? <Pressable testID="map-search-clear" accessibilityLabel={t('Тазалау')} onPress={() => setQ('')} hitSlop={8}><Icon name="clear" size={z(18)} color="ink3" /></Pressable> : null}
+          </View>
+          <Pressable testID="map-sort" accessibilityRole="button" accessibilityLabel={t('Сұрыптау')} onPress={() => setSortSheet(true)} hitSlop={6} scaleTo={0.92}
+            style={[s.center, shadow, { width: z(44), height: z(44), borderRadius: 999, backgroundColor: bg }]}>
+            <Icon name="filter" size={z(16)} />
+          </Pressable>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={t('Санаттар')} style={{ flexGrow: 0 }}
+          contentContainerStyle={{ gap: z(8), paddingHorizontal: z(16), paddingBottom: float ? z(10) : 0 }}>
+          {CHIPS.map((x) => {
+            const on = chip === x.key;
+            return (
+              <Pressable key={x.key} testID={`map-kind-${x.key}`} accessibilityRole="radio" aria-checked={on} feedback="selection" onPress={() => pickChip(x.key)}
+                style={[shadow, { paddingHorizontal: z(14), paddingVertical: z(8), borderRadius: 999, backgroundColor: on ? c.accent : bg }]}>
+                <Text type="caption" style={{ color: on ? c.dOnAccent : c.ink }}>{t(x.label)}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    );
+  };
+
   const sortSheetEl = (
     <Sheet open={sortSheet} onClose={() => setSortSheet(false)}>
       <View style={{ paddingHorizontal: 16, gap: 8 }}>
-        {([[false, 'Қашықтық бойынша'], [true, 'А–Я бойынша']] as const).map(([v, label]) => (
-          <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked: byName === v }} onPress={() => { setByName(v); setSortSheet(false); }} style={[s.sortOpt, { backgroundColor: c.surface }]}>
-            <Text size={16} weight={byName === v ? 'semibold' : 'regular'} style={{ flex: 1 }}>{t(label)}</Text>
-            {byName === v ? <Icon name="check" size={18} color="greenInk" /> : null}
-          </Pressable>
-        ))}
+        {([[false, 'Қашықтық бойынша'], [true, 'А–Я бойынша']] as const).map(([v, label]) => {
+          const on = sortByName === v;
+          return (
+            <Pressable key={label} testID={`map-sort-${v ? 'name' : 'near'}`} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !v && !coords }} disabled={!v && !coords}
+              onPress={() => { setByName(v); setSortSheet(false); }} style={[s.sortOpt, { backgroundColor: c.dSurface, opacity: !v && !coords ? 0.4 : 1 }]}>
+              <Text type={on ? 'bodyStrong' : 'body'} style={{ flex: 1 }}>{t(label)}</Text>
+              {on ? <Icon name="gCheck" size={18} color="accent" /> : null}
+            </Pressable>
+          );
+        })}
       </View>
     </Sheet>
   );
 
-  const top = (
-    <View style={{ gap: 12, paddingHorizontal: 16 }}>
-      <View style={s.bar}>
-        {router.canGoBack() ? (
-          <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="map-back" iconSize={24} />
-        ) : null}
-        <SearchField testID="map-search" value={q} onChange={setQ} placeholder={t('Іздеу')} label={t('Мекемені іздеу')} />
-      </View>
-      <ChipRow label={t('Санаттар')}>
-        <FilterChip testID="map-kind-all" label={t('Барлығы')} on={kind === 'all'} onPress={() => { setKind('all'); setSel(null); }} />
-        {(['food', 'coffee', 'hair'] as Kind[]).map((k) => <FilterChip key={k} testID={`map-kind-${k}`} label={t(KIND_LABEL[k])} on={kind === k} onPress={() => { setKind(k); setSel(null); }} />)}
-      </ChipRow>
-    </View>
-  );
-
   if (mode === 'list' || !MapCanvas) {
+    const far = pins.reduce((m, p) => Math.max(m, p.km ?? 0), 0);
     return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 6 }} testID="map-list">
-        {top}
-        {sortRow}
-        <FlatList
-          data={list} keyExtractor={(p) => p.slug}
-          style={[s.listCard, { backgroundColor: c.surface }]}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabSpace + 40 }}
-          ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />}
-          renderItem={({ item: p }) => venueRow(p)}
-        />
-        {/* «Картада» батырмасы әрқашан көрінеді (Патша, 2026-12-01). Карта кілті жинаққа енбесе — қысқа хабар (кілт: bash ops/eas.sh maps) */}
-        <Pressable testID="map-to-map" onPress={() => (mapAvailable ? setMode('map') : toast(t('Карта келесі жаңартуда қосылады'), 'info'))} style={[s.switch, { backgroundColor: c.ink, bottom: tabSpace }]}>
-          <Icon name="mapLine" size={18} color="bg" />
-          <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Картада')}</Text>
+      <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top + z(2) }} testID="map-list">
+        {top(false)}
+        <View style={[s.row, { justifyContent: 'space-between', paddingHorizontal: z(16), marginTop: z(16), marginBottom: z(12) }]}>
+          <Text type="caption" color="ink2" testID="map-summary">{coords && far > 0 ? tt('{0} мекеме · {1} км ішінде', [pins.length, Math.max(1, Math.ceil(far))]) : tt('{0} мекеме', [pins.length])}</Text>
+          <Pressable testID="map-sort-row" accessibilityRole="button" onPress={() => setSortSheet(true)} hitSlop={8}>
+            <Text type="caption">{`${sortByName ? t('А–Я') : t('Жақыннан')} ▾`}</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: z(16), paddingBottom: ins.bottom + z(80) }} showsVerticalScrollIndicator={false}>
+          {pins.length ? (
+            <View style={{ backgroundColor: c.dSurface, borderRadius: z(20), paddingHorizontal: z(14) }}>
+              {pins.map((p, i) => (
+                <Pressable key={p.slug} testID={`venue-${p.slug}`} onPress={() => openVenue(p)} scaleTo={0.99}
+                  accessibilityLabel={[p.name, t(KIND_LABEL[p.kind]), p.open == null ? null : t(p.open ? 'Ашық' : 'Жабық'), packsLine(p), p.km != null ? fmtKm(p.km) : null].filter(Boolean).join('. ')}
+                  style={[s.row, { gap: z(12), paddingVertical: z(12) }, i < pins.length - 1 ? { borderBottomWidth: 1, borderBottomColor: c.line } : null]}>
+                  {art(p, 56)}
+                  <View style={{ flex: 1, gap: z(3) }}>
+                    <Text type="bodyStrong" numberOfLines={1}>{p.name}</Text>
+                    <Text type="caption" color="ink2" numberOfLines={1}>
+                      {[t(KIND_LABEL[p.kind]), p.rating ? `★ ${rating(p.rating)}` : null].filter(Boolean).join(' · ')}
+                      {p.open != null ? <Text type="caption" color={p.open ? 'success' : 'ink3'}>{` · ${t(p.open ? 'Ашық' : 'Жабық')}`}</Text> : null}
+                    </Text>
+                    <Text type="caption" color="accentInk" numberOfLines={1}>{packsLine(p)}</Text>
+                  </View>
+                  {p.km != null ? <Text type="bodyStrong">{fmtKm(p.km)}</Text> : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <Text type="body" color="ink2" align="center" style={{ paddingTop: z(40) }} testID="map-empty">{t('Ештеңе табылмады')}</Text>
+          )}
+        </ScrollView>
+        {/* «Картада» әрқашан көрінеді. Карта кілті жинаққа енбесе — қысқа хабар (кілт: bash ops/eas.sh maps) */}
+        <Pressable testID="map-to-map" accessibilityRole="button" onPress={() => (mapAvailable ? setMode('map') : toast(t('Карта келесі жаңартуда қосылады'), 'info'))}
+          style={[s.row, s.pill, { bottom: ins.bottom + z(2), alignSelf: 'center', gap: z(8), paddingHorizontal: z(18), paddingVertical: z(12), backgroundColor: c.ink }]}>
+          <Icon name="mapLine" size={z(20)} color="bg" />
+          <Text type="bodyStrong" style={{ color: c.bg }}>{t('Картада')}</Text>
         </Pressable>
         {sortSheetEl}
       </View>
     );
   }
 
-  const cardH = picked ? 176 : 0;
-  // Split View (Патша, 2026-12-04): картаның астында тартылатын тізім панелі — 3 нүкте: тақырып ғана · жартысы · толық (іздеу жолына дейін).
-  // Мекеме белгісі басылғанда панель жасырылып, мекеме карточкасы шығады; жабылғанда панель бұрынғы орнына қайтады.
-  const snaps = [tabSpace + 58, tabSpace + Math.round((winH - tabSpace) * 0.42), winH - ins.top - 124];
+  // Карточкалар: ені 312 (393-те), арасы 12 — келесісі шетінен көрініп тұрады
+  const cardW = Math.min(z(312), winW - z(48));
+  const step = cardW + z(12);
+  const onCardsEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.max(0, Math.min(pins.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+    const p = pins[i];
+    if (p && p.slug !== current?.slug) { setSel(p.slug); canvas.current?.focus(p); }
+  };
+  const pickPin = (slug: string | null) => {
+    if (!slug) return;
+    setSel(slug);
+    const i = pins.findIndex((p) => p.slug === slug);
+    if (i >= 0) cards.current?.scrollToOffset({ offset: i * step, animated: true });
+  };
+  const cardsH = z(14 + 56 + 12 + 52 + 14);
+  const dots = pins.length > 1 && pins.length <= 12;
+  const bottomBlock = ins.bottom + z(42) + cardsH + (dots ? z(18) : 0);
+
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} testID="map">
-      <MapCanvas ref={canvas} pins={pins} selected={sel} onSelect={setSel} me={coords} dark={scheme === 'dark'} bottomInset={picked ? tabSpace + cardH : snaps[panel]} />
-      <View style={{ paddingTop: ins.top + 6 }} pointerEvents="box-none">{top}</View>
-      <SplitPanel testID="map-panel" snaps={snaps} index={panel} onIndex={setPanel} bottom={0} hidden={Boolean(picked)} height={panelH}
-        header={sortRow}>
-        <FlatList
-          data={list} keyExtractor={(p) => p.slug} scrollEnabled={panel > 0}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: tabSpace + 24 }}
-          ItemSeparatorComponent={() => <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.line }} />}
-          renderItem={({ item: p }) => venueRow(p)}
-        />
-      </SplitPanel>
-      {sortSheetEl}
-      <Animated.View pointerEvents="box-none" style={[s.fabs, picked ? { bottom: tabSpace + cardH + 12 } : fabSt]}>
-        <Pressable testID="map-locate" accessibilityLabel={t('Менің орным')} onPress={() => {
+    <View style={{ flex: 1, backgroundColor: c.surface2 }} testID="map">
+      <MapCanvas ref={canvas} pins={pins} selected={current?.slug ?? null} onSelect={pickPin} me={coords} dark={scheme === 'dark'} bottomInset={bottomBlock + z(60)} />
+      <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(2) }} pointerEvents="box-none">{top(true)}</View>
+
+      <View style={[s.row, { position: 'absolute', left: z(16), right: z(16), bottom: bottomBlock + z(16), justifyContent: 'space-between' }]} pointerEvents="box-none">
+        <Pressable testID="map-to-list" accessibilityRole="button" onPress={() => setMode('list')}
+          style={[s.row, { gap: z(8), paddingHorizontal: z(16), paddingVertical: z(12), borderRadius: 999, backgroundColor: c.elevated, boxShadow: SHADOW }]}>
+          <Icon name="list" size={z(18)} />
+          <Text type="bodyStrong">{tt('Тізім · {0}', [pins.length])}</Text>
+        </Pressable>
+        <Pressable testID="map-locate" accessibilityRole="button" accessibilityLabel={t('Менің орным')} onPress={() => {
             if (coords) canvas.current?.focus(coords, true);
             else if (perm === 'denied') void Linking.openSettings(); // жүйеде тыйым салынған — баптауда ғана қосылады
             else if (perm !== 'granted') router.push('/location');
-            // рұқсат бар, координата әлі келмеді — ештеңе (келгенде көк нүкте шығады)
           }}
-          style={[s.locate, { backgroundColor: c.surface }]}><Icon name="locate" size={22} color="blue" /></Pressable>
-        {!picked && panel < 2 ? (
-          <Pressable testID="map-to-list" onPress={() => setPanel(2)} style={[s.switchInline, { backgroundColor: c.ink }]}>
-            <Icon name="list" size={18} color="bg" />
-            <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Тізімде')}</Text>
-          </Pressable>
-        ) : null}
-      </Animated.View>
-      {picked ? (
-        <Animated.View key={picked.slug} entering={reduce ? undefined : FadeInDown.duration(200)} exiting={reduce ? undefined : FadeOutDown.duration(150)}
-          style={[s.card, { backgroundColor: c.surface, bottom: tabSpace }]} testID="map-card">
-          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <View style={[s.cArt, { backgroundColor: c[photoBg[picked.kind]] }]}>{picked.photo ? <Image source={{ uri: picked.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Image source={TILE_ART[picked.kind]} style={{ width: 48, height: 48 }} contentFit="contain" />}</View>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text size={18} weight="semibold" numberOfLines={1}>{picked.name}</Text>
-              <View style={s.meta}>
-                <Text size={13} color="ink2" numberOfLines={1}>{[t(KIND_LABEL[picked.kind]), picked.km != null ? fmtKm(picked.km) : null].filter(Boolean).join(' · ')}</Text>
-                {picked.rating ? <><Text size={13} color="ink2"> · </Text><Icon name="star" size={12} /><Text size={13} color="ink2"> {String(picked.rating).replace('.', ',')}</Text></> : null}
-                {picked.open != null ? <Text size={13} color={picked.open ? 'greenInk' : 'red'}>{` · ${picked.open ? t('Ашық') : (closedText(picked.branch?.hours ?? null, lang) ?? t('Жабық'))}`}</Text> : null}
+          style={[s.center, { width: z(48), height: z(48), borderRadius: 999, backgroundColor: c.elevated, boxShadow: SHADOW }]}>
+          <Icon name="locate" size={z(22)} color="accent" />
+        </Pressable>
+      </View>
+
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: ins.bottom + z(42) }} pointerEvents="box-none">
+        {pins.length ? (
+          <FlatList
+            ref={cards} testID="map-cards" data={pins} keyExtractor={(p) => p.slug} horizontal showsHorizontalScrollIndicator={false}
+            snapToInterval={step} decelerationRate="fast" disableIntervalMomentum onMomentumScrollEnd={onCardsEnd}
+            getItemLayout={(_, i) => ({ length: step, offset: step * i, index: i })}
+            contentContainerStyle={{ paddingHorizontal: z(16), gap: z(12), paddingVertical: z(10) }} style={{ marginVertical: -z(10) }}
+            renderItem={({ item: p }) => (
+              <View testID={p.slug === current?.slug ? 'map-card' : `map-card-${p.slug}`}
+                style={{ width: cardW, padding: z(14), gap: z(12), borderRadius: z(20), backgroundColor: c.elevated, boxShadow: SHADOW }}>
+                <Pressable onPress={() => openVenue(p)} scaleTo={0.99} accessibilityRole="button" style={[s.row, { gap: z(12) }]}>
+                  {art(p, 56)}
+                  <View style={{ flex: 1, gap: z(3) }}>
+                    <Text type="bodyStrong" numberOfLines={1}>{p.name}</Text>
+                    <Text type="caption" color="ink2" numberOfLines={1}>
+                      {[t(KIND_LABEL[p.kind]), p.km != null ? fmtKm(p.km) : null, p.rating ? `★ ${rating(p.rating)}` : null, p.open == null ? null : t(p.open ? 'Ашық' : 'Жабық')].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Text type="caption" color="accentInk" numberOfLines={1}>{packsLine(p)}</Text>
+                  </View>
+                </Pressable>
+                <View style={[s.row, { gap: z(8) }]}>
+                  <View style={{ flex: 1 }}><BigButton testID={p.slug === current?.slug ? 'map-directions' : undefined} tone="soft" title={t('Бағыт')} onPress={() => directions(p)} /></View>
+                  <View style={{ flex: 1 }}><BigButton testID={p.slug === current?.slug ? 'map-open-venue' : undefined} title={t('Пакеттер')} onPress={() => openVenue(p)} /></View>
+                </View>
               </View>
-              <Text size={13} weight="semibold">{picked.fromPrice != null ? tt('{0} ұсыныс · {1}-дан', [picked.offers, money(picked.fromPrice)]) : tt('{0} ұсыныс', [picked.offers])}</Text>
-            </View>
+            )}
+          />
+        ) : (
+          <View style={{ marginHorizontal: z(16), padding: z(16), borderRadius: z(20), backgroundColor: c.elevated, boxShadow: SHADOW }} testID="map-empty">
+            <Text type="body" color="ink2" align="center">{t('Ештеңе табылмады')}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Pressable testID="map-directions" onPress={() => directions(picked)} style={[s.btn, { backgroundColor: c.fill }]}>
-              <Icon name="locate" size={16} />
-              <Text size={15} weight="semibold">{t('Бағыт')}</Text>
-            </Pressable>
-            <Pressable testID="map-open-venue" onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: picked.slug } })} style={[s.btn, { backgroundColor: c.ink }]}>
-              <Text size={15} weight="semibold" style={{ color: c.bg }}>{t('Мекемеге өту')}</Text>
-            </Pressable>
+        )}
+        {dots ? (
+          <View style={[s.row, { justifyContent: 'center', gap: z(6), marginTop: z(18) }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {pins.map((p, i) => <View key={p.slug} style={{ width: i === selIdx ? z(16) : z(6), height: z(6), borderRadius: 999, backgroundColor: i === selIdx ? c.accent : c.ink3, opacity: i === selIdx ? 1 : 0.35 }} />)}
           </View>
-        </Animated.View>
-      ) : null}
+        ) : null}
+      </View>
+      {sortSheetEl}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  fabs: { position: 'absolute', right: 16, alignItems: 'flex-end', gap: 12 },
-  locate: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 16px rgba(0,0,0,0.1)' },
-  switchInline: { height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
-  switch: { position: 'absolute', right: 16, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 },
-  card: { position: 'absolute', left: 12, right: 12, borderRadius: 16, padding: 14, gap: 14, boxShadow: '0 6px 32px rgba(0,0,0,0.1)' },
-  cArt: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  btn: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  dot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
-  sortRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
-  listCard: { flex: 1, marginHorizontal: 0, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  vRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  vArt: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  pill: { position: 'absolute', borderRadius: 999, boxShadow: SHADOW },
   sortOpt: { minHeight: 52, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
 });
