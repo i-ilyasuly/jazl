@@ -1,11 +1,14 @@
 // Duet 2 экрандарының жылдам тексерісі: нақты деректермен (жергілікті бэкендтің жауабынан) экран құлап қалмай салынады,
 // Figma-дағы негізгі мәтіндер бар, қазақша да, орысша да. Орналасу мен түс — скриншот/құрылғыда.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import Bonus from '@/app/bonus';
+import Notifications, { parseInbox } from '@/app/notifications';
+import Receipt from '@/app/receipt/[no]';
 import Savings from '@/app/savings';
 import { LangProvider } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -37,7 +40,23 @@ const mockBonus = {
   ],
 };
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), navigate: jest.fn(), canGoBack: () => true }, useRouter: () => ({ push: jest.fn(), back: jest.fn() }), useLocalSearchParams: () => ({}) }));
+const mockAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+const mockToday = (hh: number, mm: number) => { const d = new Date(); d.setHours(hh, mm, 0, 0); return d.toISOString(); };
+const mockYesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(18, 0, 0, 0); return d.toISOString(); };
+const mockInbox = {
+  pages: [{ unread: 3, items: [
+    { id: 'u1', text: '✅ Қолданылды: Dämdi Doner · 1 донер. Пакетте 3 донер қалды. Чек MD-100185.', start: null, url: null, read: false, createdAt: mockToday(0, 2) },
+    { id: 'u2', text: '🍽 Тапсырыс № 12 дайын — Dämdi Doner. Кассаға кодыңызды айтыңыз: 4417.', start: 'pk_p1', url: null, read: false, createdAt: mockToday(0, 1) },
+    { id: 'u3', text: '⏰ «Шаш қию» пакетінің мерзімі 3 күннен кейін бітеді. 1 рет қалды.', start: 'p_packs', url: null, read: false, createdAt: mockToday(0, 0) },
+    { id: 'u4', text: '🔔 Coffee Lab: жаңа ұсыныс — «Латте».', start: 'offer_latte', url: null, read: true, createdAt: mockYesterday() },
+  ] }],
+};
+let mockInboxData: typeof mockInbox = mockInbox;
+const mockReceipt = { id: 'r1', no: 'MD-100185', kind: 'use', total: 6000, title: 'Бірлік пайдаланылды', status: 'Расталды', dateLocal: '28.11.2026, 13:42', left: 3,
+  seller: { name: 'Dämdi Doner', address: 'Нұркен Әбдіров, 24' }, item: { title: 'Тауық донері · 4 дана', units: 1, unitName: 'донер' }, packInfo: { photo: null, unitsTotal: 4 } };
+void mockAgo;
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), navigate: jest.fn(), canGoBack: () => true }, useRouter: () => ({ push: jest.fn(), back: jest.fn() }), useLocalSearchParams: () => ({ no: 'MD-100185' }) }));
 jest.mock('@/ui/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
@@ -46,12 +65,17 @@ jest.mock('@/profile/api', () => ({
   ...jest.requireActual('@/profile/api'),
   useSavings: () => ({ data: mockSavings, isLoading: false, isError: false, refetch: jest.fn() }),
   useBonus: () => ({ data: mockBonus, isLoading: false, isError: false, refetch: jest.fn() }),
+  useInbox: () => ({ data: mockInboxData, isLoading: false, isError: false, refetch: jest.fn(), hasNextPage: false, isFetchingNextPage: false, fetchNextPage: jest.fn() }),
+  markRead: jest.fn(() => Promise.resolve()),
+  hideInbox: jest.fn(() => Promise.resolve()),
 }));
+jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: jest.fn(() => Promise.resolve({ receipt: mockReceipt })), post: jest.fn() } }));
+jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'signedIn', user: { notify: { expiry: true, offers: false } } }) }));
 
 const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
-  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
-  </SafeAreaProvider>,
+  </SafeAreaProvider></QueryClientProvider>,
 );
 
 describe('Duet 2 · 15', () => {
@@ -87,5 +111,67 @@ describe('Duet 2 · 15', () => {
         await wrap(<Bonus />, 'ru');
     expect(screen.getByText('Доступный бонус')).toBeTruthy();
     expect(screen.getByText(/1 600 ₸ сгорит \d+ [а-я]+/)).toBeTruthy();
+  });
+});
+
+describe('Duet 2 · 17', () => {
+  it('Хабарлама мәтінін талдау: чек нөмірі сілтемеге айналады', () => {
+    const p = parseInbox('✅ Қолданылды: Dämdi Doner · 1 донер. Пакетте 3 донер қалды. Чек MD-100185.');
+    expect(p.title).toBe('Қолданылды: Dämdi Doner · 1 донер');
+    expect(p.body).toBe('Пакетте 3 донер қалды.');
+    expect(p.receipt).toBe('MD-100185');
+  });
+
+  it('Хабарламалар: сүзгі, күн топтары, әрекеттер', async () => {
+    mockInboxData = mockInbox;
+    await wrap(<Notifications />);
+    expect(screen.getByText('Хабарламалар')).toBeTruthy();
+    expect(screen.getByText('Барлығы · 3 жаңа')).toBeTruthy();
+    expect(screen.getByText('Тапсырыстар')).toBeTruthy();
+    expect(screen.getByText('Бүгін')).toBeTruthy();
+    expect(screen.getAllByText('Кеше').length).toBeGreaterThan(0);
+    expect(screen.getByText('Бәрін оқылды')).toBeTruthy();
+    expect(screen.getByText('Чекті ашу')).toBeTruthy();
+    expect(screen.getByText('Кодты көру')).toBeTruthy();
+    expect(screen.getByText('Қайта алу')).toBeTruthy();
+    expect(screen.getByText('Ұсынысты көру')).toBeTruthy();
+    expect(screen.getByTestId('inbox-dot-u1')).toBeTruthy();
+    expect(screen.queryByTestId('inbox-dot-u4')).toBeNull();
+    await fireEvent.press(screen.getByTestId('inbox-f-orders'));
+    expect(screen.queryByText('Чекті ашу')).toBeNull();
+    expect(screen.getByText('Кодты көру')).toBeTruthy();
+  });
+
+  it('Хабарламалар: бос күй — баптаулар қысқаша', async () => {
+    mockInboxData = { pages: [{ unread: 0, items: [] }] };
+    await wrap(<Notifications />);
+    expect(screen.getByText('Бәрі оқылды')).toBeTruthy();
+    expect(screen.getByText('3 күн бұрын ›')).toBeTruthy();
+    expect(screen.getByText('өшірулі ›')).toBeTruthy();
+    mockInboxData = mockInbox;
+  });
+
+  it('Хабарламалар: орысша', async () => {
+    await wrap(<Notifications />, 'ru');
+    expect(screen.getByText('Все · 3 новых')).toBeTruthy();
+    expect(screen.getByText('Открыть чек')).toBeTruthy();
+  });
+
+  it('Чек: пакеттен алынды, қалдық, мәліметтер', async () => {
+    await wrap(<Receipt />);
+    expect(await screen.findByText('Тауық донері')).toBeTruthy();
+    expect(screen.getByText('Dämdi Doner · 4 дана')).toBeTruthy();
+    expect(screen.getByText('Пакеттен алынды · ақша төленбеді')).toBeTruthy();
+    expect(screen.getByText('3 / 4 донер')).toBeTruthy();
+    expect(screen.getByText('28.11.2026 · 13:42')).toBeTruthy();
+    expect(screen.getByText('Нұркен Әбдіров, 24')).toBeTruthy();
+    expect(screen.getByText('MD-100185')).toBeTruthy();
+    expect(screen.getByText('PDF жүктеу')).toBeTruthy();
+  });
+
+  it('Чек: орысша', async () => {
+    await wrap(<Receipt />, 'ru');
+    expect(await screen.findByText('Списано из пакета · без оплаты')).toBeTruthy();
+    expect(screen.getByText('Есть проблема? Напишите нам')).toBeTruthy();
   });
 });

@@ -184,7 +184,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     if (!Number.isInteger(no)) return c.json({ ok: false, error: "not_found" }, 404);
     const [rc] = await db.select().from(receipts).where(and(eq(receipts.no, no), eq(receipts.userId, c.get("user").id))).limit(1);
     if (!rc) return c.json({ ok: false, error: "not_found" }, 404);
-    return c.json({ ok: true, receipt: { ...publicReceipt(rc, cfg), fiscal: await fiscalForReceipt(db, rc) } });
+    return c.json({ ok: true, receipt: { ...publicReceipt(rc, cfg), fiscal: await fiscalForReceipt(db, rc), packInfo: await receiptPack(db, rc) } });
   });
 
   // Жүктеу сілтемесі: 1 сағат жарамды, қолтаңбалы (Telegram downloadFile тақырып жібере алмайды, сондықтан кіру — сілтемедегі қолтаңбамен)
@@ -207,7 +207,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const staff = rc && rc.userId !== c.get("user").id && rc.venueId
       ? (await db.execute(sql`select 1 from app.venue_staff where venue_id = ${rc.venueId} and user_id = ${c.get("user").id} and status = 'active'`)).rows.length > 0 : false;
     if (!rc || (rc.userId !== c.get("user").id && !staff)) return c.json({ ok: false, error: "not_found" }, 404);
-    return c.json({ ok: true, receipt: { ...publicReceipt(rc, cfg), fiscal: await fiscalForReceipt(db, rc) } });
+    return c.json({ ok: true, receipt: { ...publicReceipt(rc, cfg), fiscal: await fiscalForReceipt(db, rc), packInfo: await receiptPack(db, rc) } });
   });
 
   return r;
@@ -217,6 +217,12 @@ type ReceiptRow = typeof receipts.$inferSelect;
 export function publicReceipt(rc: ReceiptRow, cfg: Config) {
   return { id: rc.id, no: receiptNo(rc.no), kind: rc.kind, total: rc.total, currency: rc.currency, createdAt: rc.createdAt, ...(rc.public as object),
     verifyUrl: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=rc_${rc.no}` };
+}
+/** Duet 2 · 17 чек: ұсыныс суреті және пакеттің жалпы бірлігі (қалдық жолағы «3 / 4 донер» үшін). Чектің өзінде жоқ — пакеттен оқылады. */
+export async function receiptPack(db: Db, rc: ReceiptRow): Promise<{ photo: string | null; unitsTotal: number } | null> {
+  if (!rc.packId) return null;
+  const [x] = await db.select({ photo: sql<string | null>`${offers.photos}[1]`, unitsTotal: packs.unitsTotal }).from(packs).innerJoin(offers, eq(offers.id, packs.offerId)).where(eq(packs.id, rc.packId)).limit(1);
+  return x ?? null;
 }
 export const signLink = (cfg: Config, id: string, e: number) => hmac(signKey(cfg), `receipt:${id}:${e}`);
 

@@ -183,6 +183,8 @@ d("Фискалдық чек кезегі", () => {
     const rc = (await q("select r.id from app.receipts r join app.fiscal_receipts f on f.payment_id = r.payment_id where r.kind = 'purchase'")).rows[0];
     const j = await (await app.request("/v1/receipts/" + rc.id, { headers: h(902) })).json();
     expect(j.receipt.fiscal).toEqual({ status: "ok", qrUrl: "https://4ek.kz/x", number: "N1", offline: false });
+    expect(j.receipt.packInfo).toMatchObject({ unitsTotal: expect.any(Number) }); // Duet 2 · 17 чек: сурет пен жалпы бірлік
+    expect(j.receipt.pack?.validFrom).toBeTruthy(); // сатып алу чегіндегі бұрынғы «pack» өрісі сақталды
     const { receiptPdf } = await import("../src/receipt/pdf.js");
     const pdf = await receiptPdf(j.receipt); expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
     await q("update app.fiscal_receipts set status = 'pending'");
