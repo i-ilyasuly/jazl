@@ -11,13 +11,17 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { api } from '@/api';
+import { bannerFrom } from '@/lib/pushBanner';
 import { isSafeUrl } from '@/lib/safeUrl';
+import { showInApp } from '@/ui/InAppBanner';
 import { pathForStart } from './start';
 
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
 if (native) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    // Duet 2 · 12: қосымша ашық тұрғанда жүйелік баннер шықпайды — оның орнына қосымшаның өз баннері (ui/InAppBanner, listenPushReceived).
+    // Хабар жүйелік тізімде (шторка) бәрібір қалады.
+    handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
   });
 }
 
@@ -50,7 +54,8 @@ export async function askPush(): Promise<boolean> {
   } catch { return false; }
 }
 
-function open(data: unknown) {
+/** push data { start } не { url } → тиісті бет (басқанда да, ішкі баннердегі «Көру»-де де) */
+export function openPushData(data: unknown) {
   const d = (data ?? {}) as { start?: string; url?: string };
   const path = pathForStart(d.start);
   if (path) router.push(path as never);
@@ -60,9 +65,19 @@ function open(data: unknown) {
 /** Хабарламаны басу: қосымша ашық не фонда болса — тыңдаушы; жабық күйден ашылса — соңғы жауап */
 export function listenPushTaps(): () => void {
   if (!native) return () => undefined;
-  const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => openPushData(r.notification.request.content.data));
   void Notifications.getLastNotificationResponseAsync().then((r) => {
-    if (r) { open(r.notification.request.content.data); void Notifications.clearLastNotificationResponseAsync?.(); }
+    if (r) { openPushData(r.notification.request.content.data); void Notifications.clearLastNotificationResponseAsync?.(); }
   }).catch(() => undefined);
+  return () => sub.remove();
+}
+
+/** Қосымша ашық тұрғанда келген хабар → ішкі баннер (Duet 2 · 12) */
+export function listenPushReceived(): () => void {
+  if (!native) return () => undefined;
+  const sub = Notifications.addNotificationReceivedListener((n) => {
+    const b = bannerFrom(n.request.content as { title?: string | null; body?: string | null; data?: Record<string, unknown> | null });
+    if (b) showInApp(b);
+  });
   return () => sub.remove();
 }

@@ -16,13 +16,14 @@ import { primeCatalog } from '@/catalog/api';
 import { primeCamera } from '@/lib/camera';
 import { installErrorReporting } from '@/lib/errors';
 import { track } from '@/lib/track';
-import { listenPushTaps, syncPush } from '@/lib/push';
+import { listenPushReceived, listenPushTaps, openPushData, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
 import { LocationProvider } from '@/location/LocationProvider';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { ContextMenuProvider } from '@/ui/ContextMenu';
 import { ToastProvider } from '@/ui/Feedback';
+import { InAppBannerHost } from '@/ui/InAppBanner';
 import { UpdateRequired } from '@/ui/UpdateRequired';
 
 installErrorReporting();
@@ -60,6 +61,7 @@ function Shell() {
   // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6
   useEffect(() => { if (status === 'signedIn') track('open', undefined, { platform: Platform.OS }); }, [status]);
   useEffect(() => (booted ? listenPushTaps() : undefined), [booted]);
+  useEffect(() => (booted ? listenPushReceived() : undefined), [booted]);
   if (!booted) return null;
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
   return (
@@ -114,6 +116,8 @@ function Shell() {
         <Stack.Screen name="plan/[pack]" />
         <Stack.Screen name="ticket/[id]" options={{ animation: 'fade' }} />
       </Stack>
+      {/* Duet 2 · 12: қосымша ашық тұрғанда келген хабар — өз баннеріміз */}
+      <InAppBannerHost onOpen={openPushData} />
     </>
   );
 }
