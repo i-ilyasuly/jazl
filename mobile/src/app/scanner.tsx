@@ -17,7 +17,7 @@ import { prefs } from '@/lib/prefs';
 import { cameraGranted, setCameraGranted } from '@/lib/camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -33,11 +33,11 @@ import { hasBioSecret, tryBio } from '@/packs/bio';
 import { usePinGate } from '@/packs/PinSheet';
 import { hhmm } from '@/packs/time';
 import { usePackVMs, type PackVM } from '@/packs/view';
+import { AltBody, CodeBody, EmptyBody, FailBody, OtherBody, PERM_BG, PermBody } from '@/packs/ScanSheets';
+import type { OfferSize } from '@/offer/sizes';
+import { BuySheet } from '@/purchase/BuySheet';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
-import { fonts } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
-import { useShake } from '@/ui/motionHooks';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
@@ -56,10 +56,11 @@ type Stage =
   | { k: 'confirm'; qr: string; info: QrInfo; vm: PackVM; units: number }
   | { k: 'done'; info: QrInfo; vm: PackVM; out: RedeemOut }
   | { k: 'other'; qr: string; info: QrInfo; alt: PackVM | null }
-  | { k: 'error'; title: string; text: string; icon: IconName }
+  | { k: 'error'; title: string; text: string; icon?: IconName; tips?: boolean }
+  | { k: 'empty'; vm: PackVM }
+  | { k: 'rebuy'; vm: PackVM; size: OfferSize; validDays: number }
   | { k: 'code' }
-  | { k: 'pick' }
-  | { k: 'perm' };
+  | { k: 'pick' };
 
 export default function Scanner() {
   const { pack: wantedId, qr: qrParam } = useLocalSearchParams<{ pack?: string; qr?: string }>();
@@ -72,6 +73,8 @@ export default function Scanner() {
   const [perm, ask] = useCameraPermissions();
   const packsQ = usePacks();
   const vms = usePackVMs(activePacks(packsQ.data));
+  // Таусылған пакеттер (v3-k): осы мекемеде белсенді пакет жоқ, бірақ жақында таусылғаны бар — «Сол пакетті қайта алу»
+  const usedVms = usePackVMs(packsQ.data?.filter((p) => p.unitsLeft === 0));
   // Қай пакеттен шегеріледі: «Қолдану»-дан келсе — сол пакет; рамка астындағы «Ауыстыру» арқылы басқасына ауысады
   const [chosenId, setChosenId] = useState<string | undefined>(wantedId);
   const scannable = vms.filter((x) => !x.planOnly);
@@ -87,11 +90,10 @@ export default function Scanner() {
   useEffect(() => { void prefs.get('bio').then((p) => (p === '0' ? false : LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)))).then(setBio).catch(() => setBio(false)); }, []);
   useEffect(() => { if (perm) setCameraGranted(perm.granted); }, [perm?.granted]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) void ask(); }, [perm?.granted, perm?.canAskAgain]); // eslint-disable-line react-hooks/exhaustive-deps
-  const denied = Boolean(perm && !perm.granted && !perm.canAskAgain && !qrParam);
   // Сынақ/терең сілтеме: ?qr=… — сканерлегендей
   useEffect(() => { if (qrParam && packsQ.data) void onQr(qrParam); }, [qrParam, Boolean(packsQ.data)]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fail = (title: string, text: string, icon: IconName = 'alert') => { haptic.error(); setStage({ k: 'error', title, text, icon }); };
+  const fail = (title: string, text: string, icon?: IconName, tips?: boolean) => { haptic.error(); setStage({ k: 'error', title, text, icon, tips }); };
   const again = () => { lock.current = false; setStage({ k: 'scan' }); };
 
   async function onQr(raw: string) {
@@ -111,13 +113,18 @@ export default function Scanner() {
         }
         return fail(t('Бұл Medeo QR-ы емес'), t('Кассадағы Medeo терминалының экранындағы QR-ды сканерлеңіз.'));
       }
-      return fail(t('QR оқылмады'), t(actionError(code)));
+      // Duet 2 · 27 v3-i: «QR оқылмады» — себебі + 3 кеңес (фонарь, 15–20 см, QR-ды жаңарту)
+      return fail(t('QR оқылмады'), t('Камера кодты тани алмады. Мыналар көмектеседі:'), undefined, true);
     }
     if (info.expired) return fail(t('QR-дың мерзімі өтті'), t('Кассирден жаңа QR шығаруды сұраңыз — ол 30 секунд жарамды.'), 'clock');
     const here = vms.filter((x) => x.venueSlug === info.venue.slug && !x.planOnly && (!info.offer || x.pack.offerSlug === info.offer.slug));
     const wanted = vms.find((x) => x.pack.id === chosenId);
     const vm = here.find((x) => x.pack.id === chosenId) ?? here[0];
     if (!vm) {
+      // v3-k: осы мекемедегі пакет таусылған болса — қайта алу ұсынысы; әйтпесе v3-j (басқа мекеменің QR-ы)
+      const gone = usedVms.filter((x) => x.venueSlug === info.venue.slug && (!info.offer || x.pack.offerSlug === info.offer.slug))
+        .sort((a, b) => Date.parse(b.pack.usedAt ?? b.pack.createdAt) - Date.parse(a.pack.usedAt ?? a.pack.createdAt))[0];
+      if (gone) { haptic.warning(); return setStage({ k: 'empty', vm: gone }); }
       haptic.error();
       return setStage({ k: 'other', qr: raw, info, alt: null });
     }
@@ -161,6 +168,9 @@ export default function Scanner() {
 
   // Рұқсат бұрын берілсе (lib/camera — қосымша ашылғанда білінген) — хук жауабын күтпей бірден камера
   const showCam = (perm ? perm.granted : cameraGranted() === true) && Platform.OS !== 'web';
+  // Duet 2 · 27 v3-f/g: камераға рұқсат жоқ — сканер ішінде толық экран (рамкасыз, навигациясыз); «Кодты қолмен енгізу» әрқашан бар
+  const noCam = Boolean(perm && !perm.granted && Platform.OS !== 'web' && !qrParam);
+  const permDenied = Boolean(perm && !perm.canAskAgain);
   // Тік орналасу (Figma, күй жолағы 54): ✕/? — ins.top+4, тақырып — +96, рамка — +201 (250), пакет белгісі — рамкадан 20 төмен (42),
   // әрекеттер — навигациядан 24 жоғары (77). Аласа экранда рамка мен тақырып әрекеттерге соқтықпас үшін жоғары ығысады.
   const FRAME = sc(250, k);
@@ -169,7 +179,16 @@ export default function Scanner() {
   const left = (width - FRAME) / 2;
   return (
     <TextScale.Provider value={k}>
-    <View style={{ flex: 1, backgroundColor: '#000' }} testID="scanner">
+    <View style={{ flex: 1, backgroundColor: noCam ? PERM_BG : '#000' }} testID="scanner">
+      {noCam ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + sc(permDenied ? 192 : 225, k) }}>
+          <PermBody denied={permDenied}
+            onAllow={() => void ask().then((r) => { if (r.granted) setStage({ k: 'scan' }); })}
+            onSettings={() => void Linking.openSettings()}
+            onCode={() => { lock.current = true; setStage({ k: 'code' }); }} />
+        </View>
+      ) : null}
+      {noCam ? null : <>
       {showCam ? (
         <CameraView style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={stage.k === 'scan' ? (r) => void onQr(r.data) : undefined} />
@@ -184,6 +203,7 @@ export default function Scanner() {
         </View>
         <View style={{ flex: 1, backgroundColor: DIM }} />
       </View>
+      </>}
       <View style={[s.topBar, { top: ins.top + sc(4, k), left: sc(16, k), right: sc(16, k) }]}>
         <Round size={sc(44, k)} label={t('Жабу')} onPress={goBack} testID="scan-close">
           <Svg width={sc(22, k)} height={sc(22, k)} viewBox="0 0 22 22"><Path d="M5.5 5.5L16.5 16.5M16.5 5.5L5.5 16.5" stroke={WHITE} strokeWidth={1.83} strokeLinecap="round" fill="none" /></Svg>
@@ -196,6 +216,7 @@ export default function Scanner() {
           </Svg>
         </Round>
       </View>
+      {noCam ? null : <>
       {/* Тақырып: Figma-да мәтін өрісі 15 px солға ығысқан — рамкамен бір осьте болу үшін ортаға тураланды */}
       <View style={[s.title, { top: top - sc(105, k), left: sc(20, k), right: sc(20, k), gap: sc(10, k) }]} pointerEvents="none">
         <Text exact size={20} weight="bold" align="center" style={{ color: WHITE }}>{t('Кассадағы QR-ды сканерлеңіз')}</Text>
@@ -223,38 +244,40 @@ export default function Scanner() {
       </View>
 
       <ScannerTabBar />
+      </>}
       {/* Растау парағы */}
       <Sheet open={stage.k === 'confirm'} onClose={again}>
         {stage.k === 'confirm' ? <ConfirmBody s={stage} bio={bio} onOk={() => void confirm(stage)} onCancel={again} /> : null}
       </Sheet>
-      {/* Басқа мекеме / пакет жоқ */}
-      <Sheet open={stage.k === 'other'} onClose={again}>
+      {/* Басқа мекеме (v3-j) / таңдалған пакет басқа мекемеде, бірақ осында да пакет бар */}
+      <Sheet open={stage.k === 'other'} onClose={again} bg="dBg" corner={28}>
         {stage.k === 'other' ? (
           stage.alt ? (
-            <Msg icon="alert" tone="warning" title={t('Бұл QR басқа мекеменікі')} text={tt('Бұл QR {0} кассасынан. Сізде {0}-та «{1}» пакеті бар — сол пакетпен төлейсіз бе?', [stage.info.venue.name, stage.alt.name])}
-              main={tt('{0}мен төлеу', [stage.alt.name])} onMain={() => { const vm = stage.alt!; const units = stage.info.units ?? 1; setStage({ k: 'confirm', qr: stage.qr, info: stage.info, vm, units }); }} second={t('Қайта сканерлеу')} onSecond={again} />
+            <AltBody venue={stage.info.venue.name} alt={stage.alt} onScan={again}
+              onPay={() => { const vm = stage.alt!; const units = stage.info.units ?? 1; setStage({ k: 'confirm', qr: stage.qr, info: stage.info, vm, units }); }} />
           ) : (
-            <Msg icon="pack" tone="info" title={t('Бұл мекемеде пакетіңіз жоқ')} text={tt('{0}-та белсенді пакет табылмады. Пакет сатып алсаңыз, келесі жолы осылай төлей аласыз.', [stage.info.venue.name])}
-              main={tt('{0} ұсыныстары', [stage.info.venue.name])} onMain={() => router.replace({ pathname: '/venue/[slug]', params: { slug: stage.info.venue.slug } })} second={t('Қайта сканерлеу')} onSecond={again} />
+            <OtherBody venue={stage.info.venue} mine={chosen && chosen.venueSlug !== stage.info.venue.slug ? chosen : null} onScan={again}
+              onOffer={(slug) => router.replace({ pathname: '/offer/[slug]', params: { slug } })}
+              onVenue={() => router.replace({ pathname: '/venue/[slug]', params: { slug: stage.info.venue.slug } })} />
           )
         ) : null}
       </Sheet>
-      {/* Қате */}
-      <Sheet open={stage.k === 'error'} onClose={again}>
-        {stage.k === 'error' ? <Msg icon={stage.icon} tone={stage.icon === 'info' ? 'info' : 'warning'} title={stage.title} text={stage.text} main={t('Қайта сканерлеу')} onMain={again} second={t('Код енгізу')} onSecond={() => setStage({ k: 'code' })} /> : null}
+      {/* Пакет таусылды (v3-k) → қайта алу: төлем парағы сол жерде ашылады */}
+      <Sheet open={stage.k === 'empty'} onClose={again} bg="dBg" corner={28}>
+        {stage.k === 'empty' ? <EmptyBody vm={stage.vm} onSkip={goBack} onBuy={(size, validDays) => setStage({ k: 'rebuy', vm: stage.vm, size, validDays })} /> : null}
       </Sheet>
-      {/* Камераға рұқсат жоқ */}
-      <Sheet open={stage.k === 'perm' || (denied && stage.k === 'scan')} onClose={goBack}>
-        {/* Патша, 2026-12-01: рұқсатты осы жерден береді — жүйелік терезе; тек «қайта сұрамау» белгіленсе ғана Баптаулар */}
-        <Msg icon="cameraOff" tone="accent" title={t('Камераға рұқсат жоқ')}
-          text={perm?.canAskAgain !== false ? t('QR сканерлеу үшін Medeo-ға камераны пайдалануға рұқсат беріңіз. Немесе кассадағы кодты қолмен енгізіңіз.') : t('QR сканерлеу үшін Баптауларда Medeo-ға камера рұқсатын беріңіз. Немесе кассадағы кодты қолмен енгізіңіз.')}
-          main={perm?.canAskAgain !== false ? t('Рұқсат беру') : t('Баптауларды ашу')}
-          onMain={() => { if (perm?.canAskAgain !== false) void ask().then((r) => { if (r.granted) setStage({ k: 'scan' }); }); else void Linking.openSettings(); }}
-          second={t('Код енгізу')} onSecond={() => setStage({ k: 'code' })} testID="perm-sheet" />
+      {stage.k === 'rebuy' ? (
+        <BuySheet open onClose={again} size={stage.size}
+          offer={{ slug: stage.vm.pack.offerSlug, name: stage.vm.name, venueName: stage.vm.venueName, kind: stage.vm.kind, photo: stage.vm.photo, validDays: stage.validDays, qtyWord: stage.vm.unitWord(stage.size.units), installment: null }} />
+      ) : null}
+      {/* Қате (v3-i: QR оқылмады — кеңестермен; басқалары — сол үлгіде, кеңессіз) */}
+      <Sheet open={stage.k === 'error'} onClose={again} bg="dBg" corner={28}>
+        {stage.k === 'error' ? <FailBody title={stage.title} text={stage.text} icon={stage.icon} tone={stage.icon === 'info' ? 'info' : 'warning'} tips={stage.tips}
+          onScan={again} onCode={() => setStage({ k: 'code' })} /> : null}
       </Sheet>
-      {/* 4 таңбалы код */}
-      <Sheet open={stage.k === 'code'} onClose={again}>
-        {stage.k === 'code' ? <CodeBody onCode={async (code) => {
+      {/* 4 таңбалы код (v3-h) */}
+      <Sheet open={stage.k === 'code'} onClose={again} bg="dBg" corner={28}>
+        {stage.k === 'code' ? <CodeBody pack={chosen} onCode={async (code) => {
           try { const qr = await qrByCode(code); lock.current = false; await onQr(qr); return null; }
           catch (e) { return t(actionError(e instanceof ApiError ? e.code : 'code_not_found')); }
         }} /> : null}
@@ -438,46 +461,6 @@ function TakeBar({ total, left, take, k }: { total: number; left: number; take: 
   );
 }
 
-// Хабар парағы (Duet): белгіше дөңгелегі (жұмсақ фон + түс), H2, Body ink2, негізгі + екінші батырма
-const TONE: Record<'warning' | 'info' | 'accent', [ColorName, ColorName]> = { warning: ['warningSoft', 'warning'], info: ['infoSoft', 'info'], accent: ['accentSoft', 'accent'] };
-function Msg({ icon, tone, title, text, main, onMain, second, onSecond, testID }: { icon: IconName; tone: keyof typeof TONE; title: string; text: string; main: string; onMain: () => void; second: string; onSecond: () => void; testID?: string }) {
-  const { c } = useTheme();
-  const k = usePageScale();
-  const [bg, fg] = TONE[tone];
-  return (
-    <View style={{ gap: sc(12, k), alignItems: 'center' }} testID={testID ?? 'scan-msg'}>
-      <View style={{ width: sc(64, k), height: sc(64, k), borderRadius: 999, backgroundColor: c[bg], alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={sc(28, k)} color={fg} /></View>
-      <Text type="h2" align="center">{title}</Text>
-      <Text type="body" color="ink2" align="center">{text}</Text>
-      <View style={{ alignSelf: 'stretch', gap: sc(8, k), marginTop: sc(4, k) }}>
-        <Button testID="msg-main" title={main} onPress={onMain} />
-        <Button testID="msg-second" title={second} variant="secondary" onPress={onSecond} />
-      </View>
-    </View>
-  );
-}
-
-function CodeBody({ onCode }: { onCode: (code: string) => Promise<string | null> }) {
-  const { c } = useTheme();
-  const { t } = useT();
-  const k = usePageScale();
-  const [code, setCode] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = async (v: string) => { setBusy(true); setErr(null); const e = await onCode(v); setBusy(false); if (e) { haptic.error(); shake.run(); setErr(e); setCode(''); } };
-  const shake = useShake();
-  return (
-    <View style={{ gap: sc(12, k) }} testID="code-sheet">
-      <Text type="h2">{t('Кассадағы кодты енгізіңіз')}</Text>
-      <Text type="body" color="ink2">{t('QR астындағы 4 таңбалы код — 30 секунд жарамды.')}</Text>
-      <Animated.View style={shake.style}><TextInput testID="code-input" autoFocus value={code} editable={!busy} keyboardType="number-pad" maxLength={4} placeholder="0000" placeholderTextColor={c.ink3}
-        onChangeText={(v) => { const d = v.replace(/\D/g, '').slice(0, 4); setCode(d); if (d.length === 4) void submit(d); }}
-        style={[s.code, { backgroundColor: c.dSurface, color: c.ink, fontFamily: fonts.bold, height: sc(64, k), borderRadius: sc(16, k), fontSize: sc(32, k), letterSpacing: sc(16, k) }]} /></Animated.View>
-      {err ? <Text type="body" color="dDanger">{err}</Text> : null}
-    </View>
-  );
-}
-
 /** «Төленді!» (Figma 07): толық экран жасыл, үлкен белгі, не төленді, мекеме / уақыты / қалды / түбіртек №, «Дайын». Кассир экраннан көреді. */
 function Paid({ stage }: { stage: Extract<Stage, { k: 'done' }> }) {
   const { t, tt } = useT();
@@ -526,7 +509,6 @@ const s = StyleSheet.create({
   pillPhoto: { borderRadius: 999, overflow: 'hidden', backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },
   pickRow: { flexDirection: 'row', alignItems: 'center' },
   busy: {},
-  code: { fontFamily: fonts.semibold, textAlign: 'center' },
   paid: { flex: 1, backgroundColor: '#15803D', paddingHorizontal: 24, gap: 14, alignItems: 'stretch' },
   paidIc: { width: 92, height: 92, borderRadius: 46, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 6 },
   paidBox: { borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.14)', paddingHorizontal: 16, paddingVertical: 10, marginTop: 6 },

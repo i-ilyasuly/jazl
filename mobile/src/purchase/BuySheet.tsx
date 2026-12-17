@@ -410,18 +410,18 @@ function MethodLogo({ id, brand, z }: { id: Method; brand?: string; z: (n: numbe
 }
 
 /** Белгіше · bang (леп белгісі): жіңішке сызық + нүкте, dDanger түсті (Figma icon/bang) */
-function Bang({ size }: { size: number }) {
+export function Bang({ size, color = 'dDanger' }: { size: number; color?: ColorName }) {
   const { c } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
-      <Path d="M12 5.5V13.5" stroke={c.dDanger} strokeWidth={2.4} strokeLinecap="round" />
-      <Circle cx={12} cy={18.25} r={1.55} fill={c.dDanger} />
+      <Path d="M12 5.5V13.5" stroke={c[color]} strokeWidth={2.4} strokeLinecap="round" />
+      <Circle cx={12} cy={18.25} r={1.55} fill={c[color]} />
     </Svg>
   );
 }
 
 /** Белгіше · check: құсбелгі (түсі — токен) */
-function Tick({ size, color }: { size: number; color: ColorName }) {
+export function Tick({ size, color }: { size: number; color: ColorName }) {
   const { c } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
