@@ -100,7 +100,8 @@ export default function TicketScreen() {
   const title = (lang === 'ru' && o.titleRu ? o.titleRu : (o.title ?? '')).split(' · ')[0];
   const product = [vm?.product || title, choiceText].filter(Boolean).join(' · ');
   const unit = vm ? vm.unitWord(1) : t('бірлік');
-  const left = pack ? tt('Пакеттен 1 {0} · {1} / {2} қалады', [unit, pack.unitsLeft, pack.unitsTotal]) : tt('Пакеттен 1 {0}', [unit]);
+  // Бас тартылған / жетпеген / аяқталған тапсырыста «пакеттен 1 … қалады» деп жазбаймыз — тек пакеттің қазіргі қалдығы
+  const left = !pack ? tt('Пакеттен 1 {0}', [unit]) : live ? tt('Пакеттен 1 {0} · {1} / {2} қалады', [unit, pack.unitsLeft, pack.unitsTotal]) : tt('{0} пакеті · {1} / {2} қалды', [vm?.name ?? title, pack.unitsLeft, pack.unitsTotal]);
   const km = coords && branch?.lat != null && branch.lng != null ? distanceKm(coords, { lat: branch.lat, lng: branch.lng }) : null;
   const walk = km != null && km <= 3 ? ` · ${tt('жаяу {0} мин', [Math.max(1, Math.round(km * 12))])}` : ''; // 5 км/сағ
   const directions = () => {
@@ -152,7 +153,7 @@ export default function TicketScreen() {
     </>
   ) : o.status === 'ready' ? undefined : (
     <>
-      <BigButton testID="order-cancel" tone="soft" title={t('Тапсырыстан бас тарту')} disabled={!free} busy={busy} onPress={doCancel} />
+      <BigButton testID="order-cancel" tone="soft" title={t('Тапсырыстан бас тарту')} disabled={!free} busy={busy} onPress={() => setAsk(true)} />
       <Text type="caption" color="ink3" align="center">{free ? tt('Мекеме қабылдағанша · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
     </>
   );
@@ -219,15 +220,15 @@ export default function TicketScreen() {
         {branch?.lat != null ? <Text type="bodyStrong" color="accentInk">{t('Бағыт')}</Text> : null}
       </Pressable>
 
-      {plan ? (
+      {live ? (
         <Sheet open={ask} onClose={() => { if (!busy) setAsk(false); }} padX={16}>
           <View style={{ gap: z(12), alignItems: 'center', paddingBottom: Math.max(0, ins.bottom - z(20)) }} testID="cancel-sheet">
             <View style={{ width: z(64), height: z(64), borderRadius: 999, backgroundColor: c.dangerSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="warn" size={z(28)} color="dDanger" /></View>
-            <Text type="h2" align="center">{t('Жоспардан бас тарту?')}</Text>
-            <Text type="body" color="ink2" align="center">{t('Жоспарға 2 сағат қалғанға дейін тегін бас тарта аласыз. Кейін немесе келмесеңіз, пакеттен бір бірлік жұмсалады.')}</Text>
+            <Text type="h2" align="center">{plan ? t('Жоспардан бас тарту?') : t('Тапсырыстан бас тарту?')}</Text>
+            <Text type="body" color="ink2" align="center">{plan ? t('Жоспарға 2 сағат қалғанға дейін тегін бас тарта аласыз. Кейін немесе келмесеңіз, пакеттен бір бірлік жұмсалады.') : tt('Мекеме тапсырысты қабылдағанша бас тарта аласыз — {0} пакетке бірден қайтады.', [unit])}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), borderRadius: z(12), paddingVertical: z(8), paddingHorizontal: z(12), backgroundColor: free ? c.successSoft : c.warningSoft }}>
               <Icon name={free ? 'check' : 'warn'} size={z(16)} color={free ? 'success' : 'warning'} />
-              <Text type="caption" color={free ? 'success' : 'warning'} style={{ flexShrink: 1 }}>{free ? t('Қазір тегін: жоспарға 2 сағаттан артық бар') : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')}</Text>
+              <Text type="caption" color={free ? 'success' : 'warning'} style={{ flexShrink: 1 }}>{plan ? (free ? t('Қазір тегін: жоспарға 2 сағаттан артық бар') : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')) : free ? t('Мекеме әлі қабылдамаған — бас тартуға болады') : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
             </View>
             <HoldButton testID="cancel-yes" title={t('Ұстап тұрып бас тарту')} confirmedTitle={t('Бас тартылуда…')} disabled={!free} busy={busy} onConfirm={doCancel} style={{ alignSelf: 'stretch' }} />
             <View style={{ alignSelf: 'stretch' }}><BigButton tone="soft" title={t('Жоқ')} onPress={() => setAsk(false)} /></View>
