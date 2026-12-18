@@ -1,11 +1,11 @@
 // Жазылым карточкалары — Figma 02 «1г» басты бет фреймінің «А» карточкаларының тікелей айнасы (Патша 2026-12-11: «Фигманың тікелей айнасы
 // болуы керек … орналасулары, түстері, өлшемдері»). Барлық сан — Figma-дағы нүкте × k (k = экран ені / 393, ≤ 1; useCardScale).
-// • row «Көлденең» (377×156): шегініс 12/14/12/12, аралық 14; фото 116×132 (бұрыш 12), фотода 👥 (сол 8, асты 5). Мәтін бағаны 132 биік,
+// • row «Көлденең» (377×136): шегініс 12/14/12/12, аралық 14; фото 116×112 (бұрыш 12), фотода 👥 (сол 8, асты 5). Мәтін бағаны 112 биік,
 //   екі шетке тартылған: жоғарғы топ (аралық 4) — [атау 15 Semi Bold + ТОП/Ыстық ОҢ жағында] + ♥ 22; өнім 13; мекеме · км 13;
-//   төменгі топ — сол жақта ескі баға 12 үстінде баға 20 Bold; оң жақта −N% (бұрыш 10) үстінде, бір бірлік 12 Medium астында.
+//   төменгі топ — сол жақта баға 20 Bold (ескі баға жоқ, Патша 2026-12-18); оң жақта −N% (бұрыш 10) үстінде, бір бірлік 12 Medium астында.
 // • large «Үлкен фото» (377×285): шегініс 12, аралық 12; фото 176 (бұрыш 12): ♥ ақ дөңгелек 36 (үсті 10, оңы 10 — бұрышта, 👥-мен симметриялы; Патша 2026-12-14, бұрын оңы 26), 👥 (сол 10, асты 9).
 //   Мәтін (екі шеті 4, аралық 4): [атау 17 Semi Bold + ТОП/Ыстық оңында] … −N% оң шетте; өнім · мекеме · км 13 (Figma-дағыдай сыймаса 2-жолға);
-//   баға 20 + ескі баға 13 (табаны бір) … бір бірлік.
+//   баға 20 … бір бірлік (ескі баға жоқ, Патша 2026-12-18).
 // • ТОП/Ыстық белгісі — әрқашан атаудың ОҢ жағында (Патшаның жаңа ережесі, 2026-12-11).
 // • Фон: «Ыстық» — warningSoft (сары), «ТОП» — accentSoft (көк), қалғаны — elevated (Duet 13 түпнұсқа); tone="flat" — бәрі dSurface.
 // • Белгі ережелері (catalog/badges.ts): бюджет row 3 / large 4; артығы мәтінге; рейтинг 4,7+ және ≥10 пікір; «қалды» тек ≤30% қалғанда.
@@ -26,7 +26,6 @@ import { Icon } from '@/ui/Icon';
 import { haptic } from '@/lib/haptics';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
-import { Strike } from '@/ui/Strike';
 import { useFavorites, useToggleFavorite } from './favorites';
 import { HeartPop } from '@/ui/HeartPop';
 import { Shine } from '@/ui/Shine';
@@ -240,7 +239,6 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const instMonths = o.installment?.length ? Math.max(...o.installment) : 0;
   const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} /></View> : null;
   const unit = tt('{0} / {1}', [money(o.unitPrice), o.unitWord]);
-  const old = o.oldPrice > o.price ? money(o.oldPrice) : null;
   const pressProps = {
     testID: preview ? undefined : `offer-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); },
@@ -254,7 +252,8 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
     </View>
   );
   if (large) {
-    // Figma «А · Үлкен фото»: фото 176 → мәтін: [атау + белгі] … −N%; өнім · мекеме · км; баға + ескі баға … бір бірлік
+    // Figma «А · Үлкен фото»: фото 176 → мәтін: [атау + белгі] … −N%; өнім · мекеме · км; баға … бір бірлік
+    // Ескі баға көрсетілмейді: жеңілдік % пен бір бірлік бағасы сол ақпаратты береді (Патша, 2026-12-18)
     return (
       <View ref={box} collapsable={false}>
         <Pressable {...pressProps} style={[S.card, S.large, { backgroundColor: c[cardBg(o, tone)] }]}>
@@ -274,7 +273,6 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
             <View style={S.largePrice}>
               <View style={S.largePrices}>
                 <Text size={20} weight="bold" style={S.f20}>{money(o.price)}</Text>
-                {old ? <View style={S.largeOld}><Strike size={13} textStyle={S.f13}>{old}</Strike></View> : null}
               </View>
               <Text size={12} weight="medium" color="ink2" numberOfLines={2} style={[S.f12, S.unit]}>{unit}</Text>
             </View>
@@ -283,7 +281,8 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
       </View>
     );
   }
-  // Figma «А · Көлденең»: фото 116×132 | мәтін бағаны 132 (екі шетке): жоғарыда атау + ♥, өнім, мекеме; төменде ескі баға/баға … −N%/бір бірлік
+  // Figma «А · Көлденең»: фото 116×112 | мәтін бағаны 112 (екі шетке): жоғарыда атау + ♥, өнім, мекеме; төменде баға … −N%/бір бірлік
+  // Ескі баға алынды, карточка 156 → 136 (Патша, 2026-12-18)
   return (
     <View ref={box} collapsable={false}>
       <Pressable {...pressProps} style={[S.card, S.row, { backgroundColor: c[cardBg(o, tone)] }]}>
@@ -304,7 +303,6 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
           </View>
           <View style={S.rowBottom}>
             <View style={S.rowPrices}>
-              {old ? <Strike size={12} textStyle={S.f12}>{old}</Strike> : null}
               <Text size={20} weight="bold" style={S.f20}>{money(o.price)}</Text>
             </View>
             {/* Оң баған: −N% үстінде, бір бірлік астында; бір бірлік сыймаса — екі жолға бөлінеді, шетке шықпайды */}
@@ -332,16 +330,15 @@ function makeStyles(k: number) {
     largeHead: { flexDirection: 'row', alignItems: 'center', gap: z(8, k), minHeight: z(21, k) },
     largePrice: { flexDirection: 'row', alignItems: 'flex-end', gap: z(8, k), paddingTop: z(4, k) },
     largePrices: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: z(8, k) },
-    largeOld: { marginTop: z(6, k) }, // ескі баға 13 мен баға 20-ның табаны бір сызықта (Figma: 249 → 255)
     unit: { flexShrink: 1, textAlign: 'right' },
     heartL: { position: 'absolute', top: z(10, k), right: z(10, k) },
     heartPhoto: { width: z(36, k), height: z(36, k), borderRadius: z(18, k), alignItems: 'center', justifyContent: 'center' },
     photoTLL: { position: 'absolute', left: z(10, k), top: z(10, k) },
     photoBottomL: { position: 'absolute', left: z(10, k), bottom: z(9, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
-    // Көлденең (377×156)
+    // Көлденең (377×136)
     row: { flexDirection: 'row', paddingTop: z(12, k), paddingRight: z(14, k), paddingBottom: z(12, k), paddingLeft: z(12, k), gap: z(14, k) },
-    rowPhoto: { width: z(116, k), minHeight: z(132, k), alignSelf: 'stretch', borderRadius: z(12, k) },
-    rowBody: { flex: 1, minHeight: z(132, k), justifyContent: 'space-between', gap: z(3, k) },
+    rowPhoto: { width: z(116, k), minHeight: z(112, k), alignSelf: 'stretch', borderRadius: z(12, k) },
+    rowBody: { flex: 1, minHeight: z(112, k), justifyContent: 'space-between', gap: z(10, k) },
     rowTop: { gap: z(4, k) },
     titleLine: { flexDirection: 'row', alignItems: 'center', gap: z(6, k), minHeight: z(22, k) },
     heartRow: { width: z(22, k), height: z(22, k), alignItems: 'center', justifyContent: 'center' },

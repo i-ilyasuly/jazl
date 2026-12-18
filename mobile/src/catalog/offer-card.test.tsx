@@ -1,0 +1,41 @@
+// Жазылым карточкасы (Патша, 2026-12-18): үсті сызылған ескі баға көрсетілмейді — кіші («Көлденең») де, үлкен («Үлкен фото») де.
+// Баға, жеңілдік % және бір бірлік бағасы орнында қалады; қазақша да, орысша да.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { LangProvider } from '@/i18n';
+import { ThemeProvider } from '@/theme/ThemeProvider';
+import { OfferCard } from './OfferCard';
+import type { OfferVM } from './model';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useFocusEffect: jest.fn() }));
+jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'guest', user: null, updateMe: jest.fn() }) }));
+
+const o: OfferVM = {
+  slug: 'doner', kind: 'food', venueSlug: 'damdi', venueName: 'Dämdi Doner', name: 'Тойымды', product: 'Тауық донері · 4 дана', base: 'Тауық донері', qty: '4 дана',
+  unitWord: 'донер', units: 4, unitsText: '4 донер', price: 6000, oldPrice: 8000, discount: 25, unitPrice: 1500, promo: null, photo: null, sold: 48, active: 48,
+  km: 1.2, createdAt: '2026-11-10T00:00:00Z', order: 0, validDays: 30, left: null, monthly: null, installment: null, rating: null, reviews: 0,
+  search: { name: '', title: '', cat: '', comp: '', venue: '' },
+};
+
+const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
+    <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
+  </SafeAreaProvider></QueryClientProvider>,
+);
+
+describe('Жазылым карточкасы · ескі баға жоқ', () => {
+  for (const variant of ['row', 'large'] as const) {
+    for (const lang of ['kk', 'ru'] as const) {
+      it(`${variant} · ${lang}: баға, −25% және бір бірлік бар, ескі баға жоқ`, async () => {
+        await wrap(<OfferCard o={o} variant={variant} />, lang);
+        expect(screen.getByText('6 000 ₸')).toBeTruthy();
+        expect(screen.getByText('−25%')).toBeTruthy();
+        expect(screen.getByText(/1 500 ₸ \/ /)).toBeTruthy();
+        expect(screen.queryByText('8 000 ₸')).toBeNull();
+      });
+    }
+  }
+});
