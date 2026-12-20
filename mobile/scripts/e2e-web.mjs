@@ -45,6 +45,10 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByText(T('Кассада сканерлеңіз', 'Сканируйте на кассе'))), `[${tag}] 2-слайд`);
   await page.getByTestId('onboarding-next').click(); await shot('09-B3');
   await page.getByTestId('onboarding-next').click();
+  // Duet 2 · 03 v2-b: интродан кейін хабарландыру рұқсаты → «Кейінірек»
+  ok(await vis(page.getByTestId('intro-notify')), `[${tag}] хабарландыру рұқсаты (Duet 2 · 03 v2-b)`);
+  await shot('03-notify');
+  await page.getByTestId('intro-notify-later').locator('visible=true').first().click();
   // Duet 02 (v1-b): тіл мен қала бір экранда (1 / 2)
   ok(await vis(page.getByText(T('Medeo-ны баптайық', 'Настроим Medeo'))), `[${tag}] баптау: тіл мен қала (1/2)`);
   ok(await vis(page.getByTestId('setup-lang-kk')) && await vis(page.getByTestId('setup-city-karaganda')), `[${tag}] тіл ауыстырғыш пен қалалар тізімі`);
@@ -86,7 +90,7 @@ async function run({ scheme, lang, full }) {
   await page.getByTestId('code-input').fill(wrong);
   await bad;
   await page.waitForTimeout(400);
-  ok(await vis(page.getByText(T('Код қате. Тағы 4 мүмкіндік қалды', 'Неверный код. Осталось 4 попытки'))), `[${tag}] қате код — E3 (қалған әрекет саны серверден)`);
+  ok(await vis(page.getByText(T('Код қате. Тағы 4 рет енгізуге болады', 'Неверный код. Можно ввести ещё 4 раза'))), `[${tag}] қате код — E3 (қалған әрекет саны серверден)`);
   await shot('10-E3-wrong');
   const good = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/verify'));
   await page.getByTestId('code-input').fill(sj.devCode);

@@ -130,7 +130,7 @@ async function run(scheme) {
   await shot('23-p9-terms');
   // 17 — үнем, бонус
   await nav('/savings');
-  ok(await vis(page.locator('[data-testid="savings-total"][aria-label="500 ₸"]')) && await vis(page.getByText('Пакеттер бойынша')), `[${tag}] 17-B: үнем 500 ₸, «Пакеттер бойынша»`);
+  ok(await vis(page.locator('[data-testid="savings-total"][aria-label="500 ₸"]')) && await vis(page.getByText('Ең тиімді пакеттеріңіз')), `[${tag}] 17-B: үнем 500 ₸, «Ең тиімді пакеттеріңіз» (Duet 2)`);
   await shot('17-b-savings');
   await nav('/bonus');
   ok(await vis(page.locator('[data-testid="bonus-balance"][aria-label="1 200 ₸"]')) && await vis(page.getByText('кез келген мекемеде', { exact: false })), `[${tag}] 17-C: бонус 1 200 ₸, «кез келген мекемеде»`);
@@ -143,7 +143,8 @@ async function run(scheme) {
   await nav('/notifications');
   ok(await vis(page.getByText('Пакетті ашу')) && await vis(page.getByText('Бонусты көру')), `[${tag}] 19-B: хабар карточкалары, әрекет батырмалары`);
   await shot('19-b-inbox');
-  await page.waitForTimeout(2200);
+  // Duet 2: хабар өздігінен оқылмайды — «Бәрін оқылды» не беттен шыққанда белгіленеді
+  await tid('inbox-read-all').click(); await page.waitForTimeout(1200);
   ok(sql(`select count(*) from app.user_inbox where user_id = '${uid}' and read_at is null`) === '0', `[${tag}] 19-B: бәрі оқылды деп белгіленді`);
   await tid('inbox-settings').click();
   ok(await vis(page.getByTestId('notify-settings')), `[${tag}] 19-C: баптаулар`);
@@ -179,10 +180,11 @@ async function run(scheme) {
   await shot('20-g1c-found');
   await tid('gift-submit').click();
   ok(await vis(page.getByTestId('buy-sheet')), `[${tag}] G1 → төлем парағы`);
+  // Kaspi нөмірі алдыңғы сатып алудан сақталған болса, «Төлеу» шотты бірден жібереді (нөмір беті ашылмайды)
+  const gb = page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/purchases$/.test(new URL(r.url()).pathname));
   await tid('pay-submit').click();
-  await page.getByTestId('kaspi-input').locator('visible=true').first().fill('7011234512');
-  const gb = page.waitForResponse((r) => r.url().includes('/v1/purchases'));
-  await tid('kaspi-send').click();
+  const kIn = page.getByTestId('kaspi-input').locator('visible=true').first();
+  if (await kIn.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) { await kIn.fill('7011234512'); await tid('kaspi-send').click(); }
   const gj2 = await (await gb).json();
   ok(gj2.status === 'paid' && Boolean(gj2.gift?.code), `[${tag}] сыйлық сатып алынды, код бар`);
   ok(await vis(page.getByTestId('gift-sent')), `[${tag}] G2: «Сілтеме дайын»`);
@@ -226,7 +228,7 @@ async function run(scheme) {
   // ── Қайта алу (Figma 20 R1 → төлем → R2): қалған 3 бірлік жаңа пакетке көшеді
   sql(`update app.packs set valid_until = now() + interval '2 days' where id = '${pack}'`);
   await nav(`/rebuy/${pack}`);
-  ok(await vis(page.getByTestId('rebuy-sum')) && await vis(page.getByText('Ештеңе жоғалмайды')), `[${tag}] R1: «Ештеңе жоғалмайды», 3 + 4 = 7`);
+  ok(await vis(page.getByTestId('rebuy-sum').getByText('Қалған донер жоғалмайды')) && await page.getByTestId('rebuy-sum').getByTestId('rebuy-cell-left').count() === 3 && await page.getByTestId('rebuy-sum').getByTestId('rebuy-cell-new').count() === 4, `[${tag}] R1: «Қалған донер жоғалмайды», 3 + 4 = 7 (Duet 2 · 18)`);
   await shot('20-r1-rebuy');
   await tid('rebuy-submit').click();
   const rb = page.waitForResponse((r) => r.url().includes('/v1/purchases'));

@@ -13,7 +13,7 @@ import { Image } from 'expo-image';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -71,7 +71,12 @@ export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue
   const [rated, setRated] = useState(false);
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
   // Кассир экранды көріп тұрғанда телефон сөнбейді
-  useEffect(() => { void activateKeepAwakeAsync('scan-done').catch(() => undefined); return () => { void deactivateKeepAwake('scan-done'); }; }, []);
+  // Экран сөнбесін (тек телефонда; вебте Wake Lock іске қосылмай тұрып босатылса, қате шығады)
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void activateKeepAwakeAsync('scan-done').catch(() => undefined);
+    return () => { void Promise.resolve(deactivateKeepAwake('scan-done')).catch(() => undefined); };
+  }, []);
   const blink = useSharedValue(1);
   useEffect(() => {
     if (reduce) return;

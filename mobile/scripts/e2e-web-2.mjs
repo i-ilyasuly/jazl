@@ -170,17 +170,19 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('kaspi-wait')), `[${tag}] Kaspi: «Kaspi.kz қосымшасын ашыңыз» (3 қадам)`);
   const bj = await (await buyResp).json();
   ok(bj.status === 'paid', `[${tag}] сатып алу өтті (${bj.status})`);
-  ok(await vis(page.getByTestId('pay-success')), `[${tag}] «Пакет сіздікі!» беті`);
-  ok(!(await page.getByTestId('pay-success').getByText(/QR/).count()), `[${tag}] «QR-ды сканерлеңіз» кеңесі жоқ`);
-  await page.getByTestId('pay-to-pack').locator('visible=true').first().click();
-  await page.waitForTimeout(400);
+  // Duet 2 · 26: төлем парағының ішінде «Төленді · N ₸» → «Кассада қазір қолдану» / «Кейін»
+  ok(await vis(page.getByTestId('pay-paid')) && /^(Төленді|Оплачено)/.test((await page.getByTestId('pay-paid-title').locator('visible=true').first().textContent()) ?? ''), `[${tag}] «Төленді · N ₸» (төлем парағының ішінде)`);
+  ok(await vis(page.getByTestId('pay-paid-use')) && await vis(page.getByTestId('pay-paid-later')), `[${tag}] «Кассада қазір қолдану» және «Кейін»`);
+  await shot('08-pay-paid');
+  await page.getByTestId('pay-paid-later').locator('visible=true').first().click();
+  await page.waitForTimeout(600);
+  ok(!(await page.getByTestId('buy-sheet').locator('visible=true').count()), `[${tag}] «Кейін» → парақ жабылды, ұсыныс беті қалды`);
   // ── Мекеме беті және «Хабарла» (рұқсат парағы → жазылу серверде)
-  await page.getByRole('button', { name: T('Артқа', 'Назад') }).locator('visible=true').first().click();
-  await page.waitForTimeout(500);
   const vSlug = await page.evaluate(() => location.pathname.split('/').pop());
   const offerVenue = catalog.offers.find((o) => o.slug === vSlug)?.venueSlug;
   const vName = catalog.venues.find((v) => v.slug === offerVenue)?.name;
-  await page.getByTestId('offer-venue').getByText(vName, { exact: true }).locator('visible=true').first().click();
+  ok(await vis(page.getByTestId('offer-venue').getByText(vName, { exact: false })), `[${tag}] «Орын» картасында мекеме атауы (${vName})`);
+  await page.getByTestId('offer-venue-open').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('venue')), `[${tag}] мекеме беті ашылды (${offerVenue})`);
   await page.getByTestId('venue-follow').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('follow-ask')), `[${tag}] «Хабарла» → рұқсат парағы (A1)`);
@@ -217,8 +219,11 @@ async function run({ scheme, lang, full }) {
   ok((await rdResp).ok() && await vis(page.getByTestId('scan-paid')), `[${tag}] «Төленді!» экраны`);
   await shot('07-paid');
   ok(sql(`select units_left from app.packs where id = '${latteId}'`) === '7', `[${tag}] серверде бірлік шегерілді (8 → 7)`);
-  ok(await vis(page.getByTestId('live-show')) && await vis(page.getByTestId('live-clock')), `[${tag}] «Кассирге көрсету» тірі экраны ашылды`);
-  await page.getByTestId('live-close').locator('visible=true').first().click();
+  // Duet 2 · 10 v2-c: «Кассирге көрсетіңіз» тірі сағаты «Дайын!» экранының өзінде (бөлек экран жоқ)
+  const clk = page.getByTestId('scan-clock').locator('visible=true').first();
+  const t0 = await vis(page.getByTestId('scan-proof')) ? await clk.textContent() : null;
+  await page.waitForTimeout(1300);
+  ok(t0 && /^\d\d:\d\d:\d\d$/.test(t0) && (await clk.textContent()) !== t0, `[${tag}] «Кассирге көрсетіңіз»: сағат тірі жүріп тұр (${t0})`);
   await page.getByTestId('paid-done').locator('visible=true').first().click();
   // Тапсырыс (қазір) → билет
   await nav(`/order/${donerId}`);
@@ -280,7 +285,9 @@ async function runGeo() {
   await page.goto('http://localhost:8090/map', { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
   await page.getByTestId('map-to-list').locator('visible=true').first().click();
-  ok(await vis(page.getByText('Қашықтық бойынша')), '[geo] карта тізімі — қашықтық бойынша');
+  // Duet 2: сұрыптау жолы «Жақыннан ▾», қашықтықтар өсу ретімен
+  const kms = (await page.getByText(/^\d+,\d км$/).locator('visible=true').allTextContents()).map((x) => Number(x.replace(',', '.').replace(/[^\d.]/g, '')));
+  ok(await vis(page.getByTestId('map-sort-row').getByText(/Жақыннан/)) && kms.length >= 3 && kms.every((x, i) => i === 0 || x >= kms[i - 1]), `[geo] карта тізімі — «Жақыннан», қашықтық өседі (${kms.join(' · ')})`);
   await page.screenshot({ path: `${out}/21-B-geo.png` });
   if (errs.length) { console.log('ERRORS', errs.slice(0, 3)); failures++; }
   await ctx.close();
