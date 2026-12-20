@@ -12,6 +12,8 @@ export const RATING_MIN_REVIEWS = 10;
 export const SCARCE_SHARE = 0.3;
 export const SCARCE_URGENT_SHARE = 0.1;
 export const SCARCE_LAST = 3;
+/** «👥 N» — кемінде осынша адам алғанда ғана (1–2 адам «ешкім алмайды» деген әсер береді; Патша, 2026-12-20) */
+export const ACTIVE_MIN = 5;
 export const BUDGET = { row: 3, large: 4 } as const;
 
 export type BadgeKey = 'hero' | 'scarce' | 'discount' | 'rating' | 'inst' | 'active';
@@ -35,7 +37,7 @@ export function pickBadges(o: OfferVM, budget: number): { shown: BadgeKey[]; pla
   if (sc) avail.push('scarce');
   if (o.discount > 0) avail.push('discount');
   if (ratingShown(o)) avail.push('rating');
-  if (o.active > 0) avail.push('active');
+  if (o.active >= ACTIVE_MIN) avail.push('active');
   const inst: BadgeKey[] = o.installment?.length ? ['inst'] : [];
   return { shown: [...avail.slice(0, budget), ...inst], plain: avail.slice(budget), scarcity: sc };
 }

@@ -15,7 +15,7 @@ import { SUB_KEYS } from '@/catalog/dict';
 import { useFavorites } from '@/catalog/favorites';
 import { sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
-import { MapFab } from '@/ui/MapFab';
+import { MapFab, useFabScroll } from '@/ui/MapFab';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useLocation } from '@/location/LocationProvider';
@@ -66,6 +66,7 @@ export default function CategoryScreen() {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
+  const fab = useFabScroll();
   const { model } = useCatalogModel();
   const favs = useFavorites();
   const { coords } = useLocation();
@@ -119,7 +120,7 @@ export default function CategoryScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.homeBg, paddingTop: ins.top }} testID="category">
       <Nav title="" />
-      <FlatList showsVerticalScrollIndicator={false}
+      <FlatList showsVerticalScrollIndicator={false} onScroll={fab.onScroll} scrollEventThrottle={32}
         data={list}
         keyExtractor={(o) => o.slug}
         ListHeaderComponent={header}
@@ -139,7 +140,7 @@ export default function CategoryScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: ins.bottom + 100 }}
       />
-      <MapFab bottom={ins.bottom + 24} testID="cat-map" />
+      <MapFab bottom={ins.bottom + 24} testID="cat-map" hide={fab.hide} />
       <FilterSheet open={sheet} value={f} onClose={() => setSheet(false)} onApply={(x) => { setF(x); setSheet(false); }} countFor={(x) => base.filter((o) => pass(o, x)).length} />
     </View>
   );

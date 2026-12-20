@@ -35,7 +35,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { OfflineState } from '@/ui/Offline';
 import { ErrorBlock, HomeSkeleton } from '@/ui/States';
-import { MapFab } from '@/ui/MapFab';
+import { MapFab, useFabScroll } from '@/ui/MapFab';
 import { tabBarSpace } from '@/ui/TabBar';
 import { Text, TextScale } from '@/ui/Text';
 
@@ -79,6 +79,7 @@ export default function Home() {
   // 3.17: «Басты» табты қайта басқанда тізім жоғарыға оралады (туған қосымшалардағыдай)
   const listRef = useRef<FlatList<OfferVM>>(null);
   useScrollToTop(listRef);
+  const fab = useFabScroll();
   // «Ұсыныстар» бөліміне өту (Таңдаулыдағы «Барлық ұсыныстар», Патша 20.12): ?to=offers — тізім сол тақырыпқа айналады
   const offersY = useRef(0);
   const { to } = useLocalSearchParams<{ to?: string }>();
@@ -142,11 +143,13 @@ export default function Home() {
         removeClippedSubviews={Platform.OS === 'android'}
         onEndReached={() => { if (count < feed.length) setCount((n) => n + PAGE); }}
         onEndReachedThreshold={0.8}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={32}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
         contentContainerStyle={{ paddingTop: ins.top + sc(6 + 48 + 18, k), /* Figma 1г: өрістен кейін 18 */ paddingHorizontal: sc(8, k), paddingBottom: ins.bottom + 110 }}
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
-      {model ? <MapFab k={k} bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" /> : null}
+      {model ? <MapFab k={k} bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" hide={fab.hide} /> : null}
       <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => model?.offers.length ?? 0} />
       {/* Іздеу жолағы (Duet 04): bg фонының үстінде surface іздеу өрісі (48, бұрыш 24) және elevated + line жиекті қоңырау (48), арасы 10.
           Тізім астынан өтеді: бет түсі өрістің төменгі шетіне дейін тұтас, сосын 16 нүктеде мөлдірге өшеді. */}

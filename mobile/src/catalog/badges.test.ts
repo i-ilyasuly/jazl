@@ -33,6 +33,14 @@ describe('«қалды»', () => {
   });
 });
 
+describe('«👥 N» шегі', () => {
+  it('4 адамға дейін — белгі жоқ, 5-тен — бар', () => {
+    expect(pickBadges(mk({ active: 1 }), 3).shown).toEqual([]);
+    expect(pickBadges(mk({ active: 4 }), 3).shown).toEqual([]);
+    expect(pickBadges(mk({ active: 5 }), 3).shown).toEqual(['active']);
+  });
+});
+
 describe('бюджет және басымдық', () => {
   const full = mk({ promo: 'top', left: 2, monthly: 20, discount: 30, rating: 4.8, reviews: 96, installment: [3, 6], active: 64 });
   it('кішкентай — 3: ТОП, қалды, жеңілдік (+ 0·0·N бюджеттен тыс); қалғаны мәтінге', () => {

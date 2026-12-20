@@ -2,10 +2,11 @@
 // жеке жинақта Google Maps API кілті керек — 6-кезең, Secret Manager арқылы, app.json-ға жазылмайды).
 // Белгілер — React көріністері (PinView). Android-та сурет жүктелгенше tracksViewChanges қосулы, сосын өшеді (өнімділік).
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
 import { PinView } from './Marker';
+import { mapStyle } from './style';
 import type { MapCanvasHandle, MapCanvasProps } from './types';
 
 function regionOf(pins: { lat: number; lng: number }[]): Region {
@@ -32,6 +33,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
       showsUserLocation={Boolean(me)}
       showsMyLocationButton={false}
       showsPointsOfInterests={false}
+      customMapStyle={Platform.OS === 'android' ? mapStyle(Boolean(dark)) : undefined} // Android: Google-дың өз орындары жасырылады
       showsCompass={false}
       toolbarEnabled={false}
       userInterfaceStyle={dark ? 'dark' : 'light'}
