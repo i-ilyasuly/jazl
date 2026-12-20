@@ -10,13 +10,14 @@ import type { Db } from "../db/client.js";
 import { branches, iikoOrders, offers, venueIiko, venueStaff } from "../db/schema.js";
 import type { Notifier } from "../notify.js";
 import { safeEqual, signKey } from "../secret.js";
-import { IikoRejected, IikoTemporary, iikoClient, sealKey } from "./client.js";
+import { IikoRejected, IikoTemporary, iikoClient, paymentTypeProblem, sealKey } from "./client.js";
 import { clientFor, iikoEnabled, iikoWebhook, kickIiko, newWebhookToken, resealVenueKey } from "./index.js";
 
 const uuid = z.string().uuid();
 const Settings = z.object({
   organizationId: uuid,
   paymentTypeId: uuid.nullable(),
+  /** Ескі панельдер үшін қалдырылды: қосқанда түрі iiko-дағы таңдалған төлем түрінен алынады */
   paymentTypeKind: z.enum(["External", "Card"]).default("External"),
   enabled: z.boolean(),
   branches: z.array(z.object({ branchId: uuid, terminalGroupId: uuid.nullable() })).max(200).default([]),
@@ -100,7 +101,7 @@ export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch } =
       }
       return c.json({ ok: true, organizationId: org, organizations: organizations.map((o) => ({ id: o.id, name: o.name })),
         terminalGroups: (tg.terminalGroups ?? []).flatMap((x) => x.items).map((t) => ({ id: t.id, name: t.name, address: t.address ?? null })),
-        paymentTypes: (pt.paymentTypes ?? []).filter((p) => p.id && !p.isDeleted).map((p) => ({ id: p.id, name: p.name, kind: p.paymentTypeKind })),
+        paymentTypes: (pt.paymentTypes ?? []).filter((p) => p.id && !p.isDeleted).map((p) => ({ id: p.id, name: p.name, kind: p.paymentTypeKind, problem: paymentTypeProblem(p) })),
         menus: mn.externalMenus ?? [], products });
     } catch (e) { return fail(c, e); }
   });
@@ -117,14 +118,23 @@ export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch } =
     const myB = new Set((await db.select({ id: branches.id }).from(branches).where(eq(branches.venueId, venueId))).map((x) => x.id));
     const myO = new Set((await db.select({ id: offers.id }).from(offers).where(eq(offers.venueId, venueId))).map((x) => x.id));
     if (d.branches.some((x) => !myB.has(x.branchId)) || d.offers.some((x) => !myO.has(x.offerId))) return c.json({ ok: false, error: "not_found" }, 404);
+    let kind: string = d.paymentTypeKind;
     if (d.enabled) {
       const cl = clientFor(cfg, vc.apiKeyEnc, opts.fetch);
       if (!cl) return c.json({ ok: false, error: "iiko_no_key" }, 409);
+      // Төлем түрін iiko-дан тексереміз: «Является фискальным» қойылса — гостьқа екі чек шығады; «Только внутренний» — төлем түспейді
+      try {
+        const p = ((await cl.paymentTypes(d.organizationId)).paymentTypes ?? []).find((x) => x.id === d.paymentTypeId && !x.isDeleted);
+        if (!p) return c.json({ ok: false, error: "payment_type_not_found" }, 400);
+        const problem = paymentTypeProblem(p);
+        if (problem) return c.json({ ok: false, error: problem }, 400);
+        kind = p.paymentTypeKind || kind; // iiko «Банковские карты» түрін ұсынады → Card
+      } catch (e) { return fail(c, e); }
       const url = hookUrl(venueId);
       if (url) { try { await cl.updateWebhooks(d.organizationId, url, vc.webhookToken); } catch (e) { return fail(c, e); } }
     }
     await db.transaction(async (tx) => {
-      await tx.update(venueIiko).set({ organizationId: d.organizationId, paymentTypeId: d.paymentTypeId, paymentTypeKind: d.paymentTypeKind, enabled: d.enabled, updatedAt: new Date() }).where(eq(venueIiko.venueId, venueId));
+      await tx.update(venueIiko).set({ organizationId: d.organizationId, paymentTypeId: d.paymentTypeId, paymentTypeKind: kind, enabled: d.enabled, updatedAt: new Date() }).where(eq(venueIiko.venueId, venueId));
       for (const x of d.branches) await tx.update(branches).set({ iikoTerminalGroupId: x.terminalGroupId }).where(eq(branches.id, x.branchId));
       for (const x of d.offers) await tx.update(offers).set({ iikoProductId: x.productId, iikoSizeId: x.sizeId ?? null }).where(eq(offers.id, x.offerId));
     });

@@ -14,7 +14,7 @@ import { iikoTick, openVenueKey, resealVenueKey } from "../src/iiko/index.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
-const ORG = randomUUID(), TG = randomUUID(), PT = randomUUID(), MENU = "m-1", PRODUCT = randomUUID(), SIZE = randomUUID();
+const ORG = randomUUID(), TG = randomUUID(), PT = randomUUID(), PT_FISCAL = randomUUID(), PT_INTERNAL = randomUUID(), MENU = "m-1", PRODUCT = randomUUID(), SIZE = randomUUID();
 const API_KEY = "bahandi-test-api-key-0001";
 
 /** Жалған iikoCloud: сұрауларды жазып алады; createMode арқылы iiko-ның жауабын басқарамыз */
@@ -32,7 +32,12 @@ function fakeIiko() {
     switch (path) {
       case "/api/1/organizations": return json(200, { organizations: [{ id: ORG, name: "Bahandi Караганда" }] });
       case "/api/1/terminal_groups": return json(200, { terminalGroups: [{ organizationId: ORG, items: [{ id: TG, name: "Касса 1" }] }], terminalGroupsInSleep: [] });
-      case "/api/1/payment_types": return json(200, { paymentTypes: [{ id: PT, name: "Medeo", paymentTypeKind: "External", isDeleted: false }, { id: randomUUID(), name: "Наличные", paymentTypeKind: "Cash", isDeleted: false }] });
+      // iiko нұсқаулығы: «Medeo» — «Банковские карты» (Card), «Только внешний», «Является фискальным» алынған
+      case "/api/1/payment_types": return json(200, { paymentTypes: [
+        { id: PT, name: "Medeo", paymentTypeKind: "Card", isDeleted: false, printCheque: false, paymentProcessingType: "External" },
+        { id: PT_FISCAL, name: "Medeo (фискальный)", paymentTypeKind: "Card", isDeleted: false, printCheque: true, paymentProcessingType: "External" },
+        { id: PT_INTERNAL, name: "Банковская карта", paymentTypeKind: "Card", isDeleted: false, printCheque: false, paymentProcessingType: "Internal" },
+        { id: randomUUID(), name: "Наличные", paymentTypeKind: "Cash", isDeleted: false, printCheque: true, paymentProcessingType: "Internal" }] });
       case "/api/2/menu": return json(200, { externalMenus: [{ id: MENU, name: "Основное" }], priceCategories: [] });
       case "/api/menu/v3/by_id": return json(200, { itemsGroups: [{ name: "Донеры", items: [{ productId: PRODUCT, name: "Донер классический", sizePrices: [{ sizeId: SIZE, price: 1990 }] }, { productId: PRODUCT, name: "Донер (дубль)" }] }] });
       case "/api/1/webhooks/update_settings": return json(200, { correlationId: "w" });
@@ -101,7 +106,9 @@ d("iiko · Medeo тапсырысы кассаға түседі", () => {
     expect(stored).not.toContain(API_KEY);
     const cat = await (await get(`/v1/venue/${venueId}/iiko/catalog?menu=${MENU}`, OWNER)).json();
     expect(cat.terminalGroups).toEqual([{ id: TG, name: "Касса 1", address: null }]);
-    expect(cat.paymentTypes.map((p: { name: string }) => p.name)).toContain("Medeo");
+    expect(cat.paymentTypes.find((p: { id: string }) => p.id === PT)).toMatchObject({ name: "Medeo", kind: "Card", problem: null });
+    expect(cat.paymentTypes.find((p: { id: string }) => p.id === PT_FISCAL).problem).toBe("payment_type_fiscal");
+    expect(cat.paymentTypes.find((p: { id: string }) => p.id === PT_INTERNAL).problem).toBe("payment_type_internal");
     expect(cat.products).toEqual([{ productId: PRODUCT, name: "Донер классический", group: "Донеры", sizes: [{ sizeId: SIZE, price: 1990 }] }]);
     expect(JSON.stringify(await (await get(`/v1/venue/${venueId}/iiko`, OWNER)).json())).not.toContain(API_KEY);
   });
@@ -109,13 +116,21 @@ d("iiko · Medeo тапсырысы кассаға түседі", () => {
   it("баптау сақталады: төлем түрінсіз қосылмайды; қосқанда iiko-да вебхук тіркеледі", async () => {
     const base = { organizationId: ORG, branches: [{ branchId, terminalGroupId: TG }], offers: [{ offerId, productId: PRODUCT, sizeId: SIZE }] };
     expect((await post(`/v1/venue/${venueId}/iiko/settings`, { ...base, paymentTypeId: null, enabled: true }, OWNER)).status).toBe(400);
-    expect((await post(`/v1/venue/${venueId}/iiko/settings`, { ...base, paymentTypeId: PT, enabled: true }, OWNER)).status).toBe(200);
+    // Қос чек қаупі: «Является фискальным» қойылған түр; iiko ішіндегі ғана түр; жоқ түр — қосылмайды, вебхук та тіркелмейді
+    const bad = async (pt: string) => (await (await post(`/v1/venue/${venueId}/iiko/settings`, { ...base, paymentTypeId: pt, enabled: true }, OWNER)).json()).error;
+    expect(await bad(PT_FISCAL)).toBe("payment_type_fiscal");
+    expect(await bad(PT_INTERNAL)).toBe("payment_type_internal");
+    expect(await bad(randomUUID())).toBe("payment_type_not_found");
+    expect(x.calls.some((c) => c.path === "/api/1/webhooks/update_settings")).toBe(false);
+    // Панель ескіше «External» жіберсе де, түрі iiko-дағы төлем түрінен алынады (Card)
+    expect((await post(`/v1/venue/${venueId}/iiko/settings`, { ...base, paymentTypeId: PT, paymentTypeKind: "External", enabled: true }, OWNER)).status).toBe(200);
+    expect((await dbh.pool.query("select payment_type_kind from app.venue_iiko where venue_id = $1", [venueId])).rows[0].payment_type_kind).toBe("Card");
     const wh = x.calls.find((c) => c.path === "/api/1/webhooks/update_settings")!;
     expect(wh.body).toMatchObject({ organizationId: ORG, webHooksUri: `https://api.medeo.test/iiko/webhook/${venueId}` });
     expect(String(wh.body.authToken)).toMatch(/^[0-9a-f]{48}$/);
   });
 
-  it("Medeo-дан «қазір» тапсырыс → iiko-ға самовывоз: біздің ID, тағам, баға, «Medeo» төлемі (фискалданған), код түсіндірмеде", async () => {
+  it("Medeo-дан «қазір» тапсырыс → iiko-ға самовывоз: біздің ID, тағам, баға, «Medeo» төлемі (чекті Medeo берген — кассада екінші чек жоқ), код түсіндірмеде", async () => {
     const pack = await buy();
     const o = await (await post("/v1/orders", { packId: pack, type: "now", branchId, idempotencyKey: key() })).json();
     expect(o.ok).toBe(true);
@@ -127,7 +142,8 @@ d("iiko · Medeo тапсырысы кассаға түседі", () => {
     expect(req.order).toMatchObject({ id: r.id, externalNumber: `MD-${o.order.no}`, phone: "+77010000000", orderServiceType: "DeliveryByClient", sourceKey: "Medeo" });
     const amount = (await dbh.pool.query("select amount from app.orders where id = $1", [o.order.id])).rows[0].amount;
     expect(req.order.items).toEqual([{ type: "Product", productId: PRODUCT, productSizeId: SIZE, amount: 1, price: amount }]);
-    expect(req.order.payments).toEqual([{ paymentTypeKind: "External", paymentTypeId: PT, sum: amount, isProcessedExternally: true, isFiscalizedExternally: true, isPrepay: true }]);
+    // iiko нұсқаулығы, «Вариант 1. Платит агрегатор»: проведён извне — иә, фискализирован извне — жоқ, предоплата белгісі — жоқ
+    expect(req.order.payments).toEqual([{ paymentTypeKind: "Card", paymentTypeId: PT, sum: amount, isProcessedExternally: true, isFiscalizedExternally: false }]);
     expect(String(req.order.comment)).toContain(`код ${o.order.code}`);
     expect(String(req.order.comment)).toContain("Айгерім");
     expect(JSON.stringify(req)).not.toMatch(/telegram|username/i);

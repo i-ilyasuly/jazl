@@ -51,7 +51,7 @@ export interface IikoState { connected: boolean; keyOk: boolean; enabled: boolea
   branches: { id: string; address: string; terminalGroupId: string | null }[]; offers: { id: string; title: string; status: string; productId: string | null; sizeId: string | null }[];
   queue: { kind: "order" | "redemption"; status: string; iikoStatus: string | null; lastError: string | null; createdAt: string }[] }
 export interface IikoCatalog { organizationId?: string; organizations: { id: string; name: string }[]; terminalGroups: { id: string; name: string; address: string | null }[];
-  paymentTypes: { id: string; name: string; kind: string }[]; menus: { id: string | number; name: string }[]; products: { productId: string; name: string; group: string; sizes: { sizeId: string | null; price: number | null }[] }[] }
+  paymentTypes: { id: string; name: string; kind: string; problem?: "payment_type_fiscal" | "payment_type_internal" | null }[]; menus: { id: string | number; name: string }[]; products: { productId: string; name: string; group: string; sizes: { sizeId: string | null; price: number | null }[] }[] }
 export type Period = "week" | "month" | "all";
 
 export const roleName = (r: Role) => (r === "owner" ? L("Иесі", "Владелец") : r === "manager" ? L("Басқарушы", "Управляющий") : L("Кассир", "Кассир"));

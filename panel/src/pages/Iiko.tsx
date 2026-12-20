@@ -25,8 +25,9 @@ function KeyStep({ vid, reload }: { vid: string; reload: () => Promise<void> }) 
   return (
     <Card title={<span className="row"><Link2 size={16} />{L("1-қадам: iiko кілті", "Шаг 1: ключ iiko")}</span>}>
       <ol className="t-s c2" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-        <li>{L("iikoWeb → «Интеграциялар» → «API Keys» бөлімінде Medeo үшін жаңа кілт жасаңыз.", "В iikoWeb → «Интеграции» → «API Keys» создайте новый ключ для Medeo.")}</li>
-        <li>{L("iikoOffice-те «Medeo» атты төлем түрін қосыңыз: түрі «Внешний», «Может приниматься извне» белгісі қойылсын.", "В iikoOffice добавьте тип оплаты «Medeo»: вид «Внешний», с отметкой «Может приниматься извне».")}</li>
+        <li>{L("iikoWeb-тегі Cloud API баптауында Medeo үшін жаңа API кілтін жасаңыз.", "В iikoWeb, в настройках Cloud API, создайте новый API-ключ для Medeo.")}</li>
+        <li>{L("iikoOffice → «Розничные продажи» → «Типы оплат» бөлімінде «Medeo» төлем түрін қосыңыз: түрі «Банковские карты», «Может принимать извне» қойылсын, «Проведение оплаты» — «Только внешний», «Платёжная система» — «Внешняя». «Является фискальным» белгісін алып тастаңыз: чекті клиентке Medeo береді, әйтпесе екі чек шығады.", "В iikoOffice → «Розничные продажи» → «Типы оплат» добавьте тип «Medeo»: тип «Банковские карты», отметка «Может принимать извне», «Проведение оплаты» — «Только внешний», «Платёжная система» — «Внешняя». Снимите «Является фискальным»: чек гостю выдаёт Medeo, иначе будет два чека.")}</li>
+        <li>{L("Кассирлердің рөлінен «Удалять внешние платежи» (D_DEP) құқығын алып тастаңыз: төленген Medeo тапсырысын кассада ешкім өшіре алмайды.", "Уберите у роли кассира право «Удалять внешние платежи» (D_DEP): оплаченный заказ Medeo никто не удалит на кассе.")}</li>
         <li>{L("Кілтті осында қойыңыз. Ол шифрланып сақталады, қайта ешкімге көрсетілмейді.", "Вставьте ключ сюда. Он хранится в зашифрованном виде и больше никому не показывается.")}</li>
       </ol>
       <Field label={L("API кілті", "API-ключ")} hint={L("Кілтті iiko серіктесіңіз (мысалы, Kafesoft) де бере алады.", "Ключ может выдать и ваш партнёр iiko (например, Kafesoft).")}>
@@ -48,9 +49,11 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
   const [prod, setProd] = useState<Record<string, string>>(Object.fromEntries(s.offers.map((o) => [o.id, o.productId ? `${o.productId}|${o.sizeId ?? ""}` : ""])));
   useEffect(() => { void run(async () => { const c = await V.iikoCatalog(vid, org || undefined, menu || undefined); setCat(c); if (!org && c.organizationId) setOrg(c.organizationId); }); }, [vid, org, menu, run]);
   const products = (cat?.products ?? []).flatMap((p) => (p.sizes.length > 1 ? p.sizes.map((z) => ({ v: `${p.productId}|${z.sizeId ?? ""}`, t: `${p.group} · ${p.name} · ${z.price ?? "—"} ₸` })) : [{ v: `${p.productId}|${p.sizes[0]?.sizeId ?? ""}`, t: `${p.group} · ${p.name}${p.sizes[0]?.price != null ? ` · ${p.sizes[0].price} ₸` : ""}` }]));
+  const ptSel = (cat?.paymentTypes ?? []).find((p) => p.id === pt);
+  const ptProblem = ptSel?.problem ?? null;
   const missing = s.offers.filter((o) => o.status === "active" && !prod[o.id]).length + s.branches.filter((b) => !tg[b.id]).length;
   const save = () => run(async () => {
-    await V.iikoSave(vid, { organizationId: org, paymentTypeId: pt || null, paymentTypeKind: "External", enabled,
+    await V.iikoSave(vid, { organizationId: org, paymentTypeId: pt || null, paymentTypeKind: ptSel?.kind === "Card" ? "Card" : "External", enabled,
       branches: s.branches.filter((b) => tg[b.id]).map((b) => ({ branchId: b.id, terminalGroupId: tg[b.id] })),
       offers: s.offers.filter((o) => prod[o.id]).map((o) => { const [productId, sizeId] = prod[o.id].split("|"); return { offerId: o.id, productId, sizeId: sizeId || null }; }) });
     await reload();
@@ -59,13 +62,23 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
     queued: L("Кезекте", "В очереди"), sent: L("Жіберілді", "Отправлен"), created: L("Кассада", "В кассе"), error: L("Қате", "Ошибка"),
     cancel_queued: L("Бас тартылуда", "Отменяется"), cancelled: L("Бас тартылды", "Отменён"), skipped: L("Жіберілмеді", "Не отправлялся"),
   } as Record<string, string>)[x.status] ?? x.status;
+  // iiko-ның өз күйі (вебхук): кассир не көріп тұр
+  const iikoText = (s: string) => ({
+    Unconfirmed: L("расталмаған", "не подтверждён"), WaitCooking: L("пісіруді күтуде", "ждёт приготовления"), ReadyForCooking: L("пісіруге дайын", "готов к приготовлению"),
+    CookingStarted: L("пісірілуде", "готовится"), CookingCompleted: L("дайын", "готов"), Waiting: L("клиентті күтуде", "ждёт гостя"), OnWay: L("жолда", "в пути"),
+    Delivered: L("берілді", "выдан"), Closed: L("жабылды", "закрыт"), Cancelled: L("бас тартылды", "отменён"),
+  } as Record<string, string>)[s] ?? s;
   return (
     <div className="col" style={{ gap: 16 }}>
       <Card title={L("2-қадам: ұйым, төлем түрі, мәзір", "Шаг 2: организация, тип оплаты, меню")} extra={s.enabled ? <Chip tone="green" dot>{L("Қосулы", "Включено")}</Chip> : <Chip dot>{L("Өшірулі", "Выключено")}</Chip>}>
         <div className="grid g2" style={{ gap: 12 }}>
           <Field label={L("Ұйым", "Организация")}><select value={org} onChange={(e) => setOrg(e.target.value)}>{(cat?.organizations ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
-          <Field label={L("Төлем түрі", "Тип оплаты")} hint={L("«Medeo» (Внешний) түрін таңдаңыз — клиент бұрын төлеген.", "Выберите «Medeo» (Внешний) — клиент уже оплатил.")}>
-            <select value={pt} onChange={(e) => setPt(e.target.value)}><option value="">—</option>{(cat?.paymentTypes ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.kind})</option>)}</select>
+          <Field label={L("Төлем түрі", "Тип оплаты")} hint={ptProblem === "payment_type_fiscal"
+              ? <span className="cr">{L("«Является фискальным» белгісі тұр: клиентке екі чек шығады. iikoOffice-те алып тастаңыз.", "Стоит «Является фискальным»: гость получит два чека. Снимите отметку в iikoOffice.")}</span>
+              : ptProblem === "payment_type_internal"
+              ? <span className="cr">{L("Сырттан қабылданбайды: «Проведение оплаты» — «Только внешний» болуы керек.", "Не принимает внешние платежи: нужно «Проведение оплаты» — «Только внешний».")}</span>
+              : L("«Medeo» түрін таңдаңыз — клиент Medeo-да төлеп, чегін алған.", "Выберите «Medeo» — гость оплатил в Medeo и получил чек.")}>
+            <select value={pt} onChange={(e) => setPt(e.target.value)}><option value="">—</option>{(cat?.paymentTypes ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.problem ? " ⚠" : ""}</option>)}</select>
           </Field>
           <Field label={L("Мәзір (тағам тізімі үшін)", "Меню (для списка блюд)")}><select value={menu} onChange={(e) => setMenu(e.target.value)}><option value="">—</option>{(cat?.menus ?? []).map((m) => <option key={String(m.id)} value={String(m.id)}>{m.name}</option>)}</select></Field>
         </div>
@@ -91,7 +104,7 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
         <div className="row"><span className="grow t-strong t-s">{L("Тапсырыстарды кассаға жіберу", "Отправлять заказы в кассу")}</span><Toggle on={enabled} onChange={setEnabled} label="iiko" /></div>
         {missing > 0 && <div className="banner t-s">{L(`${missing} орын байланыстырылмаған: олардың тапсырысы кассаға түспейді, бірақ Medeo панелінде бұрынғыдай көрінеді.`, `Не связано: ${missing}. Их заказы не попадут в кассу, но будут видны в панели Medeo, как раньше.`)}</div>}
         <div className="row wrap">
-          <button className="btn primary" disabled={busy || !org || (enabled && !pt)} onClick={save}>{L("Сақтау", "Сохранить")}</button>
+          <button className="btn primary" disabled={busy || !org || (enabled && (!pt || Boolean(ptProblem)))} onClick={save}>{L("Сақтау", "Сохранить")}</button>
           <button className="btn danger s" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => { if (confirm(L("iiko байланысын ажырату? Кілт өшіріледі.", "Отключить iiko? Ключ будет удалён."))) void run(async () => { await V.iikoDisconnect(vid); await reload(); }, L("Ажыратылды", "Отключено")); }}><Unplug size={14} />{L("Ажырату", "Отключить")}</button>
         </div>
       </Card>
@@ -100,7 +113,7 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
           <div key={i} className="row t-s" style={{ gap: 8 }}>
             <span className="c3" style={{ width: 120 }}>{when(x.createdAt)}</span>
             <span className="grow">{x.kind === "order" ? L("Тапсырыс", "Заказ") : L("QR-мен алу", "Получение по QR")}{x.lastError && <span className="c3"> · {x.lastError}</span>}</span>
-            <Chip tone={x.status === "created" ? "green" : x.status === "error" ? "red" : x.status === "queued" || x.status === "sent" ? "amber" : undefined}>{statusText(x)}{x.iikoStatus ? ` · ${x.iikoStatus}` : ""}</Chip>
+            <Chip tone={x.status === "created" ? "green" : x.status === "error" ? "red" : x.status === "queued" || x.status === "sent" ? "amber" : undefined}>{statusText(x)}{x.iikoStatus ? ` · ${iikoText(x.iikoStatus)}` : ""}</Chip>
           </div>)) : <div className="t-s c3">{L("Әзірге ештеңе жіберілмеді.", "Пока ничего не отправлялось.")}</div>}
       </Card>
     </div>

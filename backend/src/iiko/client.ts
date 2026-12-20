@@ -51,7 +51,7 @@ export function iikoClient(a: IikoAuth) {
     call,
     organizations: () => call<{ organizations: { id: string; name: string | null }[] }>("/api/1/organizations", { returnAdditionalInfo: false, includeDisabled: false }),
     terminalGroups: (organizationId: string) => call<{ terminalGroups: { organizationId: string; items: { id: string; name: string; address?: string | null }[] }[] }>("/api/1/terminal_groups", { organizationIds: [organizationId] }),
-    paymentTypes: (organizationId: string) => call<{ paymentTypes: { id: string | null; name: string | null; paymentTypeKind: string | null; isDeleted: boolean }[] }>("/api/1/payment_types", { organizationIds: [organizationId] }),
+    paymentTypes: (organizationId: string) => call<{ paymentTypes: IikoPaymentType[] }>("/api/1/payment_types", { organizationIds: [organizationId] }),
     menus: () => call<{ externalMenus: { id: string; name: string }[] | null; priceCategories: { id: string; name: string }[] | null }>("/api/2/menu", {}),
     menu: (organizationId: string, externalMenuId: string) => call<{ itemsGroups?: { name: string; isHidden?: boolean; items?: { productId: string | null; name: string; isHidden?: boolean; sizePrices?: { sizeId: string | null; price: number | null }[] | null }[] | null }[] | null }>("/api/menu/v3/by_id", { organizationId, externalMenuId }),
     createDelivery: (req: unknown) => call<{ correlationId: string; orderInfo: IikoOrderInfo }>("/api/1/deliveries/create", req),
@@ -62,6 +62,15 @@ export function iikoClient(a: IikoAuth) {
   };
 }
 export type IikoClient = ReturnType<typeof iikoClient>;
+/** printCheque — «Является фискальным» (кассада чек шығады); paymentProcessingType — External | Internal | Both */
+export type IikoPaymentType = { id: string | null; name: string | null; paymentTypeKind: string | null; isDeleted: boolean; printCheque?: boolean | null; paymentProcessingType?: string | null };
+/** Medeo төлемі үшін жарамсыз төлем түрі: чекті Medeo береді (re:Kassa), сондықтан кассада екінші чек шықпауы тиіс,
+ *  әрі төлем сырттан қабылдануы керек (iiko нұсқаулығы, «Вариант 1. Платит агрегатор»). */
+export function paymentTypeProblem(p: IikoPaymentType): "payment_type_fiscal" | "payment_type_internal" | null {
+  if (p.printCheque) return "payment_type_fiscal";
+  if (p.paymentProcessingType && p.paymentProcessingType !== "External" && p.paymentProcessingType !== "Both") return "payment_type_internal";
+  return null;
+}
 export type IikoOrderInfo = { id: string; creationStatus: "Success" | "InProgress" | "Error" | "Cancelled"; errorInfo?: { code?: string; message?: string | null; description?: string | null } | null; order?: { status?: string | null } | null };
 
 // ── API-кілтті базада шифрлау (AES-256-GCM). Кілт — APP_SECRET-тен туындайды; ол ауысса, мекеме кілтті қайта енгізеді ──

@@ -99,8 +99,10 @@ async function payload(db: Db, cfg: Config, r: Row, vc: Cfg) {
         comment: comment.slice(0, 500),
         sourceKey: "Medeo",
         items: [{ type: "Product", productId: x.product, ...(x.size ? { productSizeId: x.size } : {}), amount: units, price: units ? Math.round((total / units) * 100) / 100 : 0, ...(choice ? { comment: choice.slice(0, 255) } : {}) }],
-        // Клиент Medeo-да алдын ала төлеген, фискалдық чек Medeo-да шыққан — кассада екінші рет чек шықпауы тиіс
-        payments: total > 0 ? [{ paymentTypeKind: vc.payment_type_kind || "External", paymentTypeId: vc.payment_type_id, sum: total, isProcessedExternally: true, isFiscalizedExternally: true, isPrepay: true }] : [],
+        // Клиент Medeo-да алдын ала төлеген, фискалдық чекті Medeo берген (re:Kassa). iiko нұсқаулығы, «Вариант 1. Платит агрегатор»:
+        // isProcessedExternally: true (ақша қабылданған), isFiscalizedExternally: false, төлем түрінде printCheque: false — қос чек болмайды.
+        // isPrepay жіберілмейді: ол кассада жеке «аванс» чегін шығарады.
+        payments: total > 0 ? [{ paymentTypeKind: vc.payment_type_kind || "External", paymentTypeId: vc.payment_type_id, sum: total, isProcessedExternally: true, isFiscalizedExternally: false }] : [],
       },
     },
   };
