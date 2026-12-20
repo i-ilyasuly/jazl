@@ -9,7 +9,7 @@
 // • Figma-дағы «✓» мен «➤» — мәтін белгілері; Android-тың қосалқы қаріпі басқаша салатындықтан, мұнда SVG белгіше (Icon).
 import { useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 
 import { useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
@@ -63,7 +63,7 @@ export function LangSwitch<K extends string>({ value, items, onChange }: { value
   const cell = w > 0 ? (w - P * 2 - G * (items.length - 1)) / items.length : 0;
   const idx = Math.max(0, items.findIndex((i) => i.key === value));
   const x = idx * (cell + G);
-  const thumb = useAnimatedStyle(() => ({ width: cell, transform: [{ translateX: reduce ? x : withSpring(x, { damping: 22, stiffness: 260 }) }] }), [x, cell, reduce]);
+  const thumb = useAnimatedStyle(() => ({ width: cell, transform: [{ translateX: reduce ? x : withTiming(x, { duration: 200, easing: Easing.out(Easing.cubic) }) }] }), [x, cell, reduce]);
   return (
     <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} accessibilityRole="radiogroup"
       style={{ height: sc(52, k), borderRadius: 999, backgroundColor: c.dSurface, padding: P, flexDirection: 'row', gap: G }}>

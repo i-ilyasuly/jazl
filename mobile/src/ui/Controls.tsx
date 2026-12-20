@@ -1,13 +1,13 @@
 // Басқару элементтері:
 // • Segmented — Duet (27-блок, 06 «Қойындылар»): жолақ $surface2, толық дөңгелек, шегініс 4, аралық 4, биіктігі 46;
 //   таңдалғаны — $surface, толық дөңгелек, көлеңке 0/1/3 6%; мәтін Duet/Body strong ink (таңдалған) / Duet/Body ink2. Бәрі бет масштабымен k.
-//   Таңдау ауысқанда фон серіппемен сырғиды (motion.screen — секірмейтін).
+//   Таңдау ауысқанда фон 200 мс ease-out сырғиды — серіппесіз, сығылусыз (стандарт, 2026-12-20).
 // • Chip (Figma 14 «Іздеу»): 35 биік, бұрыш 18, шегініс 9/10/9/14, мәтін 14 Semi Bold.
 // • Field (Figma 10 «Өріс»): 60 биік, бұрыш 16, шегініс 16; белсенді — 2px ink жиек, қате — 2px red.
 import { forwardRef, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
@@ -35,14 +35,12 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   const seg = w > 0 ? (w - P * 2 - P * (n - 1)) / n : 0;
   const step = seg + P;
   const drag = useSharedValue(-1); // < 0 — сүйреу жоқ
-  const press = useSharedValue(0);
   const hover = useSharedValue(idx);
   const pick = (k: number) => { const it = items[k]; if (it && it.key !== value) onChange(it.key); };
   const pan = Gesture.Pan()
     .enabled(seg > 0)
     .activeOffsetX([-6, 6])
     .failOffsetY([-14, 14])
-    .onBegin(() => { press.set(withSpring(1, { damping: 20, stiffness: 400 })); })
     .onStart(() => { hover.set(idx); })
     .onUpdate((e) => {
       const x = Math.min(Math.max(e.x - P - seg / 2, 0), (n - 1) * step);
@@ -52,14 +50,14 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
     })
     .onEnd(() => { scheduleOnRN(pick, hover.get()); })
     .onFinalize(() => {
-      press.set(withSpring(0, { damping: 20, stiffness: 400 }));
       drag.set(-1); // жібергенде пішін саусақ тұрған жерден жаңа орнына серіппемен сырғиды (withSpring ағымдағы мәннен бастайды)
     });
   // Таңдау фонының орны бір жерде (sv) — фон да, жазулардың түсі де (2.4) осыдан оқиды.
   const sv = useSharedValue(idx * step);
   useEffect(() => {
     const x = idx * step;
-    sv.set(reduce || seg === 0 ? withTiming(x, { duration: seg === 0 ? 0 : 150 }) : withSpring(x, { damping: 34, stiffness: 300 }));
+    // Стандарт (Патша, 2026-12-20: «Таңдаулыдағы қара индикатор тым анимацияланады»): серіппесіз, сығылусыз — 200 мс ease-out сырғу
+    sv.set(withTiming(x, { duration: seg === 0 ? 0 : reduce ? 120 : 200, easing: Easing.out(Easing.cubic) }));
   }, [idx, step, seg, reduce, sv]);
   const pos = useDerivedValue(() => {
     const d = drag.get();
@@ -67,17 +65,14 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
     if (progress) return progress.get() * step;
     return sv.get();
   }, [step, progress]);
-  // Сығылу ені бойынша (Патша, 2026-12-04: сыйлау бетіндегі «Телефон / @username» индикаторы «қатты анимацияланады»):
-  // 2 қойындыда фон ≈170 px, 5% сығылу әр шетінен ≈8 px еді. Енді ең көбі ≈6 px барлық енінде, серіппе асып кетпейді.
-  const squeeze = seg > 0 ? Math.min(0.04, 6 / seg) : 0;
+  // Сығылу алынды (Патша 2026-12-04, 2026-12-20: индикатор «қатты анимацияланады») — тек 200 мс тегіс сырғу.
   const ink = variant === 'ink';
   const rect = variant === 'rect';
   const box = variant === 'box';
   const R = ink || rect ? { borderRadius: sc(12, k) } : box ? { borderRadius: sc(16, k) } : null;
   const thumb = useAnimatedStyle(() => {
-    const sc = 1 - press.get() * squeeze;
-    return { width: seg, transform: [{ translateX: pos.get() }, { scale: sc }] };
-  }, [seg, squeeze]);
+    return { width: seg, transform: [{ translateX: pos.get() }] };
+  }, [seg]);
   return (
     <GestureDetector gesture={pan}>
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }, R]}>

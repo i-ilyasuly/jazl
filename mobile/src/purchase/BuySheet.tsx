@@ -211,6 +211,8 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
 
   return (
     <Sheet trayKey={stage.k === 'busy' ? 'form' : stage.k} open={open} corner={full ? 0 : 24} grabber={!full} padX={full ? 0 : 20}
+      // Төмен тарту — қай қадамда болса да парақты толық жабады (Kaspi нөмірі, тәсілдер, банк растауы). Сұрау жүріп жатқанда ғана (busy, банксіз) — орнына оралады.
+      onSwipeClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current)) cancelWait(); else if (stage.k !== 'busy') { onClose(); if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds' || stage.k === 'kaspiWait') setTimeout(() => setStage({ k: 'form' }), 300); } }}
       onClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current)) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ gap: z(14) }} testID="buy-sheet">
         {stage.k === 'paid' ? (

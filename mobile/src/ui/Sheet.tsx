@@ -22,7 +22,9 @@ const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 /** trayKey (35-құжат 3.1, Reacticx «Tray»): берілсе, парақ қадамнан қадамға (мыс. төлем → тәсіл → Kaspi) биіктігін серіппемен
  *  өзгертіп ауысады, ескі мазмұн сөніп, жаңасы сәл үлкейіп шығады — парақ жабылып-ашылмайды, «бір тірі қорап» сезімі. */
 /** padX — бүйір шегінісі: әдепкі 20 (Duet 05); профиль парақтары (Figma 22–23: тіл, қала, тақырып, шығу) — 16 */
-export function Sheet({ open, onClose, children, bg = 'elevated', grabber = true, corner = 24, trayKey, padX = 20 }: { open: boolean; onClose: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string; padX?: number }) {
+/** onSwipeClose — саусақпен төмен тартқанда (берілмесе — onClose). Көп қадамды парақта (төлем): жүйелік «артқа» бір қадам артқа,
+ *  ал төмен тарту — парақты толық жабады (Патша, 2026-12-20: «төлем бетін свайппен жабу мүмкін емес»). */
+export function Sheet({ open, onClose, onSwipeClose, children, bg = 'elevated', grabber = true, corner = 24, trayKey, padX = 20 }: { open: boolean; onClose: () => void; onSwipeClose?: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string; padX?: number }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();
@@ -64,7 +66,7 @@ export function Sheet({ open, onClose, children, bg = 'elevated', grabber = true
   const isOpen = useSharedValue(open ? 1 : 0);
   useEffect(() => { isOpen.set(open ? 1 : 0); }, [open, isOpen]);
   const tryClose = () => {
-    onClose();
+    (onSwipeClose ?? onClose)();
     setTimeout(() => { if (isOpen.get() === 1) y.set(withSpring(0, SPRING)); }, 120);
   };
   // 3.3 (нативтік сезім): жоғары тартқанда қатты тоқтамайды — iOS парағындағыдай «резеңке» қарсылықпен сәл созылады;
