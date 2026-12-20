@@ -9,7 +9,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
@@ -57,6 +57,7 @@ export default function ProfileEdit() {
   }, [tg.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
+    Keyboard.dismiss(); // Патша, 20.12: сақтағанда пернетақта жабылсын (артқа қайтқанда ашық қалмасын)
     if (!first.trim()) { toast(t('Атыңызды жазыңыз'), 'error'); return; }
     setBusy(true);
     try {
@@ -77,6 +78,7 @@ export default function ProfileEdit() {
       <View style={{ flex: 1, gap: z(2) }}>
         <Text type="caption" color="ink2">{label}</Text>
         <TextInput testID={testID} value={value} onChangeText={set} maxLength={60} autoCapitalize="words" autoComplete="off" accessibilityLabel={label}
+          returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={() => Keyboard.dismiss()}
           selectionColor={c.accent} placeholderTextColor={c.ink3} maxFontSizeMultiplier={1.4}
           style={[s.input, { color: c.ink, fontFamily: fonts[bodyL.weight], fontSize: sc(bodyL.size, k), lineHeight: sc(bodyL.lineHeight, k), height: sc(bodyL.lineHeight, k), letterSpacing: Math.round(sc(bodyL.size, k) * bodyL.tracking) / 100 }]} />
       </View>

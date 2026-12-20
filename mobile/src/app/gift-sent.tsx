@@ -76,7 +76,7 @@ export default function GiftSent() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="gift-sent">
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top + z(18), paddingHorizontal: z(16), gap: z(16), paddingBottom: z(24) }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: ins.top + z(18), paddingHorizontal: z(16), gap: z(16), paddingBottom: z(24) }}>
         <View style={{ alignItems: 'center', gap: z(6) }}>
           <View style={{ width: z(56), height: z(56), borderRadius: z(28), backgroundColor: c.successSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="gCheck" size={z(18)} color="success" /></View>
           <Text type="h1" align="center">{t('Сыйлық дайын')}</Text>

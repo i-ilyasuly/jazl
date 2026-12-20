@@ -1,6 +1,7 @@
 // Карточка белгілерінің ережесі (Figma 03 «3Д · Белгі ережелері», Патша мақұлдаған 2026-12-06). Таза функциялар — тестіленеді.
 // 1) Бюджет: кішкентай (row) карточкада ең көбі 3, үлкенінде (large) 4 түсті белгі; артығы қарапайым мәтінге түседі.
-// 2) Басымдық: ТОП/Ыстық › қалды › жеңілдік › рейтинг › 0·0·6 › белсенді.
+// 2) Басымдық: ТОП/Ыстық › қалды › жеңілдік › рейтинг › белсенді. «0·0·6 / 0·0·12» бюджетке кірмейді: бөліп төлеу бар болса әрқашан
+//    көрінеді, жасыл жеңілдік белгісінің сол жағында (Патша, 2026-12-20).
 // 3) Рейтинг тек RATING_MIN-нен бастап және кемінде RATING_MIN_REVIEWS пікір болғанда.
 // 4) «Қалды» тек айлық лимиттің SCARCE_SHARE бөлігінен аз қалғанда; соңғы SCARCE_LAST немесе 10% — қызыл.
 // Шектер (4,7 · 10 пікір · 30%) — ұсыныс; нақты сандарды Патша бекітеді. Ақша ережелеріне (баға, жеңілдік) тиіспейді.
@@ -34,9 +35,9 @@ export function pickBadges(o: OfferVM, budget: number): { shown: BadgeKey[]; pla
   if (sc) avail.push('scarce');
   if (o.discount > 0) avail.push('discount');
   if (ratingShown(o)) avail.push('rating');
-  if (o.installment?.length) avail.push('inst');
   if (o.active > 0) avail.push('active');
-  return { shown: avail.slice(0, budget), plain: avail.slice(budget), scarcity: sc };
+  const inst: BadgeKey[] = o.installment?.length ? ['inst'] : [];
+  return { shown: [...avail.slice(0, budget), ...inst], plain: avail.slice(budget), scarcity: sc };
 }
 
 /** «4,8» — үтірмен */

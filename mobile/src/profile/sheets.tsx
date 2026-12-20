@@ -74,7 +74,6 @@ export function LangSheet({ open, onClose, value, onPick }: { open: boolean; onC
             );
           })}
         </Group>
-        <Text type="caption" color="ink3">{t('Тіл бірден ауысады, қосымшаны қайта ашудың қажеті жоқ.')}</Text>
       </View>
     </Sheet>
   );

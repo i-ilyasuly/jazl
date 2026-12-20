@@ -62,7 +62,7 @@ export function Page({ title, lead, right, action, children, bottom, bottomGap =
         {/* 3.7: пернетақта ашылғанда төменгі батырма онымен бірге көтеріледі (Android-та да), мазмұн қысқарады */}
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           {scroll ? (
-            <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[body, { paddingBottom: bottom ? z(24) : ins.bottom + z(30) }]}
+            <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={[body, { paddingBottom: bottom ? z(24) : ins.bottom + z(30) }]}
               keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" {...rest}>{children}</Animated.ScrollView>
           ) : <View style={[body, { flex: 1 }]}>{children}</View>}
           {bottom ? (

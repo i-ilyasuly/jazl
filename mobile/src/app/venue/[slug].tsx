@@ -35,7 +35,7 @@ import { HeartPop } from '@/ui/HeartPop';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { ListGroup, ListRow } from '@/ui/List';
-import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/ui/Parallax';
+import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, PullArea, useParallax } from '@/ui/Parallax';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
@@ -141,6 +141,7 @@ export default function VenueScreen() {
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="venue">
+      <PullArea px={px}>
       <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: barH + sc(20, k) }} showsVerticalScrollIndicator={false}>
         <ParallaxContent style={px.contentStyle}>
         <Animated.View style={[{ height: hero, backgroundColor: c[photoBg[v.kind]] }, px.heroStyle]}>
@@ -253,6 +254,7 @@ export default function VenueScreen() {
         </View>
         </ParallaxContent>
       </Animated.ScrollView>
+      </PullArea>
 
       {/* Жоғарғы жолақ: атау фото астына кіргенде — әйнек жолақ «артқа · атауы · бөлісу» */}
       <ParallaxBar y={px.y} from={hero + sc(20 + 30, k) - ins.top - BAR} top={ins.top} title={v.name} onBack={goBack} idPrefix="venue" k={k} iconSize={24}

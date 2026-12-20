@@ -75,7 +75,7 @@ export default function GiftOpen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="gift-open">
       <View style={{ position: 'absolute', top: ins.top + z(2), left: z(16), zIndex: 2 }}><NavCircle icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" /></View>
-      <ScrollView contentContainerStyle={{ paddingTop: ins.top + z(42), paddingHorizontal: z(16), gap: z(18), paddingBottom: z(24) }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: ins.top + z(42), paddingHorizontal: z(16), gap: z(18), paddingBottom: z(24) }}>
         {status !== 'signedIn' ? (
           <View style={{ alignItems: 'center', gap: z(6) }}>
             <Text type="h2" align="center">{t('Сізге сыйлық!')}</Text>

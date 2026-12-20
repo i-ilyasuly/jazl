@@ -109,11 +109,11 @@ export default function Favorites() {
           ) : null}
           <View style={{ marginTop: z(picks.length ? 16 : 32) }}>
             {guest ? <Button title={t('Кіру')} onPress={() => requireAuth('/favorites')} testID="favorites-login" />
-              : <Button variant="secondary" title={t('Барлық ұсыныстар')} onPress={() => router.navigate('/')} testID="favorites-all" />}
+              : <Button variant="secondary" title={t('Барлық ұсыныстар')} onPress={() => router.navigate({ pathname: '/', params: { to: 'offers' } })} testID="favorites-all" />}
           </View>
         </ScrollView>
       ) : (
-        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: z(12), paddingBottom: tabBarSpace(ins.bottom) + z(24) }}>
+        <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: z(12), paddingBottom: tabBarSpace(ins.bottom) + z(24) }}>
           <View style={{ paddingHorizontal: z(16) }}>
             <Segmented<Tab> variant="ink" track="elevated" value={tab} onChange={setTab}
               items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />

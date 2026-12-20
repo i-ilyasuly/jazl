@@ -119,7 +119,7 @@ export default function CategoryScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.homeBg, paddingTop: ins.top }} testID="category">
       <Nav title="" />
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={list}
         keyExtractor={(o) => o.slug}
         ListHeaderComponent={header}

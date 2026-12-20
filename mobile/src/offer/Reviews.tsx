@@ -130,7 +130,7 @@ function ReviewsSheet({ data, now, open, onClose }: { data: ReviewsData | undefi
               <Text size={13} color="ink3">{`· ${tt('{0} бағалау', [data.count])}`}</Text>
             </View>
           </View>
-          <ScrollView style={{ maxHeight: 520, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 0, paddingTop: 14, gap: 18, paddingBottom: 8 }}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 520, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 0, paddingTop: 14, gap: 18, paddingBottom: 8 }}>
             {data.reviews.map((r, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={[s.ava, { backgroundColor: c.accentSoft }]}><Text size={13} weight="semibold" color="accentInk">{r.name.charAt(0)}</Text></View>

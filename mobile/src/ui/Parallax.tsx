@@ -8,7 +8,8 @@
 //    градиенті түсіп, ортада атауы шығады (iOS 26 навигация жолағы).
 // Reduce Motion: созылу мен параллакс жоқ, жолақ бірден ауысады.
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Platform, StyleSheet, View, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 
@@ -30,6 +31,7 @@ export type ParallaxState = {
   pull: SharedValue<number>; // Android/веб тартуы (≥ 0)
   onScroll: ReturnType<typeof useAnimatedScrollHandler> | ((e: NativeSyntheticEvent<NativeScrollEvent>) => void);
   touch: Pick<ScrollViewProps, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>;
+  gesture: ReturnType<typeof Gesture.Simultaneous> | null; // Android: тарту ScrollView-мен қатар (PullArea)
   heroStyle: ReturnType<typeof useAnimatedStyle>;
   shadeStyle: ReturnType<typeof useAnimatedStyle>;
   contentStyle: ReturnType<typeof useAnimatedStyle>;
@@ -49,7 +51,24 @@ export function useParallax(hero: SharedValue<number>): ParallaxState {
   const start = useRef<number | null>(null);
   // веб TouchEvent-те pageY — touches[0]-де; нативте — nativeEvent-те
   const py = (e: GestureResponderEvent) => (e.nativeEvent as unknown as { touches?: { pageY: number }[] }).touches?.[0]?.pageY ?? e.nativeEvent.pageY;
-  const touch = {
+  // Android: саусақ жылжи бастағанда жүйелік ScrollView сенсорды өзіне алады да, JS-ке «touchcancel» жібереді — шикі оқиғалармен
+  // тарту бірден 0-ге түсіп, «қатып қалатын» (Патша, 20.12). Сондықтан Android-та тарту RNGH Pan арқылы, ScrollView-дің өз жесімен қатар оқылады.
+  const armed = useSharedValue(false);
+  const gesture = useMemo(() => {
+  if (Platform.OS !== 'android') return null;
+  const native = Gesture.Native();
+  const pan = Gesture.Pan().activeOffsetY([-8, 8]).failOffsetX([-16, 16])
+    .onBegin(() => { armed.set(!reduce && y.get() <= 0.5); })
+    .onUpdate((e) => {
+      if (!armed.get()) return;
+      const d = e.translationY;
+      if (d <= 0) { if (pull.get() !== 0) pull.set(0); if (y.get() > 0.5) armed.set(false); return; }
+      pull.set(PULL_MAX * (1 - Math.exp(-d / (PULL_MAX * 1.6))));
+    })
+    .onFinalize(() => { armed.set(false); if (pull.get() > 0) pull.set(withSpring(0, SPRING)); });
+  return Gesture.Simultaneous(native, pan);
+  }, [reduce, armed, pull, y]);
+  const touch = Platform.OS !== 'web' ? {} : {
     onTouchStart: (e: GestureResponderEvent) => { start.current = OWN_PULL && !reduce && y.get() <= 0.5 ? py(e) : null; },
     onTouchMove: (e: GestureResponderEvent) => {
       if (start.current == null) return;
@@ -71,7 +90,7 @@ export function useParallax(hero: SharedValue<number>): ParallaxState {
   });
   const shadeStyle = useAnimatedStyle(() => ({ opacity: reduce ? 0 : interpolate(y.get(), [0, hero.get()], [0, 0.45], Extrapolation.CLAMP) }));
   const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: pull.get() }] }));
-  return { y, pull, onScroll, touch, heroStyle, shadeStyle, contentStyle };
+  return { y, pull, onScroll, touch, gesture, heroStyle, shadeStyle, contentStyle };
 }
 
 // Сурет үстіндегі қабаттар: жоғарғы градиент + айналдырғанда түсетін қараңғылау. Сурет контейнерінің ішіне қойылады.
@@ -149,6 +168,11 @@ function withAlpha(col: string, a: number) {
   const m = col.match(/rgba?\(([^)]+)\)/);
   if (m) { const [r, g, b] = m[1].split(',').map((x) => x.trim()); return `rgba(${r},${g},${b},${a})`; }
   return 'transparent';
+}
+
+// ScrollView-ді орайды: Android-та тарту жесі ScrollView-мен қатар жұмыс істейді; басқа жерде — өзгеріссіз
+export function PullArea({ px, children }: { px: ParallaxState; children: ReactNode }) {
+  return px.gesture ? <GestureDetector gesture={px.gesture}>{children}</GestureDetector> : <>{children}</>;
 }
 
 // Айналдыратын бет: Android/веб тартуы үшін мазмұн сол «резеңкемен» бірге төмен түседі

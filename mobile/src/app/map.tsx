@@ -25,7 +25,6 @@ import { useLocation } from '@/location/LocationProvider';
 import { CITIES } from '@/onboarding/cities';
 import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
-import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
@@ -67,6 +66,8 @@ export default function MapScreen() {
   const [chip, setChip] = useState<Chip>('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
+  // Карточканың нақты биіктігі өлшенеді: жүйеде қаріп үлкен болса, карточка өседі — «Тізім» батырмасы оған тимесін (Патша, 20.12)
+  const [blockH, setBlockH] = useState<number | null>(null);
   const [sortPick, setSortPick] = useState<Sort | null>(null);
   const [sortSheet, setSortSheet] = useState(false);
 
@@ -236,9 +237,9 @@ export default function MapScreen() {
     const i = pins.findIndex((p) => p.slug === slug);
     if (i >= 0) cards.current?.scrollToOffset({ offset: i * step, animated: true });
   };
-  const cardsH = z(14 + 56 + 12 + 52 + 14);
+  const cardsH = z(14 + 64 + 12 + 40 + 14);
   const dots = pins.length > 1 && pins.length <= 12;
-  const bottomBlock = ins.bottom + z(42) + cardsH + (dots ? z(18) : 0);
+  const bottomBlock = ins.bottom + z(42) + (blockH ?? cardsH + (dots ? z(24) : 0));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface2 }} testID="map">
@@ -261,7 +262,7 @@ export default function MapScreen() {
         </Pressable>
       </View>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: ins.bottom + z(42) }} pointerEvents="box-none">
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: ins.bottom + z(42) }} pointerEvents="box-none" onLayout={(e) => setBlockH(e.nativeEvent.layout.height)}>
         {pins.length ? (
           <FlatList
             ref={cards} testID="map-cards" data={pins} keyExtractor={(p) => p.slug} horizontal showsHorizontalScrollIndicator={false}
@@ -282,8 +283,8 @@ export default function MapScreen() {
                   </View>
                 </Pressable>
                 <View style={[s.row, { gap: z(8) }]}>
-                  <View style={{ flex: 1 }}><BigButton testID={p.slug === current?.slug ? 'map-directions' : undefined} tone="soft" title={t('Бағыт')} onPress={() => directions(p)} /></View>
-                  <View style={{ flex: 1 }}><BigButton testID={p.slug === current?.slug ? 'map-open-venue' : undefined} title={t('Пакеттер')} onPress={() => openVenue(p)} /></View>
+                  <CardBtn testID={p.slug === current?.slug ? 'map-directions' : undefined} soft title={t('Бағыт')} onPress={() => directions(p)} />
+                  <CardBtn testID={p.slug === current?.slug ? 'map-open-venue' : undefined} title={t('Пакеттер')} onPress={() => openVenue(p)} />
                 </View>
               </View>
             )}
@@ -301,6 +302,18 @@ export default function MapScreen() {
       </View>
       {sortSheetEl}
     </View>
+  );
+}
+
+/** Карточка батырмасы (Патша, 20.12: 52 тым үлкен) — 40 биік пилюля, 15 semibold; «Бағыт» — surface, «Пакеттер» — accent */
+function CardBtn({ title, onPress, soft, testID }: { title: string; onPress: () => void; soft?: boolean; testID?: string }) {
+  const { c } = useTheme();
+  const k = usePageScale();
+  return (
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} scaleTo={0.97}
+      style={{ flex: 1, minHeight: sc(40, k), paddingVertical: sc(8, k), borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: soft ? c.dSurface : c.accent }}>
+      <Text exact size={15} weight="semibold" tracking={0} color={soft ? 'ink' : 'dOnAccent'} numberOfLines={1}>{title}</Text>
+    </Pressable>
   );
 }
 

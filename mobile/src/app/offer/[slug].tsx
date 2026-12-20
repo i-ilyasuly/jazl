@@ -11,7 +11,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -45,7 +47,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Button } from '@/ui/Button';
-import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, useParallax } from '@/ui/Parallax';
+import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, PullArea, useParallax } from '@/ui/Parallax';
 import { HeroFly } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -236,6 +238,7 @@ export default function OfferScreen() {
       {/* 35-құжат 3.9: карточкадан басылса — фото сол орнынан осы беттің жоғарғы суретіне «ұшады» */}
       {photos.length ? <HeroFly slug={slug} width={width} height={hero} /> : null}
       <TextScale.Provider value={k}>
+      <PullArea px={px}>
       <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: barH + sc(24, k) }} showsVerticalScrollIndicator={false}>
         <ParallaxContent style={px.contentStyle}>
         {/* Фото: 340 × k, сырғытылады; нүктелер — қара капсула (парақтың 24 кіруінен жоғары). Параллакс (анимация №3): жоғары айналдырғанда фото баяу (0,45×) жылжиды,
@@ -356,6 +359,7 @@ export default function OfferScreen() {
         </View> : <View style={{ height: 600 }} />}
         </ParallaxContent>
       </Animated.ScrollView>
+      </PullArea>
       </TextScale.Provider>
 
       {/* Duet: артқа · бөлісу · ♥ — $elevated дөңгелектер 44, арасы 8; ♥ белгісі 20, мөлдірлігі 60% (Figma icon/heart o60) */}
@@ -387,7 +391,7 @@ export default function OfferScreen() {
       {/* Парақтар мен галерея — өту біткен соң ғана орнатылады (бірінші суретті жеңілдету) */}
       {rest ? <>
       {/* Толық экран галерея: «1 / 4», жабу, төменде кіші қаралар */}
-      <Modal visible={gallery !== null} animationType="fade" onRequestClose={() => setGallery(null)} statusBarTranslucent>
+      <Modal visible={gallery !== null} animationType="fade" transparent onRequestClose={() => setGallery(null)} statusBarTranslucent>
         <Gallery photos={photos} start={gallery ?? 0} onClose={() => setGallery(null)} />
       </Modal>
 
@@ -424,12 +428,32 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
   const { t } = useT();
   const [i, setI] = useState(start);
   const list = useRef<FlatList<string>>(null);
+  // Төмен (не жоғары) сырғытса — сурет саусақпен бірге жылжып, фон ағарады; жеткілікті тартса не тез сілтесе — жабылады (Патша, 20.12)
+  const dy = useSharedValue(0);
+  const close = () => onClose();
+  const pan = useMemo(() => Gesture.Pan().activeOffsetY([-12, 12]).failOffsetX([-12, 12])
+    .onUpdate((e) => { dy.set(e.translationY); })
+    .onEnd((e) => {
+      if (Math.abs(e.translationY) > 110 || Math.abs(e.velocityY) > 900) {
+        dy.set(withTiming(Math.sign(e.translationY || e.velocityY) * height, { duration: 180 }, (done) => { if (done) scheduleOnRN(close); }));
+      } else dy.set(withTiming(0, { duration: 200 }));
+    }), [height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bgSt = useAnimatedStyle(() => ({ opacity: interpolate(Math.abs(dy.get()), [0, height * 0.5], [1, 0.25], 'clamp') }));
+  const photoSt = useAnimatedStyle(() => ({ transform: [{ translateY: dy.get() }, { scale: interpolate(Math.abs(dy.get()), [0, height], [1, 0.85], 'clamp') }] }));
+  const chromeSt = useAnimatedStyle(() => ({ opacity: interpolate(Math.abs(dy.get()), [0, 80], [1, 0], 'clamp') }));
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }} testID="gallery">
+    <GestureHandlerRootView style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} testID="gallery">
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, bgSt]} />
+      <GestureDetector gesture={pan}>
+      <Animated.View style={[{ flex: 1 }, photoSt]}>
       <FlatList ref={list} data={photos} horizontal pagingEnabled initialScrollIndex={start} getItemLayout={(_, k) => ({ length: width, offset: width * k, index: k })}
         showsHorizontalScrollIndicator={false} keyExtractor={(u, k) => u + k}
         onMomentumScrollEnd={(e) => setI(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item }) => <Image source={{ uri: item }} style={{ width, height }} contentFit="contain" />} />
+      </Animated.View>
+      </GestureDetector>
+      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, chromeSt]}>
       <View style={[g.head, { top: ins.top + 8 }]}>
         <Text size={15} weight="semibold" style={{ color: '#FFFFFF' }}>{`${i + 1} / ${photos.length}`}</Text>
         <Pressable testID="gallery-close" accessibilityLabel={t('Жабу')} onPress={onClose} style={g.close}><Icon name="x" size={22} color="onAccent" /></Pressable>
@@ -441,7 +465,9 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
           </Pressable>
         ))}
       </View>
+      </Animated.View>
     </View>
+    </GestureHandlerRootView>
   );
 }
 

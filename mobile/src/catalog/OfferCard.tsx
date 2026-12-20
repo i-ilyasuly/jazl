@@ -173,7 +173,7 @@ function InstPill({ months }: { months: number }) {
   const { tt } = useT();
   const S = useS();
   return (
-    <View style={[S.pill, { backgroundColor: c.yellow, alignSelf: 'flex-start' }]} accessibilityLabel={tt('Бөліп төлеу · {0} ай', [months])}>
+    <View style={[S.pill, { backgroundColor: c.yellow }]} accessibilityLabel={tt('Бөліп төлеу · {0} ай', [months])}>
       <Text size={12} weight="semibold" style={[S.f12, { color: '#121211' }]}>{`0·0·${months}`}</Text>
     </View>
   );
@@ -186,7 +186,6 @@ function PlainLine({ o, keys }: { o: OfferVM; keys: BadgeKey[] }) {
   const bits: string[] = [];
   if (keys.includes('rating') && o.rating != null) bits.push(`★ ${fmtRating(o.rating)} (${o.reviews})`);
   if (keys.includes('active')) bits.push(tt('{0} белсенді пакет', [o.active]));
-  if (keys.includes('inst') && o.installment?.length) bits.push(`0·0·${Math.max(...o.installment)}`);
   if (!bits.length) return null;
   return <Text size={12} weight="medium" color="ink3" style={S.f12}>{bits.join(' · ')}</Text>;
 }
@@ -265,11 +264,11 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
           <View style={S.largeText}>
             <View style={S.largeHead}>
               {title(17)}
+              {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
               {has('discount') ? <DiscountPill pct={o.discount} /> : null}
             </View>
             <Text size={13} color="ink2" numberOfLines={2} style={S.f13}>{`${o.product} · ${where}`}</Text>
             <PlainLine o={o} keys={pk.plain} />
-            {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
             <View style={S.largePrice}>
               <View style={S.largePrices}>
                 <Text size={20} weight="bold" style={S.f20}>{money(o.price)}</Text>
@@ -299,7 +298,6 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
             <Text size={13} color="ink2" numberOfLines={1} style={S.f13}>{o.product}</Text>
             <Text size={13} color="ink3" numberOfLines={1} style={S.f13}>{where}</Text>
             <PlainLine o={o} keys={pk.plain} />
-            {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
           </View>
           <View style={S.rowBottom}>
             <View style={S.rowPrices}>
@@ -307,7 +305,13 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
             </View>
             {/* Оң баған: −N% үстінде, бір бірлік астында; бір бірлік сыймаса — екі жолға бөлінеді, шетке шықпайды */}
             <View style={S.rowRight}>
-              {has('discount') ? <DiscountPill pct={o.discount} /> : null}
+              {/* «0·0·N» — жасыл жеңілдік белгісінің сол жағында (Патша, 20.12) */}
+              {(has('inst') && instMonths) || has('discount') ? (
+                <View style={S.pills}>
+                  {has('inst') && instMonths ? <InstPill months={instMonths} /> : null}
+                  {has('discount') ? <DiscountPill pct={o.discount} /> : null}
+                </View>
+              ) : null}
               <Text size={12} weight="medium" color="ink2" numberOfLines={2} style={[S.f12, S.unitR]}>{unit}</Text>
             </View>
           </View>
@@ -322,6 +326,7 @@ function makeStyles(k: number) {
   const st = StyleSheet.create({
     card: { borderRadius: z(16, k), boxShadow: '0 4px 16px rgba(0,0,0,0.04)' },
     shrink: { flexShrink: 1 },
+    pills: { flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     nameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     // Үлкен фото (377×285)
     large: { padding: z(12, k), gap: z(12, k) },

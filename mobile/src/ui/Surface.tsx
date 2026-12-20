@@ -14,7 +14,7 @@ export function Screen({ children, scroll, style, contentStyle, bottomInset = 0,
   const ins = useSafeAreaInsets();
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top }, style]}>{children}</View>;
   return (
-    <ScrollView
+    <ScrollView showsVerticalScrollIndicator={false}
       style={[{ flex: 1, backgroundColor: c.bg }, style]}
       contentContainerStyle={[{ paddingTop: ins.top, paddingHorizontal: screen.gutter, paddingBottom: ins.bottom + bottomInset }, contentStyle]}
       contentInsetAdjustmentBehavior="never"

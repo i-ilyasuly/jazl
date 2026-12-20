@@ -121,7 +121,7 @@ export default function PacksScreen() {
         ]} />
       </View>
       <Animated.ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onPage} scrollEventThrottle={16} style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-        <ScrollView ref={(r) => { lists.current[0] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
+        <ScrollView showsVerticalScrollIndicator={false} ref={(r) => { lists.current[0] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-active">
           {loading ? <><Skeleton height={z(150)} radius={z(16)} /><Skeleton height={z(150)} radius={z(16)} /><Skeleton height={z(150)} radius={z(16)} /></>
             : packsQ.isError && !packsQ.data ? <ErrorBlock onRetry={() => void packsQ.refetch()} />
               : (
@@ -135,10 +135,10 @@ export default function PacksScreen() {
                 </>
               )}
         </ScrollView>
-        <ScrollView ref={(r) => { lists.current[1] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-orders">
+        <ScrollView showsVerticalScrollIndicator={false} ref={(r) => { lists.current[1] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-orders">
           <OrdersTab orders={ordersQ.data} loading={ordersQ.isLoading && !ordersQ.data} copy={(code) => { void Clipboard.setStringAsync(code); toast(t('Код көшірілді')); }} />
         </ScrollView>
-        <ScrollView ref={(r) => { lists.current[2] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
+        <ScrollView showsVerticalScrollIndicator={false} ref={(r) => { lists.current[2] = r; }} style={{ width }} contentContainerStyle={pad} refreshControl={refreshCtl()} testID="packs-history">
           <HistoryTab all={all} items={histQ.data} loading={histQ.isLoading && !histQ.data} onRate={(vm, n) => void rate(vm, n)} />
         </ScrollView>
       </Animated.ScrollView>

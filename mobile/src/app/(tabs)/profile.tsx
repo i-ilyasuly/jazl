@@ -2,8 +2,7 @@
 // Бет фоны bg; шегініс 16, бөліктер арасы 20, үсті күй жолағынан 8. Бас: аватар 64 (accentSoft + бас әріп H2 accentInk, суреті болса — сурет),
 // аты H3, «телефон · қала» Caption ink2, «Профильді өзгерту» Caption accentInk, оң жақта «›» — бүкіл жол «Профильді өзгерту»-ге апарады.
 // 4 жылдам әрекет (surface, бұрыш 16; дөңгелек 40 surface2 ішінде бір түсті ink белгіше 24; Caption): Чектер, Сыйлықтар, Төлем, Хабарлар (+ қызыл сан).
-// «Айлық үнем» карточкасы (accent, бұрыш 24, шегініс 18/20): «Осы айда үнемдедіңіз» · Display сома · «N пакет қолданылды»; оң жақта
-// бонус тақтасы (ақ 18%, бұрыш 16, мәтіні оңға тураланған). Таңдаулы жолы алынды — ол навигацияда бар. БАПТАУЛАР (Қауіпсіздік, Тіл, Қала, Тақырып) →
+// Үнем мен бонус — тізімнің кәдімгі екі жолы (Патша, 20.12): «Осы айдағы үнем · N пакет қолданылды» → сома, «Бонус» → баланс. Таңдаулы жолы алынды — ол навигацияда бар. БАПТАУЛАР (Қауіпсіздік, Тіл, Қала, Тақырып) →
 // КӨМЕК (Сұрақ қою, Қалай жұмыс істейді?, Шарттар және құпиялылық, Мекеме болып қосылу) → «Аккаунттан шығу» (surface) → нұсқа.
 // «Аккаунтты жою» — «Қауіпсіздік» ішінде (Figma: «…, аккаунтты жою»). Тіл, қала, тақырып, шығу — төменгі парақтар (profile/sheets.tsx).
 // Қонақта: аватар орнында белгіше, «Кіру» батырмасы; баптаулар мен көмек қалады.
@@ -91,7 +90,7 @@ export default function Profile() {
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="profile">
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingTop: ins.top + sc(8, k), paddingHorizontal: sc(16, k), paddingBottom: tabBarSpace(ins.bottom) + sc(22, k), gap: sc(20, k) }}
+      <ScrollView showsVerticalScrollIndicator={false} ref={scrollRef} contentContainerStyle={{ paddingTop: ins.top + sc(8, k), paddingHorizontal: sc(16, k), paddingBottom: tabBarSpace(ins.bottom) + sc(22, k), gap: sc(20, k) }}
         refreshControl={signed ? <RefreshControl refreshing={false} onRefresh={() => { void savings.refetch(); void bonus.refetch(); }} tintColor={c.ink3} /> : undefined}>
         {/* Бас */}
         {signed ? (
@@ -126,19 +125,11 @@ export default function Profile() {
               <Quick icon="bell" label={t('Хабарлар')} badge={unread} onPress={() => go('/notifications')} testID="quick-inbox" />
             </View>
 
-            {/* Айлық үнем + бонус */}
-            <Pressable testID="row-savings" onPress={() => go('/savings')} scaleTo={0.98} accessibilityRole="button"
-              accessibilityLabel={`${t('Осы айда үнемдедіңіз')} ${money(sv?.current.total ?? 0)}`} style={[st.save, { backgroundColor: c.accent }]}>
-              <View style={st.saveText}>
-                <Text type="caption" color="dOnAccent" numberOfLines={1}>{t('Осы айда үнемдедіңіз')}</Text>
-                <Text type="display" color="dOnAccent" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{money(sv?.current.total ?? 0)}</Text>
-                <Text type="caption" color="dOnAccent" numberOfLines={1}>{tt('{0} пакет қолданылды', [usedPacks])}</Text>
-              </View>
-              <Pressable testID="row-bonus" onPress={() => go('/bonus')} scaleTo={0.95} accessibilityRole="button" accessibilityLabel={`${money(balance)} ${t('бонус')}`} style={st.bonus}>
-                <Text type="bodyStrong" color="dOnAccent" numberOfLines={1}>{money(balance)}</Text>
-                <Text type="caption" color="dOnAccent">{t('бонус')}</Text>
-              </Pressable>
-            </Pressable>
+            {/* Үнем мен бонус — кәдімгі тізім жолдары (Патша, 20.12: бөлек карточка керек емес) */}
+            <ListGroup>
+              <ListRow testID="row-savings" icon="gCoins" title={t('Осы айдағы үнем')} subtitle={tt('{0} пакет қолданылды', [usedPacks])} value={money(sv?.current.total ?? 0)} onPress={() => go('/savings')} />
+              <ListRow testID="row-bonus" icon="gSpark" title={t('Бонус')} value={money(balance)} onPress={() => go('/bonus')} />
+            </ListGroup>
           </>
         ) : null}
 
@@ -216,8 +207,5 @@ const base = StyleSheet.create({
   quick: { flex: 1, borderRadius: 16, paddingTop: 14, paddingBottom: 12, alignItems: 'center', gap: 8 },
   qIcon: { width: 40, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   qBadge: { position: 'absolute', top: -4, left: 26, minWidth: 22, height: 22, borderRadius: 999, borderWidth: 2, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  save: { flexDirection: 'row', alignItems: 'center', borderRadius: 24, paddingVertical: 18, paddingHorizontal: 20, gap: 12 },
-  saveText: { flex: 1, gap: 4 },
-  bonus: { borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, gap: 2, alignItems: 'flex-end', backgroundColor: 'rgba(255,255,255,0.18)' },
   exit: { borderRadius: 16, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
 });

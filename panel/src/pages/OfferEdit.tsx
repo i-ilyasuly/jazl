@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { ApiError, errCode } from "../api";
 import { errText, useL } from "../i18n";
-import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Toggle, useAction, useToast } from "../ui";
+import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Seg, Toggle, useAction, useToast } from "../ui";
 import { money, num, useCurrent, useData, V, type OfferFull, type OfferRules } from "../venue";
 import { offerChip } from "./Offers";
 
@@ -199,6 +199,9 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
               ["planOnly", "Тек жоспар бойынша", "Только по записи", "QR мен «қазір» тапсырыс жабық", "QR и заказ «сейчас» закрыты"]] as const).map(([k, kk, ru, hk, hr]) => (
               <div key={k} className="setting"><div className="grow"><div className="t-s t-strong">{L(kk, ru)}</div><div className="t-cap c3">{L(hk, hr)}</div></div><Toggle on={!!f.rules[k]} onChange={(v) => rule(k, v)} label={L(kk, ru)} /></div>
             ))}
+            {/* Бөліп төлеу (Патша, 20.12): мекеме өзі қосады/өшіреді; клиент қосымшасында карточкада «0·0·6» не «0·0·12» белгісі шығады */}
+            <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бөліп төлеу", "Рассрочка")}</div><div className="t-cap c3">{L("Пайызсыз, бірінші жарнасыз · Halyk арқылы", "Без процентов и первого взноса · через Halyk")}</div></div>
+              <Seg value={!f.rules.installment?.length ? "off" : Math.max(...f.rules.installment) >= 12 ? "12" : "6"} onChange={(v) => rule("installment", v === "off" ? null : [Number(v)])} items={[["off", L("Өшірулі", "Выкл.")], ["6", "0·0·6"], ["12", "0·0·12"]]} /></div>
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Айлық сату шегі", "Лимит продаж в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>
               <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.monthlyLimit ?? ""} onChange={(e) => rule("monthlyLimit", Number(e.target.value.replace(/\D/g, "")) || null)} aria-label={L("Айлық шек", "Лимит в месяц")} /></div></div>
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бір адамға айына", "На одного в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>

@@ -8,7 +8,7 @@
 // қоңырау elevated; барлық өлшем × k (k = ені / 393 ≤ 1) — 360-тық телефонда Figma-ның дәл кішірейтілген көшірмесі (TextScale + sc).
 // Санат басылса — Іздеу сол санатпен ашылады. Пакет жоқ болса сақиналар көрсетілмейді; әзірлеу нұсқасында (Expo Go) — үлгі сақиналар (Патша көруі үшін).
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect, useScrollToTop } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
@@ -79,6 +79,14 @@ export default function Home() {
   // 3.17: «Басты» табты қайта басқанда тізім жоғарыға оралады (туған қосымшалардағыдай)
   const listRef = useRef<FlatList<OfferVM>>(null);
   useScrollToTop(listRef);
+  // «Ұсыныстар» бөліміне өту (Таңдаулыдағы «Барлық ұсыныстар», Патша 20.12): ?to=offers — тізім сол тақырыпқа айналады
+  const offersY = useRef(0);
+  const { to } = useLocalSearchParams<{ to?: string }>();
+  useEffect(() => {
+    if (to !== 'offers' || !model) return;
+    const id = setTimeout(() => { listRef.current?.scrollToOffset({ offset: offersY.current, animated: true }); router.setParams({ to: undefined }); }, 60);
+    return () => clearTimeout(id);
+  }, [to, model]);
   useEffect(() => { if (!model) return; const id = setTimeout(() => { entranceDone = true; }, 800); return () => clearTimeout(id); }, [model]);
   const feed = useMemo(() => {
     const list = model ? spacePromos(sortOffers(model.offers, sort)) : [];
@@ -101,7 +109,9 @@ export default function Home() {
           {/* Figma: «Белсенді пакеттерім» блогы жиектен 8 (тақырып пен чиптер өз ішінде тағы 8 — экраннан 16) */}
           {hasPacks || demo.length ? <View style={{ marginHorizontal: -sc(8, k) }}><PackRings k={k} packs={hasPacks ? mine : demo} nameOf={nameOf} /></View> : null}
           <Banners k={k} />
+          <View onLayout={(e) => { offersY.current = e.nativeEvent.layout.y; }}>
           <SectionHead k={k} title={t('Ұсыныстар')} filter={{ on: sort !== 'near', onPress: () => setSheet(true), label: tt('Сұрыптау: {0}', [t(SORT_LABEL[sort].sheet)]), testID: 'home-sort' }} />
+          </View>
         </>
       )}
     </View>
@@ -112,7 +122,7 @@ export default function Home() {
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }}>
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         ref={listRef}
         testID="home"
         data={model ? feed.slice(0, count) : []}
