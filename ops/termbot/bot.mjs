@@ -84,6 +84,9 @@ git fetch -q origin main && git log --oneline -3 origin/main` },
   // Google Cloud Build арқылы APK жинау (дайын бейне + кэш + тұрақты қолтаңба) → дайын APK тікелей чатқа келеді
   apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (Cloud Build, кэшпен) → APK файлы чатқа келеді", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh` },
   apklast: { title: "📦 APK күйі", style: "success", desc: "Жүріп жатқан жинауды күту не соңғы дайын APK файлын жіберу", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh last` },
+  // Halal Damu (бөлек жоба momyn-t1): скрипт halaldamubot репосынан кодты алып, Cloud Build-та жинайды
+  halalapk: { title: "🕌 Halal APK", style: "primary", desc: "Halal Damu Android жинауы (momyn-t1) → APK чатқа келеді", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-apk.sh` },
+  halallast: { title: "🕌 APK күйі", style: "success", desc: "Halal Damu-дың соңғы дайын APK файлы", limitMs: 10 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-apk.sh last` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
   selfupdate: { title: "🤖 Ботты жаңарту", style: "danger", desc: "терминал-боттың өзін жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main
 echo "Бот жаңаруда — жаңа нұсқа іске қосылғанда бұл хабарлама үзілуі мүмкін, ол қалыпты."
@@ -91,7 +94,7 @@ gcloud run deploy medeo-termbot --source ops/termbot --region ${REGION} --memory
 };
 const BY_TITLE = Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [p.title, k]));
 const kb = (k) => ({ text: PRESETS[k].title, ...(PRESETS[k].style ? { style: PRESETS[k].style } : {}) });
-const KEYBOARD = { keyboard: [[kb("deploy"), kb("tick"), kb("fiscal")], [kb("logs"), kb("status"), kb("pull")], [kb("apk"), kb("apklast")]],
+const KEYBOARD = { keyboard: [[kb("deploy"), kb("tick"), kb("fiscal")], [kb("logs"), kb("status"), kb("pull")], [kb("apk"), kb("apklast")], [kb("halalapk"), kb("halallast")]],
   is_persistent: true, resize_keyboard: true, input_field_placeholder: "Команда жаз — bash орындайды" };
 
 // Анық жою командалары — бір рет растау
@@ -242,7 +245,7 @@ async function sendApk(j, path) {
         fd.append("chat_id", String(j.chat));
         if (j.thread) fd.append("message_thread_id", String(j.thread));
         fd.append("document", await fs.openAsBlob(path, { type: "application/vnd.android.package-archive" }), path.split("/").pop());
-        fd.append("caption", `📲 Medeo · ${(size / 1048576).toFixed(1)} МБ — басып орнатыңыз`);
+        fd.append("caption", `📲 ${path.split("/").pop().startsWith("HalalDamu") ? "Halal Damu" : "Medeo"} · ${(size / 1048576).toFixed(1)} МБ — басып орнатыңыз`);
         const r = await fetch(`${TG}/bot${TOKEN}/sendDocument`, { method: "POST", body: fd });
         const k = await r.json().catch(() => ({ ok: false, description: `HTTP ${r.status}` }));
         if (k.ok) return;
