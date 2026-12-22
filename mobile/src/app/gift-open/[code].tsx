@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/api';
@@ -21,10 +22,13 @@ import { BigButton, NavCircle } from '@/profile/ui';
 import { GiftCard, type GiftInfo } from '@/purchase/GiftCard';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Skeleton, useToast } from '@/ui/Feedback';
+import { Flower } from '@/ui/Flower';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
+/** Екінші гүлдің өніп шығуы: 0–1,6 с (assets/flower/*_giftopen) */
+const GROW_MS = 1700;
 const ERR: Record<string, string> = { own_gift: 'Бұл — өзіңіз жіберген сыйлық', not_for_you: 'Бұл сыйлық басқа адамға арналған', gift_accepted: 'Сыйлық бұрын қабылданған', gift_expired: 'Сыйлықтың мерзімі өтті', gift_returned: 'Сыйлықтың мерзімі өтті', gift_cancelled: 'Жіберуші сыйлықты болдырмады' };
 
 export default function GiftOpen() {
@@ -41,6 +45,8 @@ export default function GiftOpen() {
   const cat = useCatalog();
   const q = useQuery({ queryKey: ['gift', code], queryFn: () => api.get<{ gift: GiftInfo }>(`/v1/gifts/${encodeURIComponent(code)}`).then((r) => r.gift), enabled: status === 'signedIn' && Boolean(code), retry: false });
   const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const reduce = useReducedMotion();
   const [thanks, setThanks] = useState<'idle' | 'busy' | 'done'>('idle');
   const g = q.data;
   const vm = g ? model?.offers.find((o) => o.slug === g.offerSlug) : undefined;
@@ -58,6 +64,9 @@ export default function GiftOpen() {
       void qc.invalidateQueries({ queryKey: ['packs'] });
       void qc.invalidateQueries({ queryKey: ['gifts'] });
       toast(t('Сыйлық пакеттеріңізге қосылды'));
+      // Дән екінші гүл болып өнеді, сосын пакет беті ашылады (қимыл азайтылған телефонда — бірден)
+      setOpened(true);
+      if (!reduce) await new Promise((done) => setTimeout(done, GROW_MS));
       router.replace({ pathname: '/pack/[id]', params: { id: r.packId } });
     } catch (e) { toast(t(ERR[e instanceof ApiError ? e.code : ''] ?? 'Қабылданбады. Қайталап көріңіз'), 'error'); }
     finally { setBusy(false); }
@@ -91,9 +100,7 @@ export default function GiftOpen() {
         ) : (
           <>
             <View style={{ alignItems: 'center', gap: z(6) }}>
-              <View style={{ width: z(64), height: z(64), borderRadius: z(32), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Text type="h2" color="accentInk">{(g.from ?? '🎁').slice(0, g.from ? 1 : 2).toUpperCase()}</Text>
-              </View>
+              <Flower scene={opened ? 'giftOpen' : 'gift'} size={z(150)} style={{ marginBottom: z(6) }} />
               <Text type="h2" align="center" testID="gift-open-title">{g.from ? tt('{0} сізге сыйлық жіберді', [g.from]) : t('Сізге сыйлық келді')}</Text>
               {user?.firstName ? <Text type="body" color="ink2" align="center">{tt('{0}, сізге арналған', [user.firstName])}</Text> : null}
             </View>

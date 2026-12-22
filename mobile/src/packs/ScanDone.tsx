@@ -16,7 +16,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { useCatalog } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
@@ -28,6 +27,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { fonts } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
+import { Flower } from '@/ui/Flower';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
@@ -99,9 +99,7 @@ export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue
         <View key={i} pointerEvents="none" style={{ position: 'absolute', left: z(x), top: ins.top + z(y - 54), width: z(d), height: z(d), borderRadius: 999, backgroundColor: c[col] }} />
       ))}
       <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(96), paddingHorizontal: z(24), gap: z(14), alignItems: 'center' }}>
-        <View style={{ width: z(104), height: z(104), borderRadius: 999, backgroundColor: c.success, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={z(52)} height={z(52)} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={c.dOnAccent} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
-        </View>
+        <Flower scene="accepted" tone="ok" size={z(120)} style={{ marginTop: z(-16) }} />
         <Text exact size={26} weight="bold" tracking={0} align="center" accessibilityRole="header">{tt('Дайын! {0} {1} алынды', [out.units, vm.unitWord(out.units)])}</Text>
         <Text exact size={15} tracking={0} color="ink2" align="center" numberOfLines={1}>{[vm.name, venue].filter(Boolean).join(' · ')}</Text>
         <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: z(4), padding: z(16), borderRadius: z(16), borderWidth: 1, borderColor: c.line, backgroundColor: c.dSurface }} testID="scan-proof">

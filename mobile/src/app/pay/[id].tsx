@@ -2,11 +2,10 @@
 // «Пакетке өту» және «Чекті жүктеу». Банк бетінен medeo://pay/<id> арқылы оралғанда да осы бет ашылады —
 // төлем әлі расталмаса, күйін бірнеше рет сұраймыз.
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { ApiError } from '@/api';
 import { useCatalogModel } from '@/catalog/api';
@@ -17,9 +16,9 @@ import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Confetti } from '@/ui/Confetti';
+import { Flower } from '@/ui/Flower';
 import { ShimmerText, StaggerTitle } from '@/ui/Motion';
 import { Text } from '@/ui/Text';
-import { fixed } from '@/theme/tokens';
 
 
 export default function PayResultScreen() {
@@ -38,13 +37,16 @@ export default function PayResultScreen() {
   const paid = r?.status === 'paid' ? r : null;
   // Алғашқы сатып алудан кейін — хабарлама рұқсаты (мерзім ескертуі, тапсырыс дайын): жүйелік терезе бір рет қана шығады
   const isPaid = Boolean(paid);
+  // Күтіп тұрған гүлдің өзі ашылады: күту көрінген болса — жалғасы, бірден төленсе — басынан
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { if (isPaid || q.error) return; const id = setTimeout(() => setWaited(true), 600); return () => clearTimeout(id); }, [isPaid, q.error]);
   useEffect(() => { if (!isPaid) return; const id = setTimeout(() => void askPush(), 1200); return () => clearTimeout(id); }, [isPaid]);
   const offer = paid ? model?.offers.find((o) => o.slug === paid.pack.offerSlug) : undefined;
 
   if (q.error) {
     return (
       <View style={[s.wrap, { backgroundColor: c.bg, paddingTop: ins.top + 80 }]} testID="pay-failed">
-        <View style={[s.badge, { backgroundColor: c.redSoft }]}><Text size={34} weight="bold" color="red">!</Text></View>
+        <Flower scene="fail" size={168} style={s.flower} />
         <Text size={28} weight="bold" align="center">{t('Төлем өтпеді')}</Text>
         <Text size={15} color="ink2" align="center">{`${t(payError(q.error.code, (q.error.data as { reason?: string }).reason))}. ${t('Ақша алынған жоқ.')}`}</Text>
         <Button title={t('Артқа')} onPress={() => router.back()} style={{ marginTop: 12 }} />
@@ -53,7 +55,8 @@ export default function PayResultScreen() {
   }
   if (!paid) {
     return (
-      <View style={[s.wrap, { backgroundColor: c.bg, paddingTop: ins.top + 120 }]} testID="pay-pending">
+      <View style={[s.wrap, { backgroundColor: c.bg, paddingTop: ins.top + 80 }]} testID="pay-pending">
+        <Flower scene="wait" size={168} style={s.flower} />
         <ShimmerText size={20} weight="semibold" align="center" text={t('Төлем тексерілуде…')} />
         <Text size={15} color="ink2" align="center">{t('Банктен жауап күтудеміз. Бетті жаппасаңыз болады.')}</Text>
       </View>
@@ -70,10 +73,8 @@ export default function PayResultScreen() {
     router.push({ pathname: '/receipt/[no]', params: { no: paid.receipt.no } });
   };
   return (
-    <View style={[s.wrap, { backgroundColor: c.surface, paddingTop: ins.top + 108, paddingBottom: ins.bottom + 24 }]} testID="pay-success">
-      <View style={[s.badge, { backgroundColor: c.green }]}>
-        <Svg width={44} height={44} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={fixed.white} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
-      </View>
+    <View style={[s.wrap, { backgroundColor: c.surface, paddingTop: ins.top + 80, paddingBottom: ins.bottom + 24 }]} testID="pay-success">
+      <Flower scene={waited ? 'packAfterWait' : 'pack'} size={168} style={s.flower} />
       <StaggerTitle size={30} weight="bold" delay={260} text={t('Пакет сіздікі!')} />
       <Text size={15} color="ink2" align="center" style={{ marginTop: -8 }}>{tt('{0} «Пакеттерім» бөліміне қосылды', [name])}</Text>
       <View style={[s.card, { backgroundColor: c.fill }]}>
@@ -100,6 +101,6 @@ function Row({ k, v }: { k: string; v: string }) {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: 24, gap: 16 },
-  badge: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 8 },
+  flower: { marginBottom: 8 },
   card: { borderRadius: 12, padding: 16, gap: 10 },
 });

@@ -1,4 +1,4 @@
-// Duet 2 · 25 «Интернет жоқ» (Figma 900:5169 жарық, 900:5182 қараңғы): толық бет — сары шеңбердегі «!», тақырып, түсіндірме,
+// Duet 2 · 25 «Интернет жоқ» (Figma 900:5169 жарық, 900:5182 қараңғы): толық бет — байланыс іздеп тұрған гүл (бұрын сары шеңбердегі «!»), тақырып, түсіндірме,
 // «Қайта көру» (негізгі) және «Пакеттерімді ашу» (мөлдір). «Байланыс оралғанда бет өзі жаңарады»: бет көрініп тұрғанда 5 с сайын
 // өзі қайта сұрайды (жеке модульсіз — желі оралса, келесі сұрау сәтті өтеді).
 import { useEffect } from 'react';
@@ -7,6 +7,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { useT } from '@/i18n';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Flower } from './Flower';
 import { sc, usePageScale } from './scale';
 import { Text, TextScale } from './Text';
 
@@ -23,9 +24,7 @@ export function OfflineState({ onRetry, onPacks }: { onRetry: () => void; onPack
     <TextScale.Provider value={k}>
       <View testID="offline" accessibilityLiveRegion="polite" style={{ flex: 1, backgroundColor: c.dBg, paddingHorizontal: z(32), paddingTop: Math.round(height * 260 / 852) }}>
         <View style={{ alignItems: 'center', gap: z(12) }}>
-          <View style={{ width: z(88), height: z(88), borderRadius: 999, backgroundColor: c.warningSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Text exact size={40} weight="bold" tracking={0} color="warning">!</Text>
-          </View>
+          <Flower scene="offline" size={z(150)} style={{ marginTop: z(-62) }} />
           <Text exact size={24} weight="bold" tracking={0} align="center" accessibilityRole="header">{t('Интернет жоқ')}</Text>
           <Text type="body" color="ink2" align="center">{t('Байланыс оралғанда бет өзі жаңарады. Сатып алған пакеттеріңіз бен QR сканер интернетсіз де ашылады.')}</Text>
           <View style={{ alignSelf: 'stretch', paddingTop: z(12), gap: z(10) }}>

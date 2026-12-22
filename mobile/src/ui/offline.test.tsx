@@ -27,7 +27,7 @@ describe('Duet 2 · 25 Интернет жоқ', () => {
     jest.useFakeTimers();
     const retry = jest.fn(); const packs = jest.fn();
     await wrap(<OfflineState onRetry={retry} onPacks={packs} />);
-    expect(screen.getByText('!')).toBeTruthy();
+    expect(screen.getByTestId('flower-scene-offline', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Интернет жоқ')).toBeTruthy();
     expect(screen.getByText('Байланыс оралғанда бет өзі жаңарады. Сатып алған пакеттеріңіз бен QR сканер интернетсіз де ашылады.')).toBeTruthy();
     await fireEvent.press(screen.getByText('Қайта көру'));

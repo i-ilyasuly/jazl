@@ -4,6 +4,8 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 const SKIP = /^(@expo\/ui|expo-symbols)(\/|$)/;
+// «Гүл» сахналары — dotLottie (сығылған анимация, assets/flower): нативті ойнатқыш файлдың өзін оқиды
+config.resolver.assetExts.push('lottie');
 const base = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (ctx, name, platform) => {
   if (SKIP.test(name)) return { type: 'empty' };

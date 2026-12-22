@@ -154,6 +154,7 @@ export default function Profile() {
         ) : null}
 
         <Text type="caption" color="ink3" align="center">{`Medeo ${APP_VERSION} (2026)`}</Text>
+        {process.env.EXPO_PUBLIC_DEMO === '1' ? <Button testID="profile-flowers" title={t('Гүл сахналары (сынақ)')} variant="secondary" onPress={() => router.push('/flowers')} /> : null}
       </ScrollView>
 
       <LangSheet open={sheet === 'lang'} onClose={() => setSheet(null)} value={lang} onPick={pickLang} />

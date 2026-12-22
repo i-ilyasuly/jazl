@@ -14,7 +14,7 @@ import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { sc } from '@/ui/scale';
-import { Sway } from '@/ui/Sway';
+import { Flower } from '@/ui/Flower';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -24,7 +24,6 @@ import { Stars } from './parts';
 import { cap, dayWord, hhmm, useNow, when } from './time';
 import type { PackVM } from './view';
 
-const GIFT = require('../../assets/tiles/b_gift.webp');
 
 export function Header({ bonus }: { bonus: number | null }) {
   const { c } = useTheme();
@@ -43,16 +42,13 @@ export function Header({ bonus }: { bonus: number | null }) {
   );
 }
 
-// Бос күй: сыйлық суреті warningSoft дөңгелекте, H2, Body ink2, бір негізгі батырма (Duet: бетте бір primary)
+// Бос күй: «орындары дайын» гүлі (төменгі желегі батырмаға нұсқайды), H2, Body ink2, бір негізгі батырма (Duet: бетте бір primary)
 export function EmptyState({ title, text, cta, onPress }: { title: string; text: string; cta?: string; onPress?: () => void }) {
-  const { c } = useTheme();
   const k = useContext(TextScale);
   const art = sc(170, k);
   return (
     <View style={[s.empty, { gap: sc(10, k), paddingTop: sc(56, k), paddingHorizontal: sc(24, k) }]} testID="packs-empty">
-      <View style={[s.center, { width: art, height: art, borderRadius: art / 2, backgroundColor: c.warningSoft, marginBottom: sc(8, k) }]}>
-        <Sway><Image source={GIFT} style={{ width: sc(150, k), height: sc(150, k) }} contentFit="contain" /></Sway>
-      </View>
+      <Flower scene="empty" size={art} style={{ marginBottom: sc(8, k) }} />
       <Text type="h2" align="center">{title}</Text>
       <Text type="body" color="ink2" align="center" style={{ maxWidth: sc(300, k) }}>{text}</Text>
       {cta ? <View style={{ marginTop: sc(8, k) }}><Button testID="packs-empty-cta" title={cta} onPress={onPress} width="auto" /></View> : null}
