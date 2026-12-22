@@ -39,28 +39,24 @@ async function run({ scheme, lang, full }) {
 
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
-  ok(await vis(page.getByText(T('Пакетті алдын ала алыңыз', 'Купите пакет заранее'))), `[${tag}] бірінші ашылу → сәлемдесу 1-слайды`);
-  await shot('09-B1');
-  await page.getByTestId('onboarding-next').click(); await shot('09-B2');
-  ok(await vis(page.getByText(T('Кассада сканерлеңіз', 'Сканируйте на кассе'))), `[${tag}] 2-слайд`);
-  await page.getByTestId('onboarding-next').click(); await shot('09-B3');
+  // Қара сахна (2026-12-22): сәлем → пакет деген не → бір кофе алып көру → қала мен келісім
+  ok(await vis(page.getByText(T('Сәлем!', 'Привет!'))), `[${tag}] бірінші ашылу → сәлем`);
+  ok(await vis(page.getByTestId('welcome-lang-kk')) && await vis(page.getByTestId('welcome-lang-ru')), `[${tag}] тіл бірінші бетте`);
+  await shot('09-1-hello');
   await page.getByTestId('onboarding-next').click();
-  // Duet 2 · 03 v2-b: интродан кейін хабарландыру рұқсаты → «Кейінірек»
-  ok(await vis(page.getByTestId('intro-notify')), `[${tag}] хабарландыру рұқсаты (Duet 2 · 03 v2-b)`);
-  await shot('03-notify');
-  await page.getByTestId('intro-notify-later').locator('visible=true').first().click();
-  // Duet 02 (v1-b): тіл мен қала бір экранда (1 / 2)
-  ok(await vis(page.getByText(T('Medeo-ны баптайық', 'Настроим Medeo'))), `[${tag}] баптау: тіл мен қала (1/2)`);
-  ok(await vis(page.getByTestId('setup-lang-kk')) && await vis(page.getByTestId('setup-city-karaganda')), `[${tag}] тіл ауыстырғыш пен қалалар тізімі`);
-  await shot('09-5-setup');
-  await page.getByTestId('setup-continue').click();
-  ok(await vis(page.getByText(T('Бастау алдында', 'Перед началом'))), `[${tag}] шарттар (2/2)`);
-  await shot('09-7-terms');
+  ok(await vis(page.getByText(T('алты кофе', 'шесть кофе'))), `[${tag}] пакет деген не`);
+  await shot('09-2-pack');
+  await page.getByTestId('onboarding-next').click();
+  ok(await vis(page.getByText(T('1 кофе алынды', 'Получен 1 кофе'))), `[${tag}] бір кофе алынды`);
+  await shot('09-3-taken');
+  await page.getByTestId('onboarding-next').click();
+  ok(await vis(page.getByText(T('Қай қаладасыз?', 'Ваш город?'))) && await vis(page.getByTestId('setup-city-karaganda')), `[${tag}] қала мен келісім`);
+  await shot('09-4-city');
   if (!full) { if (errs.length) console.log('ERRORS', errs.slice(0, 3)); await ctx.close(); return; }
 
   await page.getByTestId('terms-start').click();
-  ok(await vis(page.getByText(T('Жалғастыру үшін шарттармен келісіңіз', 'Чтобы продолжить, примите условия'))), `[${tag}] белгісіз — қате мәтіні, ары өтпейді`);
-  await shot('09-7-terms-error');
+  ok(await vis(page.getByText(T('Жалғастыру үшін шарттармен келісіңіз', 'Чтобы продолжить, примите условия'))), `[${tag}] белгісіз — қате мәтіні, алға жібермейді`);
+  await shot('09-4-city-error');
   await page.getByTestId('terms-agree').click();
   await page.getByTestId('terms-start').click();
   await page.waitForTimeout(800);

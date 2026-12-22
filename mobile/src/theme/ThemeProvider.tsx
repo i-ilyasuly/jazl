@@ -24,6 +24,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
 }
 
+/** Ішіндегі бет телефон тақырыбына қарамай әрдайым түнгі түспен салынады (сәлемдесудің «Қара сахнасы») */
+export function DarkScope({ children }: { children: ReactNode }) {
+  const v = useTheme();
+  const value = useMemo<Ctx>(() => ({ ...v, scheme: 'dark', c: palette.dark }), [v]);
+  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
+}
+
 export function useTheme() {
   const v = useContext(ThemeCtx);
   if (!v) throw new Error('useTheme: ThemeProvider жоқ');

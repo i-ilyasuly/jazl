@@ -1,11 +1,11 @@
 // Түбір: қаріп (Inter), тақырып, тіл, деректер (TanStack Query), қимылдар, хабарлама, «жаңарту керек» экраны.
 import { Platform } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
 import { primeCamera } from '@/lib/camera';
 import { installErrorReporting } from '@/lib/errors';
+import { hideSplash } from '@/lib/splash';
 import { track } from '@/lib/track';
 import { listenPushReceived, listenPushTaps, openPushData, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
@@ -64,8 +65,13 @@ function Shell() {
   if (booted && known === null) setKnown(onboarded === true);
   const greet = known === true && !reduce;
   const [greeted, setGreeted] = useState(false);
-  const hideSplash = useCallback(() => { void SplashScreen.hideAsync().catch(() => undefined); }, []);
-  useEffect(() => { if (booted && known !== null && !greet) hideSplash(); }, [booted, known, greet, hideSplash]);
+  // Ашылу экранын кім жасырады: күнде — сәлем қабаты (Opening), алғаш ашқанда — сәлемдесу беті (welcome) гүлі дайын болғанда, қалғанында — бірден.
+  // Не болса да 1,5 секундтан артық тұрмайды.
+  const path = usePathname();
+  const stage = known === false && (path === '/' || path === '/welcome');
+  const waits = !update && (greet || stage);
+  useEffect(() => { if (booted && known !== null && !waits) hideSplash(); }, [booted, known, waits]);
+  useEffect(() => { if (!booted) return; const id = setTimeout(hideSplash, 1500); return () => clearTimeout(id); }, [booted]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
   // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6
@@ -76,7 +82,7 @@ function Shell() {
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
   return (
     <>
-      <StatusBar style={scheme === 'dark' || (greet && !greeted) ? 'light' : 'dark'} />
+      <StatusBar style={scheme === 'dark' || !onboarded || (greet && !greeted) ? 'light' : 'dark'} />
       {/* Беттер арасындағы өту: iOS — жүйенің өзінікі (оңнан сырғу, кез келген жерінен артқа сырғыту);
           Android — slide_from_right, 220 мс (Патша, 2026-12-01: «барынша тез»; бұрын 280) (кіргенде оңнан, шыққанда оңға — кері бағытта). Бұрынғы ios_from_right Android 10-да
           шығарда анимациясыз «секіретін» (Патша, 2026-11-30). Ұзақтығы 280 мс — жылдам әрі көзге тегіс. */}
@@ -85,7 +91,7 @@ function Shell() {
         <Stack.Screen name="(tabs)" />
         {/* Сәлемдесу (Figma 09) — аяқталған соң қайта ашылмайды */}
         <Stack.Protected guard={!onboarded}>
-          <Stack.Screen name="(onboarding)" />
+          <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Screen name="scanner" options={{ presentation: 'fullScreenModal', animation: 'fade', animationDuration: 120 }} />
         {/* Кіру (Figma 10): кез келген жерден ашылады, біткен соң next-ке оралады */}

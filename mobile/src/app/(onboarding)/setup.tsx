@@ -1,92 +1,103 @@
-// «Medeo-ны баптайық» — Duet (27-блок, 02 «Тіл және қала таңдау», таңдалғаны v1-b «тіл мен қала бір экранда», Figma 831:4154 / 831:4202).
-// Бұрынғы екі қадамның (тіл 1/3, қала 2/3) орнына бір экран, 1 / 2 (2-қадам — шарттар).
-// Жоғарыдан (күй жолағынан кейін 8): прогресс қатары 40 → 28 → тақырып (H1) → 6 → түсініктеме (Body, ink2) → 24 → «Тіл» → 10 →
-// тіл ауыстырғыш (52) → 28 → «Қала» + «Орнымды анықтау» чипі (38) → 10 → қалалар (68, аралық 10) → бос орын → «Жалғастыру» (52), төмен 34.
-// Логика бұрынғыдай: тіл бірден ауысады (экран сол тілде қайта салынады), қала «Жалғастыру» басылғанда құрылғыға жазылады,
-// кірген соң аккаунтқа өтеді (PATCH /v1/me city). Әзірге тек Қарағанды ашық.
-// «Орнымды анықтау» (жаңа): жүйеден орын рұқсатын сұрайды, ең жақын қаланы табады — ашық болса таңдалады,
-// ашылмаған болса «жуырда» деп айтады; рұқсат берілмесе — қаланы тізімнен таңдауды сұрайды. Координата серверге жіберілмейді.
+// Қара сахна, 3-бет: «Қай қаладасыз?» және келісім (бұрын екі бет еді). Тіл — бірінші бетте, хабарландыру — алғашқы сатып алудан кейін.
+// Келісім белгісі әдепкіде БОС (алдын ала белгіленген келісім — заңсыз үлгі): батырма белсенді, белгі қойылмаса — қате мәтіні шығады.
+// Құжаттар — сайттағы бір нұсқасы (қосымша ішіндегі браузер). Белгі қойылса — гүл қуанып, қол бұлғайды.
+// Қала «Medeo-ны ашу» басылғанда құрылғыға жазылады, кірген соң аккаунтқа өтеді. Әзірге тек Қарағанды ашық.
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
-import { useT, type Lang } from '@/i18n';
+import { useAuth } from '@/auth/AuthProvider';
+import { RestingFlower } from '@/brand/Logo';
+import { useT } from '@/i18n';
+import { haptic } from '@/lib/haptics';
+import { openLegal } from '@/lib/links';
 import { prefs } from '@/lib/prefs';
-import { useLocation } from '@/location/LocationProvider';
-import { CITIES, nearestCity, type City } from '@/onboarding/cities';
-import { CityRow, LangSwitch, StepBar } from '@/onboarding/parts';
+import { CITIES } from '@/onboarding/cities';
+import { CityRow, Segments } from '@/onboarding/parts';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
-import { useToast } from '@/ui/Feedback';
+import { Flower } from '@/ui/Flower';
+import { DrawCheck } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 
+/** Келісім мәтініндегі [жақшалы] сілтемелер — осы ретпен (екі тілде де бірдей) */
+const DOCS = ['terms', 'privacy', 'refund'] as const;
+/** Гүлдің торы; желектері тордың ішінде (18%, 15%) тұр, сондықтан мәтінмен түзелу үшін шетке ығысады */
+const FLOWER = 178;
+const FLOWER_TIGHT = 118; // аласа экран: батырма бір экранға сыюы үшін
+
 export default function Setup() {
-  const { t, tt, lang, setLang } = useT();
+  const { t, lang } = useT();
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
-  const toast = useToast();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
+  const { height } = useWindowDimensions();
+  const tight = height - ins.top - ins.bottom < z(720);
+  const f = z(tight ? FLOWER_TIGHT : FLOWER);
+  const { finishOnboarding } = useAuth();
+  const reduce = useReducedMotion();
   const [city, setCity] = useState<string>('karaganda');
   useEffect(() => { prefs.get('city').then((v) => { if (v && CITIES.some((x) => x.key === v && x.open)) setCity(v); }); }, []);
-
-  // «Орнымды анықтау»: рұқсат берілсе, координата келгенде ең жақын қала (8 с ішінде келмесе — тоқтаймыз)
-  const { request, coords } = useLocation();
-  const [locating, setLocating] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  // Координата келген сәтте (рендер кезінде, search.tsx-тегі pendingDist сияқты) қаланы таңдаймыз; хабарды эффект шығарады
-  const [found, setFound] = useState<{ city: City } | null>(null);
-  if (locating && coords) { setLocating(false); const near = nearestCity(coords); setFound({ city: near }); if (near.open) setCity(near.key); }
-  useEffect(() => {
-    if (!found) return;
-    if (timer.current) clearTimeout(timer.current);
-    if (!found.city.open) toast(tt('{0} қаласында жуырда ашыламыз. Әзірге басқа қаланы таңдаңыз.', [t(found.city.label)]), 'info');
-  }, [found, t, tt, toast]);
-  const locate = async () => {
-    if (locating) return;
-    const ok = await request();
-    if (!ok) { toast(t('Орныңызды анықтай алмадық. Қаланы тізімнен таңдаңыз.'), 'info'); return; }
-    setLocating(true);
-    timer.current = setTimeout(() => { setLocating(false); toast(t('Орныңызды анықтай алмадық. Қаланы тізімнен таңдаңыз.'), 'info'); }, 8000);
+  const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState(false);
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
+  const toggle = () => { setAgreed(!agreed); setError(false); };
+  const submit = async () => {
+    if (!agreed) {
+      setError(true);
+      haptic.error();
+      if (!reduce) shake.set(withSequence(withTiming(-6, { duration: 50 }), withTiming(6, { duration: 60 }), withTiming(-4, { duration: 50 }), withTiming(0, { duration: 50 })));
+      return;
+    }
+    await prefs.set('city', city);
+    await finishOnboarding();
+    router.replace('/'); // Басты бет (қонақ ретінде); сәлемдесу беттері енді жабық (Stack.Protected)
   };
-
-  const next = async () => { await prefs.set('city', city); router.push('/terms'); };
+  const parts = t('[Қолдану шарттарымен], [құпиялылық саясатымен] және [көшіру ережесімен] келісемін').split(/[[\]]/);
   return (
     <TextScale.Provider value={k}>
-      <ScrollView style={{ flex: 1, backgroundColor: c.dBg }} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + z(8), paddingHorizontal: z(24), paddingBottom: Math.max(ins.bottom, z(34)) }}>
-        <StepBar step={1} />
-        <Text type="h1" accessibilityRole="header" style={{ marginTop: z(28) }}>{t('Medeo-ны баптайық')}</Text>
-        <Text type="body" color="ink2" style={{ marginTop: z(6) }}>{t('Екі таңдау, 5 секунд. Кейін өзгертуге болады.')}</Text>
-
-        <Text type="bodyStrong" style={{ marginTop: z(24) }}>{t('Тіл')}</Text>
-        <View style={{ marginTop: z(10) }}>
-          <LangSwitch<Lang> value={lang} onChange={setLang}
-            items={[{ key: 'kk', label: 'Қазақша', testID: 'setup-lang-kk' }, { key: 'ru', label: 'Русский', testID: 'setup-lang-ru' }]} />
+      <ScrollView style={{ flex: 1, backgroundColor: fixed.flowerBg }} showsVerticalScrollIndicator={false} bounces={false} testID="setup"
+        contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + z(8), paddingBottom: Math.max(ins.bottom, z(20)) + z(8) }}>
+        <View style={{ height: z(44), justifyContent: 'center', paddingHorizontal: z(24) }}><Segments step={3} /></View>
+        <View style={{ width: f, height: f, marginLeft: z(24) - f * 0.18, marginTop: f * -0.07, marginBottom: f * -0.08 }}>
+          {agreed && !reduce ? <Flower bare scene="daily" size={f} /> : <RestingFlower size={f} />}
+        </View>
+        <View style={{ paddingHorizontal: z(24) }}>
+          <Text exact size={40} lineHeight={44} weight="bold" tracking={-3.8} accessibilityRole="header">{t('Қай қаладасыз?')}</Text>
+          <View style={{ marginTop: z(tight ? 14 : 22), gap: z(tight ? 8 : 10) }} accessibilityRole="radiogroup">
+            {CITIES.map((x) => (
+              <CityRow key={x.key} testID={`setup-city-${x.key}`} label={t(x.label)} open={x.open} selected={x.open && city === x.key} onPress={() => setCity(x.key)} />
+            ))}
+          </View>
         </View>
 
-        <View style={{ marginTop: z(28), height: z(38), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: z(8) }}>
-          <Text type="bodyStrong">{t('Қала')}</Text>
-          <Pressable testID="setup-locate" accessibilityRole="button" accessibilityState={{ busy: locating }} onPress={() => void locate()} feedback="selection" scaleTo={0.97}
-            style={{ height: z(38), borderRadius: 999, paddingHorizontal: z(14), flexDirection: 'row', alignItems: 'center', gap: z(8), backgroundColor: c.accentSoft, opacity: locating ? 0.6 : 1 }}>
-            {/* Figma: «➤» белгісі (оңға қараған толық жебе ұшы, 12 px) — мәтін-глиф емес, SVG */}
-            <Svg width={z(12)} height={z(12)} viewBox="0 0 12 12"><Path d="M0.8 1.1 11.4 6 0.8 10.9 3.3 6Z" fill={c.accentInk} /></Svg>
-            <Text type="caption" color="accentInk">{t('Орнымды анықтау')}</Text>
-          </Pressable>
+        <View style={{ flexGrow: 1, minHeight: z(tight ? 14 : 28) }} />
+        <View style={{ paddingHorizontal: z(24), paddingBottom: z(18) }}>
+          <Animated.View style={[{ flexDirection: 'row', gap: z(12) }, shakeStyle]}>
+            <Pressable testID="terms-agree" accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} accessibilityLabel={t('Шарттармен келісемін')} hitSlop={14} scaleTo={0.92} onPress={toggle}
+              style={{ width: z(24), height: z(24), borderRadius: z(8), borderWidth: 2, alignItems: 'center', justifyContent: 'center', borderColor: error ? c.dDanger : agreed ? fixed.white : c.ink3, backgroundColor: agreed ? fixed.white : undefined }}>
+              <DrawCheck on={agreed} color={c.dBg} />
+            </Pressable>
+            <Text exact size={14} lineHeight={20} tracking={0} color="ink2" style={{ flex: 1 }} onPress={toggle}>
+              {parts.map((x, i) => (i % 2
+                ? <Text key={i} exact size={14} lineHeight={20} tracking={0} accessibilityRole="link" testID={`terms-doc-${DOCS[(i - 1) / 2]}`} style={{ textDecorationLine: 'underline' }} onPress={() => void openLegal(lang, DOCS[(i - 1) / 2])}>{x}</Text>
+                : x))}
+            </Text>
+          </Animated.View>
+          {error ? (
+            <Animated.View entering={FadeIn.duration(150)}>
+              <Text exact size={14} lineHeight={20} weight="medium" tracking={0} color="dDanger" style={{ marginTop: z(8), marginLeft: z(36) }} accessibilityLiveRegion="polite">{t('Жалғастыру үшін шарттармен келісіңіз')}</Text>
+            </Animated.View>
+          ) : null}
         </View>
-        <View style={{ marginTop: z(10), gap: z(10) }} accessibilityRole="radiogroup">
-          {CITIES.map((x) => (
-            <CityRow key={x.key} testID={`setup-city-${x.key}`} label={t(x.label)} open={x.open} selected={x.open && city === x.key} onPress={() => setCity(x.key)} />
-          ))}
-        </View>
-
-        <View style={{ flexGrow: 1, minHeight: z(24) }} />
-        <Button title={t('Жалғастыру')} onPress={() => void next()} testID="setup-continue" />
+        <View style={{ paddingHorizontal: z(20) }}><Button variant="stage" title={t('Medeo-ны ашу')} onPress={() => void submit()} testID="terms-start" /></View>
       </ScrollView>
     </TextScale.Provider>
   );

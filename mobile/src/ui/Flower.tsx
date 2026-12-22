@@ -32,7 +32,7 @@ const FILES: Record<FlowerKind, Record<FlowerScene, number>> = {
 /* eslint-enable @typescript-eslint/no-require-imports */
 /** intro — бір рет ойнайтын бөліктің соңы, end — соңғы кадр (60 кадр/с), still — қимылсыз көрсетілетін кадр */
 const CUT: Record<FlowerScene, { intro: number; end: number; still: number; once?: boolean }> = {
-  daily: { intro: 0, end: 97, still: 96, once: true }, first: { intro: 0, end: 599, still: 0 }, empty: { intro: 0, end: 359, still: 0 },
+  daily: { intro: 0, end: 97, still: 96, once: true }, first: { intro: 600, end: 1051, still: 0 }, empty: { intro: 0, end: 359, still: 0 },
   wait: { intro: 36, end: 515, still: 36 }, pack: { intro: 180, end: 539, still: 180 }, packAfterWait: { intro: 180, end: 539, still: 180 },
   fail: { intro: 216, end: 575, still: 216 }, accepted: { intro: 0, end: 479, still: 100 }, gift: { intro: 120, end: 479, still: 120 },
   giftOpen: { intro: 150, end: 509, still: 150 }, offline: { intro: 102, end: 401, still: 102 }, online: { intro: 120, end: 479, still: 120 },

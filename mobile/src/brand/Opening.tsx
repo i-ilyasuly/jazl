@@ -11,7 +11,7 @@ import { Pressable } from '@/ui/Pressable';
 import { RestingFlower } from './Logo';
 
 /** Гүлдің торы, dp: scripts/brand-assets.mjs-тегі ашылу экраны суретімен бірдей */
-const OPENING_SIZE = 170;
+export const OPENING_SIZE = 170;
 const LATE_MS = 400;
 const END_MS = 2200;
 

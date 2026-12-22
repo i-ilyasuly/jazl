@@ -10,7 +10,7 @@ const SKIP_FILES = new Set(['ru.ts', 'playground.tsx', 'flowers.tsx', 'icon-data
 const ALLOW = new Set([
   'useAuth: AuthProvider жоқ', 'useT: LangProvider жоқ', 'useTheme: ThemeProvider жоқ', 'useLocation: LocationProvider жоқ', // әзірлеуші қатесі
   'Тойымды', // өнім атауы (мекеме береді, аударылмайды)
-  'ҚАЗ', 'РУС', 'Казахский', 'Орысша', // тіл парағы: тіл атаулары екі тілде де бірдей жазылады (Figma 23 «Қосымша тілі»)
+  'ҚАЗ', 'РУС', 'Қаз', 'Рус', 'Казахский', 'Орысша', // тіл парағы: тіл атаулары екі тілде де бірдей жазылады (Figma 23 «Қосымша тілі»)
 ]);
 
 function files(dir: string): string[] {
