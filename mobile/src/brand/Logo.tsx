@@ -3,13 +3,17 @@
 // Белгіше мен ашылу экранының суреттері (assets/images): npm run brand:assets.
 // • Wordmark — Duet 01 «Кіру» тақырыбы: белгіше 30 + «medeo» (Duet/H2), аралық 8, биіктігі 30.
 import { View } from 'react-native';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
 import mark from './mark.json';
 import { fixed } from '@/theme/tokens';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
+const nums = (mark.core.match(/-?[\d.]+/g) ?? []).map(Number);
+const mean = (odd: number) => { const v = nums.filter((_, i) => i % 2 === odd); return v.reduce((a, b) => a + b, 0) / v.length; };
+/** Өзектің ортасы, mark.json бірлігімен */
+export const HEART = [mean(0), mean(1)] as const;
 /** Плитканың жартысы: гүл мен жиектің арасы белгішедегідей */
 const HALF = mark.radius / 0.7;
 
@@ -17,7 +21,14 @@ const HALF = mark.radius / 0.7;
 export function Mark({ size }: { size: number }) {
   return (
     <Svg width={size} height={size} viewBox={`${-HALF} ${-HALF} ${2 * HALF} ${2 * HALF}`} accessibilityElementsHidden importantForAccessibility="no">
-      <Rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} rx={HALF * 0.46} fill={fixed.flowerBg} />
+      <Defs><ClipPath id="mark-tile"><Rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} rx={HALF * 0.46} /></ClipPath></Defs>
+      <G clipPath="url(#mark-tile)">
+        <Rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} fill={fixed.flowerBg} />
+        {/* Белгішедегідей: артында сол гүлдің үлкені («Гүл ішіндегі гүл», Б2), scripts/brand-assets.mjs-тегі өлшеммен */}
+        <G transform={`translate(${HEART[0]} ${HEART[1]}) rotate(31) scale(2.55) translate(${-HEART[0]} ${-HEART[1]})`}>
+          {mark.petals.map((d) => <Path key={d} d={d} fill={fixed.markBig} />)}
+        </G>
+      </G>
       <Petals />
     </Svg>
   );

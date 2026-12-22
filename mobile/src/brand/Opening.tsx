@@ -20,7 +20,7 @@ import { startup } from '@/lib/startup';
 import { fixed } from '@/theme/tokens';
 import { Flower } from '@/ui/Flower';
 import { Pressable } from '@/ui/Pressable';
-import { RestingFlower } from './Logo';
+import { HEART, RestingFlower } from './Logo';
 import mark from './mark.json';
 import { opening, useOpening } from './opening-store';
 
@@ -36,10 +36,8 @@ const LATE_MS = 700;
 /** Не болса да қабат осыдан артық тұрмайды (астындағы бет қате берсе, соны жауып қалмауы үшін) */
 const MAX_MS = 6000;
 const OUT_MS = 260, STAGE_MS = 320;
-const nums = (mark.core.match(/-?[\d.]+/g) ?? []).map(Number);
-const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 /** Кіші гүлдің өзегі экранның дәл ортасынан қанша ауытқиды, dp */
-const HEART = [(mean(nums.filter((_, i) => i % 2 === 0)) - mark.box[0]) * (OPENING_SIZE / mark.box[2]), (mean(nums.filter((_, i) => i % 2 === 1)) - mark.box[1]) * (OPENING_SIZE / mark.box[2])];
+const SHIFT = [(HEART[0] - mark.box[0]) * (OPENING_SIZE / mark.box[2]), (HEART[1] - mark.box[1]) * (OPENING_SIZE / mark.box[2])];
 
 let played = false;
 /** Тек тест үшін: келесі ашылу «суық» болып есептелсін */
@@ -108,7 +106,7 @@ function Layer() {
     <Animated.View testID="opening" onLayout={hideSplash} pointerEvents={leaving ? 'none' : 'auto'} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, { zIndex: 100, overflow: 'hidden' }, page]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: side, height: side, left: width / 2 + HEART[0] - side / 2, top: height / 2 + HEART[1] - side / 2 }, big]}>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: side, height: side, left: width / 2 + SHIFT[0] - side / 2, top: height / 2 + SHIFT[1] - side / 2 }, big]}>
         {greets ? <Image source={BIG} tintColor={dark ? fixed.openNightBig : fixed.openDayBig} style={StyleSheet.absoluteFill} contentFit="fill" /> : null}
       </Animated.View>
       <Pressable testID="opening-skip" onPress={() => setSkip(true)} scaleTo={1} style={s.fill}>
