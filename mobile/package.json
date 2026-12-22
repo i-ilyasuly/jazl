@@ -68,7 +68,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "export:check": "expo export --platform ios --platform android --output-dir dist-check",
-    "test:live": "jest -c jest.live.config.js"
+    "test:live": "jest -c jest.live.config.js",
+    "brand:assets": "node scripts/brand-assets.mjs"
   },
   "private": true,
   "jest": {

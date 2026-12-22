@@ -19,6 +19,7 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 // Кіру беттеріндегі (телефон, код, Telegram) «артқа» — iOS 26 шыны дөңгелегі (35-құжат 1.2), бұрынғыдай.
 export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?: number }) {
@@ -67,7 +68,7 @@ export function LangSwitch<K extends string>({ value, items, onChange }: { value
   return (
     <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} accessibilityRole="radiogroup"
       style={{ height: sc(52, k), borderRadius: 999, backgroundColor: c.dSurface, padding: P, flexDirection: 'row', gap: G }}>
-      {cell > 0 ? <Animated.View style={[{ position: 'absolute', top: P, bottom: P, left: P, borderRadius: 999, backgroundColor: c.elevated, boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }, thumb]} /> : null}
+      {cell > 0 ? <Animated.View style={[{ position: 'absolute', top: P, bottom: P, left: P, borderRadius: 999, backgroundColor: c.elevated, boxShadow: `0 2px 8px ${alpha(fixed.black, 0.08)}` }, thumb]} /> : null}
       {items.map((it) => (
         <Pressable key={it.key} testID={it.testID} accessibilityRole="radio" accessibilityState={{ selected: it.key === value }} feedback="selection" scaleTo={0.98}
           onPress={() => onChange(it.key)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}>

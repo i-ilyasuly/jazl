@@ -6,6 +6,7 @@ import { money } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Text } from '@/ui/Text';
 import type { Pin } from './types';
+import { fixed } from '@/theme/tokens';
 
 export function PinView({ p, on }: { p: Pin; on: boolean }) {
   const { c } = useTheme();
@@ -18,5 +19,5 @@ export function PinView({ p, on }: { p: Pin; on: boolean }) {
 
 const s = StyleSheet.create({
   pin: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, maxWidth: 180,
-    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+    shadowColor: fixed.black, shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
 });

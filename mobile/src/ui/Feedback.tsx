@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
-import { motion } from '@/theme/tokens';
+import { motion, alpha, fixed } from '@/theme/tokens';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
@@ -88,7 +88,7 @@ function ToastView({ msg, index, onDone }: { msg: ToastMsg; index: number; onDon
   );
 }
 const t = StyleSheet.create({
-  wrap: { position: 'absolute', alignSelf: 'center', maxWidth: 361, minHeight: 48, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, boxShadow: '0 6px 32px rgba(0,0,0,0.15)' },
+  wrap: { position: 'absolute', alignSelf: 'center', maxWidth: 361, minHeight: 48, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, boxShadow: `0 6px 32px ${alpha(fixed.black, 0.15)}` },
 });
 
 // Жылтыр (shimmer): ашық жолақ солдан оңға жүгіреді. Барлық скелетон бір ортақ сағатпен — синхронды (iOS/Facebook стилі).
@@ -112,7 +112,7 @@ export function Skeleton({ width = '100%', height, radius = 12, style }: { width
   const band = Math.max(90, Math.min(260, w * 0.55));
   const a = useAnimatedStyle(() => ({ transform: [{ translateX: -band * 1.4 + shimmerClock.value * (w + band * 2.8) }, { rotate: '18deg' }] }));
   const hi = scheme === 'dark' ? [0.03, 0.09] : [0.28, 0.72];
-  const col = (o: number) => `rgba(255,255,255,${o})`;
+  const col = (o: number) => alpha(fixed.white, o);
   return (
     <Animated.View entering={FadeIn.duration(150)} accessibilityElementsHidden onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={[{ width, height, borderRadius: radius, backgroundColor: c.fillAlt, overflow: 'hidden' }, style]}>

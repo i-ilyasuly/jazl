@@ -24,7 +24,7 @@ import { haptic } from '@/lib/haptics';
 import { track } from '@/lib/track';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
 import { prefs } from '@/lib/prefs';
-import { fonts } from '@/theme/tokens';
+import { fonts, brands, fixed } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -343,9 +343,9 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 {/* Halyk ePay талабы: төлем жүйелері + 3-D Secure белгілері. Бір қатарда, кішірек (Патша, 2026-12-02) */}
                 <Chip><Visa h={8} /></Chip>
                 <Chip><Mastercard h={12} /></Chip>
-                <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: '#1A1F71' }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
-                <Chip><Mastercard h={9} /><Text size={10} weight="bold" style={{ color: '#141413' }} maxFontSizeMultiplier={1}>ID Check</Text></Chip>
-                <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: '#00896B' }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
+                <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: brands.visa }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
+                <Chip><Mastercard h={9} /><Text size={10} weight="bold" style={{ color: brands.mcInk }} maxFontSizeMultiplier={1}>ID Check</Text></Chip>
+                <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: brands.halyk }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
               </View>
             </View>
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} onPress={() => void pay()} testID="pay-submit" />
@@ -387,14 +387,14 @@ function Check({ on, set, testID, z, children }: { on: boolean; set: (v: boolean
 
 function Chip({ children }: { children: React.ReactNode }) {
   const { c } = useTheme();
-  return <View style={[s.logo, { borderColor: c.line, backgroundColor: '#FFFFFF' }]} importantForAccessibility="no-hide-descendants">{children}</View>;
+  return <View style={[s.logo, { borderColor: c.line, backgroundColor: fixed.white }]} importantForAccessibility="no-hide-descendants">{children}</View>;
 }
 
 /** Kaspi белгісі Duet-тегідей (logo/kaspi): ақ шаршы, жиегі line, ішінде ресми белгі (шетінен 7,5%) */
 function KaspiLogo({ size, radius }: { size: number; radius: number }) {
   const { c } = useTheme();
   return (
-    <View style={[s.center, { width: size, height: size, borderRadius: radius, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: c.line }]}>
+    <View style={[s.center, { width: size, height: size, borderRadius: radius, backgroundColor: fixed.white, borderWidth: 1, borderColor: c.line }]}>
       <Image source={KASPI} style={{ width: size * 0.85, height: size * 0.85 }} contentFit="contain" accessibilityIgnoresInvertColors />
     </View>
   );
@@ -405,7 +405,7 @@ function MethodLogo({ id, brand, z }: { id: Method; brand?: string; z: (n: numbe
   const { c } = useTheme();
   if (id === 'kaspi' && !brand) return <KaspiLogo size={z(36)} radius={z(12)} />;
   return (
-    <View style={[s.center, { width: z(36), height: z(36), borderRadius: z(12), backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: c.line }]}>
+    <View style={[s.center, { width: z(36), height: z(36), borderRadius: z(12), backgroundColor: fixed.white, borderWidth: 1, borderColor: c.line }]}>
       {brand ? (/master/i.test(brand) ? <Mastercard h={z(14)} /> : <Visa h={z(9)} />) : <HalykMark size={z(24)} />}
     </View>
   );

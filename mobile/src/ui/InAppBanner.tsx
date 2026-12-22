@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { Pressable } from './Pressable';
 import { sc, usePageScale } from './scale';
 import { Text, TextScale } from './Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 type Shown = BannerContent & { id: number };
 let emit: ((b: BannerContent) => void) | null = null;
@@ -65,7 +66,7 @@ function BannerView({ b, onClose, onOpen }: { b: Shown; onClose: () => void; onO
         style={[{ position: 'absolute', zIndex: 200, top: ins.top + z(4), left: (width - w) / 2, width: w }, a]}>
         <TextScale.Provider value={k}>
           <Pressable testID="inapp-banner-open" scaleTo={0.98} onPress={open} accessibilityLabel={`${b.title}${b.sub ? `. ${b.sub}` : ''}`}
-            style={{ backgroundColor: c.elevated, borderRadius: z(22), paddingTop: z(12), paddingHorizontal: z(12), paddingBottom: z(8), gap: z(8), alignItems: 'center', boxShadow: '0px 10px 28px rgba(13,20,46,0.16)' }}>
+            style={{ backgroundColor: c.elevated, borderRadius: z(22), paddingTop: z(12), paddingHorizontal: z(12), paddingBottom: z(8), gap: z(8), alignItems: 'center', boxShadow: `0px 10px 28px ${alpha(fixed.glassShadow, 0.16)}` }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), alignSelf: 'stretch' }}>
               {b.image
                 ? <Image source={{ uri: b.image }} contentFit="cover" style={{ width: z(52), height: z(52), borderRadius: z(14), backgroundColor: c.surface2 }} />

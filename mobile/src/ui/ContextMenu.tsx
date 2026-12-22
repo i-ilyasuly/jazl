@@ -19,6 +19,7 @@ import { Icon } from './Icon';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { Text } from './Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 export type MenuItem = { label: string; icon: IconName; onPress: () => void; tone?: 'danger'; testID?: string };
 type Rect = { x: number; y: number; w: number; h: number };
@@ -84,7 +85,7 @@ function Menu({ st, onClose }: { st: NonNullable<State>; onClose: () => void }) 
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={() => close()}>
       <Animated.View style={[StyleSheet.absoluteFill, backSt]}>
         {ios ? <BlurView intensity={18} tint={scheme === 'dark' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? 'rgba(0,0,0,0.45)' : ios ? 'rgba(20,20,20,0.16)' : 'rgba(0,0,0,0.32)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: scheme === 'dark' ? alpha(fixed.black, 0.45) : ios ? alpha(fixed.ink, 0.16) : alpha(fixed.black, 0.32) }]} />
         <RNPressable accessibilityRole="button" accessibilityLabel={t('Жабу')} style={StyleSheet.absoluteFill} onPress={() => close()} />
       </Animated.View>
       {/* Карточка — нақты карточканың дәл орнында, басылмайды */}
@@ -116,6 +117,6 @@ function Menu({ st, onClose }: { st: NonNullable<State>; onClose: () => void }) 
 const s = StyleSheet.create({
   row: { height: ROW, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 },
   // boxShadow — екі платформада бірдей көрінеді (бұрынғы elevation Android-та қатты қара жиек беретін)
-  cardShadow: { boxShadow: '0 8px 24px rgba(0,0,0,0.12)' },
-  menuShadow: { boxShadow: '0 6px 20px rgba(0,0,0,0.12)' },
+  cardShadow: { boxShadow: `0 8px 24px ${alpha(fixed.black, 0.12)}` },
+  menuShadow: { boxShadow: `0 6px 20px ${alpha(fixed.black, 0.12)}` },
 });

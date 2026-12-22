@@ -23,6 +23,7 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 const DONER = require('@/assets/onboarding/doner.jpg');
 
@@ -106,7 +107,7 @@ function Card({ k: key }: { k: Key }) {
     );
   }
   return (
-    <View style={{ width: z(321), minHeight: z(88), borderRadius: z(24), backgroundColor: c.elevated, padding: z(16), flexDirection: 'row', alignItems: 'center', gap: z(12), boxShadow: '0 12px 32px rgba(0,0,0,0.14)' }}>
+    <View style={{ width: z(321), minHeight: z(88), borderRadius: z(24), backgroundColor: c.elevated, padding: z(16), flexDirection: 'row', alignItems: 'center', gap: z(12), boxShadow: `0 12px 32px ${alpha(fixed.black, 0.14)}` }}>
       {left}
       <View style={{ flex: 1, gap: z(2) }}>
         <Text type="bodyStrong" numberOfLines={1}>{title}</Text>

@@ -9,12 +9,10 @@ import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, 
 
 import { Icon } from './Icon';
 import { Text } from './Text';
+import { alpha, art, fixed } from '@/theme/tokens';
 
 // Қосымшаның жұмсақ түстерімен үйлесетін жұптар (ақ әріп барлығында оқылады)
-const PAIRS: [string, string][] = [
-  ['#7B61FF', '#C86DD7'], ['#2F80ED', '#56CCF2'], ['#11998E', '#38EF7D'], ['#F2994A', '#F2C94C'],
-  ['#EB5757', '#F78CA0'], ['#5B5BD6', '#4FC3F7'], ['#00897B', '#7CB342'], ['#8E2DE2', '#4A00E0'],
-];
+const PAIRS = art.avatars as [string, string][];
 function hash(s: string) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 export function initials(name: string) {
   const w = name.trim().split(/\s+/).filter(Boolean);
@@ -41,7 +39,7 @@ export function GradientAvatar({ name, seed, photo, size = 88, anonymous }: { na
             <LinearGradient colors={[a, b, a]} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           </Animated.View>
           {/* Жоғарғы жұмсақ жарық — көлем береді */}
-          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0)']} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
+          <LinearGradient pointerEvents="none" colors={[alpha(fixed.white, 0.28), alpha(fixed.white, 0)]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
           {anonymous || !ini ? <Icon name="profile" size={size * 0.45} color="onAccent" />
             : <Text size={ini.length > 1 ? 32 : 36} weight="bold" color="onAccent" style={{ fontSize: size * (ini.length > 1 ? 0.36 : 0.41) }}>{ini}</Text>}
         </>

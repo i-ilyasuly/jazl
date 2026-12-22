@@ -19,6 +19,7 @@ import { Button } from '@/ui/Button';
 import { Confetti } from '@/ui/Confetti';
 import { ShimmerText, StaggerTitle } from '@/ui/Motion';
 import { Text } from '@/ui/Text';
+import { fixed } from '@/theme/tokens';
 
 
 export default function PayResultScreen() {
@@ -71,7 +72,7 @@ export default function PayResultScreen() {
   return (
     <View style={[s.wrap, { backgroundColor: c.surface, paddingTop: ins.top + 108, paddingBottom: ins.bottom + 24 }]} testID="pay-success">
       <View style={[s.badge, { backgroundColor: c.green }]}>
-        <Svg width={44} height={44} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
+        <Svg width={44} height={44} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={fixed.white} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
       </View>
       <StaggerTitle size={30} weight="bold" delay={260} text={t('Пакет сіздікі!')} />
       <Text size={15} color="ink2" align="center" style={{ marginTop: -8 }}>{tt('{0} «Пакеттерім» бөліміне қосылды', [name])}</Text>

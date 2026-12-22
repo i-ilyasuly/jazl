@@ -5,8 +5,9 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { alpha, art, fixed } from '@/theme/tokens';
 
-const BODY = '#F2BE1E', BODY_D = '#E0A800', RIB = '#FF5A5A', RIB_D = '#D70015';
+const BODY = art.yellow, BODY_D = art.yellowDeep, RIB = art.red, RIB_D = art.redDeep;
 const W = 170;
 
 export function GiftBox({ open }: { open: boolean }) {
@@ -34,7 +35,7 @@ export function GiftBox({ open }: { open: boolean }) {
         <Svg width={260} height={260} viewBox="-130 -130 260 260">
           {Array.from({ length: 12 }, (_, i) => {
             const a = (i / 12) * Math.PI * 2, b = a + 0.12;
-            return <Path key={i} d={`M0 0 L${Math.cos(a) * 130} ${Math.sin(a) * 130} L${Math.cos(b) * 130} ${Math.sin(b) * 130} Z`} fill="rgba(255,255,255,0.28)" />;
+            return <Path key={i} d={`M0 0 L${Math.cos(a) * 130} ${Math.sin(a) * 130} L${Math.cos(b) * 130} ${Math.sin(b) * 130} Z`} fill={alpha(fixed.white, 0.28)} />;
           })}
         </Svg>
       </Animated.View>

@@ -5,8 +5,9 @@
 import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { art } from '@/theme/tokens';
 
-const COLORS = ['#22C55E', '#F2BE1E', '#7C5CF2', '#2457D6', '#FF5A5A', '#FF8A3D', '#2EC5CE'];
+const COLORS = [art.green, art.yellow, art.violet, art.blue, art.red, art.orange, art.teal];
 const N = 70;
 const DURATION = 2600;
 

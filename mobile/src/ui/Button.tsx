@@ -16,6 +16,7 @@ import { PulsingDots } from './Motion';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { Text, TextScale } from './Text';
+import { brands } from '@/theme/tokens';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'plain' | 'ghost' | 'kaspi';
 type Props = {
@@ -34,7 +35,7 @@ type Props = {
   testID?: string;
 };
 
-const KASPI_RED = '#F14635';
+const KASPI_RED = brands.kaspi;
 const V: Record<Variant, { bg: ColorName | null; fg: ColorName; raw?: string }> = {
   primary: { bg: 'accent', fg: 'dOnAccent' },
   secondary: { bg: 'dSurface', fg: 'ink' },

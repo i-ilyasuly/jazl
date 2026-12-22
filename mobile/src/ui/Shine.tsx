@@ -5,8 +5,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { alpha, fixed } from '@/theme/tokens';
 
-export function Shine({ children, style, delay = 350, color = 'rgba(255,255,255,0.75)', every }: { children: ReactNode; style?: StyleProp<ViewStyle>; delay?: number; color?: string; every?: number }) {
+export function Shine({ children, style, delay = 350, color = alpha(fixed.white, 0.75), every }: { children: ReactNode; style?: StyleProp<ViewStyle>; delay?: number; color?: string; every?: number }) {
   const reduce = useReducedMotion();
   const [w, setW] = useState(0);
   const k = useSharedValue(0);

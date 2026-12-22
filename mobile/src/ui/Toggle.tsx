@@ -10,6 +10,7 @@ import { haptic } from '@/lib/haptics';
 import { Pressable } from './Pressable';
 import { sc } from './scale';
 import { TextScale } from './Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 export function Toggle({ value, onChange, disabled, testID, label }: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean; testID?: string; label?: string }) {
   const { c } = useTheme();
@@ -23,7 +24,7 @@ export function Toggle({ value, onChange, disabled, testID, label }: { value: bo
     <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} disabled={disabled} scaleTo={1}
       hitSlop={8} onPress={() => { haptic.selection(); onChange(!value); }} style={{ opacity: disabled ? 0.5 : 1 }}>
       <View style={{ width: W, height: H, borderRadius: 999, backgroundColor: value ? c.accent : c.line, padding: P, justifyContent: 'center' }}>
-        <Animated.View style={[{ width: T, height: T, borderRadius: 999, backgroundColor: '#FFFFFF', boxShadow: '0 2px 4px rgba(0,0,0,0.15)' }, thumb]} />
+        <Animated.View style={[{ width: T, height: T, borderRadius: 999, backgroundColor: fixed.white, boxShadow: `0 2px 4px ${alpha(fixed.black, 0.15)}` }, thumb]} />
       </View>
     </Pressable>
   );

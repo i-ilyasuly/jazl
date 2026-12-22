@@ -8,6 +8,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import { alpha, fixed } from '@/theme/tokens';
 
 const W = 120, H = 84;
 
@@ -56,6 +57,6 @@ export function GiftFly({ source, size = 160 }: { source: ImageSource; size?: nu
 }
 
 const s = StyleSheet.create({
-  env: { position: 'absolute', boxShadow: '0 6px 20px rgba(0,0,0,0.12)' },
+  env: { position: 'absolute', boxShadow: `0 6px 20px ${alpha(fixed.black, 0.12)}` },
   seal: { position: 'absolute', width: 20, height: 20, borderRadius: 10 },
 });

@@ -26,7 +26,7 @@ import { CITIES } from '@/onboarding/cities';
 import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts } from '@/theme/tokens';
+import { fonts, alpha, fixed } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -38,7 +38,7 @@ type Chip = Kind | 'all' | 'open';
 const CHIPS: { key: Chip; label: string }[] = [
   { key: 'all', label: 'Барлығы' }, { key: 'food', label: KIND_LABEL.food }, { key: 'coffee', label: KIND_LABEL.coffee }, { key: 'hair', label: KIND_LABEL.hair }, { key: 'open', label: 'Қазір ашық' },
 ];
-const SHADOW = '0 4px 14px rgba(0,0,0,0.12)';
+const SHADOW = `0 4px 14px ${alpha(fixed.black, 0.12)}`;
 const rating = (r: number) => String(r).replace('.', ',');
 type Sort = 'near' | 'popular' | 'name';
 const SORT_LABEL: Record<Sort, string> = { near: 'Жақыннан', popular: 'Танымал', name: 'А–Я' };

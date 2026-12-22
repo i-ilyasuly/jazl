@@ -26,7 +26,7 @@ import { usePackVM } from '@/packs/view';
 import { usePurchases } from '@/profile/api';
 import { useCards } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, type ColorName } from '@/theme/tokens';
+import { fonts, type ColorName, alpha, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { HoldButton } from '@/ui/HoldButton';
 import { Skeleton, useToast } from '@/ui/Feedback';
@@ -440,6 +440,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   end: { flexDirection: 'row', alignItems: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, boxShadow: '0 -4px 16px rgba(0,0,0,0.06)' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, boxShadow: `0 -4px 16px ${alpha(fixed.black, 0.06)}` },
   input: { fontFamily: fonts.regular, textAlignVertical: 'top' },
 });

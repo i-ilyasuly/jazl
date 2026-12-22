@@ -44,7 +44,7 @@ import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
 import { setWait, useWaits } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts } from '@/theme/tokens';
+import { fonts, alpha, fixed } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Button } from '@/ui/Button';
 import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, PullArea, useParallax } from '@/ui/Parallax';
@@ -444,7 +444,7 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <View style={{ flex: 1 }} testID="gallery">
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, bgSt]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fixed.black }, bgSt]} />
       <GestureDetector gesture={pan}>
       <Animated.View style={[{ flex: 1 }, photoSt]}>
       <FlatList ref={list} data={photos} horizontal pagingEnabled initialScrollIndex={start} getItemLayout={(_, k) => ({ length: width, offset: width * k, index: k })}
@@ -455,12 +455,12 @@ function Gallery({ photos, start, onClose }: { photos: string[]; start: number; 
       </GestureDetector>
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, chromeSt]}>
       <View style={[g.head, { top: ins.top + 8 }]}>
-        <Text size={15} weight="semibold" style={{ color: '#FFFFFF' }}>{`${i + 1} / ${photos.length}`}</Text>
+        <Text size={15} weight="semibold" style={{ color: fixed.white }}>{`${i + 1} / ${photos.length}`}</Text>
         <Pressable testID="gallery-close" accessibilityLabel={t('Жабу')} onPress={onClose} style={g.close}><Icon name="x" size={22} color="onAccent" /></Pressable>
       </View>
       <View style={[g.thumbs, { bottom: ins.bottom + 16 }]}>
         {photos.map((u, k) => (
-          <Pressable key={u + k} accessibilityLabel={`${k + 1}`} onPress={() => { list.current?.scrollToIndex({ index: k, animated: true }); setI(k); }} style={[g.thumb, k === i ? { borderColor: '#FFFFFF' } : null]}>
+          <Pressable key={u + k} accessibilityLabel={`${k + 1}`} onPress={() => { list.current?.scrollToIndex({ index: k, animated: true }); setI(k); }} style={[g.thumb, k === i ? { borderColor: fixed.white } : null]}>
             <Image source={{ uri: u }} style={StyleSheet.absoluteFill} contentFit="cover" />
           </Pressable>
         ))}
@@ -499,7 +499,7 @@ function PayBar({ price, save, onBuy, onGift }: { price: string; save: string | 
         {save ? <Text exact size={12} weight="semibold" tracking={0} color="success" numberOfLines={1} testID="offer-pay-save">{save}</Text> : null}
       </View>
       <Button variant="secondary" title={t('Сыйлау')} onPress={onGift} testID="offer-gift" style={{ width: sc(96, k), paddingHorizontal: 0 }} />
-      <Shine delay={700} every={3200} style={{ flex: 1, borderRadius: 999 }} color="rgba(255,255,255,0.32)">
+      <Shine delay={700} every={3200} style={{ flex: 1, borderRadius: 999 }} color={alpha(fixed.white, 0.32)}>
         <Button title={t('Төлеу')} onPress={onBuy} testID="offer-pay" />
       </Shine>
     </>
@@ -530,13 +530,13 @@ function Dot({ i, x, width, k }: { i: number; x: SharedValue<number>; width: num
     const d = Math.min(1, Math.abs(x.get() / Math.max(1, width) - i));
     return { width: (14 - 9 * d) * k, opacity: 1 - 0.4 * d };
   });
-  return <Animated.View style={[{ height: sc(5, k), borderRadius: 3, backgroundColor: '#FFFFFF' }, a]} />;
+  return <Animated.View style={[{ height: sc(5, k), borderRadius: 3, backgroundColor: fixed.white }, a]} />;
 }
 
 const s = StyleSheet.create({
   // Нүктелер капсуласы тақырыпқа тәуелсіз — фото үстінде күңгірт әйнек (Патша, 2026-12-04: түнде ақ капсула ақ нүктелерді жасырған);
   // мазмұн парағы фотоның үстіне 24 кіретіндіктен нүктелер 24 + 14 жоғары
-  dots: { position: 'absolute', bottom: 24 + 14, alignSelf: 'center', backgroundColor: 'rgba(18,18,17,0.55)', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
+  dots: { position: 'absolute', bottom: 24 + 14, alignSelf: 'center', backgroundColor: alpha(fixed.dim, 0.55), flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 12 },
   sheet: { marginTop: -24, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 24, paddingBottom: 12, paddingHorizontal: 20, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center' },
   pill: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
@@ -551,7 +551,7 @@ const s = StyleSheet.create({
 });
 const g = StyleSheet.create({
   head: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: alpha(fixed.white, 0.18), alignItems: 'center', justifyContent: 'center' },
   thumbs: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8 },
   thumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent' },
 });

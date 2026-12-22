@@ -24,8 +24,9 @@ import { Text, TextScale } from '@/ui/Text';
 import { goBack } from '@/lib/nav';
 import { daysLeft, packState, type PackState } from './api';
 import type { PackVM } from './view';
+import { fixed } from '@/theme/tokens';
 
-export const SOON_INK = '#D9480F';
+export const SOON_INK = fixed.soonInk;
 
 // Шкала (анимация №3/5): ашылғанда сегменттер солдан оңға кезекпен толады; бірлік жұмсалғанда соңғы толы сегмент оңнан солға қарай «ағып» кетеді.
 function Seg({ on, i, color, track, reduce, h = 8, gap = 4 }: { on: boolean; i: number; color: string; track: string; reduce: boolean; h?: number; gap?: number }) {

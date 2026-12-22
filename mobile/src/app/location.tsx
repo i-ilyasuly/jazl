@@ -23,6 +23,7 @@ import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 /** Чиптердің орны (Figma, 353 енді карта ішінде) */
 const CHIP_AT: [number, number][] = [[22, 40], [180, 214], [30, 262]];
@@ -67,7 +68,7 @@ export default function LocationAsk() {
         <View style={{ position: 'absolute', left: z(131), top: z(126), width: z(90), height: z(90), borderRadius: 999, backgroundColor: c.accentSoft }} />
         <View style={{ position: 'absolute', left: z(165), top: z(160), width: z(22), height: z(22), borderRadius: 999, borderWidth: z(4), borderColor: c.dBg, backgroundColor: c.accent }} />
         {chips.map((v, i) => (
-          <View key={v.slug} style={{ position: 'absolute', left: z(CHIP_AT[i][0]), top: z(CHIP_AT[i][1]), flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(6), paddingRight: z(12), paddingVertical: z(6), borderRadius: 999, backgroundColor: c.dBg, boxShadow: '0 4px 6px rgba(0,0,0,0.12)' }}>
+          <View key={v.slug} style={{ position: 'absolute', left: z(CHIP_AT[i][0]), top: z(CHIP_AT[i][1]), flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(6), paddingRight: z(12), paddingVertical: z(6), borderRadius: 999, backgroundColor: c.dBg, boxShadow: `0 4px 6px ${alpha(fixed.black, 0.12)}` }}>
             <View style={{ width: z(28), height: z(28), borderRadius: 999, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="gStore" size={z(16)} color="dOnAccent" /></View>
             <View>
               <Text exact size={13} weight="semibold" tracking={0} numberOfLines={1}>{v.name}</Text>

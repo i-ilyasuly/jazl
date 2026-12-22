@@ -19,7 +19,7 @@ import { Share, StyleSheet, View, useWindowDimensions, type StyleProp, type Text
 import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { trackingFor, type ColorName } from '@/theme/tokens';
+import { trackingFor, type ColorName, alpha, fixed } from '@/theme/tokens';
 import { useContextMenu } from '@/ui/ContextMenu';
 import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
@@ -174,7 +174,7 @@ function InstPill({ months }: { months: number }) {
   const S = useS();
   return (
     <View style={[S.pill, { backgroundColor: c.yellow }]} accessibilityLabel={tt('Бөліп төлеу · {0} ай', [months])}>
-      <Text size={12} weight="semibold" style={[S.f12, { color: '#121211' }]}>{`0·0·${months}`}</Text>
+      <Text size={12} weight="semibold" style={[S.f12, { color: fixed.nearBlack }]}>{`0·0·${months}`}</Text>
     </View>
   );
 }
@@ -324,7 +324,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
 const z = (n: number, k: number) => Math.round(n * k * 2) / 2;
 function makeStyles(k: number) {
   const st = StyleSheet.create({
-    card: { borderRadius: z(16, k), boxShadow: '0 4px 16px rgba(0,0,0,0.04)' },
+    card: { borderRadius: z(16, k), boxShadow: `0 4px 16px ${alpha(fixed.black, 0.04)}` },
     shrink: { flexShrink: 1 },
     pills: { flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     nameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
@@ -364,5 +364,5 @@ function makeStyles(k: number) {
 }
 
 const s = StyleSheet.create({
-  tint: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  tint: { backgroundColor: alpha(fixed.white, 0.08) },
 });

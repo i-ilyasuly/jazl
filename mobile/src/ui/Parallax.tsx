@@ -20,6 +20,7 @@ import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
 import { sc } from './scale';
 import { Text } from './Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 export const BAR = 52; // жолақтың биіктігі (қауіпсіз аймақтан төмен)
 const PULL_MAX = 220; // «резеңке» шегі: саусақ қанша тартса да сурет одан артық созылмайды
@@ -97,8 +98,8 @@ export function useParallax(hero: SharedValue<number>): ParallaxState {
 export function HeroOverlay({ top, shadeStyle }: { top: number; shadeStyle: ReturnType<typeof useAnimatedStyle> }) {
   return (
     <>
-      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.32)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { bottom: undefined, height: top + 72 }]} />
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, shadeStyle]} />
+      <LinearGradient pointerEvents="none" colors={[alpha(fixed.black, 0.32), alpha(fixed.black, 0)]} style={[StyleSheet.absoluteFill, { bottom: undefined, height: top + 72 }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fixed.black }, shadeStyle]} />
     </>
   );
 }

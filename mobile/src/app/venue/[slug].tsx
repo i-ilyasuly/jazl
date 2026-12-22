@@ -42,9 +42,10 @@ import { Sheet } from '@/ui/Sheet';
 import { Strike } from '@/ui/Strike';
 import { Text, TextScale } from '@/ui/Text';
 import { VerifiedBadge, isVerified } from '@/ui/Verified';
+import { fixed } from '@/theme/tokens';
 
 const CITY: Record<string, string> = { karaganda: 'Қарағанды', astana: 'Астана', almaty: 'Алматы' };
-const LOGO_BG = '#C2410C'; // Figma: логотипі жоқ мекеменің белгісі — бас әріп ақпен, екі тақырыпта да бірдей
+const LOGO_BG = fixed.venueLogoBg; // Figma: логотипі жоқ мекеменің белгісі — бас әріп ақпен, екі тақырыпта да бірдей
 type Tab = 'offers' | 'about' | 'reviews';
 type Review = { name: string; stars: number; text: string | null; at: string };
 
@@ -154,7 +155,7 @@ export default function VenueScreen() {
             <View style={S.nameRow}>
               <View style={[S.logo, { backgroundColor: LOGO_BG, borderColor: c.dSurface }]}>
                 {v.logoUrl ? <Image source={{ uri: v.logoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
-                  : <Text exact size={24} weight="bold" tracking={-2.5} style={{ color: '#FFFFFF' }}>{v.name.charAt(0)}</Text>}
+                  : <Text exact size={24} weight="bold" tracking={-2.5} style={{ color: fixed.white }}>{v.name.charAt(0)}</Text>}
               </View>
               <View style={{ flex: 1, gap: sc(2, k) }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(6, k) }}>
@@ -222,7 +223,7 @@ export default function VenueScreen() {
                 ))}
               </ListGroup>
               {branch?.lat ? (
-                <Pressable testID="venue-map" accessibilityLabel={t('Картада көрсету')} onPress={() => directions()} scaleTo={0.99} style={[S.map, { backgroundColor: '#E8EEE6' }]}>
+                <Pressable testID="venue-map" accessibilityLabel={t('Картада көрсету')} onPress={() => directions()} scaleTo={0.99} style={[S.map, { backgroundColor: fixed.miniMapBg }]}>
                   <View style={[S.road, { top: '35%', height: 7 }]} /><View style={[S.road, { top: '70%', height: 6 }]} />
                   <View style={[S.roadV, { left: '30%', width: 17 }]} /><View style={[S.roadV, { left: '68%', width: 14 }]} />
                   <View style={S.pin}><Icon name="pin" size={sc(36, k)} color="orange" /></View>
@@ -347,8 +348,8 @@ const base = StyleSheet.create({
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
   note: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
   map: { height: 140, borderRadius: 16, overflow: 'hidden' },
-  road: { position: 'absolute', left: 0, right: 0, backgroundColor: '#FFFFFF' },
-  roadV: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#FFFFFF' },
+  road: { position: 'absolute', left: 0, right: 0, backgroundColor: fixed.white },
+  roadV: { position: 'absolute', top: 0, bottom: 0, backgroundColor: fixed.white },
   pin: { position: 'absolute', left: '45%', top: '28%' },
   review: { borderRadius: 16, padding: 14, gap: 6 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1 },

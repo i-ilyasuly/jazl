@@ -1,0 +1,173 @@
+// Medeo-ның БАРЛЫҚ түсі — осы бір файлда (Патша, 2026-12-22). Түсті тек осы жерде өзгертеміз:
+// экрандар (src/theme/tokens.ts арқылы), ашылу экраны мен Android белгішесінің фоны (app.config.js),
+// белгіше суреттері (npm run brand:assets) — бәрі осыдан оқиды. Басқа жерге hex/rgba жазуға болмайды (colors.test.ts тексереді).
+// CommonJS: app.config.js мен скрипттер де оқи алуы үшін.
+
+// ── 1. Бренд: қосымшаның негізгі түсін ауыстыру үшін осы екі блокты өзгертеміз ──
+/** Негізгі түс (A · Мұз, көк): батырма, сілтеме, белгі, әмиян. night* — түнгі режим */
+const BRAND = {
+  main: '#0A57E6', soft: '#E7EFFF', ink: '#0A3FA8', strong: '#0841B0', on: '#FFFFFF',
+  night: '#5B95FF', nightSoft: '#14233F', nightOn: '#06142E',
+  walletFrom: '#0841C3', walletTo: '#308AFF',
+};
+/** Екінші түс (сары): белгінің өзегі, ★, бөліп төлеу */
+const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', ink: '#854D0E', night: '#F5C842', nightSoft: '#3A321A' };
+
+// ── 2. Негізгі бейтарап түстер ──
+const WHITE = '#FFFFFF';
+const BLACK = '#000000';
+const PAPER = '#F4F4F2'; // жарық режимнің ашық сұр фоны
+
+// ── 3. Жарық / түнгі тақырып. Кілт атаулары Figma айнымалыларымен бірдей ──
+const theme = {
+  light: {
+    bg: PAPER, surface: WHITE, ink: '#111111', ink2: '#55555B', ink3: '#6E6E74', line: '#E6E6E2', fill: PAPER, // ink…line — Duet (бұрын #121211 / #606065 / #636368 / #ECECEA)
+    // Duet · Тақырып (жарық) + Бренд A · Мұз. dBg — бет фоны (ақ), dSurface — контейнер (сұр), surface2 — ішкі контейнер, elevated — парақ/қалқыма
+    dBg: WHITE, dSurface: PAPER, surface2: '#EBEBE7', elevated: WHITE,
+    success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: '#C1121F', dangerSoft: '#FDE8EA',
+    info: '#1D4ED8', infoSoft: '#E6EDFF', accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, accentStrong: BRAND.strong,
+    green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
+    orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
+    violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
+    blue: '#2457D6', blueSoft: '#E9F0FD',
+    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink,
+    red: '#D70015', redSoft: '#FDECEC', redStrong: '#D70015',
+    // Қосымша (айнымалысыз) түстер
+    onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
+    black: BLACK, // Apple батырмасы (брендбук)
+    segment: '#E9E9E6', // қойындылар (сегмент) жолағы
+    track: '#E4E4E0', // прогресс жолағы, бөлгіш
+    fillAlt: '#EDEDEA', // екінші деңгейлі фон
+    catTile: PAPER, // басты беттің санат тақтайшасы (Figma 1д · D шешімі: бірыңғай #F4F4F2)
+    homeBg: WHITE, // басты бет фоны (Figma 1д · D шешімі: таза ақ)
+    homeContainer: PAPER, // басты беттің барлық контейнері: іздеу, санат, сақина, карточка (Figma 1д · D шешімі)
+    fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
+    danger: '#DC2626', // жою әрекеті (белгіше, батырма)
+    dangerText: '#D70015',
+    promoBlue: '#2F6BEB', // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
+    teal: '#0F766E', // профиль «Қауіпсіздік» белгішесінің фоны
+    visa: '#1A1F71', // Visa белгісінің фоны (брендбук; Figma 23 P2)
+    amber: '#F59E0B', // профиль «Medeo бонусы» белгішесі (Figma 06)
+    tileGrey: '#6B6B70', // профиль «Чектер», «Шарттар» белгішесі (қараңғыда #636368)
+    radio: '#D4D4D0', // таңдалмаған радио/белгі жиегі (Figma 09 «Тіл таңдау»)
+    telegram: '#0088CC', // Telegram батырмасы (Figma 09/10 ережесі: #2AABEE → #0088CC, 3,9:1)
+    googleBorder: '#747775', // Google батырмасының жиегі (Google брендбук; қараңғыда — line)
+    telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
+    chev: '#9A9A9F', // тізімдегі › белгісі
+    photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
+    hotCard: '#FEF5CA', topCard: '#DEEBFC', // ақылы карточка фоны — Figma 02 «1г · А» (Патша 2026-12-11): «Ыстық» (сары), «ТОП» (көк)
+    scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
+    glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
+    glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
+    glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
+    // Навигация 2-раунд + Яндекс логикасындағы іздеу (Патша, 2026-12-10, Figma 02 «Навигация — 2-раунд»)
+    // tabPill — навигация көлеңкесі: Claude-тағыдай бейтарап сұр (6-раунд A, Патша 2026-12-14; бұрын #F0F0EC)
+    tabPill: '#F3F3F3', tabOff: '#9A9A9E', searchFill: '#E9E9E5',
+    shadow: BLACK,
+    // Duet 2 · 15 «Medeo бонусы» әмияны (883:14921): көк градиент (151,7°, 0 → 71,4%), белгі фоны — ақ 18%; түнгіде де дәл осы
+    walletFrom: BRAND.walletFrom, walletTo: BRAND.walletTo, walletChip: 'rgba(255,255,255,0.18)',
+  },
+  dark: {
+    bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#8E8E95', line: '#2C2C31', fill: '#2A2A2C', // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
+    // Duet · Тақырып (түнгі) + Бренд A · Мұз (brandDark, brandSoftDark, onBrandDark)
+    dBg: '#0B0B0C', dSurface: '#17171A', surface2: '#222226', elevated: '#1E1E22',
+    success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: '#FF6B6B', dangerSoft: '#3A1416',
+    info: '#7AA2FF', infoSoft: '#16203D', accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, accentStrong: BRAND.night,
+    green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
+    orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
+    violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
+    blue: '#4C8DFF', blueSoft: '#17253F',
+    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night,
+    red: '#FF5A5A', redSoft: '#3A1C1C', redStrong: '#D70015',
+    // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
+    // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.
+    onAccent: WHITE,
+    black: BLACK,
+    segment: '#2C2C2E',
+    track: '#383D3B',
+    fillAlt: '#2C2C2E',
+    catTile: '#1C1C1E',
+    homeBg: '#0E0E0F',
+    homeContainer: '#1C1C1E',
+    fillWeak: '#222224',
+    danger: '#EF4444',
+    dangerText: '#FF5A5A',
+    promoBlue: '#2F6BEB',
+    teal: '#0F766E',
+    visa: '#1A1F71',
+    amber: '#F59E0B',
+    tileGrey: '#636368',
+    radio: '#48484A',
+    telegram: '#0088CC',
+    googleBorder: '#2C2C2E',
+    telegramBrand: '#2AABEE',
+    chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
+    photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
+    hotCard: '#3A321A', topCard: '#17253F', // Figma 02/14/18 қараңғы кадрлары (2026-12-12)
+    scrim: 'rgba(0,0,0,0.60)',
+    glassTint: 'rgba(28,28,30,0.72)',
+    glassTintThin: 'rgba(28,28,30,0.45)',
+    glassFlat: 'rgba(28,28,30,0.94)',
+    tabPill: '#2E2E30', tabOff: '#8A8A8F', searchFill: '#323234',
+    shadow: BLACK,
+    walletFrom: BRAND.walletFrom, walletTo: BRAND.walletTo, walletChip: 'rgba(255,255,255,0.18)',
+  },
+};
+
+// ── 4. Тақырыпқа тәуелсіз түстер (екі режимде бірдей) ──
+const fixed = {
+  white: WHITE,
+  black: BLACK,
+  nearBlack: '#121211', // сары белгі үстіндегі жазу
+  ink: '#141414', // қою жартылай мөлдір күңгірт
+  dim: '#121211',
+  cameraBg: '#0F0F12', // камерасыз сканер
+  scanOk: '#30D158', // сканер ұстағанда, тірі растау нүктесі
+  scanGlow: '#3380FF', // сканер сызығының жарығы
+  paidGreen: '#15803D', // «Төленді» экраны
+  liveOld: '#6B6B70',
+  liveOldDot: '#BDBDC2',
+  venueLogoBg: '#C2410C', // логотипі жоқ мекеменің белгісі
+  soonInk: '#D9480F',
+  miniMapBg: '#E8EEE6',
+  glassShadow: '#0D142E',
+  previewLight: '#F5F7FA', // тақырып таңдау үлгісі
+  previewDark: '#12141A',
+  previewDarkBar: '#333842',
+};
+
+// ── 5. Суреттер мен анимациялар (конфетти, сыйлық, санат белгішелері, аватар) ──
+const art = {
+  yellow: YELLOW.main, yellowDeep: '#E0A800',
+  red: '#FF5A5A', redDeep: '#D70015',
+  green: '#22C55E', leaf: '#5E9F35', bread: '#C2884E',
+  violet: '#7C5CF2', blue: '#2457D6', blueBadge: '#2F6BEB',
+  orange: '#FF8A3D', flame: '#F1592A', teal: '#2EC5CE',
+  avatars: [
+    ['#7B61FF', '#C86DD7'], ['#2F80ED', '#56CCF2'], ['#11998E', '#38EF7D'], ['#F2994A', '#F2C94C'],
+    ['#EB5757', '#F78CA0'], ['#5B5BD6', '#4FC3F7'], ['#00897B', '#7CB342'], ['#8E2DE2', '#4A00E0'],
+  ],
+};
+
+// ── 6. Бөтен брендтер (брендбук): өзгертпейміз ──
+const brands = {
+  telegram: '#2AABEE', kaspi: '#F14635', halyk: '#00896B', visa: '#1A1F71',
+  mcRed: '#EB001B', mcYellow: '#F79E1B', mcOrange: '#FF5F00', mcInk: '#141413',
+  googleBlue: '#4285F4', googleGreen: '#34A853', googleYellow: '#FBBC05', googleRed: '#EA4335',
+};
+
+// ── 7. Android түнгі картасы ──
+const mapNight = {
+  ground: '#1D2027', label: '#8A8F98', admin: '#2C303A', park: '#1F2A26', road: '#2C303A', roadStroke: '#22252C',
+  highway: '#3A3F4B', transit: '#262A32', water: '#0F1A2A', waterLabel: '#4D5A6B',
+};
+
+// ── 8. Белгі, ашылу экраны, жүйелік хабарлама ──
+const logo = {
+  bg: BRAND.main, petal: WHITE, core: YELLOW.main,
+  petalNight: BRAND.night, coreNight: YELLOW.night, iconDarkBg: '#111111',
+  splashBg: BRAND.main, splashBgNight: '#0B0B0C',
+  notification: '#121211',
+};
+
+module.exports = { theme, fixed, art, brands, mapNight, logo };

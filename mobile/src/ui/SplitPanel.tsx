@@ -10,6 +10,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
+import { alpha, fixed } from '@/theme/tokens';
 
 const SPRING = { damping: 26, stiffness: 260, mass: 0.9 };
 
@@ -61,7 +62,7 @@ export function SplitPanel({ snaps, index, onIndex, bottom, hidden, header, chil
 
 const s = StyleSheet.create({
   panel: { position: 'absolute', left: 0, right: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden',
-    boxShadow: '0 -4px 36px rgba(0,0,0,0.12)' },
+    boxShadow: `0 -4px 36px ${alpha(fixed.black, 0.12)}` },
   grab: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
   handle: { width: 40, height: 5, borderRadius: 3 },
 });

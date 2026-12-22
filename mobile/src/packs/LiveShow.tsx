@@ -13,6 +13,7 @@ import { useSensitive } from '@/lib/sensitive';
 import { Pressable } from '@/ui/Pressable';
 import { Sway } from '@/ui/Sway';
 import { Text } from '@/ui/Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 export const LIVE_MS = 5 * 60_000;
 const hms = (d: Date) => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Almaty' });
@@ -40,26 +41,26 @@ function Body({ at, units, title, venue, left, total, word, onClose }: { at: str
     return () => cancelAnimation(blink);
   }, [reduce, old, blink]);
   const dot = useAnimatedStyle(() => ({ opacity: blink.get() }));
-  const bg = old ? '#6B6B70' : '#15803D';
+  const bg = old ? fixed.liveOld : fixed.paidGreen;
   return (
     <View style={[s.page, { backgroundColor: bg, paddingTop: ins.top + 40, paddingBottom: ins.bottom + 20 }]} testID="live-show" accessibilityLiveRegion="polite">
       <View style={s.pill}>
-        <Animated.View style={[s.dot, { backgroundColor: old ? '#BDBDC2' : '#30D158' }, dot]} />
-        <Text size={14} weight="semibold" style={{ color: '#FFFFFF' }}>{old ? t('Ескірді') : t('Төленді · кассирге көрсетіңіз')}</Text>
+        <Animated.View style={[s.dot, { backgroundColor: old ? fixed.liveOldDot : fixed.scanOk }, dot]} />
+        <Text size={14} weight="semibold" style={{ color: fixed.white }}>{old ? t('Ескірді') : t('Төленді · кассирге көрсетіңіз')}</Text>
       </View>
       {old ? null : (
         <Sway style={s.check}>
-          <Svg width={56} height={56} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke="#15803D" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
+          <Svg width={56} height={56} viewBox="0 0 24 24"><Path d="M5 12.5L10 17L19 7.5" stroke={fixed.paidGreen} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
         </Sway>
       )}
-      <Text size={30} weight="bold" align="center" style={{ color: '#FFFFFF' }}>{`${units} × ${title}`}</Text>
-      <Text size={16} align="center" style={{ color: 'rgba(255,255,255,0.85)' }}>{venue}</Text>
-      <Text size={56} weight="bold" align="center" style={{ color: '#FFFFFF', fontVariant: ['tabular-nums'], marginTop: 8 }} testID="live-clock">{hms(now)}</Text>
-      <Text size={14} align="center" style={{ color: 'rgba(255,255,255,0.8)' }}>{tt('Қолданылды: {0}', [hms(new Date(at))])}</Text>
-      <View style={s.bar}><View style={{ width: `${(leftMs / LIVE_MS) * 100}%`, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' }} /></View>
-      <Text size={14} align="center" style={{ color: 'rgba(255,255,255,0.85)' }}>{old ? t('Бұл растау енді жарамсыз') : tt('Экран жарамды: {0}', [`${mm}:${String(ss).padStart(2, '0')}`])}</Text>
+      <Text size={30} weight="bold" align="center" style={{ color: fixed.white }}>{`${units} × ${title}`}</Text>
+      <Text size={16} align="center" style={{ color: alpha(fixed.white, 0.85) }}>{venue}</Text>
+      <Text size={56} weight="bold" align="center" style={{ color: fixed.white, fontVariant: ['tabular-nums'], marginTop: 8 }} testID="live-clock">{hms(now)}</Text>
+      <Text size={14} align="center" style={{ color: alpha(fixed.white, 0.8) }}>{tt('Қолданылды: {0}', [hms(new Date(at))])}</Text>
+      <View style={s.bar}><View style={{ width: `${(leftMs / LIVE_MS) * 100}%`, height: 6, borderRadius: 3, backgroundColor: fixed.white }} /></View>
+      <Text size={14} align="center" style={{ color: alpha(fixed.white, 0.85) }}>{old ? t('Бұл растау енді жарамсыз') : tt('Экран жарамды: {0}', [`${mm}:${String(ss).padStart(2, '0')}`])}</Text>
       <View style={{ flex: 1 }} />
-      <Text size={13} align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>{tt('Пакетте қалды: {0} / {1} {2}. Кассир уақыттың жүріп тұрғанын және мекеме атауын көреді — бұл скриншот емес екенінің белгісі.', [left, total, word])}</Text>
+      <Text size={13} align="center" style={{ color: alpha(fixed.white, 0.75) }}>{tt('Пакетте қалды: {0} / {1} {2}. Кассир уақыттың жүріп тұрғанын және мекеме атауын көреді — бұл скриншот емес екенінің белгісі.', [left, total, word])}</Text>
       <Pressable testID="live-close" onPress={onClose} style={s.btn} accessibilityRole="button"><Text size={17} weight="semibold" style={{ color: bg }}>{t('Дайын')}</Text></Pressable>
     </View>
   );
@@ -76,9 +77,9 @@ export function LiveShow(p: { open: boolean; at: string; units: number; title: s
 
 const s = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 24, gap: 10, alignItems: 'stretch' },
-  pill: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: 'rgba(0,0,0,0.18)' },
+  pill: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: alpha(fixed.black, 0.18) },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  check: { width: 96, height: 96, borderRadius: 48, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginVertical: 8 },
-  bar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden', marginTop: 8 },
-  btn: { height: 52, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  check: { width: 96, height: 96, borderRadius: 48, backgroundColor: fixed.white, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginVertical: 8 },
+  bar: { height: 6, borderRadius: 3, backgroundColor: alpha(fixed.white, 0.25), overflow: 'hidden', marginTop: 8 },
+  btn: { height: 52, borderRadius: 16, backgroundColor: fixed.white, alignItems: 'center', justifyContent: 'center' },
 });

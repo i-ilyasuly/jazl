@@ -30,6 +30,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
+import { fixed } from '@/theme/tokens';
 
 // Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
@@ -204,7 +205,7 @@ export function Banners({ k }: { k: number }) {
             <Image source={item.art} style={{ position: 'absolute', left: sc(214, k), top: sc(12, k), width: sc(96, k), height: sc(96, k) }} contentFit="contain" />
             <Text exact size={17} weight="bold" lineHeight={21} color="dOnAccent" numberOfLines={2} style={{ position: 'absolute', left: sc(18, k), top: sc(16, k), width: sc(186, k) }}>{item.title}</Text>
             {/* Figma: сілтеме-түйме тұрақты ақ (#FFFFFF, айнымалысыз), мәтіні — слайд түсі */}
-            <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: '#FFFFFF' }]}>
+            <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: fixed.white }]}>
               <Text exact size={13} weight="semibold" color={item.bg}>{`${item.cta}  ›`}</Text>
             </View>
           </Pressable>
@@ -221,7 +222,7 @@ export function Banners({ k }: { k: number }) {
 const DOTS: [number, number, number, number][] = [[21, 33, 4, 0.5], [30, 30, 4, 0.7], [39, 24, 3, 0.6], [26, 20, 5, 0.7], [15, 23, 4, 0.4], [44, 17, 3, 0.65], [161, 23, 4, 0.3], [182, 22, 3, 0.75], [167, 19, 3, 0.35], [174, 18, 4, 0.7], [178, 11, 5, 0.35],
   [20, 123, 4, 0.75], [46, 123, 5, 0.45], [36, 128, 4, 0.7], [22, 133, 4, 0.65], [39, 136, 5, 0.35], [165, 126, 4, 0.6], [180, 133, 5, 0.55], [153, 143, 4, 0.55], [170, 129, 4, 0.7], [177, 139, 4, 0.65]];
 function Dots({ k }: { k: number }) {
-  return <>{DOTS.map(([x, y, d, o], j) => <View key={j} style={{ position: 'absolute', left: sc(x, k), top: sc(Math.round((y * SLIDE_H) / 156), k), width: sc(d, k), height: sc(d, k), borderRadius: sc(d, k), backgroundColor: '#FFFFFF', opacity: o }} />)}</>;
+  return <>{DOTS.map(([x, y, d, o], j) => <View key={j} style={{ position: 'absolute', left: sc(x, k), top: sc(Math.round((y * SLIDE_H) / 156), k), width: sc(d, k), height: sc(d, k), borderRadius: sc(d, k), backgroundColor: fixed.white, opacity: o }} />)}</>;
 }
 
 export function WeekCard({ o }: { o: OfferVM }) {

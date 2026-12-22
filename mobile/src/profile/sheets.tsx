@@ -16,6 +16,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { fixed } from '@/theme/tokens';
 
 /** Тақырып блогы (Figma «Тақырып»): H2 → 4 → Caption ink2 */
 function Head({ title, sub }: { title: string; sub?: string }) {
@@ -163,10 +164,10 @@ function Preview({ mode }: { mode: ThemeChoice }) {
   const { c } = useTheme();
   const k = usePageScale();
   const dark = mode === 'dark';
-  const bar = dark ? '#333842' : '#ffffff';
+  const bar = dark ? fixed.previewDarkBar : fixed.white;
   return (
-    <View style={{ height: sc(110, k), borderRadius: sc(12, k), overflow: 'hidden', backgroundColor: dark ? '#12141a' : '#f5f7fa', paddingHorizontal: sc(8, k), paddingTop: sc(14, k) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {mode === 'system' ? <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '50.5%', backgroundColor: '#12141a' }} /> : null}
+    <View style={{ height: sc(110, k), borderRadius: sc(12, k), overflow: 'hidden', backgroundColor: dark ? fixed.previewDark : fixed.previewLight, paddingHorizontal: sc(8, k), paddingTop: sc(14, k) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {mode === 'system' ? <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '50.5%', backgroundColor: fixed.previewDark }} /> : null}
       {[0, 1, 2].map((i) => <View key={i} style={{ height: sc(14, k), borderRadius: sc(5, k), backgroundColor: bar, opacity: mode === 'system' ? 0.85 : 1, marginBottom: sc(8, k) }} />)}
       <View style={{ height: sc(16, k), borderRadius: sc(8, k), backgroundColor: c.accent, marginTop: sc(4, k) }} />
     </View>

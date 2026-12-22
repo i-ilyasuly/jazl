@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import { Pressable } from './Pressable';
 import { sc } from './scale';
 import { Text } from './Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 // Duet 04: 117×40, бұрыш 20, ink фон, белгіше 18 + «Картада» 14 Semi Bold (bg түсі), шегініс 16, аралық 8; × k
 // Тізім төмен айналса — батырма төмен түсіп жасырылады (карточканы жаппасын); айналдыру тоқтаса не жоғары айналса — қайта шығады (Патша, 20.12)
@@ -52,5 +53,5 @@ export function MapFab({ bottom, testID = 'map-fab', k = 1, hide }: { bottom: nu
 
 const s = StyleSheet.create({
   wrap: { position: 'absolute', right: 16 },
-  fab: { flexDirection: 'row', alignItems: 'center', boxShadow: '0 3px 24px rgba(0,0,0,0.16)' },
+  fab: { flexDirection: 'row', alignItems: 'center', boxShadow: `0 3px 24px ${alpha(fixed.black, 0.16)}` },
 });

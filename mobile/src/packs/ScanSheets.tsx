@@ -30,10 +30,11 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import type { PackVM } from './view';
+import { alpha, fixed } from '@/theme/tokens';
 
-const WHITE = '#FFFFFF';
+const WHITE = fixed.white;
 /** v3-f/g фоны (Figma #0F0F12 — жарықта да, қараңғыда да камера экраны) */
-export const PERM_BG = '#0F0F12';
+export const PERM_BG = fixed.cameraBg;
 const KIND_ICON = { food: 'burger', coffee: 'cup', hair: 'scissors' } as const;
 
 /** Қазақша ілік септік жалғауы (Figma «Бұл Tasty-дің QR-ы»): соңғы дыбыс пен соңғы дауысты бойынша -ның/-нің/-дың/-дің/-тың/-тің */
@@ -59,19 +60,19 @@ export function PermBody({ denied, onAllow, onSettings, onCode }: { denied: bool
   const z = (n: number) => sc(n, k);
   return (
     <View style={{ paddingHorizontal: z(32), gap: z(16), alignItems: 'center' }} testID={denied ? 'perm-off' : 'perm-ask'}>
-      <View style={{ width: z(84), height: z(84), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: z(84), height: z(84), borderRadius: 999, backgroundColor: alpha(fixed.white, 0.12), alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="gCamera" size={z(40)} color="onAccent" />
       </View>
       <Text exact size={24} weight="bold" tracking={0} align="center" accessibilityRole="header" style={{ color: WHITE }}>{denied ? t('Камера өшірулі тұр') : t('Камераға рұқсат беріңіз')}</Text>
-      <Text exact size={15} lineHeight={22} tracking={0} align="center" style={{ color: 'rgba(255,255,255,0.72)' }}>
+      <Text exact size={15} lineHeight={22} tracking={0} align="center" style={{ color: alpha(fixed.white, 0.72) }}>
         {denied ? t('Medeo-ға камера рұқсаты берілмеген. Баптаулардан бір қосқышты қосыңыз да, осында ораласыз.') : t('Кассадағы QR-ды оқу үшін ғана керек. Суретке түсірмейміз, ештеңе сақтамаймыз.')}
       </Text>
       {denied ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), flexWrap: 'wrap', justifyContent: 'center' }} testID="perm-path">
           {[t('Баптаулар'), 'Medeo', t('Камера')].map((x, i) => (
             <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
-              {i > 0 ? <Text exact size={15} weight="semibold" tracking={0} style={{ color: 'rgba(255,255,255,0.72)' }}>›</Text> : null}
-              <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: z(10), paddingVertical: z(6) }}>
+              {i > 0 ? <Text exact size={15} weight="semibold" tracking={0} style={{ color: alpha(fixed.white, 0.72) }}>›</Text> : null}
+              <View style={{ backgroundColor: alpha(fixed.white, 0.12), borderRadius: 999, paddingHorizontal: z(10), paddingVertical: z(6) }}>
                 <Text exact size={13} weight="semibold" tracking={0} style={{ color: WHITE }}>{x}</Text>
               </View>
             </View>

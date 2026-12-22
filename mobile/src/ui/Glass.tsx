@@ -22,6 +22,7 @@ import type { ColorName } from '@/theme/tokens';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
+import { alpha, fixed } from '@/theme/tokens';
 
 function nativeGlass() {
   if (Platform.OS !== 'ios') return false;
@@ -52,7 +53,7 @@ export function Glass({ children, style, radius, interactive, blurTarget, tint, 
   const { c, scheme } = useTheme();
   const solid = useReduceTransparency();
   if (solid) {
-    return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: tint ?? (clear ? 'rgba(0,0,0,0.45)' : c.surface) }, style]}>{children}</View>;
+    return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: tint ?? (clear ? alpha(fixed.black, 0.45) : c.surface) }, style]}>{children}</View>;
   }
   if (liquid) {
     return (
@@ -67,7 +68,7 @@ export function Glass({ children, style, radius, interactive, blurTarget, tint, 
     return (
       <View style={[{ borderRadius: radius, overflow: 'hidden' }, style]}>
         {Platform.OS === 'ios' ? <BlurView intensity={24} tint="light" style={StyleSheet.absoluteFill} /> : null}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.18)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(fixed.white, 0.18) }]} />
         {children}
       </View>
     );
@@ -99,9 +100,9 @@ function Rim({ radius, clear }: { radius: number; clear?: boolean }) {
   const dark = scheme === 'dark' || clear;
   return (
     <>
-      <LinearGradient pointerEvents="none" colors={[dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} locations={[0, 0.55]}
+      <LinearGradient pointerEvents="none" colors={[dark ? alpha(fixed.white, 0.14) : alpha(fixed.white, 0.85), alpha(fixed.white, 0)]} locations={[0, 0.55]}
         style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)' }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, borderColor: dark ? alpha(fixed.white, 0.16) : alpha(fixed.black, 0.08) }]} />
     </>
   );
 }
@@ -152,6 +153,6 @@ export const hasLiquidGlass = liquid;
 
 const s = StyleSheet.create({
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  shadow: { boxShadow: '0 4px 20px rgba(0,0,0,0.12)' },
+  shadow: { boxShadow: `0 4px 20px ${alpha(fixed.black, 0.12)}` },
   seg: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

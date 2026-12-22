@@ -45,10 +45,12 @@ import { Sheet } from '@/ui/Sheet';
 import { ScannerTabBar, tabBarSpace } from '@/ui/TabBar';
 import { Text, TextScale } from '@/ui/Text';
 import { isSafeUrl } from '@/lib/safeUrl';
+import { alpha, fixed } from '@/theme/tokens';
 
-const WHITE = '#FFFFFF';
-const GLASS = 'rgba(255,255,255,0.16)'; // Figma: ақ 16% (камера үстіндегі дөңгелектер)
-const DIM = 'rgba(0,0,0,0.55)';
+const WHITE = fixed.white;
+const GLASS = alpha(fixed.white, 0.16); // Figma: ақ 16% (камера үстіндегі дөңгелектер)
+const DIM = alpha(fixed.black, 0.55);
+const FRAME_STROKE = [fixed.white, fixed.scanOk]; // worklet ішінде дайын мәндер қолданылады
 type Stage =
   | { k: 'scan' }
   | { k: 'busy' }
@@ -179,7 +181,7 @@ export default function Scanner() {
   const left = (width - FRAME) / 2;
   return (
     <TextScale.Provider value={k}>
-    <View style={{ flex: 1, backgroundColor: noCam ? PERM_BG : '#000' }} testID="scanner">
+    <View style={{ flex: 1, backgroundColor: noCam ? PERM_BG : fixed.black }} testID="scanner">
       {noCam ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + sc(permDenied ? 192 : 225, k) }}>
           <PermBody denied={permDenied}
@@ -220,7 +222,7 @@ export default function Scanner() {
       {/* Тақырып: Figma-да мәтін өрісі 15 px солға ығысқан — рамкамен бір осьте болу үшін ортаға тураланды */}
       <View style={[s.title, { top: top - sc(105, k), left: sc(20, k), right: sc(20, k), gap: sc(10, k) }]} pointerEvents="none">
         <Text exact size={20} weight="bold" align="center" style={{ color: WHITE }}>{t('Кассадағы QR-ды сканерлеңіз')}</Text>
-        <Text exact size={13} align="center" style={{ color: 'rgba(255,255,255,0.75)' }}>{t('Кассир сома енгізген соң экранда QR шығады')}</Text>
+        <Text exact size={13} align="center" style={{ color: alpha(fixed.white, 0.75) }}>{t('Кассир сома енгізген соң экранда QR шығады')}</Text>
       </View>
       {chosen ? (
         <View style={[s.pillWrap, { top: top + FRAME + sc(20, k) }]} pointerEvents="box-none">
@@ -232,7 +234,7 @@ export default function Scanner() {
                 : <Icon name={KIND_ICON[chosen.kind]} size={sc(16, k)} color="black" />}
             </View>
             <Text type="caption" numberOfLines={1} style={{ color: WHITE, flexShrink: 1 }}>{`${chosen.name} · ${tt('{0} / {1} қалды', [chosen.pack.unitsLeft, chosen.pack.unitsTotal])}`}</Text>
-            <View style={{ width: 1, height: sc(14, k), backgroundColor: 'rgba(255,255,255,0.3)' }} />
+            <View style={{ width: 1, height: sc(14, k), backgroundColor: alpha(fixed.white, 0.3) }} />
             <Text type="bodyStrong" numberOfLines={1} style={{ color: WHITE }}>{t('Ауыстыру|ctx:pack')}</Text>
           </Pressable>
         </View>
@@ -337,7 +339,7 @@ function Corner({ i, r, hit, idle, inset, box }: { i: number; r: number; hit: Sh
     const d = idle.get() * 3 + hit.get() * inset;
     return { transform: [{ translateX: sx * d }, { translateY: sy * d }, { rotate: `${r}deg` }, { scale: 1 - hit.get() * 0.12 }] };
   });
-  const p = useAnimatedProps(() => ({ stroke: interpolateColor(hit.get(), [0, 1], ['#FFFFFF', '#30D158']) }));
+  const p = useAnimatedProps(() => ({ stroke: interpolateColor(hit.get(), [0, 1], FRAME_STROKE) }));
   return (
     <Animated.View style={[s.corner, i === 0 ? { left: 0, top: 0 } : i === 1 ? { right: 0, top: 0 } : i === 2 ? { left: 0, bottom: 0 } : { right: 0, bottom: 0 }, a]}>
       <Svg width={box} height={box} viewBox={`0 0 ${CORNER} ${CORNER}`}><ACorner d="M2.5 36V24A21.5 21.5 0 0 1 24 2.5H36" strokeWidth={5} strokeLinecap="round" fill="none" animatedProps={p} /></Svg>
@@ -369,7 +371,7 @@ function ScanLine({ run, size, k }: { run: boolean; size: number; k: number }) {
   const pad = sc(24, k);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: pad + y.get() * (size - 2 * pad) }] }));
   if (!run) return null;
-  return <Animated.View testID="scan-line" style={[s.line, { left: sc(20, k), right: sc(20, k), backgroundColor: c.accent, boxShadow: '0 0 10px rgba(51,128,255,0.8)' }, st]} />;
+  return <Animated.View testID="scan-line" style={[s.line, { left: sc(20, k), right: sc(20, k), backgroundColor: c.accent, boxShadow: `0 0 10px ${alpha(fixed.scanGlow, 0.8)}` }, st]} />;
 }
 
 // Әрекет (Figma): дөңгелек 56, ақ 16% + артындағы бұлдыр 16 (iOS), белгіше 24; астында 12 Medium, аралығы 6
@@ -468,7 +470,7 @@ const s = StyleSheet.create({
   line: { position: 'absolute', top: 0, height: 2, borderRadius: 1 },
   actions: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center' },
   pillWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 16 },
-  pill: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', maxWidth: '100%' },
+  pill: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: alpha(fixed.black, 0.5), borderWidth: 1, borderColor: alpha(fixed.white, 0.16), maxWidth: '100%' },
   pillPhoto: { borderRadius: 999, overflow: 'hidden', backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' },
   pickRow: { flexDirection: 'row', alignItems: 'center' },
   busy: {},

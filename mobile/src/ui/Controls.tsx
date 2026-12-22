@@ -12,7 +12,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, lineHeightFor, snapSize, type ColorName } from '@/theme/tokens';
+import { fonts, lineHeightFor, snapSize, type ColorName, alpha, fixed } from '@/theme/tokens';
 import { Pressable } from './Pressable';
 import { sc } from './scale';
 import { Text, TextScale } from './Text';
@@ -107,7 +107,7 @@ const sg = StyleSheet.create({
   labelTop: { position: 'absolute', left: -8, right: -8, top: 0, alignItems: 'center' },
   track: { flexDirection: 'row', borderRadius: 999 },
   thumb: { position: 'absolute', borderRadius: 999 },
-  thumbShadow: { boxShadow: '0 1px 3px rgba(0,0,0,0.06)' },
+  thumbShadow: { boxShadow: `0 1px 3px ${alpha(fixed.black, 0.06)}` },
   item: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });
 

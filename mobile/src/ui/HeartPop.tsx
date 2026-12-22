@@ -8,9 +8,10 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from './Icon';
+import { art } from '@/theme/tokens';
 
 const PARTS = 8;
-const PCOL = ['#FF5A5A', '#F2BE1E', '#7C5CF2', '#FF8A3D'];
+const PCOL = [art.red, art.yellow, art.violet, art.orange];
 
 function Particle({ i, t, size }: { i: number; t: SharedValue<number>; size: number }) {
   const ang = (i / PARTS) * Math.PI * 2 - Math.PI / 2;

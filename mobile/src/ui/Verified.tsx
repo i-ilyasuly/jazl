@@ -11,6 +11,7 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useToast } from './Feedback';
 import { Pressable } from './Pressable';
+import { alpha, fixed } from '@/theme/tokens';
 
 export const VERIFIED_MIN_RATING = 4.3;
 export const isVerified = (rating: number | null | undefined) => rating != null && rating >= VERIFIED_MIN_RATING;
@@ -35,11 +36,11 @@ export function VerifiedBadge({ size = 18, testID }: { size?: number; testID?: s
       <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
         <Svg width={size} height={size} viewBox="0 0 24 24">
           <Path d={SEAL} fill={c.blue} stroke={c.blue} strokeWidth={1.2} strokeLinejoin="round" />
-          <Path d="M7.6 12.3 10.6 15.2 16.6 9" stroke="#FFFFFF" strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Path d="M7.6 12.3 10.6 15.2 16.6 9" stroke={fixed.white} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </Svg>
         {reduce ? null : (
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: -size * 0.3, bottom: -size * 0.3, width: size * 0.45 }, band]}>
-            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+            <LinearGradient colors={[alpha(fixed.white, 0), alpha(fixed.white, 0.75), alpha(fixed.white, 0)]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
           </Animated.View>
         )}
       </View>

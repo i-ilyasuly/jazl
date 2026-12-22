@@ -38,6 +38,7 @@ import { ErrorBlock, HomeSkeleton } from '@/ui/States';
 import { MapFab, useFabScroll } from '@/ui/MapFab';
 import { tabBarSpace } from '@/ui/TabBar';
 import { Text, TextScale } from '@/ui/Text';
+import { alpha, fixed } from '@/theme/tokens';
 
 const PAGE = 10;
 /* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
@@ -184,5 +185,5 @@ const s = StyleSheet.create({
   // Бірыңғай өріс (48, толық дөңгелек) және қоңырау да 48 — бір қолмен, бас бармақпен қатесіз басылады (Android 48 dp, ≈7,6 мм)
   search: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   // Қоңырау: Duet 04 «Батырма» — elevated дөңгелек + line 1px жиек, көлеңке 0/4/14 · 6%; өрістің өзінде көлеңке жоқ
-  bell: { borderWidth: 1, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(0,0,0,0.06)' },
+  bell: { borderWidth: 1, alignItems: 'center', justifyContent: 'center', boxShadow: `0 4px 14px ${alpha(fixed.black, 0.06)}` },
 });

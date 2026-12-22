@@ -7,6 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Pressable } from '@/ui/Pressable';
 import { PinView } from './Marker';
 import type { MapCanvasHandle, MapCanvasProps } from './types';
+import { alpha, art, fixed } from '@/theme/tokens';
 
 export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function MapCanvas({ pins, selected, onSelect, me, bottomInset }, ref) {
   const { c } = useTheme();
@@ -38,6 +39,6 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
 });
 
 const s = StyleSheet.create({
-  me: { position: 'absolute', width: 70, height: 70, marginLeft: -35, marginTop: -35, borderRadius: 35, backgroundColor: 'rgba(36,87,214,0.18)', alignItems: 'center', justifyContent: 'center' },
-  meDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: '#FFFFFF' },
+  me: { position: 'absolute', width: 70, height: 70, marginLeft: -35, marginTop: -35, borderRadius: 35, backgroundColor: alpha(art.blue, 0.18), alignItems: 'center', justifyContent: 'center' },
+  meDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: fixed.white },
 });
