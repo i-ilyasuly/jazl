@@ -1,34 +1,44 @@
-// Medeo белгілері — бір жерде (Патша кейін логотипті ауыстырғанда тек осы файл өзгереді).
-// • Mark — Duet 24 «A · Мұз шыңы» (уақытша, Патша: «кейін міндетті түрде ауыстырылады»): екі шың бір сызықпен — «m» әрпі, тау және мұз.
-//   Figma 834:16974: жақтау 88×88, сызық 11,92, ұштары мен бұрыштары дөңгелек; жол нүктелері Figma векторынан (834:16975) дәл көшірілді.
-// • DotWordmark — Duet 01 «Кіру» v1-b тақырыбындағыдай: нүкте 18 (accent) + «medeo» (Duet/H2), аралық 8, биіктігі 30.
-//   Figma-да кіру беті әлі нүктелі белгімен салынған, 24-бөлімде — «М» белгісі; қайсысы қалатынын Патша шешеді (есепте сұрақ).
+// Medeo белгісі — бір жерде (Патша бекітті, 2026-12-22): алты жапырақты түймедақ, сары өзек.
+// Оң жоғарғы жапырақ сыртқа шығып тұр — «үзіліп жатқан жапырақ». Ортадағы нүкте — пайдаланушы, жапырақтар — ұсыныстар.
+// Figma «Логотип · жаңа (21.12)» → «✅ Бекітілген» (972:2029), компонент 972:2340.
+// Белгіше мен ашылу экранының суреттері (assets/images) осы жолдардан салынған.
+// • Wordmark — Duet 01 «Кіру» тақырыбы: гүл 28 + «medeo» (Duet/H2), аралық 8, биіктігі 30.
 import { View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-export const MARK_PATH = 'M7.333 66 27.5 22 44 51.333 60.5 22 80.667 66';
-export const MARK_STROKE = 11.917;
+// Өзектің ортасы — (0, 0)
+const PETALS = [
+  'M0 -44.1C4.7 -44.1 10.2 -48.5 12.4 -51.9C16.8 -58.7 21.2 -65.5 25.6 -72.2C34.2 -85.5 46.7 -100.4 46.7 -122.5C46.7 -154.7 27.8 -174.2 0 -174.2C-27.8 -174.2 -46.7 -154.7 -46.7 -122.5C-46.7 -100.4 -34.2 -85.5 -25.6 -72.2C-21.2 -65.5 -16.8 -58.7 -12.4 -51.9C-10.2 -48.5 -4.7 -44.1 0 -44.1Z',
+  'M60.7 -35.1C63.1 -31 69.7 -28.4 73.6 -28.2C81.7 -27.8 89.8 -27.4 97.9 -27C113.6 -26.1 132.8 -22.8 152 -33.8C179.8 -49.9 187.2 -76 173.3 -100.1C159.5 -124.1 133.2 -130.8 105.3 -114.7C86.1 -103.6 79.4 -85.3 72.3 -71.3C68.6 -64.1 64.9 -56.9 61.2 -49.7C59.4 -46.1 58.4 -39.1 60.7 -35.1Z',
+  'M38.2 22.1C35.9 26.1 36.9 33.1 38.7 36.7C42.4 43.9 46.1 51.1 49.8 58.3C56.9 72.3 63.6 90.6 82.8 101.7C110.7 117.8 136.9 111.1 150.8 87.1C164.7 63 157.3 36.9 129.5 20.8C110.3 9.8 91.1 13.1 75.3 14C67.3 14.4 59.2 14.8 51.1 15.2C47.1 15.4 40.6 18 38.2 22.1Z',
+  'M0 44.1C-4.7 44.1 -10.2 48.5 -12.4 51.9C-16.8 58.7 -21.2 65.5 -25.6 72.2C-34.2 85.5 -46.7 100.4 -46.7 122.5C-46.7 154.7 -27.8 174.2 0 174.2C27.8 174.2 46.7 154.7 46.7 122.5C46.7 100.4 34.2 85.5 25.6 72.2C21.2 65.5 16.8 58.7 12.4 51.9C10.2 48.5 4.7 44.1 0 44.1Z',
+  'M-38.2 22.1C-40.6 18 -47.1 15.4 -51.1 15.2C-59.2 14.8 -67.3 14.4 -75.3 14C-91.1 13.1 -110.3 9.8 -129.5 20.8C-157.3 36.9 -164.7 63 -150.8 87.1C-136.9 111.1 -110.7 117.8 -82.8 101.7C-63.6 90.6 -56.9 72.3 -49.8 58.3C-46.1 51.1 -42.4 43.9 -38.7 36.7C-36.9 33.1 -35.9 26.1 -38.2 22.1Z',
+  'M-38.2 -22.1C-35.9 -26.1 -36.9 -33.1 -38.7 -36.7C-42.4 -43.9 -46.1 -51.1 -49.8 -58.3C-56.9 -72.3 -63.6 -90.6 -82.8 -101.7C-110.7 -117.8 -136.9 -111.1 -150.8 -87.1C-164.7 -63 -157.3 -36.9 -129.5 -20.8C-110.3 -9.8 -91.1 -13.1 -75.3 -14C-67.3 -14.4 -59.2 -14.8 -51.1 -15.2C-47.1 -15.4 -40.6 -18 -38.2 -22.1Z',
+];
+const CORE_R = 33;
+const VIEW_BOX = '-202.1 -202.1 404.2 404.2';
 
-export function Mark({ size, color = 'accent' }: { size: number; color?: ColorName }) {
+export function Mark({ size }: { size: number }) {
   const { c } = useTheme();
   return (
-    <Svg width={size} height={size} viewBox="0 0 88 88" accessibilityElementsHidden importantForAccessibility="no">
-      <Path d={MARK_PATH} stroke={c[color]} strokeWidth={MARK_STROKE} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    <Svg width={size} height={size} viewBox={VIEW_BOX} accessibilityElementsHidden importantForAccessibility="no">
+      {PETALS.map((d) => (
+        <Path key={d} d={d} fill={c.accent} />
+      ))}
+      <Circle cx={0} cy={0} r={CORE_R} fill={c.yellow} />
     </Svg>
   );
 }
 
-export function DotWordmark() {
-  const { c } = useTheme();
+export function Wordmark() {
   const k = usePageScale();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(8, k), height: sc(30, k) }} accessibilityRole="image" accessibilityLabel="Medeo">
-      <View style={{ width: sc(18, k), height: sc(18, k), borderRadius: sc(9, k), backgroundColor: c.accent }} />
+      <Mark size={sc(28, k)} />
       <Text type="h2">medeo</Text>
     </View>
   );

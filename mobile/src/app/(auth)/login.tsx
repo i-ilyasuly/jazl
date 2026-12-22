@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppConfig } from '@/auth/api';
 import { AppleLogo, GoogleLogo, TelegramLogo } from '@/auth/brand';
-import { DotWordmark } from '@/brand/Logo';
+import { Wordmark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
@@ -55,7 +55,7 @@ export default function Login() {
       <View style={{ flex: 1, backgroundColor: c.dBg }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + z(16), paddingHorizontal: z(24), paddingBottom: Math.max(ins.bottom, z(34)) }}
           keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <DotWordmark />
+          <Wordmark />
           <View style={{ flexDirection: 'row', gap: z(10), marginTop: z(28) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {TILES.map((src, i) => (
               <View key={i} style={{ flex: 1, height: z(128), borderRadius: z(24), overflow: 'hidden', backgroundColor: c.dSurface }}>
