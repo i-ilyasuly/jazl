@@ -7,17 +7,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useReducedMotion } from 'react-native-reanimated';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Opening } from '@/brand/Opening';
+import { opening, useOpening } from '@/brand/opening-store';
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
 import { primeCamera } from '@/lib/camera';
 import { installErrorReporting } from '@/lib/errors';
 import { hideSplash } from '@/lib/splash';
+import { startup } from '@/lib/startup';
+import { primePacks } from '@/packs/cache';
 import { track } from '@/lib/track';
 import { listenPushReceived, listenPushTaps, openPushData, syncPush } from '@/lib/push';
 import { LangProvider, useT } from '@/i18n';
@@ -52,26 +54,17 @@ function Shell() {
   const { status, onboarded } = useAuth();
   const [update, setUpdate] = useState<UpdateRequiredError | null>(null);
   useEffect(() => onUpdateRequired(setUpdate), []);
-  // Splash: тіл, сессия және «сәлемдесуді көрді ме» анықталғанша — бірінші экран бірден дұрыс ашылады
+  // Бірінші экран бірден дұрыс ашылуы үшін тек телефондағы нәрсені күтеміз (тіл, сессия, «сәлемдесуді көрді ме»), серверді — ешқашан
   // + каталог кэші жадқа оқылды (басты бет бос күтпейді); AsyncStorage оқуы — бірнеше мс, 1,5 с-тан артық күтпейміз
   const [primed, setPrimed] = useState(false);
   useEffect(() => { primeCamera(); }, []);
-  useEffect(() => { void Promise.race([primeCatalog(), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
+  useEffect(() => { void Promise.race([Promise.all([primeCatalog(), primePacks()]), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
   const booted = ready && status !== 'loading' && onboarded !== null && primed;
-  // Күнде ашқандағы сәлем: ашылу экранындағы гүлдің өзі тіке қарап, қол бұлғайды; бет оның астында дайындала береді (brand/Opening.tsx)
-  const reduce = useReducedMotion();
-  // тек суық ашылуда: алғашқы таныстыруды жаңа бітірген адамға қайта ойнамайды
-  const [known, setKnown] = useState<boolean | null>(null);
-  if (booted && known === null) setKnown(onboarded === true);
-  const greet = known === true && !reduce;
-  const [greeted, setGreeted] = useState(false);
-  // Ашылу экранын кім жасырады: күнде — сәлем қабаты (Opening), алғаш ашқанда — сәлемдесу беті (welcome) гүлі дайын болғанда, қалғанында — бірден.
-  // Не болса да 1,5 секундтан артық тұрмайды.
+  // Ашылу қабаты (brand/Opening.tsx) түбірде тұр: дайын болғанымызды айтамыз. Алғаш ашқан адамда — қара сахнаға (welcome) көшеді
+  const phase = useOpening();
   const path = usePathname();
-  const stage = known === false && (path === '/' || path === '/welcome');
-  const waits = !update && (greet || stage);
-  useEffect(() => { if (booted && known !== null && !waits) hideSplash(); }, [booted, known, waits]);
-  useEffect(() => { if (!booted) return; const id = setTimeout(hideSplash, 1500); return () => clearTimeout(id); }, [booted]);
+  const stage = onboarded === false && (path === '/' || path === '/welcome') && !update;
+  useEffect(() => { if (!booted) return; startup.mark('ready'); opening.release(stage ? 'stage' : 'app'); hideSplash(); }, [booted, stage]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
   // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6
@@ -82,7 +75,7 @@ function Shell() {
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
   return (
     <>
-      <StatusBar style={scheme === 'dark' || !onboarded || (greet && !greeted) ? 'light' : 'dark'} />
+      <StatusBar style={(phase !== 'gone' ? opening.isDark() : scheme === 'dark') || !onboarded ? 'light' : 'dark'} />
       {/* Беттер арасындағы өту: iOS — жүйенің өзінікі (оңнан сырғу, кез келген жерінен артқа сырғыту);
           Android — slide_from_right, 220 мс (Патша, 2026-12-01: «барынша тез»; бұрын 280) (кіргенде оңнан, шыққанда оңға — кері бағытта). Бұрынғы ios_from_right Android 10-да
           шығарда анимациясыз «секіретін» (Патша, 2026-11-30). Ұзақтығы 280 мс — жылдам әрі көзге тегіс. */}
@@ -133,7 +126,6 @@ function Shell() {
         <Stack.Screen name="plan/[pack]" />
         <Stack.Screen name="ticket/[id]" options={{ animation: 'fade' }} />
       </Stack>
-      {greet && !greeted ? <Opening onShown={hideSplash} onDone={() => setGreeted(true)} /> : null}
       {/* Duet 2 · 12: қосымша ашық тұрғанда келген хабар — өз баннеріміз */}
       <InAppBannerHost onOpen={openPushData} />
     </>
@@ -149,11 +141,11 @@ export default function RootLayout() {
     [fonts.semibold]: require('../../assets/fonts/Inter-SemiBold.ttf'),
     [fonts.bold]: require('../../assets/fonts/Inter-Bold.ttf'),
   });
-  if (!fontsLoaded && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        {/* Пернетақтаның нақты қозғалысы (3.7): бет пернетақтамен бірге, бір қозғалыспен жылжиды — Android-та да */}
+        {fontsLoaded || fontError ? (
+        // Пернетақтаның нақты қозғалысы (3.7): бет пернетақтамен бірге, бір қозғалыспен жылжиды — Android-та да
         <KeyboardProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
@@ -171,6 +163,9 @@ export default function RootLayout() {
           </ThemeProvider>
         </QueryClientProvider>
         </KeyboardProvider>
+        ) : null}
+        {/* Ең бірінші болып салынады, қаріпті де күтпейді */}
+        <Opening />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

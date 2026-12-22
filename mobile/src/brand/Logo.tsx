@@ -24,19 +24,19 @@ export function Mark({ size }: { size: number }) {
 }
 
 /** Ашылу экранындағы гүл: анимация жүктелгенше дәл сол орында тұрады (512 торы — анимация файлының торы) */
-export function RestingFlower({ size }: { size: number }) {
+export function RestingFlower({ size, petal }: { size: number; petal?: string }) {
   const [x, y, box] = mark.box;
   return (
     <Svg width={size} height={size} viewBox={`${x - box / 2} ${y - box / 2} ${box} ${box}`} accessibilityElementsHidden importantForAccessibility="no">
-      <Petals />
+      <Petals fill={petal} />
     </Svg>
   );
 }
 
-function Petals() {
+function Petals({ fill = fixed.markPetal }: { fill?: string }) {
   return (
     <G>
-      {mark.petals.map((d) => <Path key={d} d={d} fill={fixed.markPetal} />)}
+      {mark.petals.map((d) => <Path key={d} d={d} fill={fill} />)}
       <Path d={mark.core} fill={fixed.markCore} />
     </G>
   );

@@ -8,7 +8,9 @@ import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { RestingFlower } from '@/brand/Logo';
 import { OPENING_SIZE } from '@/brand/Opening';
+import { useOpening } from '@/brand/opening-store';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { hideSplash } from '@/lib/splash';
@@ -51,14 +53,18 @@ export default function Welcome() {
   // Ашылу экранындағы гүл (170, экранның дәл ортасы) → осы беттегі орны
   const grown = useSharedValue(reduce ? 1 : 0);
   const from = { s: OPENING_SIZE / size, dy: height / 2 - (y + size / 2) };
+  // Ашылу қабаты (brand/Opening.tsx) осы гүлдің дәл үстінде тұр: ол кеткенше қозғалмаймыз, сәлем соған дейін басталып кетпесін
+  const clear = useOpening() === 'gone';
+  const [live, setLive] = useState(false);
   const arrived = useRef(false);
   const arrive = useCallback(() => {
     if (arrived.current) return;
     arrived.current = true;
     hideSplash();
+    setLive(true);
     grown.set(withTiming(1, { duration: 620, easing: Easing.bezier(0.3, 0, 0.15, 1) }));
   }, [grown]);
-  useEffect(() => { if (reduce) hideSplash(); const id = setTimeout(arrive, 700); return () => clearTimeout(id); }, [reduce, arrive]);
+  useEffect(() => { if (!clear) return; if (reduce) hideSplash(); const id = setTimeout(arrive, 700); return () => clearTimeout(id); }, [clear, reduce, arrive]);
   const flowerStyle = useAnimatedStyle(() => { const p = grown.get(); return { transform: [{ translateY: from.dy * (1 - p) }, { scale: from.s + (1 - from.s) * p }] }; });
 
   // Сәлем беріп тұрған гүл → алты желекті есепші (бір орында, бір өлшемде)
@@ -89,7 +95,8 @@ export default function Welcome() {
       <View style={{ flex: 1, backgroundColor: fixed.flowerBg }} testID={`welcome-${step}`}>
         <Animated.View style={[{ position: 'absolute', left: (width - size) / 2, top: y, width: size, height: size }, flowerStyle]}>
           <Animated.View style={[StyleSheet.absoluteFill, helloStyle]}>
-            {greeting || step === 0 ? <Flower bare scene="first" size={size} onReady={arrive} /> : null}
+            {live ? null : <View style={StyleSheet.absoluteFill}><RestingFlower size={size} /></View>}
+            {clear && (greeting || step === 0) ? <Flower bare scene="first" size={size} onReady={arrive} /> : null}
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, countStyle]}>
             {step === 0 ? null : <PackFlower size={size} taken={step === 2} />}

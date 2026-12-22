@@ -9,7 +9,7 @@ import { fixed } from '@/theme/tokens';
 import { FlowerPlayer } from './FlowerPlayer';
 
 export type FlowerKind = 'soft' | 'metal';
-export type FlowerScene = 'daily' | 'first' | 'empty' | 'wait' | 'pack' | 'packAfterWait' | 'fail' | 'accepted' | 'gift' | 'giftOpen' | 'offline' | 'online';
+export type FlowerScene = 'daily' | 'dailyDay' | 'first' | 'empty' | 'wait' | 'pack' | 'packAfterWait' | 'fail' | 'accepted' | 'gift' | 'giftOpen' | 'offline' | 'online';
 
 /** Қосымшадағы негізгі мінез — осы жерде ғана ауысады */
 export const FLOWER_KIND: FlowerKind = 'soft';
@@ -17,13 +17,14 @@ export const FLOWER_KIND: FlowerKind = 'soft';
 /* eslint-disable @typescript-eslint/no-require-imports -- .lottie да сурет сияқты ассет: Metro require арқылы ғана қосады */
 const FILES: Record<FlowerKind, Record<FlowerScene, number>> = {
   soft: {
-    daily: require('../../assets/flower/soft_daily.lottie'), first: require('../../assets/flower/soft_first.lottie'), empty: require('../../assets/flower/soft_empty.lottie'),
+    daily: require('../../assets/flower/soft_daily.lottie'), dailyDay: require('../../assets/flower/soft_dailyday.lottie'), first: require('../../assets/flower/soft_first.lottie'), empty: require('../../assets/flower/soft_empty.lottie'),
     wait: require('../../assets/flower/soft_wait.lottie'), pack: require('../../assets/flower/soft_pack.lottie'), packAfterWait: require('../../assets/flower/soft_packafter.lottie'),
     fail: require('../../assets/flower/soft_fail.lottie'), accepted: require('../../assets/flower/soft_accepted.lottie'), gift: require('../../assets/flower/soft_gift.lottie'),
     giftOpen: require('../../assets/flower/soft_giftopen.lottie'), offline: require('../../assets/flower/soft_offline.lottie'), online: require('../../assets/flower/soft_online.lottie'),
   },
   metal: {
-    daily: require('../../assets/flower/metal_daily.lottie'), first: require('../../assets/flower/metal_first.lottie'), empty: require('../../assets/flower/metal_empty.lottie'),
+    daily: require('../../assets/flower/metal_daily.lottie'), dailyDay: require('../../assets/flower/soft_dailyday.lottie'), // металдың қарасы әзірге жоқ
+    first: require('../../assets/flower/metal_first.lottie'), empty: require('../../assets/flower/metal_empty.lottie'),
     wait: require('../../assets/flower/metal_wait.lottie'), pack: require('../../assets/flower/metal_pack.lottie'), packAfterWait: require('../../assets/flower/metal_pack.lottie'),
     fail: require('../../assets/flower/metal_fail.lottie'), accepted: require('../../assets/flower/metal_accepted.lottie'), gift: require('../../assets/flower/metal_gift.lottie'),
     giftOpen: require('../../assets/flower/metal_giftopen.lottie'), offline: require('../../assets/flower/metal_offline.lottie'), online: require('../../assets/flower/metal_online.lottie'),
@@ -32,7 +33,7 @@ const FILES: Record<FlowerKind, Record<FlowerScene, number>> = {
 /* eslint-enable @typescript-eslint/no-require-imports */
 /** intro — бір рет ойнайтын бөліктің соңы, end — соңғы кадр (60 кадр/с), still — қимылсыз көрсетілетін кадр */
 const CUT: Record<FlowerScene, { intro: number; end: number; still: number; once?: boolean }> = {
-  daily: { intro: 0, end: 97, still: 96, once: true }, first: { intro: 600, end: 1051, still: 0 }, empty: { intro: 0, end: 359, still: 0 },
+  daily: { intro: 0, end: 97, still: 96, once: true }, dailyDay: { intro: 0, end: 97, still: 96, once: true }, first: { intro: 600, end: 1051, still: 0 }, empty: { intro: 0, end: 359, still: 0 },
   wait: { intro: 36, end: 515, still: 36 }, pack: { intro: 180, end: 539, still: 180 }, packAfterWait: { intro: 180, end: 539, still: 180 },
   fail: { intro: 216, end: 575, still: 216 }, accepted: { intro: 0, end: 479, still: 100 }, gift: { intro: 120, end: 479, still: 120 },
   giftOpen: { intro: 150, end: 509, still: 150 }, offline: { intro: 102, end: 401, still: 102 }, online: { intro: 120, end: 479, still: 120 },

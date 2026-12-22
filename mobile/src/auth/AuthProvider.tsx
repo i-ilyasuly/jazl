@@ -11,6 +11,7 @@ import { api, ApiError, NetworkError, onSignedOut } from '@/api';
 import type { Tokens } from '@/api/tokens';
 import { useT } from '@/i18n';
 import { prefs } from '@/lib/prefs';
+import { clearPacks } from '@/packs/cache';
 
 export type Notify = { expiry: boolean; rating: boolean; offers: boolean; promo: boolean };
 /** phone, telegram, notify — сервердің жаңа нұсқасынан (ескі серверде жоқ болуы мүмкін — сондықтан міндетті емес) */
@@ -35,6 +36,10 @@ type Ctx = {
 
 const AuthCtx = createContext<Ctx | null>(null);
 
+async function readMe(): Promise<User | null> {
+  try { const u = JSON.parse((await prefs.get('me')) ?? 'null') as User | null; return u && typeof u.id === 'string' ? u : null; } catch { return null; }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const { lang } = useT();
@@ -44,22 +49,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    let session = true;
     (async () => {
-      setOnboarded((await prefs.get('onboarded')) === '1');
-      if (!(await api.hasSession())) { if (alive) setStatus('guest'); return; }
+      // Ашылу серверді КҮТПЕЙДІ (Патша, 2026-12-22): телефондағы сессия мен соңғы профиль бойынша бірден кіреміз, жаңасы фонда келеді
+      const [seen, has, last] = await Promise.all([prefs.get('onboarded'), api.hasSession(), readMe()]);
+      if (!alive) return;
+      setOnboarded(seen === '1');
+      if (!has) { setStatus('guest'); return; }
+      if (last) setUser(last);
+      setStatus('signedIn');
       try {
         const r = await api.get<{ user: User }>('/v1/me');
-        if (alive) { setUser(r.user); setStatus('signedIn'); }
+        if (alive && session) setUser(r.user);
       } catch (e) {
-        // Желі жоқ — сессия бар, кірген күйінде қаламыз (деректер кейін жүктеледі); 401 — қонақ
-        if (!alive) return;
-        if (e instanceof NetworkError || (e instanceof ApiError && e.status >= 500)) setStatus('signedIn');
-        else setStatus('guest');
+        // Желі жоқ, сервер қатесі — кірген күйінде қаламыз; сессия жарамсыз (401) — қонақ
+        if (!alive || e instanceof NetworkError || (e instanceof ApiError && e.status >= 500)) return;
+        setUser(null); setStatus('guest'); void prefs.remove('me');
       }
     })();
-    const off = onSignedOut(() => { setUser(null); setStatus('guest'); qc.clear(); void prefs.clearPersonal(); /* H5 · S5 */ });
+    const off = onSignedOut(() => { session = false; clearPacks(); setUser(null); setStatus('guest'); qc.clear(); void prefs.clearPersonal(); /* H5 · S5 */ });
     return () => { alive = false; off(); };
   }, [qc]);
+
+  useEffect(() => { if (user) void prefs.set('me', JSON.stringify(user)); }, [user]);
 
   const finishOnboarding = useCallback(async () => { await prefs.set('onboarded', '1'); setOnboarded(true); }, []);
 

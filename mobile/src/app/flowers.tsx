@@ -9,6 +9,7 @@ import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBack } from '@/lib/nav';
+import { startup } from '@/lib/startup';
 import { NavCircle } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -23,6 +24,11 @@ const SCENES: [FlowerScene, string][] = [
 ];
 const KINDS: FlowerKind[] = ['soft', 'metal'];
 interface Result { fps: number; slow: number; worst: number }
+/** Қосымша осы жолы қалай ашылды: белгішені басқаннан бастап, секунд */
+const startupLine = () => {
+  const { base, ms } = startup.read(), s = (v?: number) => (v === undefined ? '–' : (v / 1000).toFixed(2).replace('.', ','));
+  return `Ашылуы (${base === 'tap' ? 'басқаннан' : 'код басталғаннан'}): код ${s(ms.code)} с · гүл ${s(ms.flower)} с · дайын ${s(ms.ready)} с · кірді ${s(ms.entered)} с`;
+};
 const verdict = (r: Result) => (r.fps >= 50 && r.slow < 0.04 ? 'жатық' : r.fps >= 35 && r.slow < 0.15 ? 'сәл баяу' : 'қатып тұр');
 
 export default function Flowers() {
@@ -65,7 +71,7 @@ export default function Flowers() {
     }
     setStep(-1); setKind(back);
   };
-  const copy = () => Clipboard.setStringAsync([`Гүл сахналары · ${Device.manufacturer ?? ''} ${Device.modelName ?? ''} · Android/iOS ${Device.osVersion ?? ''}`,
+  const copy = () => Clipboard.setStringAsync([`Гүл сахналары · ${Device.manufacturer ?? ''} ${Device.modelName ?? ''} · Android/iOS ${Device.osVersion ?? ''}`, startupLine(),
     ...SCENES.map(([sc, name]) => `${name}: ${KINDS.map((k) => { const r = results[`${sc}_${k}`]; return `${k === 'soft' ? 'жұмсақ' : 'металл'} ${r ? `${r.fps} кадр/с (${verdict(r)}, ең ұзын кідіріс ${r.worst} мс)` : '–'}`; }).join(', ')}`)].join('\n'));
 
   const done = Object.keys(results).length > 0 && step < 0;
@@ -77,6 +83,7 @@ export default function Flowers() {
           <Flower key={`${scene}-${kind}-${round}`} scene={scene} kind={kind} size={300} tone={scene === 'accepted' ? 'ok' : 'dark'} />
         </Pressable>
         <Text type="caption" color="ink2" align="center">{step >= 0 ? `Тексеріп жатыр: ${step + 1} / ${SCENES.length * 2}` : live ? `${live.fps} кадр/с, ${verdict(live)}` : 'Өлшеніп жатыр…'}</Text>
+        <Text type="caption" color="ink2" align="center" testID="startup-line">{startupLine()}</Text>
         <Segmented<FlowerKind> items={[{ key: 'soft', label: 'Жұмсақ' }, { key: 'metal', label: 'Металл' }]} value={kind} onChange={setKind} />
         <Button title={step >= 0 ? 'Тоқтату' : 'Бәрін тексеру (1,5 минут)'} onPress={() => void run()} testID="flowers-run" />
         {done ? <Button title="Нәтижесін көшіру" variant="secondary" onPress={() => void copy()} /> : null}

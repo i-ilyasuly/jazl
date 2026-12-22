@@ -136,6 +136,8 @@ const fixed = {
   previewLight: '#F5F7FA', // тақырып таңдау үлгісі
   previewDark: '#12141A',
   previewDarkBar: '#333842',
+  // Ашылу беті (brand/Opening.tsx, Патша 2026-12-22): түнде — қара бет, ақ түймедақ; күндіз — ақ бет, қара түймедақ. *Big — артындағы үлкен гүл
+  openNight: BLACK, openNightBig: '#17171A', openDay: WHITE, openDayBig: '#F1F1EE', markPetalDay: '#111111',
   flowerBg: BLACK, markPetal: '#E4E4E4', markCore: YELLOW.main, // «Гүл» сахналарының дөңгелегі (желектері ақшыл, ашық бетте көрінбей қалмауы үшін)
   brand: BRAND.main, // қара сахнадағы көк белгі (түнгі accent ашық көк, ақ жолда көрінбейді)
   stagePetalOff: '#2B2B2E', // «Қара сахна» (сәлемдесу): алынған кофенің сөнген желегі, өтілмеген қадам жолағы
@@ -170,7 +172,7 @@ const mapNight = {
 
 // ── 8. Белгі, ашылу экраны, жүйелік хабарлама ──
 const logo = {
-  bg: BLACK, petal: '#E4E4E4', core: YELLOW.main, // қара фондағы қиғаш түймедақ (Патша, 2026-12-22; бұрын көк фон, ақ желек)
+  bg: BLACK, petal: '#E4E4E4', petalDay: '#111111', core: YELLOW.main, // қара фондағы қиғаш түймедақ (Патша, 2026-12-22; бұрын көк фон, ақ желек)
   notification: '#121211',
 };
 

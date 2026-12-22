@@ -8,10 +8,10 @@ const ARCHS = ['preview', 'development'].includes(process.env.EAS_BUILD_PROFILE 
 const withArchs = (plugins = []) => plugins.map((p) => (Array.isArray(p) && p[0] === 'expo-build-properties' ? [p[0], { ...p[1], android: { ...(p[1]?.android ?? {}), buildArchs: ARCHS } }] : p));
 
 // Түстер — бір жерде: src/theme/colors.js (ашылу экраны, Android белгішесінің фоны, хабарлама түсі)
-const { logo } = require('./src/theme/colors');
+const { logo, fixed } = require('./src/theme/colors');
 const withColors = (plugins = []) => plugins.map((p) => {
   if (!Array.isArray(p)) return p;
-  if (p[0] === 'expo-splash-screen') return [p[0], { ...p[1], backgroundColor: logo.bg, dark: { ...p[1].dark, backgroundColor: logo.bg } }];
+  if (p[0] === 'expo-splash-screen') return [p[0], { ...p[1], backgroundColor: fixed.openDay, dark: { ...p[1].dark, backgroundColor: fixed.openNight } }];
   if (p[0] === 'expo-notifications') return [p[0], { ...p[1], color: logo.notification }];
   return p;
 });

@@ -11,7 +11,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { prefs } from '@/lib/prefs';
+
+import { lastPacks, readPacks, savePacks } from './cache';
 
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
@@ -51,18 +52,17 @@ export function usePacks() {
     queryFn: async () => {
       try {
         const r = await api.get<{ packs: Pack[] }>('/v1/packs');
-        void prefs.set('packsCache', JSON.stringify(r.packs));
+        savePacks(r.packs);
         return r.packs;
       } catch (e) {
-        if (e instanceof NetworkError) {
-          const raw = await prefs.get('packsCache').catch(() => null);
-          if (raw) { try { const l = JSON.parse(raw) as unknown; if (Array.isArray(l)) return l as Pack[]; } catch { /* бүлінген */ } }
-        }
+        const l = e instanceof NetworkError ? await readPacks() : undefined;
+        if (l) return l;
         throw e;
       }
     },
     enabled: status === 'signedIn',
     staleTime: 30_000,
+    placeholderData: () => (status === 'signedIn' ? lastPacks() : undefined), // ашылғанда бірден соңғы тізім, жаңасы фонда
   });
 }
 
