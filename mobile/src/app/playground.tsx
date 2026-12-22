@@ -18,7 +18,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Card, IconButton, Screen } from '@/ui/Surface';
 import { Text } from '@/ui/Text';
 
-const SWATCHES: ColorName[] = ['bg', 'surface', 'ink', 'ink2', 'ink3', 'line', 'fill', 'green', 'greenSoft', 'orange', 'orangeSoft', 'violet', 'violetSoft', 'blue', 'blueSoft', 'yellow', 'yellowSoft', 'red', 'redSoft', 'danger', 'teal', 'promoBlue'];
+const SWATCHES: ColorName[] = ['bg', 'surface', 'ink', 'ink2', 'ink3', 'line', 'fill', 'green', 'greenSoft', 'orange', 'orangeSoft', 'violet', 'violetSoft', 'blue', 'yellow', 'yellowSoft', 'red', 'redSoft', 'danger', 'teal'];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -100,7 +100,7 @@ export default function Playground() {
         </View>
         <ListGroup title="БАПТАУЛАР">
           <ListRow icon="clock" iconBg="teal" title="Қауіпсіздік" subtitle="Face ID: қосулы" onPress={() => undefined} />
-          <ListRow icon="map" iconBg="promoBlue" title={t('Тіл')} subtitle={lang === 'ru' ? 'Русский' : 'Қазақша'} onPress={() => setLang(lang === 'ru' ? 'kk' : 'ru')} />
+          <ListRow icon="map" iconBg="accent" title={t('Тіл')} subtitle={lang === 'ru' ? 'Русский' : 'Қазақша'} onPress={() => setLang(lang === 'ru' ? 'kk' : 'ru')} />
           <ListRow icon="pin" iconBg="violet" title="Қала" subtitle="Қарағанды" onPress={() => undefined} />
           <ListRow icon="coins" iconBg="fill" title="Medeo бонусы" value={money(1200)} />
         </ListGroup>

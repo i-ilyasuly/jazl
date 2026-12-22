@@ -30,7 +30,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
-import { fixed } from '@/theme/tokens';
+import { fixed, palette } from '@/theme/tokens';
 
 // Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
@@ -204,9 +204,9 @@ export function Banners({ k }: { k: number }) {
             <Dots k={k} />
             <Image source={item.art} style={{ position: 'absolute', left: sc(214, k), top: sc(12, k), width: sc(96, k), height: sc(96, k) }} contentFit="contain" />
             <Text exact size={17} weight="bold" lineHeight={21} color="dOnAccent" numberOfLines={2} style={{ position: 'absolute', left: sc(18, k), top: sc(16, k), width: sc(186, k) }}>{item.title}</Text>
-            {/* Figma: сілтеме-түйме тұрақты ақ (#FFFFFF, айнымалысыз), мәтіні — слайд түсі */}
+            {/* Figma: сілтеме-түйме тұрақты ақ (#FFFFFF, айнымалысыз), мәтіні — слайдтың күндізгі түсі (ақ үстінде түнде де анық) */}
             <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: fixed.white }]}>
-              <Text exact size={13} weight="semibold" color={item.bg}>{`${item.cta}  ›`}</Text>
+              <Text exact size={13} weight="semibold" style={{ color: palette.light[item.bg] }}>{`${item.cta}  ›`}</Text>
             </View>
           </Pressable>
         )}

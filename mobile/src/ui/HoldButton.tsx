@@ -46,7 +46,7 @@ export function HoldButton({ title, onConfirm, confirmedTitle, icon, tone = 'dan
   const solid = tone === 'danger' ? c.danger : c.ink;
   const soft = tone === 'danger' ? c.redSoft : c.fill;
   const ink = tone === 'danger' ? c.dangerText : c.ink;
-  const onSolid = tone === 'danger' ? c.onAccent : c.bg;
+  const onSolid = tone === 'danger' ? c.dOnAccent : c.bg; // түнде ашық қызыл үстіне қою жазу
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); if (reset.current) clearTimeout(reset.current); }, []);
 
@@ -77,7 +77,7 @@ export function HoldButton({ title, onConfirm, confirmedTitle, icon, tone = 'dan
   const done = status === 'confirmed';
   const label = (onFill: boolean) => (
     <View style={s.row}>
-      {icon ? <Icon name={icon} size={18} color={onFill ? (tone === 'danger' ? 'onAccent' : 'bg') : tone === 'danger' ? 'dangerText' : 'ink'} /> : null}
+      {icon ? <Icon name={icon} size={18} color={onFill ? (tone === 'danger' ? 'dOnAccent' : 'bg') : tone === 'danger' ? 'dangerText' : 'ink'} /> : null}
       <Text size={16} weight="semibold" style={{ color: onFill ? onSolid : ink }} numberOfLines={1}>{title}</Text>
     </View>
   );

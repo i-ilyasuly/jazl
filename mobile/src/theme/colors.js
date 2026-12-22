@@ -4,12 +4,14 @@
 // CommonJS: app.config.js мен скрипттер де оқи алуы үшін.
 
 // ── 1. Бренд: қосымшаның негізгі түсін ауыстыру үшін осы екі блокты өзгертеміз ──
-/** Негізгі түс (A · Мұз, көк): батырма, сілтеме, белгі, әмиян. night* — түнгі режим */
+/** Қосымшадағы жалғыз көк (Патша таңдаған К3, 2026-12-22): батырма, сілтеме, белгі, ақпарат, әмиян. night* — түнгі режим */
 const BRAND = {
-  main: '#0A57E6', soft: '#E7EFFF', ink: '#0A3FA8', strong: '#0841B0', on: '#FFFFFF',
-  night: '#5B95FF', nightSoft: '#14233F', nightOn: '#06142E',
-  walletFrom: '#0841C3', walletTo: '#308AFF',
+  main: '#1D4ED8', soft: '#E6EDFF', ink: '#1E40AF', strong: '#1E3A8A', on: '#FFFFFF',
+  night: '#7AA2FF', nightSoft: '#16203D', nightOn: '#06142E',
+  walletFrom: '#1E3A9F', walletTo: '#4F7DF3',
 };
+/** Жалғыз қызыл (Патша таңдаған Қ3): жою, қате, «Соңғы N». Суреттердегі ашық қызыл (art.red) бөлек */
+const RED = { main: '#D70015', soft: '#FDECEC', night: '#FF5A5A', nightSoft: '#3A1C1C' };
 /** Екінші түс (сары): белгінің өзегі, ★, бөліп төлеу */
 const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', ink: '#854D0E', night: '#F5C842', nightSoft: '#3A321A' };
 
@@ -24,14 +26,14 @@ const theme = {
     bg: PAPER, surface: WHITE, ink: '#111111', ink2: '#55555B', ink3: '#6E6E74', line: '#E6E6E2', fill: PAPER, // ink…line — Duet (бұрын #121211 / #606065 / #636368 / #ECECEA)
     // Duet · Тақырып (жарық) + Бренд A · Мұз. dBg — бет фоны (ақ), dSurface — контейнер (сұр), surface2 — ішкі контейнер, elevated — парақ/қалқыма
     dBg: WHITE, dSurface: PAPER, surface2: '#EBEBE7', elevated: WHITE,
-    success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: '#C1121F', dangerSoft: '#FDE8EA',
-    info: '#1D4ED8', infoSoft: '#E6EDFF', accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, accentStrong: BRAND.strong,
+    success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: RED.main, dangerSoft: RED.soft,
+    info: BRAND.main, infoSoft: BRAND.soft, accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
-    blue: '#2457D6', blueSoft: '#E9F0FD',
+    blue: BRAND.main, 
     yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink,
-    red: '#D70015', redSoft: '#FDECEC', redStrong: '#D70015',
+    red: RED.main, redSoft: RED.soft, 
     // Қосымша (айнымалысыз) түстер
     onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
     black: BLACK, // Apple батырмасы (брендбук)
@@ -42,9 +44,9 @@ const theme = {
     homeBg: WHITE, // басты бет фоны (Figma 1д · D шешімі: таза ақ)
     homeContainer: PAPER, // басты беттің барлық контейнері: іздеу, санат, сақина, карточка (Figma 1д · D шешімі)
     fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
-    danger: '#DC2626', // жою әрекеті (белгіше, батырма)
-    dangerText: '#D70015',
-    promoBlue: '#2F6BEB', // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
+    danger: RED.main, // жою әрекеті (белгіше, батырма)
+    dangerText: RED.main,
+    // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
     teal: '#0F766E', // профиль «Қауіпсіздік» белгішесінің фоны
     visa: '#1A1F71', // Visa белгісінің фоны (брендбук; Figma 23 P2)
     amber: '#F59E0B', // профиль «Medeo бонусы» белгішесі (Figma 06)
@@ -55,7 +57,7 @@ const theme = {
     telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
     chev: '#9A9A9F', // тізімдегі › белгісі
     photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
-    hotCard: '#FEF5CA', topCard: '#DEEBFC', // ақылы карточка фоны — Figma 02 «1г · А» (Патша 2026-12-11): «Ыстық» (сары), «ТОП» (көк)
+    hotCard: '#FEF5CA', // ақылы карточка фоны — Figma 02 «1г · А» (Патша 2026-12-11): «Ыстық» (сары), «ТОП» (көк)
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
@@ -71,14 +73,14 @@ const theme = {
     bg: '#0E0E0F', surface: '#1C1C1E', ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#8E8E95', line: '#2C2C31', fill: '#2A2A2C', // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
     // Duet · Тақырып (түнгі) + Бренд A · Мұз (brandDark, brandSoftDark, onBrandDark)
     dBg: '#0B0B0C', dSurface: '#17171A', surface2: '#222226', elevated: '#1E1E22',
-    success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: '#FF6B6B', dangerSoft: '#3A1416',
-    info: '#7AA2FF', infoSoft: '#16203D', accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, accentStrong: BRAND.night,
+    success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: RED.night, dangerSoft: RED.nightSoft,
+    info: BRAND.night, infoSoft: BRAND.nightSoft, accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, 
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
-    blue: '#4C8DFF', blueSoft: '#17253F',
+    blue: BRAND.night, 
     yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night,
-    red: '#FF5A5A', redSoft: '#3A1C1C', redStrong: '#D70015',
+    red: RED.night, redSoft: RED.nightSoft, 
     // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
     // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.
     onAccent: WHITE,
@@ -90,9 +92,9 @@ const theme = {
     homeBg: '#0E0E0F',
     homeContainer: '#1C1C1E',
     fillWeak: '#222224',
-    danger: '#EF4444',
-    dangerText: '#FF5A5A',
-    promoBlue: '#2F6BEB',
+    danger: RED.night,
+    dangerText: RED.night,
+
     teal: '#0F766E',
     visa: '#1A1F71',
     amber: '#F59E0B',
@@ -103,7 +105,7 @@ const theme = {
     telegramBrand: '#2AABEE',
     chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
     photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
-    hotCard: '#3A321A', topCard: '#17253F', // Figma 02/14/18 қараңғы кадрлары (2026-12-12)
+    hotCard: '#3A321A', // Figma 02/14/18 қараңғы кадрлары (2026-12-12)
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
@@ -123,7 +125,7 @@ const fixed = {
   dim: '#121211',
   cameraBg: '#0F0F12', // камерасыз сканер
   scanOk: '#30D158', // сканер ұстағанда, тірі растау нүктесі
-  scanGlow: '#3380FF', // сканер сызығының жарығы
+  scanGlow: BRAND.night, // сканер сызығының жарығы
   paidGreen: '#15803D', // «Төленді» экраны
   liveOld: '#6B6B70',
   liveOldDot: '#BDBDC2',
@@ -139,9 +141,9 @@ const fixed = {
 // ── 5. Суреттер мен анимациялар (конфетти, сыйлық, санат белгішелері, аватар) ──
 const art = {
   yellow: YELLOW.main, yellowDeep: '#E0A800',
-  red: '#FF5A5A', redDeep: '#D70015',
+  red: '#FF5A5A', redDeep: RED.main,
   green: '#22C55E', leaf: '#5E9F35', bread: '#C2884E',
-  violet: '#7C5CF2', blue: '#2457D6', blueBadge: '#2F6BEB',
+  violet: '#7C5CF2', blue: BRAND.main, blueBadge: BRAND.main,
   orange: '#FF8A3D', flame: '#F1592A', teal: '#2EC5CE',
   avatars: [
     ['#7B61FF', '#C86DD7'], ['#2F80ED', '#56CCF2'], ['#11998E', '#38EF7D'], ['#F2994A', '#F2C94C'],
