@@ -13,7 +13,7 @@ const { logo, fixed } = require('../src/theme/colors.js');
 const mark = require('../src/brand/mark.json');
 
 /** Экрандағы өлшемдер, dp: brand/Opening.tsx-тегі OPENING_SIZE, BIG_BOX, BIG_SCALE-пен бірдей */
-const SIZE = 170, BIG_BOX = 450, BIG_SCALE = 2.62;
+const SIZE = 170, BIG_BOX = 450, BIG_SCALE = 2.25;
 /** Түзу сызықпен жалғағанда рұқсат етілетін ауытқу, 512 торының бірлігімен (0,7 → экранда 0,2 dp, көзге көрінбейді) */
 const TOLERANCE = 0.7;
 /** Гүл қозғалар алдындағы тыныштық, мс: осы кезде жүйенің ашылу терезесі еріп үлгереді, екі гүл қабаттасып көрінбейді.

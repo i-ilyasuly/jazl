@@ -33,7 +33,7 @@ const BIG = require('../../assets/images/flower-big.png');
 /** Кіші гүлдің торы, dp: scripts/brand-assets.mjs-тегі ашылу экраны суретімен бірдей */
 export const OPENING_SIZE = 170;
 /** Үлкен гүл суретінің қабырғасы mark.json бірлігімен (brand-assets.mjs BIG_BOX) және оның 852 биік экрандағы масштабы, dp */
-const BIG_BOX = 450, BIG_SCALE = 2.62;
+const BIG_BOX = 450, BIG_SCALE = 2.25;
 /** Гүл оянып, қолын бұлғап болатын сәт: содан бұрын бет ашылмайды (басса — ашылады) */
 const GREET_MS = 900;
 /** Анимация осыдан кеш дайын болса — онсыз ашыламыз */

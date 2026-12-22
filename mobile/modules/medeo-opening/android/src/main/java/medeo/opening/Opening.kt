@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -152,6 +153,26 @@ class OpeningLayer(context: Context, private val greets: Boolean) : FrameLayout(
     if (leaving) return
     leaving = true
     isClickable = false // астындағы бет бірден басылады
+    whenCalm { melt(ms) }
+  }
+
+  /**
+   * Еру негізгі ағында жүреді, ал бет дәл сол сәтте салынып жатса, оның кадрлары түсіп қалып, желектер кілт жоғалады (телефон бейнесі,
+   * 2026-12-23). Сондықтан ағын босағанша — екі кадр қатар келгенше — күтеміз, бірақ CALM_MS-тен артық емес.
+   */
+  private fun whenCalm(then: () -> Unit) {
+    val from = SystemClock.uptimeMillis()
+    var last = 0L
+    val step = object : Choreographer.FrameCallback {
+      override fun doFrame(nanos: Long) {
+        val now = SystemClock.uptimeMillis()
+        if ((last != 0L && now - last < CALM_FRAME_MS) || now - from > CALM_MS) then() else { last = now; Choreographer.getInstance().postFrameCallback(this) }
+      }
+    }
+    Choreographer.getInstance().postFrameCallback(step)
+  }
+
+  private fun melt(ms: Long) {
     val soft = PathInterpolator(0.4f, 0f, 0.6f, 1f)
     petals.animate().scaleX(1.5f).scaleY(1.5f).setDuration(ms).setInterpolator(soft).start()
     animate().alpha(0f).setDuration(ms).setInterpolator(soft).withEndAction {
@@ -168,6 +189,8 @@ class OpeningLayer(context: Context, private val greets: Boolean) : FrameLayout(
     const val FADE_MS = 260L
     const val STAGE_MS = 320L
     const val MELT_MS = 160L
+    const val CALM_FRAME_MS = 34L
+    const val CALM_MS = 500L
     const val LOAD_MS = 1_000L
     const val MAX_MS = 12_000L
   }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- scripts/opening-android.mjs жасайды, қолмен өзгертпеңіз -->
 <resources>
-  <dimen name="medeo_opening_big">1245dp</dimen>
+  <dimen name="medeo_opening_big">1070dp</dimen>
 </resources>

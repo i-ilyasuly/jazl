@@ -24,8 +24,10 @@ const [hx, hy] = [heart[0] / heart[2], heart[1] / heart[2]];
 const petals = (x, y, s, fill) => `<g transform="translate(${x} ${y}) rotate(31) scale(${s}) translate(${-hx} ${-hy})">${mark.petals.map((d) => `<path d="${d}" fill="${fill}"/>`).join('')}</g>`;
 /** Кіші гүлдің (x, y — шеңберінің ортасы, size — диаметрі) артындағы үлкені: 2,55 есе */
 const behind = (x, y, size, k0 = size / 2 / mark.radius) => petals(x + hx * k0, y + hy * k0, k0 * 2.55, logo.big);
-// Ашылу бетіндегі үлкен гүл: өзегі суреттің дәл ортасында, түсін қосымша береді (tintColor)
-const big = petals(400, 400, 800 / BIG_BOX, '#fff');
+// Ашылу бетіндегі үлкен гүл: өзегі суреттің дәл ортасында, түсін қосымша береді (tintColor). Желектері — mark.between: логотиптің 3D үлгісінен
+// есептелген, гүл өз жазықтығында жарты желекке бұрылып, логотиптің дәл қисаюымен қаралады (Патша, 2026-12-23: «логотиптегі ракурстағыдай
+// орналаспаған, тіке қарап тұр» — бұрын дайын сурет бұрылатын да, қисаюы бірге бұрылып кететін)
+const big = `<g transform="translate(400 400) scale(${800 / BIG_BOX}) translate(${-hx} ${-hy})">${mark.between.map((d) => `<path d="${d}" fill="#fff"/>`).join('')}</g>`;
 
 // [файл, өлшем, мазмұн, мөлдір фон]. Белгі екі тақырыпта да бірдей: қара фон, ақшыл желек
 const FILES = [
