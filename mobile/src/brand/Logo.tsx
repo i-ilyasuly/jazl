@@ -1,29 +1,44 @@
-// Medeo белгісі — бір жерде (Патша бекітті, 2026-12-22): алты жапырақты түймедақ, сары өзек.
-// Оң жоғарғы жапырақ сыртқа шығып тұр — «үзіліп жатқан жапырақ». Ортадағы нүкте — пайдаланушы, жапырақтар — ұсыныстар.
-// Figma «Логотип · жаңа (21.12)» → «✅ Бекітілген» (972:2029), компонент 972:2340.
+// Medeo белгісі — бір жерде (Патша бекітті, 2026-12-22): қара фондағы қиғаш түймедақ, сары өзек.
+// Figma «Логотип · жаңа (21.12)» → «Medeo/Белгі · қиғаш гүл (сары ортасы түзетілген)» (981:2029). «Гүл» сахналарының (ui/Flower) тыныш қалпы — дәл осы пішін.
 // Белгіше мен ашылу экранының суреттері (assets/images): npm run brand:assets.
-// • Wordmark — Duet 01 «Кіру» тақырыбы: гүл 28 + «medeo» (Duet/H2), аралық 8, биіктігі 30.
+// • Wordmark — Duet 01 «Кіру» тақырыбы: белгіше 30 + «medeo» (Duet/H2), аралық 8, биіктігі 30.
 import { View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import mark from './mark.json';
-import { useTheme } from '@/theme/ThemeProvider';
+import { fixed } from '@/theme/tokens';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-// Пішіні mark.json-да (белгіше суреттерін жасайтын скрипт те содан оқиды). Өзектің ортасы — (0, 0)
-const { petals: PETALS, core: CORE_R, radius: R } = mark;
-const VIEW_BOX = `${-R} ${-R} ${2 * R} ${2 * R}`;
+/** Плитканың жартысы: гүл мен жиектің арасы белгішедегідей */
+const HALF = mark.radius / 0.7;
 
+/** Кішкентай белгіше: желектері ақшыл, сондықтан жарық бетте де қара плиткада тұрады */
 export function Mark({ size }: { size: number }) {
-  const { c } = useTheme();
   return (
-    <Svg width={size} height={size} viewBox={VIEW_BOX} accessibilityElementsHidden importantForAccessibility="no">
-      {PETALS.map((d) => (
-        <Path key={d} d={d} fill={c.accent} />
-      ))}
-      <Circle cx={0} cy={0} r={CORE_R} fill={c.yellow} />
+    <Svg width={size} height={size} viewBox={`${-HALF} ${-HALF} ${2 * HALF} ${2 * HALF}`} accessibilityElementsHidden importantForAccessibility="no">
+      <Rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} rx={HALF * 0.46} fill={fixed.flowerBg} />
+      <Petals />
     </Svg>
+  );
+}
+
+/** Ашылу экранындағы гүл: анимация жүктелгенше дәл сол орында тұрады (512 торы — анимация файлының торы) */
+export function RestingFlower({ size }: { size: number }) {
+  const [x, y, box] = mark.box;
+  return (
+    <Svg width={size} height={size} viewBox={`${x - box / 2} ${y - box / 2} ${box} ${box}`} accessibilityElementsHidden importantForAccessibility="no">
+      <Petals />
+    </Svg>
+  );
+}
+
+function Petals() {
+  return (
+    <G>
+      {mark.petals.map((d) => <Path key={d} d={d} fill={fixed.markPetal} />)}
+      <Path d={mark.core} fill={fixed.markCore} />
+    </G>
   );
 }
 
@@ -31,7 +46,7 @@ export function Wordmark() {
   const k = usePageScale();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(8, k), height: sc(30, k) }} accessibilityRole="image" accessibilityLabel="Medeo">
-      <Mark size={sc(28, k)} />
+      <Mark size={sc(30, k)} />
       <Text type="h2">medeo</Text>
     </View>
   );

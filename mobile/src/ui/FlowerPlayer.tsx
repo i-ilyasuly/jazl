@@ -13,9 +13,11 @@ export interface FlowerPlayerProps {
   once?: boolean;
   /** қимыл азайтылған телефонда көрсетілетін жалғыз кадр */
   still?: number;
+  onReady?: () => void;
+  onEnd?: () => void;
 }
 
-export function FlowerPlayer({ source, intro, end, once = false, still }: FlowerPlayerProps) {
+export function FlowerPlayer({ source, intro, end, once = false, still, onReady, onEnd }: FlowerPlayerProps) {
   const ref = useRef<LottieView>(null);
   const [looping, setLooping] = useState(intro === 0 && !once);
   useEffect(() => {
@@ -33,7 +35,8 @@ export function FlowerPlayer({ source, intro, end, once = false, still }: Flower
       renderMode="HARDWARE"
       resizeMode="contain"
       {...(still !== undefined ? { progress: still / end } : null)}
-      onAnimationFinish={(cancelled) => { if (!cancelled && !looping && !once) setLooping(true); }}
+      onAnimationLoaded={onReady}
+      onAnimationFinish={(cancelled) => { if (cancelled || looping) return; if (once) onEnd?.(); else setLooping(true); }}
     />
   );
 }

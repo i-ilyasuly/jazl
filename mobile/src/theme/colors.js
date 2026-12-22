@@ -136,7 +136,7 @@ const fixed = {
   previewLight: '#F5F7FA', // тақырып таңдау үлгісі
   previewDark: '#12141A',
   previewDarkBar: '#333842',
-  flowerBg: BLACK, // «Гүл» сахналарының дөңгелегі (желектері ақшыл, ашық бетте көрінбей қалмауы үшін)
+  flowerBg: BLACK, markPetal: '#E4E4E4', markCore: YELLOW.main, // «Гүл» сахналарының дөңгелегі (желектері ақшыл, ашық бетте көрінбей қалмауы үшін)
   flowerOk: '#0F7A3D', // «Дайын!» — кассир үшін жасыл: екі режимде де қою (түнгі ашық жасылда ақ желек көрінбейді)
 };
 
@@ -168,9 +168,7 @@ const mapNight = {
 
 // ── 8. Белгі, ашылу экраны, жүйелік хабарлама ──
 const logo = {
-  bg: BRAND.main, petal: WHITE, core: YELLOW.main,
-  petalNight: BRAND.night, coreNight: YELLOW.night, iconDarkBg: '#111111',
-  splashBg: BRAND.main, splashBgNight: '#0B0B0C',
+  bg: BLACK, petal: '#E4E4E4', core: YELLOW.main, // қара фондағы қиғаш түймедақ (Патша, 2026-12-22; бұрын көк фон, ақ желек)
   notification: '#121211',
 };
 

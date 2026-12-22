@@ -5,11 +5,13 @@ import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { Opening } from '@/brand/Opening';
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
@@ -55,7 +57,15 @@ function Shell() {
   useEffect(() => { primeCamera(); }, []);
   useEffect(() => { void Promise.race([primeCatalog(), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
   const booted = ready && status !== 'loading' && onboarded !== null && primed;
-  useEffect(() => { if (booted) void SplashScreen.hideAsync().catch(() => undefined); }, [booted]);
+  // Күнде ашқандағы сәлем: ашылу экранындағы гүлдің өзі тіке қарап, қол бұлғайды; бет оның астында дайындала береді (brand/Opening.tsx)
+  const reduce = useReducedMotion();
+  // тек суық ашылуда: алғашқы таныстыруды жаңа бітірген адамға қайта ойнамайды
+  const [known, setKnown] = useState<boolean | null>(null);
+  if (booted && known === null) setKnown(onboarded === true);
+  const greet = known === true && !reduce;
+  const [greeted, setGreeted] = useState(false);
+  const hideSplash = useCallback(() => { void SplashScreen.hideAsync().catch(() => undefined); }, []);
+  useEffect(() => { if (booted && known !== null && !greet) hideSplash(); }, [booted, known, greet, hideSplash]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
   // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6
@@ -66,7 +76,7 @@ function Shell() {
   if (update) return <UpdateRequired storeUrl={update.storeUrl} />;
   return (
     <>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={scheme === 'dark' || (greet && !greeted) ? 'light' : 'dark'} />
       {/* Беттер арасындағы өту: iOS — жүйенің өзінікі (оңнан сырғу, кез келген жерінен артқа сырғыту);
           Android — slide_from_right, 220 мс (Патша, 2026-12-01: «барынша тез»; бұрын 280) (кіргенде оңнан, шыққанда оңға — кері бағытта). Бұрынғы ios_from_right Android 10-да
           шығарда анимациясыз «секіретін» (Патша, 2026-11-30). Ұзақтығы 280 мс — жылдам әрі көзге тегіс. */}
@@ -117,6 +127,7 @@ function Shell() {
         <Stack.Screen name="plan/[pack]" />
         <Stack.Screen name="ticket/[id]" options={{ animation: 'fade' }} />
       </Stack>
+      {greet && !greeted ? <Opening onShown={hideSplash} onDone={() => setGreeted(true)} /> : null}
       {/* Duet 2 · 12: қосымша ашық тұрғанда келген хабар — өз баннеріміз */}
       <InAppBannerHost onOpen={openPushData} />
     </>

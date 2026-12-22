@@ -11,7 +11,7 @@ const withArchs = (plugins = []) => plugins.map((p) => (Array.isArray(p) && p[0]
 const { logo } = require('./src/theme/colors');
 const withColors = (plugins = []) => plugins.map((p) => {
   if (!Array.isArray(p)) return p;
-  if (p[0] === 'expo-splash-screen') return [p[0], { ...p[1], backgroundColor: logo.splashBg, dark: { ...p[1].dark, backgroundColor: logo.splashBgNight } }];
+  if (p[0] === 'expo-splash-screen') return [p[0], { ...p[1], backgroundColor: logo.bg, dark: { ...p[1].dark, backgroundColor: logo.bg } }];
   if (p[0] === 'expo-notifications') return [p[0], { ...p[1], color: logo.notification }];
   return p;
 });

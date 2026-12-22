@@ -10,19 +10,23 @@ const { logo, theme } = require('../src/theme/colors.js');
 const mark = JSON.parse(readFileSync(root + 'src/brand/mark.json', 'utf8'));
 const { chromium } = require('playwright');
 
-const flower = (x, y, size, petal, core) => `<g transform="translate(${x} ${y}) scale(${size / 2 / mark.radius})">${mark.petals.map((d) => `<path d="${d}" fill="${petal}"/>`).join('')}<circle r="${mark.core}" fill="${core}"/></g>`;
+// size — гүлді қоршаған шеңбердің диаметрі
+const flower = (x, y, size, petal, core, s = size / 2 / mark.radius) => `<g transform="translate(${x} ${y}) scale(${s})">${mark.petals.map((d) => `<path d="${d}" fill="${petal}"/>`).join('')}<path d="${mark.core}" fill="${core}"/></g>`;
 const tile = (s, fill, rx = 0) => `<rect width="${s}" height="${s}" rx="${rx}" fill="${fill}"/>`;
+// Ашылу экраны: «Күнде ашқандағы сәлем» анимациясы дәл осы гүлден басталады (brand/Opening.tsx, OPENING_SIZE = 170 → 217-лік суретте 680/868)
+const [bx, by, box] = mark.box, k = 680 / box;
+const splash = flower(434 - bx * k, 434 - by * k, 0, logo.petal, logo.core, k);
 
-// [файл, өлшем, мазмұн, мөлдір фон]
+// [файл, өлшем, мазмұн, мөлдір фон]. Белгі екі тақырыпта да бірдей: қара фон, ақшыл желек
 const FILES = [
-  ['icon', 1024, tile(1024, logo.bg) + flower(512, 512, 720, logo.petal, logo.core), false],
-  ['icon-dark', 1024, tile(1024, logo.iconDarkBg) + flower(512, 512, 720, logo.petalNight, logo.core), false],
+  ['icon', 1024, tile(1024, logo.bg) + flower(512, 512, 764, logo.petal, logo.core), false],
+  ['icon-dark', 1024, tile(1024, logo.bg) + flower(512, 512, 764, logo.petal, logo.core), false],
   ['android-icon-background', 512, tile(512, logo.bg), false],
-  ['android-icon-foreground', 512, flower(256, 256, 287, logo.petal, logo.core), true],
-  ['android-icon-monochrome', 432, flower(216, 216, 242, theme.light.onAccent, theme.light.onAccent), true],
-  ['splash-icon', 868, flower(434, 434, 460, logo.petal, logo.core), true],
-  ['splash-icon-dark', 868, flower(434, 434, 460, logo.petalNight, logo.coreNight), true],
-  ['favicon', 48, tile(48, logo.bg, 11) + flower(24, 24, 40, logo.petal, logo.core), true],
+  ['android-icon-foreground', 512, flower(256, 256, 292, logo.petal, logo.core), true],
+  ['android-icon-monochrome', 432, flower(216, 216, 246, theme.light.onAccent, theme.light.onAccent), true],
+  ['splash-icon', 868, splash, true],
+  ['splash-icon-dark', 868, splash, true],
+  ['favicon', 48, tile(48, logo.bg, 11) + flower(24, 24, 38, logo.petal, logo.core), true],
 ];
 
 const browser = await chromium.launch();

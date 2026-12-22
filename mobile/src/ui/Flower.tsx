@@ -39,22 +39,22 @@ const CUT: Record<FlowerScene, { intro: number; end: number; still: number; once
 };
 const END: Partial<Record<`${FlowerKind}_${FlowerScene}`, number>> = { metal_daily: 91 };
 
-interface Props { scene: FlowerScene; size: number; kind?: FlowerKind; tone?: 'dark' | 'ok'; style?: StyleProp<ViewStyle> }
+interface Props { scene: FlowerScene; size: number; kind?: FlowerKind; tone?: 'dark' | 'ok'; style?: StyleProp<ViewStyle>; /** дөңгелексіз, гүл бүкіл өлшемді алады (ашылу экраны) */ bare?: boolean; onReady?: () => void; onEnd?: () => void }
 
-export const Flower = memo(function Flower({ scene, size, kind = FLOWER_KIND, tone = 'dark', style }: Props) {
+export const Flower = memo(function Flower({ scene, size, kind = FLOWER_KIND, tone = 'dark', style, bare = false, onReady, onEnd }: Props) {
   const reduce = useReducedMotion();
   const cut = CUT[scene];
   const end = END[`${kind}_${scene}`] ?? cut.end;
   return (
     <View
       testID={`flower-scene-${scene}`}
-      style={[s.disc, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone === 'ok' ? fixed.flowerOk : fixed.flowerBg }, style]}
+      style={[s.disc, { width: size, height: size, borderRadius: bare ? 0 : size / 2, backgroundColor: bare ? undefined : tone === 'ok' ? fixed.flowerOk : fixed.flowerBg }, style]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
     >
-      <View style={{ width: size * 0.86, height: size * 0.86 }}>
-        <FlowerPlayer key={`${kind}-${scene}`} id={`${kind}-${scene}`} source={FILES[kind][scene]} intro={cut.intro} end={end} once={cut.once} still={reduce ? Math.min(cut.still, end) : undefined} />
+      <View style={{ width: bare ? size : size * 0.86, height: bare ? size : size * 0.86 }}>
+        <FlowerPlayer key={`${kind}-${scene}`} id={`${kind}-${scene}`} source={FILES[kind][scene]} intro={cut.intro} end={end} once={cut.once} still={reduce ? Math.min(cut.still, end) : undefined} onReady={onReady} onEnd={onEnd} />
       </View>
     </View>
   );
