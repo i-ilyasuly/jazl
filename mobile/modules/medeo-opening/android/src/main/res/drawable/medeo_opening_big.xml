@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/opening-android.mjs жасайды, қолмен өзгертпеңіз -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/medeo_opening_petals" android:tint="@color/medeo_opening_big" android:gravity="fill"/>

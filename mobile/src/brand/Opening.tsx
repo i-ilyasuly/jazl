@@ -1,6 +1,10 @@
-// Ашылу беті (Патша бекітті, 2026-12-22): ортадағы кішкентай гүл оянып, адамға бұрылады да, артынан үлкен желектер ашылады
-// («Гүл ішіндегі гүл»), гүл қол бұлғайды, сосын үлкен желектер шетке кетіп, басты бет көрінеді. Түнде — қара бет, ақ түймедақ;
+// Ашылу беті (Патша бекітті, 2026-12-22): артында үлкен желектер («Гүл ішіндегі гүл») басынан орнында тұрады — «бірден қалыпты көрінсін,
+// пайда болмай»; ортадағы кішкентай гүл оянып, адамға бұрылып, қол бұлғайды, сосын үлкен желектер шетке кетіп, басты бет көрінеді. Түнде — қара бет, ақ түймедақ;
 // күндіз — ақ бет, қара түймедақ (телефонның режимімен, жүйенің ашылу экранымен бір түсті).
+//
+// Android-та қабатты нативті код салады (modules/medeo-opening): JS жүктелмей тұрып шығады, гүлін бөлек ағын ойнатады, сондықтан астында
+// басты бет салынып жатса да қатпайды (P30 lite бейнесі, 2026-12-23: Lottie негізгі ағында төрт рет 0,4–0,7 с қатқан). Бұл файл оған тек
+// «дайын» дегенді айтады (Bridge). iOS-та Lottie-ді жүйенің өзі (Core Animation) ойнатады, сондықтан қабат JS-те (Layer).
 //
 // Ешкімді күттірмейді (Патша: «алыптар не істесе, соны істейік»):
 // • Қабат түбірде, ең бірінші болып салынады: қаріп, сессия, каталог — бәрі оның АСТЫНДА, анимациямен қатар жүктеледі.
@@ -11,13 +15,14 @@ import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { prefs } from '@/lib/prefs';
 import { hideSplash } from '@/lib/splash';
 import { startup } from '@/lib/startup';
 import { fixed } from '@/theme/tokens';
+import { nativeOpening, type MedeoOpening } from '../../modules/medeo-opening';
 import { Flower } from '@/ui/Flower';
 import { Pressable } from '@/ui/Pressable';
 import { HEART, RestingFlower } from './Logo';
@@ -45,6 +50,30 @@ export const resetOpening = () => { played = false; opening.set('gone'); };
 
 /** Түбірге қойылады. Суық ашылуда бір рет шығады */
 export function Opening() {
+  return nativeOpening ? <Bridge native={nativeOpening} /> : <JsOpening />;
+}
+
+/** Android: қабат нативті, экранда тұр. Күйін (opening-store) жүргіземіз, дайын болғанда — жібереміз */
+function Bridge({ native }: { native: MedeoOpening }) {
+  const [up] = useState(() => !played && native.isUp());
+  const [dark] = useState(() => up && native.isDark());
+  const phase = useOpening();
+  useLayoutEffect(() => {
+    if (!up || played) return;
+    played = true;
+    opening.setDark(dark);
+    opening.set('hold');
+    const ago = native.greetedAgo();
+    if (ago >= 0) startup.mark('flower', ago);
+  }, [up, dark, native]);
+  useEffect(() => {
+    if (phase !== 'app' && phase !== 'stage') return;
+    void native.release(phase === 'stage').catch(() => undefined).then(() => { startup.mark('entered'); opening.set('gone'); });
+  }, [phase, native]);
+  return up && phase !== 'gone' ? <StatusBar style={dark ? 'light' : 'dark'} /> : null;
+}
+
+function JsOpening() {
   const [show] = useState(() => !played);
   const phase = useOpening();
   // Белгі тек сурет шынымен салынған соң қойылады: React бірінші салуды тастап, қайта бастаса да, қабат жоғалмайды
@@ -63,7 +92,7 @@ function Layer() {
   const [born] = useState(() => Date.now());
   const [skip, setSkip] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const bloom = useSharedValue(0), out = useSharedValue(0), night = useSharedValue(dark ? 1 : 0);
+  const out = useSharedValue(0), leave = useSharedValue(0), night = useSharedValue(dark ? 1 : 0);
 
   useEffect(() => {
     opening.setDark(dark);
@@ -77,27 +106,24 @@ function Layer() {
     started.current = Date.now();
     startup.mark('flower');
     setPlaying(true);
-    bloom.set(withDelay(80, withTiming(1, { duration: 620, easing: Easing.bezier(0.25, 0.8, 0.25, 1) })));
-  }, [bloom]);
+  }, []);
 
   // Қосымша дайын → бетті ашу
   useEffect(() => {
     if (phase !== 'app' && phase !== 'stage') return;
     const done = () => { startup.mark('entered'); opening.set('gone'); };
-    if (phase === 'stage') { night.set(withTiming(1, { duration: dark || reduce ? 0 : STAGE_MS }, (ok) => { if (ok) scheduleOnRN(done); })); return; }
+    if (phase === 'stage') { leave.set(withTiming(1, { duration: STAGE_MS })); night.set(withTiming(1, { duration: STAGE_MS }, (ok) => { if (ok) scheduleOnRN(done); })); return; }
     const open = () => { setLeaving(true); out.set(withTiming(1, { duration: reduce ? 120 : OUT_MS, easing: Easing.bezier(0.4, 0, 0.6, 1) }, (ok) => { if (ok) scheduleOnRN(done); })); };
     // Анимация әлі басталмаса, LATE_MS-ке дейін ғана күтеміз; басталса — гүл қолын бұлғап болғанша. Басса, қимыл азайтылса, сәлем жоқ болса — бірден
     const wait = skip || reduce || first ? 0 : Math.max(0, started.current === null ? LATE_MS - (Date.now() - born) : GREET_MS - (Date.now() - started.current));
     const id = setTimeout(open, wait);
     return () => clearTimeout(id);
-  }, [phase, skip, reduce, first, playing, born, dark, night, out]);
+  }, [phase, skip, reduce, first, playing, born, night, out, leave]);
 
   const page = useAnimatedStyle(() => ({ opacity: 1 - out.get(), backgroundColor: interpolateColor(night.get(), [0, 1], [fixed.openDay, fixed.openNight]) }));
   const side = BIG_BOX * BIG_SCALE * Math.max(height / 852, width / 393);
-  const big = useAnimatedStyle(() => {
-    const b = bloom.get(), o = out.get();
-    return { opacity: Math.min(1, b * 1.6), transform: [{ scale: 0.6 + 0.4 * b + 0.5 * o }, { rotate: `${6 * (1 - b)}deg` }] };
-  });
+  // Үлкен желектер басынан орнында (Патша); кеткенде ғана шетке жайылады. Алғаш ашқан адамда қара сахнамен бірге өшеді
+  const big = useAnimatedStyle(() => ({ opacity: 1 - leave.get(), transform: [{ scale: 1 + 0.5 * out.get() }] }));
   const daySide = useAnimatedStyle(() => ({ opacity: 1 - night.get() }));
   const nightSide = useAnimatedStyle(() => ({ opacity: night.get() }));
   const fill = { position: 'absolute' as const, width: OPENING_SIZE, height: OPENING_SIZE };
@@ -107,7 +133,7 @@ function Layer() {
       style={[StyleSheet.absoluteFill, { zIndex: 100, overflow: 'hidden' }, page]}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: side, height: side, left: width / 2 + SHIFT[0] - side / 2, top: height / 2 + SHIFT[1] - side / 2 }, big]}>
-        {greets ? <Image source={BIG} tintColor={dark ? fixed.openNightBig : fixed.openDayBig} style={StyleSheet.absoluteFill} contentFit="fill" /> : null}
+        <Image source={BIG} tintColor={dark ? fixed.openNightBig : fixed.openDayBig} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} />
       </Animated.View>
       <Pressable testID="opening-skip" onPress={() => setSkip(true)} scaleTo={1} style={s.fill}>
         <View style={{ width: OPENING_SIZE, height: OPENING_SIZE }}>
@@ -117,7 +143,7 @@ function Layer() {
               <Animated.View style={[fill, nightSide]}><RestingFlower size={OPENING_SIZE} /></Animated.View>
             </>
           )}
-          {greets ? <Flower bare scene={dark ? 'daily' : 'dailyDay'} size={OPENING_SIZE} onReady={begin} /> : null}
+          {greets ? <Flower bare scene={dark ? 'daily' : 'dailyDay'} size={OPENING_SIZE} hold={!playing} onReady={begin} /> : null}
         </View>
       </Pressable>
     </Animated.View>

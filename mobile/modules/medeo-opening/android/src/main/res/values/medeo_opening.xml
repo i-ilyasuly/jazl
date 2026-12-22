@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/opening-android.mjs жасайды, қолмен өзгертпеңіз -->
+<resources>
+  <dimen name="medeo_opening_flower">170dp</dimen>
+  <dimen name="medeo_opening_dx">8.69dp</dimen>
+  <dimen name="medeo_opening_dy">-2.3dp</dimen>
+</resources>

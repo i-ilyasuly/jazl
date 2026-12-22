@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/opening-android.mjs жасайды, қолмен өзгертпеңіз -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@color/medeo_opening_bg"/>
+  <item android:gravity="center" android:width="@dimen/medeo_opening_big" android:height="@dimen/medeo_opening_big" android:left="17.38dp" android:bottom="4.6dp" android:drawable="@drawable/medeo_opening_big"/>
+  <item android:gravity="center" android:width="170dp" android:height="170dp" android:drawable="@drawable/medeo_opening_still"/>
+</layer-list>

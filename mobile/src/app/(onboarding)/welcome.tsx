@@ -96,7 +96,7 @@ export default function Welcome() {
         <Animated.View style={[{ position: 'absolute', left: (width - size) / 2, top: y, width: size, height: size }, flowerStyle]}>
           <Animated.View style={[StyleSheet.absoluteFill, helloStyle]}>
             {live ? null : <View style={StyleSheet.absoluteFill}><RestingFlower size={size} /></View>}
-            {clear && (greeting || step === 0) ? <Flower bare scene="first" size={size} onReady={arrive} /> : null}
+            {clear && (greeting || step === 0) ? <Flower bare scene="first" size={size} hold={!live} onReady={arrive} /> : null}
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, countStyle]}>
             {step === 0 ? null : <PackFlower size={size} taken={step === 2} />}

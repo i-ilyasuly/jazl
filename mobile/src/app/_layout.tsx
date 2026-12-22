@@ -30,6 +30,7 @@ import { ContextMenuProvider } from '@/ui/ContextMenu';
 import { ToastProvider } from '@/ui/Feedback';
 import { InAppBannerHost } from '@/ui/InAppBanner';
 import { UpdateRequired } from '@/ui/UpdateRequired';
+import { nativeOpening } from '../../modules/medeo-opening';
 
 installErrorReporting();
 
@@ -65,6 +66,8 @@ function Shell() {
   const path = usePathname();
   const stage = onboarded === false && (path === '/' || path === '/welcome') && !update;
   useEffect(() => { if (!booted) return; startup.mark('ready'); opening.release(stage ? 'stage' : 'app'); hideSplash(); }, [booted, stage]);
+  // Android: сәлемдесуді көрген адамға келесі ашылуда гүл JS-ті күтпей, бірден сәлем береді (modules/medeo-opening)
+  useEffect(() => { if (onboarded !== null) nativeOpening?.setGreets(onboarded); }, [onboarded]);
   // Push: рұқсат бұрын берілсе — токенді серверге жаңарту; хабарламаны басқанда — тиісті бетке (lib/push.ts)
   useEffect(() => { if (status === 'signedIn') void syncPush(); }, [status]);
   // Пилот воронкасының «Ашты» сатысы + қосымша нұсқасы (Басқару · Терең талдау); қателер — H5 · K6

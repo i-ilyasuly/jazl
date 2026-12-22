@@ -1,7 +1,8 @@
 .git
 node_modules/
-android/
-ios/
+# тек түбірдегі (prebuild жасайтын) бумалар: modules/*/android — біздің нативті код, ол жіберілуі керек
+/android/
+/ios/
 .expo/
 dist/
 dist-check/

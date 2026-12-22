@@ -1,15 +1,20 @@
 // Төрт таб (Басты · Таңдаулы · Пакеттерім · Профиль) + ортада QR (Figma 02 «Навигация — 4-раунд»).
 // Табтар арасы — анимациясыз, бірден (iOS қосымшаларындағыдай; Патша 2026-11-30: «баяу өтіп жатыр»).
 // Таб-бар (2-раунд, 2026-12-10) — тұтас қалқымалы капсула, бұлдыр жоқ. Tabs-тың өз таб-бары бос, TabBar экрандардың үстінде (қасиеттері көпір арқылы).
+// Ашылу (Патша бейнесі, 2026-12-23: «анимация қатып-қатып болып жатыр»): бұрын төрт бет те қосымша ашылған сәтте, ашылу гүлінің астында
+// бірден салынатын (lazy=false) — телефонның негізгі ағыны 2 секундтай бос болмайтын. Енді тек ашылған бет салынады; қалғандары адам кіріп,
+// экранға тимей тұрғанда бір-бірлеп дайындалады, сондықтан батырма бұрынғыдай бірден ауысады. Дайындалмаған бет басылса — сол сәтте салынады.
 // Жылдамдық (Патша, 2026-12-20: «батырма бірден ауысады, бет кейін келеді»): бұрын көпір қасиеттерді осы макеттің күйіне жазатын —
 // әр таб ауысқанда бүкіл макет (Tabs + төрт беттің бәрі, lazy=false) екінші рет қайта салынатын, оның үстіне screenOptions пен tabBar
 // әр рендерде жаңа нысан еді. Енді қасиеттер шағын сыртқы қоймада, оны тек TabBar оқиды; макет пен беттер қайта салынбайды.
 import { Redirect, router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
+import { useOpening } from '@/brand/opening-store';
+import { touchWatch, whenIdle } from '@/lib/idle';
 import { TabBar } from '@/ui/TabBar';
 
 // Таб-бар қасиеттерінің қоймасы (тек TabBar жазылады)
@@ -27,7 +32,16 @@ function Bridge({ p }: { p: BottomTabBarProps }) {
   return null;
 }
 const renderBar = (p: BottomTabBarProps) => <Bridge p={p} />;
-const OPTIONS = { headerShown: false, animation: 'none', lazy: false } as const;
+const OPTIONS = { headerShown: false, animation: 'none' } as const;
+const LAZY = { lazy: true } as const, READY = { lazy: false } as const;
+/** Ашылған соң алғашқы бет дайындалғанша, сосын әр келесісіне дейінгі үзіліс, мс */
+const WARM_FIRST = 1500, WARM_NEXT = 700;
+/** Жасырын табтардың нешеуі дайындалды (0–3) */
+function useWarm(on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => (on && n < 3 ? whenIdle(() => setN(n + 1), n ? WARM_NEXT : WARM_FIRST) : undefined), [on, n]);
+  return n;
+}
 const openScan = () => router.push('/scanner');
 
 function BarHost() {
@@ -37,17 +51,19 @@ function BarHost() {
 
 export default function TabsLayout() {
   const { onboarded } = useAuth();
+  const warm = useWarm(useOpening() === 'gone' && onboarded === true);
   // Бірінші ашылу: сәлемдесу (Figma 09). Splash onboarded анықталғанша жасырылмайды — жыпылықтау жоқ.
   if (onboarded === false) return <Redirect href="/welcome" />;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} {...touchWatch}>
       <View style={{ flex: 1 }}>
         <Tabs screenOptions={OPTIONS} tabBar={renderBar}>
           <Tabs.Screen name="index" />
           {/* Навигация 4-раунд (2026-12-11): Карта табы алынды (карта — «Картада» батырмасынан), орнына Таңдаулы */}
-          <Tabs.Screen name="favorites" />
-          <Tabs.Screen name="packs" />
-          <Tabs.Screen name="profile" />
+          <Tabs.Screen name="favorites" options={warm > 1 ? READY : LAZY} />
+          {/* Ең жиі ашылатыны — бірінші дайындалады */}
+          <Tabs.Screen name="packs" options={warm > 0 ? READY : LAZY} />
+          <Tabs.Screen name="profile" options={warm > 2 ? READY : LAZY} />
         </Tabs>
       </View>
       <BarHost />

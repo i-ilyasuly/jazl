@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/opening-android.mjs жасайды, қолмен өзгертпеңіз -->
+<resources>
+  <color name="medeo_opening_bg">#000000</color>
+  <color name="medeo_opening_petal">#E4E4E4</color>
+  <color name="medeo_opening_core">#F2BE1E</color>
+  <color name="medeo_opening_big">#17171A</color>
+</resources>

@@ -13,18 +13,20 @@ export interface FlowerPlayerProps {
   once?: boolean;
   /** қимыл азайтылған телефонда көрсетілетін жалғыз кадр */
   still?: number;
+  /** жүктелсін, бірақ бірінші кадрда тұрсын: астындағы «тұрған гүл» өшкен соң ғана қозғалады (екі гүл қабаттаспасын) */
+  hold?: boolean;
   onReady?: () => void;
   onEnd?: () => void;
 }
 
-export function FlowerPlayer({ source, intro, end, once = false, still, onReady, onEnd }: FlowerPlayerProps) {
+export function FlowerPlayer({ source, intro, end, once = false, still, hold = false, onReady, onEnd }: FlowerPlayerProps) {
   const ref = useRef<LottieView>(null);
   const [looping, setLooping] = useState(intro === 0 && !once);
   useEffect(() => {
-    if (still !== undefined) return;
+    if (still !== undefined || hold) return;
     if (looping) ref.current?.play(intro, end);
     else ref.current?.play(0, once ? end : intro);
-  }, [looping, intro, end, once, still]);
+  }, [looping, intro, end, once, still, hold]);
   return (
     <LottieView
       ref={ref}

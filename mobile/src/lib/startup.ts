@@ -10,7 +10,8 @@ const origin = () => {
 const at: Partial<Record<Mark, number>> = {};
 
 export const startup = {
-  mark(m: Mark) { at[m] ??= now(); },
+  /** ago — неше мс бұрын болғаны (нативті қабаттан) */
+  mark(m: Mark, ago = 0) { at[m] ??= now() - ago; },
   /** base: «tap» — процесс басталғаннан, «code» — JS басталғаннан (телефон басын айтпаса) */
   read(): { base: 'tap' | 'code'; ms: Partial<Record<Mark, number>> } {
     const o = origin(), zero = o ?? at.code ?? 0;
