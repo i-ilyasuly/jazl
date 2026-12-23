@@ -24,9 +24,9 @@ export function Mark({ size }: { size: number }) {
       <Defs><ClipPath id="mark-tile"><Rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} rx={HALF * 0.46} /></ClipPath></Defs>
       <G clipPath="url(#mark-tile)">
         <Rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} fill={fixed.flowerBg} />
-        {/* Белгішедегідей: артында сол гүлдің үлкені («Гүл ішіндегі гүл», Б2), scripts/brand-assets.mjs-тегі өлшеммен */}
-        <G transform={`translate(${HEART[0]} ${HEART[1]}) rotate(31) scale(2.55) translate(${-HEART[0]} ${-HEART[1]})`}>
-          {mark.petals.map((d) => <Path key={d} d={d} fill={fixed.markBig} />)}
+        {/* Белгішедегідей: артында сол гүлдің үлкені («Гүл ішіндегі гүл», Б2), логотиптің қисаюымен, scripts/brand-assets.mjs-тегі өлшеммен */}
+        <G transform={`translate(${HEART[0]} ${HEART[1]}) scale(2.55) translate(${-HEART[0]} ${-HEART[1]})`}>
+          {mark.between.map((d) => <Path key={d} d={d} fill={fixed.markBig} />)}
         </G>
       </G>
       <Petals />
