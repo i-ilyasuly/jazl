@@ -16,9 +16,9 @@ const withColors = (plugins = []) => plugins.map((p) => {
   return p;
 });
 
-// Telegram-ның ресми кіруі (src/auth/telegramLogin.ts): BotFather → @Mmedeo_bot → Login Widget берген домен, мысалы app123456-login.tg.dev.
+// Telegram-ның ресми кіруі (src/auth/telegramLogin.ts): BotFather → @Mmedeo_bot → Login Widget берген домен, Android қосымшасы medeo.app тіркелген.
 // Растаған соң Telegram осы сілтемемен қосымшаны қайта ашады. Бос болса — бұрынғыдай бот арқылы растау. Құпия емес.
-const TG_LOGIN_HOST = '';
+const TG_LOGIN_HOST = 'app2029949726-login.tg.dev';
 const tgLinks = TG_LOGIN_HOST ? [{ action: 'VIEW', autoVerify: true, data: [{ scheme: 'https', host: TG_LOGIN_HOST, pathPrefix: '/tglogin' }], category: ['BROWSABLE', 'DEFAULT'] }] : [];
 
 module.exports = ({ config }) => {
