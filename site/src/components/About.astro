@@ -2,24 +2,24 @@
 // «Біз туралы» (28-құжат: атаудың мәні, миссия). Деректемелер — config.ts COMPANY (толтырылмағандары [тік жақшада]).
 import type { Dict } from "../i18n/kk";
 import { PAGES } from "../i18n/pages";
-import { APP_URL, BOT_URL, COMPANY, isBlank } from "../config";
+import { APP_URL, BOT_URL, COMPANY, co, isBlank } from "../config";
 import { href } from "../routes";
 import Icon from "./Icon.astro";
 import Pass from "./Pass.astro";
 import Contour from "./Contour.astro";
 interface Props { t: Dict }
 const { t } = Astro.props;
-const L = t.lang as "kk" | "ru";
+const L = t.lang as "kk" | "ru" | "en";
 const a = PAGES[L].about;
-const ru = L === "ru";
+const by = (kk: string, ru: string, en: string) => (L === "ru" ? ru : L === "en" ? en : kk);
 const f = t.footer;
 const req: [string, string][] = [
-  [ru ? "Наименование" : "Атауы", ru ? COMPANY.nameRu : COMPANY.nameKk],
+  [by("Атауы", "Наименование", "Name"), co(L, "name")],
   [f.bin, COMPANY.bin],
-  [f.legal, ru ? COMPANY.legalAddressRu : COMPANY.legalAddressKk],
-  [f.addressLabel, ru ? COMPANY.addressRu : COMPANY.addressKk],
-  [f.bank, ru ? COMPANY.bankRu : COMPANY.bankKk],
-  [f.iik, COMPANY.iik],
+  [f.legal, co(L, "legalAddress")],
+  [f.addressLabel, co(L, "address")],
+  [f.bank, co(L, "bank")],
+  [f.iik, co(L, "iik")],
 ];
 ---
 <section class="card a-hero" aria-labelledby="ab-title">
@@ -64,9 +64,9 @@ const req: [string, string][] = [
     <h2 class="t-heading-m">{a.contactsTitle}</h2>
     <dl>
       <div><dt class="t-body-s muted">Email</dt><dd class="t-body-m">{isBlank(COMPANY.email) ? COMPANY.email : <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>}</dd></div>
-      <div><dt class="t-body-s muted">{ru ? "Телефон" : "Телефон"}</dt><dd class="t-body-m">{isBlank(COMPANY.phone) ? COMPANY.phone : <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a>}</dd></div>
+      <div><dt class="t-body-s muted">{by("Телефон", "Телефон", "Phone")}</dt><dd class="t-body-m">{isBlank(COMPANY.phone) ? COMPANY.phone : <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a>}</dd></div>
       <div><dt class="t-body-s muted">Telegram</dt><dd class="t-body-m"><a class="link" href={BOT_URL}>{COMPANY.support}</a></dd></div>
-      <div><dt class="t-body-s muted">{ru ? "Часы работы" : "Жұмыс уақыты"}</dt><dd class="t-body-m">{ru ? COMPANY.hoursRu : COMPANY.hoursKk}</dd></div>
+      <div><dt class="t-body-s muted">{by("Жұмыс уақыты", "Часы работы", "Hours")}</dt><dd class="t-body-m">{co(L, "hours")}</dd></div>
     </dl>
   </div>
 </section>

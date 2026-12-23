@@ -1,15 +1,14 @@
 ---
 // Футер (Figma Footer/Rich 10:651; мобиль Footer 30:816). Figma-да күндізгі режимге бекітілген: түнде де осындай.
 import type { Dict } from "../i18n/kk";
-import { BOT_URL, COMPANY, isBlank } from "../config";
-import { href, otherLang, type PageKey } from "../routes";
+import { BOT_URL, COMPANY, co, isBlank } from "../config";
+import { href, langPath, type PageKey } from "../routes";
 import Icon from "./Icon.astro";
 import PayLogos from "./PayLogos.astro";
 import Qr from "./Qr.astro";
 interface Props { t: Dict }
 const { t } = Astro.props;
 const L = t.lang;
-const ru = L === "ru";
 const f = t.footer;
 const cols: [string, PageKey[]][] = [
   [f.cols.clients, ["offers", "how", "buy", "places", "gift", "faq"]],
@@ -58,8 +57,8 @@ const path = Astro.url.pathname;
           <li>{isBlank(COMPANY.email) ? COMPANY.email : <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>}</li>
           <li>{isBlank(COMPANY.phone) ? COMPANY.phone : <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a>}</li>
           <li><a href={BOT_URL}>Telegram: {COMPANY.support}</a></li>
-          <li class="desk">{ru ? COMPANY.addressRu : COMPANY.addressKk}</li>
-          <li class="desk">{ru ? COMPANY.hoursRu : COMPANY.hoursKk}</li>
+          <li class="desk">{co(L, "address")}</li>
+          <li class="desk">{co(L, "hours")}</li>
         </ul>
       </div>
       </div>
@@ -67,11 +66,11 @@ const path = Astro.url.pathname;
 
     <div class="bottom">
       <div class="req">
-        <p>{ru ? COMPANY.nameRu : COMPANY.nameKk} · {f.bin} {COMPANY.bin} · {f.legal}: {ru ? COMPANY.legalAddressRu : COMPANY.legalAddressKk}</p>
-        <p class="muted">{f.bank}: {ru ? COMPANY.bankRu : COMPANY.bankKk} · {f.iik} {COMPANY.iik} · © 2026 Medeo</p>
+        <p>{co(L, "name")} · {f.bin} {COMPANY.bin} · {f.legal}: {co(L, "legalAddress")}</p>
+        <p class="muted">{f.bank}: {co(L, "bank")} · {f.iik} {co(L, "iik")} · © 2026 Medeo</p>
       </div>
       <div class="end">
-        <p class="langs"><a href={L === "kk" ? path : otherLang(path, L)} lang="kk">Қаз</a> · <a href={L === "ru" ? path : otherLang(path, L)} lang="ru">Рус</a></p>
+        <p class="langs"><a href={langPath(path, "kk")} lang="kk">Қаз</a> · <a href={langPath(path, "ru")} lang="ru">Рус</a> · <a href={langPath(path, "en")} lang="en">Eng</a></p>
         <PayLogos />
       </div>
     </div>

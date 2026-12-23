@@ -4,6 +4,7 @@
 // Сайтқа шығарда: заңгерге арналған ескертпелер (note) көрсетілмейді; «жоба» белгісі сақталады; [толтырылатын орындар] белгіленеді.
 import { COMPANY, LEGAL, LEGAL_UPDATED, type LegalDoc } from "../../miniapp/src/legal/texts";
 import RU_DICT from "../../miniapp/i18n/ru.json";
+import { LEGAL_EN } from "./i18n/legal-en";
 
 const dict = RU_DICT as Record<string, string>;
 const re = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -42,18 +43,34 @@ export type SiteLegal = { id: string; title: string; short: string; parts: { h: 
 export const LEGAL_IDS = ["offer", "terms", "privacy", "refund", "venue"] as const;
 export type LegalId = (typeof LEGAL_IDS)[number];
 
-export function legalDocs(lang: "kk" | "ru"): SiteLegal[] {
-  const tr = (s: string) => (lang === "ru" ? toRu(s) : s);
+/** Қазақша мәтіннің ағылшыншасы (site/src/i18n/legal-en.ts). Табылмаса — орысшасы (en → ru → kk, тексерісте санап шығамыз). */
+export function toEn(kk: string): string {
+  const s = kk.trim();
+  return LEGAL_EN[s] ?? toRu(kk);
+}
+
+export type LegalLang = "kk" | "ru" | "en";
+
+export function legalDocs(lang: LegalLang): SiteLegal[] {
+  const tr = (s: string) => (lang === "ru" ? toRu(s) : lang === "en" ? toEn(s) : s);
   return LEGAL_IDS.map((id) => LEGAL.find((d) => d.id === id)!).map((d: LegalDoc) => ({
     id: d.id, title: tr(d.title), short: tr(d.short),
     parts: d.parts.map((x) => ({ h: tr(x.h), p: x.p.map(tr) })),
   }));
 }
-export const legalUpdated = (lang: "kk" | "ru") => (lang === "ru" ? toRu(LEGAL_UPDATED) : LEGAL_UPDATED);
+export const legalUpdated = (lang: LegalLang) => (lang === "ru" ? toRu(LEGAL_UPDATED) : lang === "en" ? toEn(LEGAL_UPDATED) : LEGAL_UPDATED);
 
 /** Аударылмай қалған жолдар (құрастыру кезінде ескерту үшін) */
 export function untranslated(): string[] {
   const out: string[] = [];
   for (const d of legalDocs("ru")) for (const s of [d.title, d.short, ...d.parts.flatMap((x) => [x.h, ...x.p])]) if (/[әғқңөұүһі]/i.test(s)) out.push(s.slice(0, 80));
+  return out;
+}
+
+/** Ағылшыншасы жоқ жолдар (мини аппта мәтін өзгерсе осында шығады) */
+export function untranslatedEn(): string[] {
+  const out: string[] = [];
+  for (const d of legalDocs("en")) for (const s of [d.title, d.short, ...d.parts.flatMap((x) => [x.h, ...x.p])]) if (/[а-яёәғқңөұүһі]/i.test(s)) out.push(s.slice(0, 80));
+  if (/[а-яё]/i.test(legalUpdated("en"))) out.push(legalUpdated("en"));
   return out;
 }

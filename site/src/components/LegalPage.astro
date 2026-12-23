@@ -5,12 +5,15 @@ import { legalDocs, legalUpdated, type SiteLegal } from "../legal";
 import { href, type PageKey } from "../routes";
 interface Props { t: Dict; doc: SiteLegal }
 const { t, doc } = Astro.props;
-const L = t.lang as "kk" | "ru";
+const L = t.lang as "kk" | "ru" | "en";
 const docs = legalDocs(L);
 const KEY: Record<string, PageKey> = { offer: "offer", terms: "use", privacy: "privacy", refund: "refund", venue: "venueContract" };
-const ui = L === "ru"
-  ? { home: "Главная", docs: "Документы", ed: "Редакция", draft: "Это проект документа: окончательная редакция будет опубликована после проверки юристом. Значения в [квадратных скобках] будут заполнены после регистрации компании.", parts: "Содержание" }
-  : { home: "Басты бет", docs: "Құжаттар", ed: "Редакция", draft: "Бұл — құжаттың жобасы: түпкілікті нұсқасы заңгер тексергеннен кейін жарияланады. [Тік жақшадағы] мәндер компания тіркелген соң толтырылады.", parts: "Мазмұны" };
+const ui = L === "en"
+  ? { home: "Home", docs: "Documents", ed: "Version", draft: "This is a draft document: the final version will be published after a lawyer reviews it. Values in [square brackets] will be filled in after the company is registered.", parts: "Contents",
+      notice: "This translation is for reference. The Kazakh and Russian versions prevail." }
+  : L === "ru"
+  ? { home: "Главная", docs: "Документы", ed: "Редакция", draft: "Это проект документа: окончательная редакция будет опубликована после проверки юристом. Значения в [квадратных скобках] будут заполнены после регистрации компании.", parts: "Содержание", notice: "" }
+  : { home: "Басты бет", docs: "Құжаттар", ed: "Редакция", draft: "Бұл — құжаттың жобасы: түпкілікті нұсқасы заңгер тексергеннен кейін жарияланады. [Тік жақшадағы] мәндер компания тіркелген соң толтырылады.", parts: "Мазмұны", notice: "" };
 // [толтырылатын орын] → белгіленген мәтін (HTML-ге қауіпсіз айналдыру)
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const mark = (s: string) => esc(s).replace(/\[([^\]]{1,80})\]/g, '<mark>[$1]</mark>');
@@ -38,6 +41,7 @@ const slug = (i: number) => `p${i + 1}`;
   </aside>
 
   <article class="content">
+    {ui.notice && <p class="draft notice t-body-s" role="note">{ui.notice}</p>}
     <p class="draft t-body-s" set:html={mark(ui.draft)} />
     {doc.parts.map((x, i) => (
       <section id={slug(i)} class="card sec">
@@ -66,6 +70,7 @@ const slug = (i: number) => `p${i + 1}`;
   .parts a { font-weight: 400; font-size: 14px; color: var(--ink-2); padding: 7px 12px; }
   .content { display: grid; gap: 16px; min-width: 0; }
   .draft { margin: 0; padding: 16px 20px; border-radius: 16px; background: var(--discount-bg); color: var(--ink); }
+  .notice { font-weight: 600; }
   .sec { padding: 32px; border-radius: 24px; scroll-margin-top: 120px; }
   .sec h2 { margin: 0 0 14px; }
   .sec p { margin: 0 0 12px; }

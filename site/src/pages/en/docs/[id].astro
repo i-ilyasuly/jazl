@@ -1,0 +1,14 @@
+---
+// Заңды құжаттар (ағылшынша, анықтама үшін): /en/docs/…
+import Base from "../../../layouts/Base.astro";
+import LegalPage from "../../../components/LegalPage.astro";
+import { en } from "../../../i18n/en";
+import { legalDocs, untranslatedEn, type SiteLegal } from "../../../legal";
+export function getStaticPaths() {
+  const miss = untranslatedEn();
+  if (miss.length) console.warn(`[legal] ағылшыншасы жоқ ${miss.length} жол:\n` + miss.join("\n"));
+  return legalDocs("en").map((doc) => ({ params: { id: doc.id }, props: { doc } }));
+}
+const { doc } = Astro.props as { doc: SiteLegal };
+---
+<Base t={en} title={`${doc.title} · Medeo`} description={doc.short}><LegalPage t={en} doc={doc} /></Base>

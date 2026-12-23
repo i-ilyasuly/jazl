@@ -109,7 +109,7 @@ const first = sv.tabs[0];
     <div class="seg" role="tablist" aria-label={sv.title}>
       {sv.tabs.map((x, i) => <button type="button" role="tab" aria-selected={i === 0 ? "true" : "false"} data-tab={x.id}>{x.label}</button>)}
     </div>
-    <p class="sum" aria-live="polite"><span class="t-number-xl big" data-out="sum">3 900 ₸</span> <span class="t-body-l">{sv.perMonth}</span></p>
+    <p class="sum" aria-live="polite"><span class="t-number-xl big" data-out="sum">{L === "en" ? "3,900 ₸" : "3 900 ₸"}</span> <span class="t-body-l">{sv.perMonth}</span></p>
     <div class="dots" data-out="dots" aria-hidden="true"></div>
     <p class="t-label-s" data-out="explain"></p>
     <label class="range">
@@ -238,7 +238,7 @@ const first = sv.tabs[0];
         const order = [2, 1, 0];
         order.forEach((slot, i) => { const c = cards.find((x) => x.dataset.slot === String(slot)); if (c && list[i % list.length]) fillCard(c, list[i % list.length]); });
         next = 3;
-        if (j.avg != null) rs.querySelector('[data-f="avg"]')!.textContent = String(j.avg).replace(".", ",");
+        if (j.avg != null) rs.querySelector('[data-f="avg"]')!.textContent = document.documentElement.lang === "en" ? String(j.avg) : String(j.avg).replace(".", ",");
         rs.querySelector('[data-f="count"]')!.textContent = (rs.dataset.countTpl ?? "").replace("{n}", String(j.count));
         rs.hidden = false;
       })
@@ -250,7 +250,8 @@ const first = sv.tabs[0];
   const box = document.querySelector<HTMLElement>("[data-calc]");
   if (box) {
     const tabs: Tab[] = JSON.parse(box.dataset.tabs ?? "[]");
-    const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/ /g, " ") + " ₸";
+    const en = document.documentElement.lang === "en";
+    const fmt = (n: number) => (en ? n.toLocaleString("en-US") : n.toLocaleString("ru-RU").replace(/ /g, " ")) + " ₸";
     const out = (k: string) => box.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
     const input = box.querySelector<HTMLInputElement>('[data-in="freq"]')!;
     let cur = tabs[0];
@@ -265,7 +266,7 @@ const first = sv.tabs[0];
         ? fill(box.dataset.explain ?? "", { n, paid, free, unit: cur.unit })
         : fill(box.dataset.each ?? "", { n, unit: cur.unit, d: fmt(cur.full - cur.pack) });
       out("freq").textContent = fill((cur.per === "week" ? box.dataset.week : box.dataset.month) ?? "", { v, unit: cur.unit });
-      out("price").textContent = `${cur.full.toLocaleString("ru-RU").replace(/ /g, " ")} ₸ → ${fmt(cur.pack)}`;
+      out("price").textContent = `${fmt(cur.full)} → ${fmt(cur.pack)}`;
       out("dots").innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < paid ? "p" : "f"}"></i>`).join("");
       input.style.setProperty("--pct", `${((v - cur.min) / (cur.max - cur.min || 1)) * 100}%`);
     };

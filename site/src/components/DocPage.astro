@@ -7,7 +7,7 @@ import { href } from "../routes";
 import Icon from "./Icon.astro";
 interface Props { t: Dict; page: DocPage }
 const { t, page } = Astro.props;
-const L = t.lang as "kk" | "ru";
+const L = t.lang as "kk" | "ru" | "en";
 const ui = DOC_UI[L];
 const pages = DOC_ORDER.map((k) => DOCS[L].find((p) => p.key === k)!);
 const places = page.key === "places" && DEMO ? DEMO_PLACES[L] : [];

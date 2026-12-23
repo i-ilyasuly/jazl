@@ -2,15 +2,16 @@
 // Барлық беттің қаңқасы: тіл, тақырып (жыпылықтамайтын бастапқы скрипт), мәзір, футер.
 import "../styles/global.css";
 import type { Dict } from "../i18n/kk";
-import { otherLang } from "../routes";
+import { langPath } from "../routes";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
 interface Props { t: Dict; title?: string; description?: string; active?: "offers" | "how" | "venues" | "about" }
 const { t, title = t.meta.title, description = t.meta.description, active } = Astro.props;
 const path = Astro.url.pathname;
 const site = Astro.site ?? new URL("https://medeo.kz");
-const kkPath = t.lang === "kk" ? path : otherLang(path, t.lang);
-const ruPath = t.lang === "ru" ? path : otherLang(path, t.lang);
+const kkPath = langPath(path, "kk");
+const ruPath = langPath(path, "ru");
+const enPath = langPath(path, "en");
 ---
 <!doctype html>
 <html lang={t.htmlLang}>
@@ -22,10 +23,11 @@ const ruPath = t.lang === "ru" ? path : otherLang(path, t.lang);
     <link rel="canonical" href={new URL(path, site)} />
     <link rel="alternate" hreflang="kk" href={new URL(kkPath, site)} />
     <link rel="alternate" hreflang="ru" href={new URL(ruPath, site)} />
+    <link rel="alternate" hreflang="en" href={new URL(enPath, site)} />
     <link rel="alternate" hreflang="x-default" href={new URL(kkPath, site)} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:locale" content={t.lang === "ru" ? "ru_KZ" : "kk_KZ"} />
+    <meta property="og:locale" content={t.lang === "ru" ? "ru_KZ" : t.lang === "en" ? "en_US" : "kk_KZ"} />
     <meta name="theme-color" content="#f2f3f0" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1114" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

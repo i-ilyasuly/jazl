@@ -1,7 +1,7 @@
 // «Мекемелерге» беті — Figma «Medeo · Мекемелерге · Таңдалған нұсқа (B негізінде)» (76:5422): қазақша 76:5424, орысша 80:5563,
 // мобиль 78:5547 / 80:6172. Мәтін Figma-дан сөзбе-сөз. Форма мәтіндері (қате, сәтті жіберілді) — жаңа жазылған.
 
-type Lang = "kk" | "ru";
+type Lang = "kk" | "ru" | "en";
 
 const kk = {
   meta: { title: "Мекемелерге — Medeo", description: "Ақша — алдын ала, қонақ — қайта-қайта. Medeo арқылы мекемеңіздің пакеттерін Telegram-да сатыңыз. Алғашқы 3 айда комиссия 5%, қосылу тегін." },
@@ -171,7 +171,90 @@ const ru: VenuesDict = {
   },
 };
 
-export const VENUES: Record<Lang, VenuesDict> = { kk, ru };
+const en: VenuesDict = {
+  meta: { title: "For places · Medeo", description: "Money upfront, guests coming back again and again. Sell your place's packs through Medeo in Telegram. 5% commission for the first 3 months, free to join." },
+  hero: {
+    badge: "For places · Medeo partners",
+    line1: "Money upfront.",
+    line2: "Guests, again and again.",
+    lead: "Guests buy discounted packs from you through Medeo in Telegram, like “10 coffees” or “5 lunches”, and come back to use them. No need to change your POS.",
+    apply: "Apply",
+    demo: "15-minute demo",
+    stats: [["5%", "commission, first 3 months"], ["0 ₸", "to join"], ["10 min", "cashier training"]],
+  },
+  hundred: {
+    title: "How much of every 100 ₸ do you keep?",
+    lead: "A typical picture, including an aggregator's commission, advertising and promotions. The bank fee is separate in both cases.",
+    rows: [
+      { name: "Delivery aggregator", note: "25–35% commission", value: "65–75 ₸", pct: 70, hi: false },
+      { name: "Medeo", note: "5% for the first 3 months", value: "95 ₸", pct: 95, hi: true },
+    ],
+  },
+  benefits: {
+    title: "What does it give your place?",
+    chartTitle: "Quiet hours fill up",
+    chartLead: "Make a pack just for mornings or lunchtime, and guests will come exactly then.",
+    legendBase: "regular traffic",
+    legendMedeo: "Medeo packs",
+    cards: [
+      { t: "Money upfront", d: "The guest pays for the pack right away, and the money is transferred under the agreement.", tone: "peach" },
+      { t: "Guests come back", d: "The pack is already bought, so the guest comes to you, not a competitor.", tone: "ice" },
+      { t: "Couriers come too", d: "Guests order from home, and the courier gives a 4-digit code.", tone: "paper" },
+      { t: "You choose the branches", d: "A pack can work only at the branches you choose.", tone: "lime" },
+    ],
+  },
+  climb: {
+    title: "Joining is like climbing a mountain, only easier",
+    lead: "We're with you at every step. From the first pack to a regular guest takes about 2 weeks.",
+    steps: [
+      { h: "1,700 m", t: "Regular guests", d: "Guests come back again and again. As your rating grows, your commission goes down.", tone: "lime" },
+      { h: "1,200 m", t: "Launch", d: "We put a QR sticker at the counter and train your cashier in 10 minutes.", tone: "peach" },
+      { h: "500 m", t: "Packs", d: "2–3 menu items: you set the discount, validity and branch yourself.", tone: "lilac" },
+      { h: "0 m", t: "Meeting", d: "We'll show you live on a phone in 15 minutes. Joining is free.", tone: "ice" },
+    ],
+  },
+  terms: {
+    kicker: "For the first 10 partners",
+    title: "The best terms for those who join now",
+    stats: [["5%", "commission for the first 3 months"], ["0 ₸", "to join and add your menu"], ["Once", "a week payout (as planned)"]],
+    note: "After that, the standard tariff applies: it's set in the agreement upfront, with no surprise changes. The bank fee is stated separately.",
+    rateTitle: "Higher rating, lower commission",
+    rateLead: "The happier your guests, the lower your tariff, automatically.",
+    rates: [["4.7 ★ · 20 reviews", "8% (−2%)"]],
+  },
+  faq: {
+    title: "What places often ask",
+    items: [
+      ["“We already have Kaspi”", "Kaspi is a way to pay. Medeo doesn't replace it; it gives guests a reason to come back, because the pack is already bought."],
+      ["“Isn't a discount a loss?”", "You set the discount. In return, the money comes upfront and quiet hours fill up."],
+      ["“What if a guest buys and doesn't come?”", "The money for the pack is yours under the agreement. You set the validity period, and after that the public offer rules apply."],
+      ["“How will the cashier know?”", "The screen shows “Paid” with the number of uses. Training takes 10 minutes."],
+      ["“What about the fiscal receipt?”", "We're working out automatic receipt printing through online cash registers. The details are in the agreement."],
+      ["“Do you guarantee sales?”", "We don't, because that wouldn't be honest. That's why we offer a pilot at one location."],
+    ],
+  },
+  form: {
+    title: "Apply",
+    lead: "We'll get in touch and show you on a phone in 15 minutes. Joining is free, and we'll add your menu ourselves.",
+    checks: ["No need to change your POS", "Start with one location and 2–3 packs", "No risk: you don't pay anything"],
+    venue: "Place name", venuePh: "For example, Qala Coffee",
+    kind: "Category", kinds: { coffee: "Coffee shop", food: "Food", hair: "Barber" },
+    name: "Your name", namePh: "First and last name",
+    phone: "Phone", phonePh: "+7 (___) ___ __ __",
+    pos: "POS software (optional)", posPh: "iiko, r_keeper, Poster…",
+    posOptions: ["iiko", "r_keeper", "Poster", "Syrve", "Paloma365", "Other", "No POS software"],
+    consentA: "I agree to the Privacy Policy", consentB: "",
+    submit: "Send application",
+    sending: "Sending…",
+    or: "Or sign up in Telegram:",
+    ok: "Thank you! We've received your application and will be in touch soon.",
+    okNo: "Application #{no}",
+    err: "It didn't send. Check the fields and try again, or message us in Telegram.",
+    errFields: { venue: "Enter the place name", name: "Enter your name", phone: "Enter your full phone number", consent: "Tick the consent box" },
+  },
+};
+
+export const VENUES: Record<Lang, VenuesDict> = { kk, ru, en };
 
 /** «Бос сағаттар толады» кестесі (Figma «кесте»): сағат, жалпы биіктік, оның ішінде Medeo пакеттері */
 export const HOURS_CHART: [string, number, number][] = [

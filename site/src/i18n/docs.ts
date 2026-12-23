@@ -6,7 +6,7 @@ export type DocSection = { h: string; items: string[] };
 export type DocPage = { key: PageKey; title: string; lead: string; sections: DocSection[] };
 export type Place = { letter: string; tone: "ice" | "peach" | "lilac"; cat: "coffee" | "food" | "barber"; name: string; kind: string; address: string; contact: string; map: string };
 
-type Lang = "kk" | "ru";
+type Lang = "kk" | "ru" | "en";
 
 export const DOC_ORDER: PageKey[] = ["payment", "buy", "service", "security", "personal", "places"];
 
@@ -24,6 +24,13 @@ export const DOC_UI: Record<Lang, { home: string; docs: string; updated: string;
     demoNote: "Пример данных: реальные заведения появятся после подписания договоров с партнёрами.",
     empty: "Список заведений-партнёров будет опубликован здесь после подписания договоров. Пока полный список доступен в приложении Medeo.",
     emptyCta: "Открыть в Telegram",
+  },
+  en: {
+    home: "Home", docs: "Documents", updated: "Last updated", date: "Nov 27, 2026",
+    filterAll: "All", filters: { coffee: "Coffee", food: "Food", barber: "Haircuts" },
+    demoNote: "Sample data: real places will appear once agreements with partners are signed.",
+    empty: "The list of partner places will be published here once agreements are signed. For now, you can see the full list in the Medeo app in Telegram.",
+    emptyCta: "Open in Telegram",
   },
 };
 
@@ -162,6 +169,73 @@ export const DOCS: Record<Lang, DocPage[]> = {
       sections: [],
     },
   ],
+  en: [
+    {
+      key: "payment", title: "Payment and refunds",
+      lead: "You pay for a pack by bank card or via Halyk QR. The payment is processed by Halyk Bank (ePay).",
+      sections: [
+        { h: "Ways to pay", items: ["Visa and Mastercard: a card from any bank.", "Halyk QR: through the Homebank app.", "Medeo doesn't see or store your card data: it's taken by the bank's secure payment page."] },
+        { h: "Price and fees", items: ["Prices are in tenge, all taxes included.", "Buyers pay no extra fee.", "The full price of the pack is shown before you pay."] },
+        { h: "Receipt", items: ["After a successful payment, the receipt appears in the app and in Telegram right away."] },
+        { h: "Refund terms", items: ["If you haven't used anything from the pack, you get a full refund within 14 days of purchase.", "If the place can't provide the service (it closed or refused), the value of the unused uses is refunded.", "Remaining uses of an expired pack come back as a Medeo bonus: at the same place, valid for 3 months (for packs bought before Nov 28, 2026, at any place, for 12 months).", "The extension fee is not refundable."] },
+        { h: "How to request a refund", items: ["Medeo → My packs → the pack → “Refund”.", "Or write to support: Telegram, every day 09:00–23:00."] },
+        { h: "When the money arrives", items: ["To a Halyk Bank card: the same day.", "To cards of other banks in Kazakhstan: 3–5 business days.", "To cards of foreign banks: longer, according to the bank's rules.", "The part paid with a bonus goes back to your bonus account right away."] },
+      ],
+    },
+    {
+      key: "buy", title: "How to buy",
+      lead: "Buying a pack takes six steps, all inside Telegram, with nothing to install.",
+      sections: [
+        { h: "1. Open Medeo", items: ["In Telegram: @Mmedeo_bot → “Open”. There's no app to install."] },
+        { h: "2. Choose an offer", items: ["You'll see the place, the pack size, the price, the validity period and the branches where it works."] },
+        { h: "3. Tap “Pay”", items: ["Choose how to pay: bank card (Visa, Mastercard) or Halyk QR."] },
+        { h: "4. Confirm with your bank", items: ["The payment is confirmed through 3-D Secure: the bank asks for an SMS code or confirmation in its app."] },
+        { h: "5. The pack is yours", items: ["The pack appears in “My packs”, and the receipt arrives right away."] },
+        { h: "6. Use it at the place", items: ["Scan the QR at the counter, and one use comes off your pack. You can always see what's left and the expiry date."] },
+        { h: "Canceling a purchase", items: ["If you haven't used anything from the pack, you can get a full refund within 14 days."] },
+      ],
+    },
+    {
+      key: "service", title: "Terms of service",
+      lead: "A pack is several services from a place, bought in advance at a discount.",
+      sections: [
+        { h: "Who provides the service", items: ["The place provides the service. As the place's agent, Medeo sells the pack and keeps its records."] },
+        { h: "Validity period", items: ["The pack's validity period is stated on the offer page (for example, 30 days).", "You can extend it once for free by 7 days; up to 60 days in total."] },
+        { h: "Where and when", items: ["The pack works only at the listed branches.", "Some packs are for a set time of day (for example, mornings 08:00–11:00), as stated in the offer."] },
+        { h: "How to get it", items: ["Come to the place and scan the QR at the counter.", "If the place allows it, you can place an order and send a courier; the courier gives a 4-digit code."] },
+        { h: "Restrictions", items: ["A pack can't be used at a different place.", "One visit is one use."] },
+        { h: "If you weren't served", items: ["Send a “The place didn't accept it” complaint in the app, and we'll reply within 24 hours.", "The value of the unused uses will be refunded."] },
+      ],
+    },
+    {
+      key: "security", title: "Payment security",
+      lead: "Your card data never reaches Medeo: the bank takes and processes the payment.",
+      sections: [
+        { h: "The bank processes the payment", items: ["Payments are processed by Halyk Bank (ePay). The bank follows the international PCI DSS security standard."] },
+        { h: "3-D Secure", items: ["Visa Secure and Mastercard ID Check: the bank confirms every payment by SMS or in its app."] },
+        { h: "Card data", items: ["Medeo doesn't see or store the card number, expiry date or CVV.", "A saved card is a secure bank token, not the card number."] },
+        { h: "Secure connection", items: ["The site and the app work only over a secure HTTPS connection."] },
+        { h: "Fraud protection", items: ["The QR code at the place refreshes every 30 seconds, so it can't be copied.", "Suspicious activity is monitored."] },
+        { h: "Tip", items: ["Never share your card details or SMS code with anyone. Medeo never asks for an SMS code."] },
+      ],
+    },
+    {
+      key: "personal", title: "Personal data protection",
+      lead: "Consent to the collection and processing of personal data, in accordance with the Law of the Republic of Kazakhstan “On Personal Data and Their Protection”.",
+      sections: [
+        { h: "What data is collected", items: ["Your name and Telegram ID; your phone number (if you provide it).", "Your history of purchases, uses and payments."] },
+        { h: "What for", items: ["Selling and keeping records of packs, issuing receipts, using packs at places.", "Support, reviewing complaints, meeting legal requirements."] },
+        { h: "Who it's shared with", items: ["The place: only what's needed to fulfill the order.", "The bank: to process the payment.", "Government authorities: only when required by law."] },
+        { h: "Storage and deletion", items: ["Data is kept as long as needed to provide the services.", "To delete it: Medeo → Profile → About the app → “Delete data”."] },
+        { h: "Your rights", items: ["To know, correct and delete your data.", "To withdraw your consent at any time."] },
+      ],
+    },
+    {
+      key: "places", title: "Places and addresses",
+      lead: "The places where packs work: address, contacts, opening hours and directions.",
+      sections: [],
+    },
+  ],
 };
 
 /** Үлгі мекемелер (Figma) — тек DEMO режимінде */
@@ -177,5 +251,11 @@ export const DEMO_PLACES: Record<Lang, Place[]> = {
     { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Кофейня", address: "г. Алматы, пр. Достык, 52", contact: "+7 (727) 000-00-02 · Пн–Вс, 08:00–22:00", map: "Схема проезда в 2ГИС" },
     { letter: "D", tone: "peach", cat: "food", name: "Dämdi Doner", kind: "Еда", address: "г. Алматы, пр. Сейфуллина, 500", contact: "+7 (727) 000-00-03 · Пн–Вс, 10:00–23:00", map: "Схема проезда в 2ГИС" },
     { letter: "Q", tone: "lilac", cat: "barber", name: "Qala Barber", kind: "Барбершоп", address: "г. Алматы, ул. Тимирязева, 42", contact: "+7 (727) 000-00-04 · Пн–Сб, 10:00–21:00", map: "Схема проезда в 2ГИС" },
+  ],
+  en: [
+    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Coffee shop", address: "10 Abai Ave, Almaty", contact: "+7 (727) 000-00-01 · Mon–Sun, 08:00–22:00", map: "Directions in 2GIS" },
+    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Coffee shop", address: "52 Dostyk Ave, Almaty", contact: "+7 (727) 000-00-02 · Mon–Sun, 08:00–22:00", map: "Directions in 2GIS" },
+    { letter: "D", tone: "peach", cat: "food", name: "Dämdi Doner", kind: "Food", address: "500 Seifullin Ave, Almaty", contact: "+7 (727) 000-00-03 · Mon–Sun, 10:00–23:00", map: "Directions in 2GIS" },
+    { letter: "Q", tone: "lilac", cat: "barber", name: "Qala Barber", kind: "Barber", address: "42 Timiryazev St, Almaty", contact: "+7 (727) 000-00-04 · Mon–Sat, 10:00–21:00", map: "Directions in 2GIS" },
   ],
 };

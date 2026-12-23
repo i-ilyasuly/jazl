@@ -14,7 +14,7 @@ const Lead = z.object({
   phone: z.string().trim().regex(/^\+?[\d\s()-]{10,20}$/),
   pos: z.string().trim().max(60).optional().default(""),
   consent: z.literal(true),
-  lang: z.enum(["kk", "ru"]).optional().default("kk"),
+  lang: z.enum(["kk", "ru", "en"]).optional().default("kk"),
   website: z.string().max(0).optional(),
 });
 

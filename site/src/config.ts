@@ -28,7 +28,22 @@ export const COMPANY = {
   support: `@${BOT}`,
   hoursKk: "Дс–Жс, 09:00–23:00",
   hoursRu: "Пн–Вс, 09:00–23:00",
+  // Ағылшынша (42-құжат). Заңды атаулар ресми аудармасы бекітілгенше — анықтама үшін.
+  nameEn: "Medeo LLP",
+  legalAddressEn: "[Legal address]",
+  addressEn: "[Office address: street, building, Almaty]",
+  bankEn: "Halyk Bank JSC",
+  iikEn: "[IIK / IBAN]",
+  hoursEn: "Mon–Sun, 09:00–23:00",
 };
+
+type CoField = "name" | "legalAddress" | "address" | "bank" | "hours";
+/** Компания деректемесі тілге қарай (kk / ru / en) */
+export function co(lang: string, f: CoField | "iik"): string {
+  if (f === "iik") return lang === "en" && isBlank(COMPANY.iik) ? COMPANY.iikEn : COMPANY.iik;
+  const suf = lang === "ru" ? "Ru" : lang === "en" ? "En" : "Kk";
+  return COMPANY[`${f}${suf}` as keyof typeof COMPANY] as string;
+}
 
 /** Үлгі деректер (мысал ұсыныстар, серіктес белгілері, мысал пікірлер). Патша (2026-11-27): пилотқа дейін көрінеді —
  *  «пилот басталғалы жатыр» бұйрығымен өшіріледі (PUBLIC_DEMO=0 не осы мәнді false). Нақты пікір болса — үлгінің орнына сол шығады. */

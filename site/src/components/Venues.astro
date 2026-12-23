@@ -9,7 +9,7 @@ import Icon from "./Icon.astro";
 import Contour from "./Contour.astro";
 interface Props { t: Dict }
 const { t } = Astro.props;
-const L = t.lang as "kk" | "ru";
+const L = t.lang as "kk" | "ru" | "en";
 const v = VENUES[L];
 const f = v.form;
 const maxH = Math.max(...HOURS_CHART.map((x) => x[1]));

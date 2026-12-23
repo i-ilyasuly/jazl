@@ -1,7 +1,7 @@
 // «Ұсыныстар» және «Біз туралы» беттері. Figma-да макеті жоқ — сайттың дизайн жүйесімен жасалды (2026-11-27).
 // Мәтін жаңа жазылған (Патша растауы керек). «Біз туралы» — 28-құжат: Medeo атауының мәні, миссия; ойдан дерек (жыл, сан) жоқ.
 
-type Lang = "kk" | "ru";
+type Lang = "kk" | "ru" | "en";
 
 const kk = {
   offers: {
@@ -89,4 +89,46 @@ const ru: PagesDict = {
   },
 };
 
-export const PAGES: Record<Lang, PagesDict> = { kk, ru };
+const en: PagesDict = {
+  offers: {
+    meta: { title: "Offers · Medeo", description: "Coffee, food and haircut packs: price, discount, validity. Buy them in the Medeo app in Telegram." },
+    title: "Offers",
+    lead: "Packs from places: pay for several visits in advance and get them cheaper. You buy in the Medeo app in Telegram, with nothing to install.",
+    all: "All",
+    kinds: { coffee: "Coffee", food: "Food", hair: "Haircuts" },
+    valid: "Valid for {d} days",
+    perUnit: "{p} / {u}",
+    buy: "Buy in Telegram",
+    ended: "No longer on sale",
+    note: "Prices in tenge, all taxes included. No extra fees. The discount is compared with the place's regular price.",
+    howLink: "How to buy →",
+    empty: "Offers are coming soon. In the meantime, open the Medeo app in Telegram.",
+    unitsSuffix: "",
+  },
+  about: {
+    meta: { title: "About us · Medeo", description: "Medeo: packs for your favorite places in Almaty. What our name means, our goal and our principles." },
+    kicker: "About us",
+    title: "Making it easy to keep going back to your favorite places",
+    lead: "Medeo is a pack service inside Telegram. Customers buy several services from their favorite coffee shop, canteen or barber in advance and for less, and the place gets a regular guest and money upfront.",
+    nameTitle: "Why Medeo?",
+    nameText: [
+      "Medeu is a symbol of Almaty: an ice rink among the mountains. Many people in Almaty bought a season pass there and came back again and again.",
+      "Our pack is the same kind of pass: pay once and come to your favorite place any day. The punched circles on the ticket on our site are the uses you've spent.",
+    ],
+    missionTitle: "Our goal",
+    mission: "For customers to save, for places to find regular guests, and for the payments between them to be clear and simple.",
+    valuesTitle: "Our principles",
+    values: [
+      { t: "Open prices", d: "You see the price and the discount before you buy. Buyers pay no extra fee.", tone: "ice" },
+      { t: "Your money is protected", d: "The payment is processed by the bank. What's unused is refunded under the public offer.", tone: "peach" },
+      { t: "Fair to places", d: "The commission is set in the agreement upfront and goes down as the rating goes up.", tone: "lilac" },
+      { t: "Local", d: "We're starting in Almaty and growing together with local cafes and specialists.", tone: "lime" },
+    ],
+    companyTitle: "About the company",
+    contactsTitle: "Contacts",
+    cta: "Open Medeo",
+    ctaVenue: "For places",
+  },
+};
+
+export const PAGES: Record<Lang, PagesDict> = { kk, ru, en };

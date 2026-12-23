@@ -38,4 +38,10 @@ d("сайт өтінімі", () => {
     expect((await post({ ...ok, website: "http://spam" })).status).toBe(400);
     expect((await dbh.pool.query("select count(*)::int n from app.site_leads")).rows[0].n).toBe(1);
   });
+  it("ағылшынша беттен келген өтінім (lang en) қабылданады", async () => {
+    const r = await app.request("/v1/site/lead", { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.8" }, body: JSON.stringify({ ...ok, name: "Aigerim", lang: "en" }) });
+    expect(r.status).toBe(200);
+    const [row] = (await dbh.pool.query("select lang from app.site_leads where name = 'Aigerim'")).rows;
+    expect(row.lang).toBe("en");
+  });
 });

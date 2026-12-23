@@ -280,7 +280,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     /** Басқаруға: сайттағы «Өтінім қалдырыңыз» формасы (мекеме иесі хабарласуды сұрады) */
     adminSiteLead: (l: { no: number; venue: string; kind: string; name: string; phone: string; pos: string | null; lang: string }) => safe("adminSiteLead", async () => {
       const kinds: Record<string, string> = { food: "Тағам", coffee: "Кофехана", hair: "Шаштараз" };
-      await toAdmins("application", `🌐 Сайттан өтінім №${l.no}\n${l.venue} · ${kinds[l.kind] ?? l.kind}\n${l.name} · ${l.phone}${l.pos ? `\nКасса: ${l.pos}` : ""} · ${l.lang === "ru" ? "орысша" : "қазақша"}\nХабарласып, 15 минутта көрсетіңіз.`);
+      await toAdmins("application", `🌐 Сайттан өтінім №${l.no}\n${l.venue} · ${kinds[l.kind] ?? l.kind}\n${l.name} · ${l.phone}${l.pos ? `\nКасса: ${l.pos}` : ""} · ${l.lang === "ru" ? "орысша" : l.lang === "en" ? "ағылшынша" : "қазақша"}\nХабарласып, 15 минутта көрсетіңіз.`);
     }),
     /** Басқаруға: жаңа шағым (шұғыл) */
     adminComplaint: (id: string, hours: number) => safe("adminComplaint", async () => {

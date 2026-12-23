@@ -4,15 +4,15 @@ import type { Dict } from "../i18n/kk";
 import { PAGES } from "../i18n/pages";
 import { API_URL, BOT_URL } from "../config";
 import { href } from "../routes";
-import type { SiteOffer } from "../catalog";
+import { offerTitle, type SiteOffer } from "../catalog";
 import Icon from "./Icon.astro";
 interface Props { t: Dict; offers: SiteOffer[] }
 const { t, offers } = Astro.props;
-const L = t.lang as "kk" | "ru";
+const L = t.lang as "kk" | "ru" | "en";
 const p = PAGES[L].offers;
-const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/ /g, " ") + " ₸";
-const titleOf = (o: SiteOffer) => (L === "ru" && o.titleRu ? o.titleRu : o.title);
-const unitsOf = (o: SiteOffer) => (L === "ru" ? `${o.units}${p.unitsSuffix}` : `${o.units} ${o.unitName}`);
+const fmt = (n: number) => (L === "en" ? n.toLocaleString("en-US") : n.toLocaleString("ru-RU").replace(/ /g, " ")) + " ₸";
+const titleOf = (o: SiteOffer) => offerTitle(o, L);
+const unitsOf = (o: SiteOffer) => (L === "en" ? o.unitsEn : L === "ru" ? `${o.units}${p.unitsSuffix}` : `${o.units} ${o.unitName}`);
 const kinds = ["coffee", "food", "hair"].filter((k) => offers.some((o) => o.kind === k));
 const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lilac" };
 ---
@@ -50,12 +50,13 @@ const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lila
 </section>
 
 <script>
-  import { toSiteOffers, type SiteOffer } from "../catalog";
+  import { offerTitle, toSiteOffers, type SiteOffer } from "../catalog";
   const box = document.querySelector<HTMLElement>("[data-offers]");
   if (box) {
     const grid = box.querySelector<HTMLElement>("[data-grid]")!;
     const T = JSON.parse(box.dataset.t ?? "{}") as { valid: string; buy: string; unitsSuffix: string; kinds: Record<string, string> };
-    const ru = box.dataset.lang === "ru";
+    const lang = box.dataset.lang ?? "kk";
+    const ru = lang === "ru", en = lang === "en";
     let kind = "all";
     const apply = () => grid.querySelectorAll<HTMLElement>("li").forEach((li) => { li.hidden = kind !== "all" && li.dataset.kind !== kind; });
     box.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => {
@@ -63,14 +64,14 @@ const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lila
       b.addEventListener("click", () => { kind = b.dataset.kind ?? "all"; box.querySelectorAll("button[data-kind]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); apply(); });
     });
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-    const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/ /g, " ") + " ₸";
+    const fmt = (n: number) => (en ? n.toLocaleString("en-US") : n.toLocaleString("ru-RU").replace(/ /g, " ")) + " ₸";
     const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lilac" };
     const TG = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.9 10.7c-1.2.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.9.8.9.5 0 .7-.2 1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.2-15.2c.3-1.3-.5-1.9-1.9-1.5Z" fill="currentColor"/></svg>';
     const card = (o: SiteOffer) => `<li class="offer card" data-kind="${esc(o.kind)}">
       <div class="ph tone-${tone[o.kind] ?? "ice"}">${o.photo ? `<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async">` : ""}${o.off > 0 ? `<span class="discount">▼ ${o.off}%</span>` : ""}</div>
       <div class="in"><p class="t-label-s muted v">${esc(o.venue)} · ${esc(T.kinds[o.kind] ?? "")}</p>
-      <h2 class="t-heading-s">${esc(ru && o.titleRu ? o.titleRu : o.title)}</h2>
-      <p class="t-body-s soft">${esc(ru ? `${o.units}${T.unitsSuffix}` : `${o.units} ${o.unitName}`)} · ${esc(T.valid.replace("{d}", String(o.validDays)))}</p>
+      <h2 class="t-heading-s">${esc(offerTitle(o, lang))}</h2>
+      <p class="t-body-s soft">${esc(en ? o.unitsEn : ru ? `${o.units}${T.unitsSuffix}` : `${o.units} ${o.unitName}`)} · ${esc(T.valid.replace("{d}", String(o.validDays)))}</p>
       <div class="price"><b>${fmt(o.price)}</b>${o.oldPrice ? `<s>${fmt(o.oldPrice)}</s>` : ""}</div>
       <a class="btn btn-primary" href="${esc(box.dataset.bot!)}?startapp=offer_${encodeURIComponent(o.slug)}">${TG}${esc(T.buy)}</a></div></li>`;
     fetch(box.dataset.api!).then((r) => (r.ok ? r.json() : null)).then((j) => {
