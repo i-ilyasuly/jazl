@@ -7,6 +7,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { Notifier } from "../notify.js";
 import { getSettings } from "../settings.js";
+import { CARRY_DAYS } from "../rebuy.js";
 import { leftValueSql } from "../value.js";
 import { complaints, offers, packEvents, packs, redemptions, venueStaff } from "../db/schema.js";
 
@@ -87,29 +88,34 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true, returned: out.returned });
   });
 
-  // Мерзімі өткен пакеттер: 3 күн күту (клиент қайта алса — қалғаны көшеді), сосын қалған сома КЛИЕНТКЕ бонус болып қайтады.
+  // Мерзімі өткен пакеттер: 3 күн күту (клиент қайта алса — қалғаны көшеді), сосын пакет сатылғандағы шартына қарай:
+  // бірлік күйеді («burn» оқиғасы) не қалған сома КЛИЕНТКЕ бонус болып қайтады. Бонус өшірулі болса (features.bonus) екеуі де «күйді» деп көрінеді.
   // Мекемеге күйген ақшадан үлес жоқ (Патша, 2026-11-17): мекеме тек көрсеткен қызметі үшін алады — клиентке кедергі жасаудан пайда жоқ.
   r.get("/venue/:venueId/expired", async (c) => {
     const venueId = c.req.param("venueId");
     if (!(await staffOk(c.get("user").id, venueId))) return c.json({ ok: false, error: "forbidden" }, 403);
-    const grace = (await getSettings(db)).graceDays;
-    const rows = (await db.execute(sql`select p.id, coalesce(b.units, p.units_left)::int as left, p.valid_until, round(p.value_total::numeric / p.units_total)::int as unit_price, b.amount::int as bonus_amount, ${leftValueSql()} as left_value, o.title, u.first_name, u.last_name,
+    const s = await getSettings(db); const grace = s.graceDays;
+    const rows = (await db.execute(sql`select p.id, coalesce(b.units, bu.units, p.units_left)::int as left, p.valid_until, round(p.value_total::numeric / p.units_total)::int as unit_price, coalesce(b.amount, bu.value)::int as bonus_amount, ${leftValueSql()} as left_value, p.bonus_scope as scope, bu.units is not null as burned, o.title, u.first_name, u.last_name,
         exists (select 1 from app.pack_events e where e.pack_id = p.id and e.type = 'carry_out') as carried, b.id is not null as bonus
       from app.packs p join app.offers o on o.id = p.offer_id join app.users u on u.id = p.user_id left join app.bonuses b on b.pack_id = p.id
+        left join lateral (select -sum(e.units_delta)::int as units, sum((e.meta->>'value')::int)::int as value from app.pack_events e where e.pack_id = p.id and e.type = 'burn' having count(*) > 0) bu on true
       where o.venue_id = ${venueId} and p.valid_until < now() and p.valid_until > now() - interval '60 days' and p.status in ('active','expired','used')
-        and (p.units_left > 0 or b.id is not null or exists (select 1 from app.pack_events e where e.pack_id = p.id and e.type = 'carry_out'))
-      order by p.valid_until desc limit 100`)).rows as { id: string; left: number; valid_until: Date; unit_price: number; title: string; first_name: string; last_name: string | null; carried: boolean; bonus: boolean; bonus_amount: number | null; left_value: number }[];
+        and (p.units_left > 0 or b.id is not null or bu.units is not null or exists (select 1 from app.pack_events e where e.pack_id = p.id and e.type = 'carry_out'))
+      order by p.valid_until desc limit 100`)).rows as { id: string; left: number; valid_until: Date; unit_price: number; title: string; first_name: string; last_name: string | null; carried: boolean; bonus: boolean; bonus_amount: number | null; left_value: number; scope: string; burned: boolean }[];
     const now = Date.now();
     const items = rows.map((x) => {
-      const graceEnd = new Date(x.valid_until).getTime() + grace * 86400_000;
-      const state = x.carried ? "carried" : x.bonus || graceEnd <= now ? "bonus" : "waiting";
+      const graceEnd = new Date(x.valid_until).getTime() + (x.scope === "none" ? Math.max(grace, CARRY_DAYS) : grace) * 86400_000;
+      const over = x.scope === "none" || !s.features.bonus ? "burned" : "bonus";
+      const state = x.burned ? "burned" : x.carried ? "carried" : x.bonus || graceEnd <= now ? over : "waiting";
       return { id: x.id, title: x.title.split(" · ")[0], customer: short(x.first_name, x.last_name), units: x.left, expiredAt: x.valid_until, state,
         daysLeft: Math.max(0, Math.ceil((graceEnd - now) / 86400_000)), amount: x.bonus_amount ?? x.left_value };
     });
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const waiting = items.filter((x) => x.state === "waiting");
-    const bonus = items.filter((x) => x.state === "bonus" && new Date(x.expiredAt).getTime() + grace * 86400_000 >= month.getTime());
-    return c.json({ ok: true, summary: { waitingPacks: waiting.length, waitingUnits: waiting.reduce((a, x) => a + x.units, 0), bonusMonth: bonus.reduce((a, x) => a + x.amount, 0), bonusUnits: bonus.reduce((a, x) => a + x.units, 0) }, items });
+    const since = (st: string) => items.filter((x) => x.state === st && new Date(x.expiredAt).getTime() + grace * 86400_000 >= month.getTime());
+    const bonus = since("bonus"), burned = since("burned");
+    return c.json({ ok: true, summary: { waitingPacks: waiting.length, waitingUnits: waiting.reduce((a, x) => a + x.units, 0), bonusMonth: bonus.reduce((a, x) => a + x.amount, 0), bonusUnits: bonus.reduce((a, x) => a + x.units, 0),
+      burnedMonth: burned.reduce((a, x) => a + x.amount, 0), burnedUnits: burned.reduce((a, x) => a + x.units, 0) }, items });
   });
   return r;
 }

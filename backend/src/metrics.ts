@@ -126,7 +126,8 @@ export async function metricsReport(db: Db, defaultFee: number, days: number) {
     (select coalesce(sum(${UNIT_LEFT_VALUE}), 0) from app.packs p where p.status = 'active' and p.valid_until > now())::int as liability,
     (select coalesce(sum(p.units_left), 0) from app.packs p where p.status = 'active' and p.valid_until > now())::int as outstanding,
     (select coalesce(sum("left"), 0) from app.bonuses where expires_at > now())::int as bonus_liab,
-    (select coalesce(sum(amount), 0) from app.bonuses where kind = 'breakage' and created_at >= ${from})::int as breakage,
+    ((select coalesce(sum(amount), 0) from app.bonuses where kind = 'breakage' and created_at >= ${from})
+      + (select coalesce(sum((meta->>'value')::int), 0) from app.pack_events where type = 'burn' and created_at >= ${from}))::int as breakage,
     (select percentile_cont(0.5) within group (order by extract(epoch from f.first_at - f.created_at) / 3600) from (
       select p.created_at, min(e.created_at) as first_at from app.packs p join app.pack_events e on e.pack_id = p.id and e.units_delta < 0
       where ${SOLD} and p.created_at >= ${from} group by p.id, p.created_at) f)::float as first_h`);

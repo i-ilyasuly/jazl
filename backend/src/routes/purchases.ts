@@ -20,7 +20,8 @@ import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type C
 import { PaymentError } from "../payments/types.js";
 import { leftValue } from "../value.js";
 import { onPackChanged } from "../bot/packCard.js";
-import { getSettings } from "../settings.js";
+import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
+import { CARRY_DAYS, rebuyClosed } from "../rebuy.js";
 import { offPeakPrice, type OffPeakT } from "../offpeak.js";
 import { checkLimits, checkVenueCap } from "../limits.js";
 
@@ -66,7 +67,8 @@ const Buy = z.object({
   /** Төлем тәсілінің адамға көрінетін атауы: «Kaspi Pay», «Visa •• 4417» */
   methodLabel: z.string().max(40).optional(),
   idempotencyKey: z.string().min(8).max(64),
-  /** B4 · қайта алу: бұрынғы пакеттің қалған бірлігі жаңасына көшеді (мерзімі өткеніне 3 күннен аспаса) */
+  /** B4 · қайта алу: осы пакеттің қалған бірлігі жаңасына көшеді (әлі белсенді не мерзімі өткеніне 3 күннен аспаса).
+   *  Мерзімі өткеніне 3 күн болмаған пакеттерді сервер өзі де табады (finalizePurchase) — берілмесе де көшеді. */
   fromPackId: z.string().uuid().optional(),
   /** B4 · сыйлыққа алу: пакет алушы қабылдағанша «gifted» күйінде тұрады */
   gift: z.object({ message: z.string().max(120).optional(), anonymous: z.boolean().default(false), toUsername: z.string().regex(/^@?[A-Za-z0-9_]{4,32}$/).optional(),
@@ -84,7 +86,7 @@ const Buy = z.object({
   kaspiPhone: z.string().max(24).optional(),
 }).strict();
 
-export const CARRY_DAYS = 3;
+export { CARRY_DAYS };
 export const GIFT_DAYS = 7;
 /** Корпоративтік сыйлық сілтемелері 30 күн жарамды (көп адамға тарату уақыт алады) */
 export const BULK_GIFT_DAYS = 30;
@@ -148,7 +150,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true });
   });
 
-  r.get("/bonus", async (c) => c.json({ ok: true, ...(await bonusOf(db, c.get("user").id, c.req.query("offer") || undefined)) })); // ?offer=<slug> — осы ұсыныста жұмсалатын бөлігі (usable)
+  r.get("/bonus", async (c) => !(await featureOn(db, "bonus")) ? c.json(FEATURE_OFF, 409) : c.json({ ok: true, ...(await bonusOf(db, c.get("user").id, c.req.query("offer") || undefined)) })); // ?offer=<slug> — осы ұсыныста жұмсалатын бөлігі (usable)
 
   r.get("/packs", async (c) => {
     const user = c.get("user");
@@ -158,13 +160,18 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const rcs = ids.length ? await db.select({ id: receipts.id, no: receipts.no, packId: receipts.packId }).from(receipts).where(and(inArray(receipts.packId, ids), eq(receipts.kind, "purchase"))) : [];
     // Ұзарту шегінен қалған күн (мини апп ұзарту парағында тек осыған сыятын нұсқаларды ұсынады)
     const ext = ids.length ? (await db.execute(sql`select pack_id, coalesce(sum((meta->>'days')::int), 0)::int as d from app.pack_events where type = 'extend' and meta->>'via' is null and pack_id in ${ids} group by pack_id`)).rows as { pack_id: string; d: number }[] : [];
-    const maxDays = (await getSettings(db)).extendMaxDays;
+    const s = await getSettings(db); const maxDays = s.extendMaxDays;
+    // Күйген бірлік саны (пакет бетінде «Пакет жабылды. Пайдаланылмаған … күйді»)
+    const burns = ids.length ? (await db.execute(sql`select pack_id, -sum(units_delta)::int as n from app.pack_events where type = 'burn' and pack_id in ${ids} group by pack_id`)).rows as { pack_id: string; n: number }[] : [];
+    // Дәл қазір қайта алу жабық пакеттер: қосымша оларға «қайта алсаңыз, көшеді» деп жазбайды
+    const closed = await rebuyClosed(db, s, rows.filter((x) => x.p.status === "active" && x.p.unitsLeft > 0).map((x) => ({ id: x.p.id, offerId: x.p.offerId, userId: user.id })));
     // Бағалау күйі (Патша, 2026-11-26): бір пакетке бір рет. used — қызмет алынды (баға сұрауға болады), rated — қойған жұлдызы
     const rate = ids.length ? (await db.execute(sql`select p.id as pack_id, (select stars::int from app.ratings r where r.pack_id = p.id and r.user_id = ${user.id} limit 1) as stars,
         (select max(at) from (select created_at as at from app.redemptions where pack_id = p.id and cancelled_at is null union all select created_at from app.orders where pack_id = p.id and status = 'done') u) as used_at
       from app.packs p where p.id in ${ids}`)).rows as { pack_id: string; stars: number | null; used_at: Date | string | null }[] : [];
     return c.json({ ok: true, packs: rows.map(({ p, o }) => { const rt = rate.find((x) => x.pack_id === p.id);
-      return { ...packDto(p, o.slug, rcs.find((x) => x.packId === p.id)), extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null }; }) });
+      return { ...packDto(p, o.slug, rcs.find((x) => x.packId === p.id)), extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null,
+        burned: Number(burns.find((x) => x.pack_id === p.id)?.n ?? 0), rebuyClosed: closed.has(p.id) }; }) });
   });
 
   // Пакет беті (нативті қосымша, Figma 11 «Пайдалану тарихы»): пакеттің оқиғалары — сатып алу, қолдану, тапсырыс, жоспар, бас тарту, ұзарту.
@@ -261,6 +268,8 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   const [prev] = await db.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, body.idempotencyKey))).limit(1);
   if (prev) return { type: "repeated", pay: prev };
   const err = (code: string, status: 400 | 404 | 409 = 409, extra?: Record<string, unknown>): StartResult => ({ type: "error", code, status, extra });
+  const { features } = await getSettings(db);
+  if ((body.gift && !features.gifts) || (body.useBonus && !features.bonus)) return err("feature_off");
 
   const [row] = await db.select({ o: offers, v: venues }).from(offers).innerJoin(venues, eq(offers.venueId, venues.id)).where(eq(offers.slug, body.offerSlug)).limit(1);
   if (!row || row.o.status !== "active" || row.v.status !== "active") return err("offer_unavailable");
@@ -335,7 +344,8 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
     const ids: string[] = [];
     for (let i = 0; i < count; i++) {
       const [pack] = await tx.insert(packs).values({ userId: user.id, offerId: o.id, unitsTotal: units, unitsLeft: units, pricePaid: price, offPeak,
-        validUntil: new Date(Date.now() + o.validDays * 86400_000), status: "pending_payment", source: "purchase" }).returning();
+        validUntil: new Date(Date.now() + o.validDays * 86400_000), status: "pending_payment", source: "purchase",
+        bonusScope: features.bonus ? "venue" : "none" }).returning();
       ids.push(pack.id);
     }
     await tx.update(payments).set({ packId: ids[0], ...(count > 1 ? { meta: sql`${payments.meta} || ${JSON.stringify({ packIds: ids })}::jsonb` } : {}) }).where(eq(payments.id, pay.id));
@@ -378,6 +388,8 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
 type PackRow = typeof packs.$inferSelect;
 function packDto(p: PackRow, offerSlug: string, rc?: { id: string; no: number }) {
   return { id: p.id, offerSlug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
+    /** Мерзімі өткен бірлікпен не болады: none — күйеді, venue | any — құны бонусқа жазылады (сатылғандағы шарт) */
+    bonusScope: p.bonusScope,
     receipt: rc ? { id: rc.id, no: receiptNo(rc.no) } : null };
 }
 
@@ -448,23 +460,32 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
     for (const [i, packId] of ids.entries()) {
       await tx.update(packs).set({ validUntil }).where(eq(packs.id, packId));
       const pack = { id: packId, validUntil };
-      // B4 · көшіру (тек жалғыз пакетте): ескі пакетті бұғаттап, қалған бірлігін жаңасына қосамыз
-      if (body.fromPackId && !bulk) {
-        const res = await tx.execute(sql`select * from app.packs where id = ${body.fromPackId} and user_id = ${user.id} for update`);
-        const old = res.rows[0] as { id: string; offer_id: string; units_left: number; units_total: number; value_total: number; valid_until: Date; status: string } | undefined;
-        if (old && old.offer_id === o.id) {
-          const expiredFor = Date.now() - new Date(old.valid_until).getTime();
-          carried = ["active", "expired"].includes(old.status) && expiredFor <= CARRY_DAYS * 86400_000 ? old.units_left : 0;
+      // B4 · көшіру (тек жалғыз пакетте): ескі пакетті бұғаттап, қалған бірлігін жаңасына қосамыз. Барлық мекемеге міндетті.
+      // Екі жол: (1) fromPackId — клиент таңдаған пакет (белсенді болса да); (2) өзіне алса — сол ұсыныстың мерзімі өткеніне 3 күн болмаған,
+      // бірлігі қалған барлық пакеті. Мерзім төлем басталған сәтпен есептеледі: банк растауы кешіксе де, төлем парағында айтылған бірлік көшеді.
+      if (!bulk && (body.fromPackId || !body.gift)) {
+        const res = await tx.execute(sql`select * from app.packs where user_id = ${user.id} and offer_id = ${o.id} and id <> ${pack.id}
+            and (id = ${body.fromPackId ?? null}::uuid or (${!body.gift}::boolean and status in ('active', 'expired') and units_left > 0
+              and valid_until < now() and valid_until >= ${pay.createdAt}::timestamptz - make_interval(days => ${CARRY_DAYS})))
+          order by valid_until, id for update`);
+        const olds = res.rows as { id: string; units_left: number; units_total: number; value_total: number; valid_until: Date; status: string }[];
+        let carriedSum = 0;
+        for (const old of olds) {
+          const expiredFor = pay.createdAt.getTime() - new Date(old.valid_until).getTime();
+          const n = ["active", "expired"].includes(old.status) && expiredFor <= CARRY_DAYS * 86400_000 ? Number(old.units_left) : 0;
           // Көшірілген бірліктер ескі пакетте төленген бағасымен келеді (Патша, 2026-11-18): мекеме оларды да толық бағасымен алады.
           // Мысал: латте 900 ₸, 3 кесе қалды → жаңа пакет 10 800 + 2 700 = 13 500 ₸ / 15 кесе = 900 ₸ (бұрын 720 ₸ болып, мекеме 2 700 ₸ жоғалтатын).
-          const carriedValue = carried ? leftValue(old.value_total, old.units_total, carried) : 0;
-          await tx.update(packs).set({ unitsLeft: 0, status: "used", renewedTo: packId }).where(eq(packs.id, old.id));
-          if (carried) {
-            await tx.insert(packEvents).values({ packId: old.id, type: "carry_out", unitsDelta: -carried, meta: { toPackId: pack.id, value: carriedValue } });
-            await tx.update(packs).set({ unitsTotal: units + carried, unitsLeft: units + carried, valueTotal: size.price + carriedValue }).where(eq(packs.id, pack.id));
-            await tx.insert(packEvents).values({ packId: pack.id, type: "carry_in", unitsDelta: carried, meta: { fromPackId: old.id, value: carriedValue } });
+          if (!n) { // көшетіні жоқ: бірлігі қалса (3 күн өткен) — пакетке тимейміз, күту кезеңі біткенде creditBreakage өзі шешеді
+            if (["active", "expired", "used"].includes(old.status)) await tx.update(packs).set({ ...(old.status === "active" && old.units_left < 1 ? { status: "used" as const } : {}), renewedTo: packId }).where(eq(packs.id, old.id));
+            continue;
           }
+          const carriedValue = leftValue(old.value_total, old.units_total, n);
+          await tx.update(packs).set({ unitsLeft: 0, status: "used", renewedTo: packId }).where(eq(packs.id, old.id));
+          await tx.insert(packEvents).values({ packId: old.id, type: "carry_out", unitsDelta: -n, meta: { toPackId: pack.id, value: carriedValue } });
+          await tx.insert(packEvents).values({ packId: pack.id, type: "carry_in", unitsDelta: n, meta: { fromPackId: old.id, value: carriedValue } });
+          carried += n; carriedSum += carriedValue;
         }
+        if (carried) await tx.update(packs).set({ unitsTotal: units + carried, unitsLeft: units + carried, valueTotal: size.price + carriedSum }).where(eq(packs.id, pack.id));
       }
       await tx.update(packs).set({ status: body.gift ? "gifted" : "active", source: body.gift ? "gift" : body.fromPackId ? "rebuy" : "purchase" }).where(eq(packs.id, pack.id));
       await tx.insert(packEvents).values({ packId: pack.id, type: body.gift ? "gift_bought" : "purchase", unitsDelta: units, meta: { paymentId: pay.id, price: size.price, method: body.method, ...(bulk ? { bulk: i + 1, of: ids.length } : {}), ...(m.offPeak ? { offPeak: m.offPeak } : {}) } });

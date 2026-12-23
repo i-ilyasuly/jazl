@@ -317,7 +317,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     /** «Ағылшынша атауы (міндетті емес)» (42-құжат): бос жол — өшіру, жоқ — өзгеріссіз */
     titleEn: z.string().trim().max(60).optional(), category: z.string().trim().max(30).optional(), about: z.string().max(500).default(""), aboutRu: z.string().max(500).optional(),
     sizes: z.array(Size).min(1).max(5), regularUnitPrice: z.number().int().min(50).max(1_000_000), validDays: z.number().int().min(7).max(365),
-    rules: z.object({ carry: z.boolean(), extend: z.boolean(), preorder: z.boolean(), branches: z.array(z.string().uuid()).nullable(),
+    /** carry — көшіру барлық мекемеге міндетті, extend — қосымша мүмкіндік: панельде екеуі де жоқ. Ескі панельден келсе — қабылданады, келмесе сақталған мәні қалады */
+    rules: z.object({ carry: z.boolean().optional(), extend: z.boolean().optional(), preorder: z.boolean(), branches: z.array(z.string().uuid()).nullable(),
       /** «Тек жоспар бойынша» (Патша, 2026-11-18): клиент тек алдын ала жазылу/жоспар арқылы қолданады; QR мен «қазір» тапсырыс жабық */
       planOnly: z.boolean().optional(),
       /** Бос сағат жеңілдігі (Патша, 2026-11-18): тек «Тек жоспар бойынша» ұсыныста — әйтпесе алынып тасталады */
@@ -398,12 +399,14 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (d.rules.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
     const [v] = await db.select().from(venues).where(eq(venues.id, venueId)).limit(1);
     const [o] = await db.insert(offers).values({ venueId, slug: slugOf(d.title), title: `${d.title} · ${sizes[0].units} дана`, titleRu: d.titleRu ?? null, titleEn: d.titleEn || null, kind: v.kind, unitName: "дана", units: sizes[0].units, price: sizes[0].price,
-      regularUnitPrice: d.regularUnitPrice, validDays: d.validDays, sizes: sizes.length > 1 ? sizes : null, details: { about: d.about, aboutRu: d.aboutRu ?? null, ...extraDetails(d) }, photos: d.photos, category: d.category ?? null, rules: { ...d.rules, branches: await ownBranches(venueId, d.rules.branches) },
+      regularUnitPrice: d.regularUnitPrice, validDays: d.validDays, sizes: sizes.length > 1 ? sizes : null, details: { about: d.about, aboutRu: d.aboutRu ?? null, ...extraDetails(d) }, photos: d.photos, category: d.category ?? null, rules: { carry: true, extend: true, ...d.rules, branches: await ownBranches(venueId, d.rules.branches) },
       status: d.publish ? await statusAfterPublish() : "draft" }).returning();
     if (o.status === "review") await notify?.adminModeration(o.id);
     return c.json({ ok: true, offer: { id: o.id, status: o.status } });
   });
 
+  /** Панель жібермейтін екі ереженің сақталған мәні (жоқ болса — әдепкі «қосулы») */
+  const keptRules = (r: unknown) => { const x = (r ?? {}) as { carry?: boolean; extend?: boolean }; return { carry: x.carry ?? true, extend: x.extend ?? true }; };
   r.put("/venue/:venueId/offers/:offerId", async (c) => {
     const venueId = c.req.param("venueId");
     const me = await guard(c, venueId, ["owner", "manager"]); if (!me) return deny(c);
@@ -429,7 +432,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (d.rules.saleUntil && d.rules.saleUntil !== (cur.rules as { saleUntil?: string } | null)?.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
     const next = d.publish && draft ? await statusAfterPublish() : cur.status;
     await db.update(offers).set({ title: `${d.title} · ${(keepSizes ? cur.units : sizes[0].units)} дана`, titleRu: d.titleRu ?? cur.titleRu, titleEn: d.titleEn === undefined ? cur.titleEn : d.titleEn || null, validDays: d.validDays, details: { ...(cur.details as object ?? {}), about: d.about, ...(d.aboutRu !== undefined ? { aboutRu: d.aboutRu } : {}), ...extraDetails(d) },
-      category: d.category ?? null, rules: { ...d.rules, branches: await ownBranches(venueId, d.rules.branches) }, photos: d.photos, regularUnitPrice: keepSizes ? cur.regularUnitPrice : d.regularUnitPrice,
+      category: d.category ?? null, rules: { ...keptRules(cur.rules), ...d.rules, branches: await ownBranches(venueId, d.rules.branches) }, photos: d.photos, regularUnitPrice: keepSizes ? cur.regularUnitPrice : d.regularUnitPrice,
       ...(keepSizes ? {} : { units: sizes[0].units, price: sizes[0].price, sizes: sizes.length > 1 ? sizes : null }),
       ...(d.publish && draft ? { status: next, reviewNote: null } : {}) }).where(eq(offers.id, cur.id)); // түзетіп қайта жіберсе — ескерту өшеді
     if (d.publish && draft && next === "review") await notify?.adminModeration(cur.id);
@@ -494,7 +497,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!o) return c.json({ ok: false, error: "not_found" }, 404);
     const sold = (await db.execute(sql`select count(*)::int as n from app.packs where offer_id = ${o.id}`)).rows[0] as { n: number };
     if (o.status === "draft" && !sold.n) await db.delete(offers).where(eq(offers.id, o.id));
-    else await db.update(offers).set({ status: "ended" }).where(eq(offers.id, o.id));
+    else if (o.status !== "ended") await db.update(offers).set({ status: "ended", endedAt: new Date() }).where(eq(offers.id, o.id)); // пакет иелеріне хабар — notify.tick
     return c.json({ ok: true });
   });
 
@@ -772,8 +775,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         (select coalesce(sum(${left}), 0) from vp p where p.status = 'active' and p.valid_until > now())::int as liability,
         (select coalesce(sum(p.units_left), 0) from vp p where p.status = 'active' and p.valid_until > now())::int as units_left,
         (select count(*) from vp p where p.status = 'active' and p.valid_until > now() and p.units_left > 0)::int as active,
-        (select coalesce(sum(b.units), 0) from app.bonuses b join vp p on p.id = b.pack_id where b.created_at >= ${from})::int as expired_units,
-        (select coalesce(sum(b.amount), 0) from app.bonuses b join vp p on p.id = b.pack_id where b.created_at >= ${from})::int as expired_value,
+        ((select coalesce(sum(b.units), 0) from app.bonuses b join vp p on p.id = b.pack_id where b.created_at >= ${from})
+          + (select coalesce(-sum(e.units_delta), 0) from app.pack_events e join vp p on p.id = e.pack_id where e.type = 'burn' and e.created_at >= ${from}))::int as expired_units,
+        ((select coalesce(sum(b.amount), 0) from app.bonuses b join vp p on p.id = b.pack_id where b.created_at >= ${from})
+          + (select coalesce(sum((e.meta->>'value')::int), 0) from app.pack_events e join vp p on p.id = e.pack_id where e.type = 'burn' and e.created_at >= ${from}))::int as expired_value,
         (select rating from app.venues where id = ${venueId})::float as rating,
         (select reviews_count from app.venues where id = ${venueId})::int as reviews,
         (select avg(stars) from app.ratings rt where rt.venue_id = ${venueId} and rt.created_at >= ${from})::float as rating_period,

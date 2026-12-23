@@ -47,8 +47,21 @@ export const SETTING_DEFAULTS = {
   fiscalSince: "",
   /** Касса деңгейіндегі соңғы ақау (кіру, бұғат, ауысым) — Басқару «Пульсінде» көрінеді; чек сәтті шыққанда тазаланады */
   fiscalAlert: "",
+  /** Қосымша мүмкіндіктер (Басқару → Баптаулар, PIN-мен). Алғашқы нұсқада өшірулі: код пен дерек орнында, қосылса — бұрынғыдай жұмыс істейді.
+   *  gifts — сыйлау; bonus — Medeo бонусы; extendPaid — ақылы ұзарту (14/30 күн); extendFree — бір рет тегін 7 күн. */
+  features: { gifts: false, bonus: false, extendPaid: false, extendFree: false },
 };
+export type Feature = keyof (typeof SETTING_DEFAULTS)["features"];
+export const FEATURES = Object.keys(SETTING_DEFAULTS.features) as Feature[];
 export type Settings = typeof SETTING_DEFAULTS;
+
+/** Сақталған мән толық болмаса да (жаңа қосқыш қосылса, қате жазылса) — әр қосқыш нақты true/false; белгісізі өшірулі */
+export const featuresOf = (v: unknown): Settings["features"] =>
+  Object.fromEntries(FEATURES.map((k) => [k, (v as Record<string, unknown> | null)?.[k] === true])) as Settings["features"];
+/** Мүмкіндік қосулы ма */
+export const featureOn = async (db: Db, k: Feature) => (await getSettings(db)).features[k];
+/** Өшірулі мүмкіндікке сұрау келсе — осы жауап (қосымша «Бұл мүмкіндік қазір өшірулі» деп көрсетеді) */
+export const FEATURE_OFF = { ok: false, error: "feature_off" } as const;
 
 const TTL = 10_000;
 const stores = new WeakMap<Db, { s: Settings; at: number; fees: Map<string, number>; feesAt: number }>();
@@ -59,7 +72,7 @@ export async function getSettings(db: Db, fresh = false): Promise<Settings> {
   if (fresh || Date.now() - x.at > TTL) {
     const rows = (await db.execute(sql`select key, value from app.settings`)).rows as { key: keyof Settings; value: unknown }[];
     const s = { ...SETTING_DEFAULTS } as Record<string, unknown>;
-    for (const r of rows) if (r.key in SETTING_DEFAULTS) s[r.key] = r.value;
+    for (const r of rows) if (r.key in SETTING_DEFAULTS) s[r.key] = r.key === "features" ? featuresOf(r.value) : r.value;
     x.s = s as Settings; x.at = Date.now();
   }
   return x.s;
@@ -67,6 +80,13 @@ export async function getSettings(db: Db, fresh = false): Promise<Settings> {
 export async function setSetting<K extends keyof Settings>(db: Db, key: K, value: Settings[K]) {
   await db.execute(sql`insert into app.settings (key, value, updated_at) values (${key}, ${JSON.stringify(value)}::jsonb, now())
     on conflict (key) do update set value = excluded.value, updated_at = now()`);
+  await getSettings(db, true);
+}
+
+/** Бір қосқышты ауыстыру: қалғандары сол күйі қалады (дерекқордың өзінде біріктіріледі — қатар екі өзгеріс бірін-бірі өшірмейді) */
+export async function setFeature(db: Db, key: Feature, on: boolean) {
+  await db.execute(sql`insert into app.settings (key, value, updated_at) values ('features', ${JSON.stringify({ [key]: on })}::jsonb, now())
+    on conflict (key) do update set value = case when jsonb_typeof(app.settings.value) = 'object' then app.settings.value else '{}'::jsonb end || excluded.value, updated_at = now()`);
   await getSettings(db, true);
 }
 

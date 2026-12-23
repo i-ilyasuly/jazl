@@ -16,7 +16,7 @@ import { metricsReport, snapshot } from "../metrics.js";
 import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
 import { validateLoginWidget } from "../auth/telegram.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
-import { getSettings, refreshFees, setSetting, SETTING_DEFAULTS, type Settings } from "../settings.js";
+import { FEATURE_OFF, featureOn, getSettings, refreshFees, setFeature, setSetting, SETTING_DEFAULTS, type Feature, type Settings } from "../settings.js";
 import { leftValueSql } from "../value.js";
 import { pushRefund } from "../refund.js";
 import { admission, approve, bankOf, posName, validBin, validIban, type AppData } from "./apply.js";
@@ -183,7 +183,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
         select 'buy' as kind, p.created_at as at, u.first_name, u.last_name, o.title, v.name as venue, p.price_paid as amount, p.units_total::int as units from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.status <> 'pending_payment' and p.source = 'purchase'
         union all select 'use', r.created_at, u.first_name, u.last_name, o.title, v.name, 0, r.units::int from app.redemptions r join app.packs p on p.id = r.pack_id join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where r.cancelled_at is null
         union all select case when od.type = 'plan' then 'plan' else 'order' end, od.created_at, u.first_name, u.last_name, o.title, v.name, 0, 1 from app.orders od join app.users u on u.id = od.user_id join app.packs p on p.id = od.pack_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id
-        union all select 'gift', p.created_at, u.first_name, u.last_name, o.title, v.name, 0, 1 from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.source = 'gift'
+        ${(await featureOn(db, "gifts")) ? sql`union all select 'gift', p.created_at, u.first_name, u.last_name, o.title, v.name, 0, 1 from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.source = 'gift'` : sql``}
         union all select 'complaint', cm.created_at, u.first_name, u.last_name, o.title, v.name, 0, 0 from app.complaints cm join app.users u on u.id = cm.user_id join app.packs p on p.id = cm.pack_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = cm.venue_id
       ) x order by at desc limit 12`);
     return c.json({ ok: true, pulse: {
@@ -345,9 +345,11 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       (select count(*) from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and p.status = 'active' and p.units_left > 0 and p.valid_until > now())::int as active_packs`);
     // Айла белгілері (Патша, 2026-11-17): күйген бірлік үлесі (90 күн, платформа орташасымен) және «мекеме қабылдамады» шағымдары (30 күн, түрлі клиент)
     const [g] = await rows<{ burned: number; sold: number; burned_all: number; sold_all: number; refused: number }>(sql`select
-      coalesce((select sum(b.units) from app.bonuses b join app.packs p on p.id = b.pack_id join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and b.created_at > now() - interval '90 days'), 0)::int as burned,
+      (coalesce((select sum(b.units) from app.bonuses b join app.packs p on p.id = b.pack_id join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and b.created_at > now() - interval '90 days'), 0)
+        + coalesce((select -sum(e.units_delta) from app.pack_events e join app.packs p on p.id = e.pack_id join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and e.type = 'burn' and e.created_at > now() - interval '90 days'), 0))::int as burned,
       coalesce((select sum(p.units_total) from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.source <> 'carry' and p.created_at > now() - interval '120 days'), 0)::int as sold,
-      coalesce((select sum(b.units) from app.bonuses b where b.pack_id is not null and b.created_at > now() - interval '90 days'), 0)::int as burned_all,
+      (coalesce((select sum(b.units) from app.bonuses b where b.pack_id is not null and b.created_at > now() - interval '90 days'), 0)
+        + coalesce((select -sum(e.units_delta) from app.pack_events e where e.type = 'burn' and e.created_at > now() - interval '90 days'), 0))::int as burned_all,
       coalesce((select sum(p.units_total) from app.packs p where p.status <> 'pending_payment' and p.source <> 'carry' and p.created_at > now() - interval '120 days'), 0)::int as sold_all,
       (select count(distinct user_id) from app.complaints where venue_id = ${id} and reason = 'refused' and created_at > now() - interval '30 days')::int as refused`);
     const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0);
@@ -629,7 +631,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [x] = await rows<{ title: string; venue: string }>(sql`select o.title, v.name as venue from app.offers o join app.venues v on v.id = o.venue_id where o.id = ${c.req.param("id")}`);
     if (!x) return c.json({ ok: false, error: "not_found" }, 404);
     const note = { text: b.data.text, field: b.data.field, at: new Date() };
-    await db.execute(sql`update app.offers set status = ${b.data.reject ? "ended" : "draft"}, review_note = ${JSON.stringify(note)}::jsonb where id = ${c.req.param("id")}`);
+    await db.execute(sql`update app.offers set status = ${b.data.reject ? "ended" : "draft"}, ended_at = ${b.data.reject ? sql`coalesce(ended_at, now())` : sql`null`}, review_note = ${JSON.stringify(note)}::jsonb where id = ${c.req.param("id")}`);
     await log(c, b.data.reject ? "Ұсыныс қайтарылды" : "Ұсынысқа түзету сұралды", `${head(x.title)} · ${x.venue} · ${b.data.text.slice(0, 60)}`, { offerId: c.req.param("id") });
     await notify?.offerReviewed(c.req.param("id"), b.data.reject ? "stopped" : "fix", b.data.text);
     return c.json({ ok: true });
@@ -700,6 +702,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
   // Бонус беру (2026-11-18): өтемақы не сынақ — пакет иесіне Medeo бонусы (kind manual). Ақша әрекеті — PIN-мен, журналға жазылады
   r.post("/admin/packs/:id/bonus", async (c) => {
+    if (!(await featureOn(db, "bonus"))) return c.json(FEATURE_OFF, 409);
     const b = z.object({ amount: z.number().int().min(100).max(50_000), reason: z.string().trim().min(3).max(200), pin: z.string() }).safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const bad = await danger(c, b.data.pin); if (bad) return bad;
@@ -736,15 +739,16 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.get("/admin/money", async (c) => {
     const p = periodOf(c.req.query("period") ?? "30");
     const [now, prev] = await Promise.all([salesIn(p.from, p.to), salesIn(p.prevFrom, p.prevTo)]);
-    const [m] = await rows<{ venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number }>(sql`select
+    const [m] = await rows<{ venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; burned: number }>(sql`select
       (coalesce((select sum(round(r.amount * (100 - r.fee_pct) / 100.0)) from app.redemptions r where r.cancelled_at is null and r.created_at >= ${p.from}), 0)
         + coalesce((select sum(round(o.amount * (100 - o.fee_pct) / 100.0)) from app.orders o where o.status in ${PAYABLE} and o.created_at >= ${p.from}), 0))::int as venue,
       (select count(*) from app.redemptions where cancelled_at is null and created_at >= ${p.from})::int as uses,
       coalesce((select sum(${leftValueSql("packs")}) from app.packs where status = 'active' and units_left > 0 and valid_until > now()), 0)::int as balance,
       (select count(*) from app.payments where status = 'paid' and created_at >= ${p.from})::int as payments,
       (select count(*) from app.pack_events where type in ('complaint_refund','use_cancelled') and created_at >= ${p.from})::int as refunds,
-      coalesce((select sum(${leftValueSql("packs")}) from app.packs where units_left > 0 and valid_until < now() and valid_until > now() - interval '60 days'), 0)::int as expired`);
-    return c.json({ ok: true, money: { sales: now.sales, salesGrowth: growth(now.sales, prev.sales), fee: now.fee, feeGrowth: growth(now.fee, prev.fee), venue: m.venue, uses: m.uses, balance: m.balance, payments: m.payments, refunds: m.refunds, expired: m.expired, testMode: cfg.PAYMENTS_MODE === "test" } });
+      coalesce((select sum(${leftValueSql("packs")}) from app.packs where units_left > 0 and valid_until < now() and valid_until > now() - interval '60 days'), 0)::int as expired,
+      coalesce((select sum((meta->>'value')::int) from app.pack_events where type = 'burn' and created_at > now() - interval '60 days'), 0)::int as burned`);
+    return c.json({ ok: true, money: { sales: now.sales, salesGrowth: growth(now.sales, prev.sales), fee: now.fee, feeGrowth: growth(now.fee, prev.fee), venue: m.venue, uses: m.uses, balance: m.balance, payments: m.payments, refunds: m.refunds, expired: m.expired, burned: m.burned, testMode: cfg.PAYMENTS_MODE === "test" } });
   });
 
   // Төлемдер (Figma «Төлемдер»): барлығы / сәтті / күтуде / сәтсіз
@@ -905,6 +909,18 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // ── 15 · Баптаулар, журнал ─────────────────────────────────────
   r.get("/admin/settings", async (c) => c.json({ ok: true, settings: await getSettings(db, true), defaults: SETTING_DEFAULTS, feePct: cfg.MEDEO_FEE_PCT, paymentsMode: cfg.PAYMENTS_MODE }));
   const SetBody = z.object({ key: z.enum(["maintenance", "maintenanceText", "moderation", "graceDays", "complaintHours", "maxDiscount", "refusedPauseAt"]), value: z.union([z.boolean(), z.number().int().min(1).max(90), z.string().trim().min(5).max(200)]), pin: z.string().optional() });
+  // Қосымша мүмкіндіктер (settings.features): төрт қосқыш. PIN-мен, журналға жазылады; қосымша жаңа APK-сыз, келесі ашылғанда көреді
+  const FEATURE_NAMES: Record<Feature, string> = { gifts: "Сыйлау", bonus: "Medeo бонусы", extendPaid: "Ақылы ұзарту", extendFree: "Тегін ұзарту" };
+  r.post("/admin/features", async (c) => {
+    const b = z.object({ key: z.enum(["gifts", "bonus", "extendPaid", "extendFree"]), on: z.boolean(), pin: z.string().optional() }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const bad = await danger(c, b.data.pin); if (bad) return bad;
+    const before = (await getSettings(db, true)).features[b.data.key];
+    await setFeature(db, b.data.key, b.data.on);
+    const st = (v: boolean) => (v ? "қосулы" : "өшірулі");
+    if (before !== b.data.on) await log(c, `${FEATURE_NAMES[b.data.key]} ${b.data.on ? "қосылды" : "өшірілді"}`, `Қосымша мүмкіндіктер · ${st(before)} → ${st(b.data.on)}`, { feature: b.data.key, on: b.data.on });
+    return c.json({ ok: true, features: (await getSettings(db)).features });
+  });
   r.post("/admin/settings", async (c) => {
     const b = SetBody.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);

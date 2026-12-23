@@ -5,6 +5,8 @@
 // 3) Нұсқа: GET /v1/app/config (ашық) және ескі нұсқаға 426 «update_required» (тек нативті қосымша, X-App-Platform + X-App-Version).
 import { Hono, type MiddlewareHandler } from "hono";
 import type { Config } from "./config.js";
+import type { Db } from "./db/client.js";
+import { featuresOf, getSettings } from "./settings.js";
 import { makeCodeSender, otpChannels } from "./auth/sms.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -32,7 +34,7 @@ export const versionGate = (cfg: Config): MiddlewareHandler => async (c, next) =
   await next();
 };
 
-export function appLinkRoutes(cfg: Config) {
+export function appLinkRoutes(cfg: Config, db: Db) {
   const r = new Hono();
   // Банк бетінен қайту → қосымша. Схемаға бұру (302) — ASWebAuthenticationSession / Custom Tabs осы схеманы ұстап, бетті жабады.
   r.get("/r/pay/:id", (c) => {
@@ -58,13 +60,17 @@ export function appLinkRoutes(cfg: Config) {
   });
 
   // Қосымша ашылғанда бір рет сұрайды (кірусіз): жаңарту керек пе, дүкен сілтемелері, кіру жолдарының қайсысы қосулы
-  r.get("/v1/app/config", (c) => {
+  r.get("/v1/app/config", async (c) => {
     const p = c.req.query("platform");
     const min = p ? minOf(cfg, p) : undefined;
     const v = c.req.query("version");
+    // Дерекқор жауап бермесе де баптау келуі керек: қосымша мүмкіндіктер онда өшірулі деп беріледі
+    const features = await getSettings(db).then((s) => s.features).catch(() => featuresOf(null));
     return c.json({
       ok: true,
       minVersion: { ios: cfg.APP_MIN_VERSION_IOS ?? null, android: cfg.APP_MIN_VERSION_ANDROID ?? null },
+      /** Қосымша мүмкіндіктер (Басқару қосады): сыйлау, бонус, мерзім ұзарту. Қосымша мәнді алмаса — өшірулі деп санайды */
+      features,
       updateRequired: Boolean(min && v && cmpVersion(v, min) < 0),
       storeUrls: { ios: cfg.APP_STORE_URL ?? null, android: cfg.PLAY_STORE_URL ?? null },
       auth: { phone: cfg.SMS_PROVIDER === "test" || makeCodeSender(cfg) !== null || Boolean(cfg.AUTH_REVIEW_PHONE), apple: Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),

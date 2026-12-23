@@ -1,12 +1,13 @@
 // B4 · Сыйлық, мерзімді ұзарту, қайтару, бағалау. (Қайта алу мен көшіру — POST /v1/purchases {fromPackId}.)
 // Ережелер (14-құжат): сыйлық 7 күн ішінде қабылданбаса — пакет жіберушіге қайтады; 30 күн мерзімі алушы қабылдаған сәттен басталады.
 // Ұзарту: 7 күн — мекеменің бір реттік тегін мүмкіндігі, 14 күн — 1 000 ₸, 30 күн — 2 000 ₸ (баға серверде).
+// Сыйлау мен ұзарту — қосымша мүмкіндіктер (settings.features: gifts, extendFree, extendPaid): өшірулі кезде 409 «feature_off».
 // Қайтару: src/refund.ts (карта бөлігі провайдер арқылы, бонус бөлігі бонусқа, сыйлықты тек беруші).
 import { payReturnUrl } from "../applinks.js";
 import { kickFiscal } from "../fiscal/index.js";
 import { randomUUID } from "node:crypto";
 import { kickReviewAi } from "../reviewAi.js";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, avg, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
@@ -19,7 +20,7 @@ import { CardBody, GIFT_DAYS, paymentReply, resolveCard, saveCard } from "./purc
 import { paymentProvider } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
 import { refundPack, RefundError } from "../refund.js";
-import { getSettings } from "../settings.js";
+import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
 
 export const EXTEND = [{ days: 7, price: 0 }, { days: 14, price: 1000 }, { days: 30, price: 2000 }] as const;
 class B4Error extends Error { constructor(public code: string, public status: 400 | 404 | 409 = 409) { super(code); } }
@@ -33,6 +34,9 @@ export async function extendedDays(q: Db | Tx, packId: string): Promise<number> 
 
 export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
   const r = new Hono<Env>();
+  // Сыйлау өшірулі болса — /gifts* маршруттарының бәрі жабық
+  const giftsGate: MiddlewareHandler<Env> = async (c, next) => { if (!(await featureOn(db, "gifts"))) return c.json(FEATURE_OFF, 409); await next(); };
+  r.use("/gifts", giftsGate); r.use("/gifts/*", giftsGate);
   const fail = (c: Context<Env>, e: unknown) => { if (e instanceof B4Error) return c.json({ ok: false, error: e.code }, e.status); throw e; };
 
   // ── Бағалау: жұлдыз мекеменің рейтингіне және соңғы қолдану чегінің ішкі бөлігіне жазылады ──
@@ -76,6 +80,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
     // Қайталанған сұрау (сол кілт) — бұрынғы төлемнің нәтижесі
     const [prev] = await db.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, b.data.idempotencyKey))).limit(1);
     if (prev) return c.json(...(await paymentReply(db, user.id, prev, true)));
+    if (!(await featureOn(db, opt.price > 0 ? "extendPaid" : "extendFree"))) return c.json(FEATURE_OFF, 409);
     // Ұзарту шегі: ақша алынбай тұрып тексеріледі (төлеп қойып, кейін қате алмасын)
     const maxDays = (await getSettings(db)).extendMaxDays;
     const usedDays = await extendedDays(db, packId);
@@ -160,18 +165,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // ── Сыйлық ──
-  /** Мерзімі өткен сыйлықты жіберушіге қайтарады (қабылданбаған күйде). */
-  async function expireGift(id: string) {
-    await db.transaction(async (tx) => {
-      const res = await tx.execute(sql`select * from app.gifts where id = ${id} for update`);
-      const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string } | undefined;
-      if (!g || g.status !== "sent" || new Date(g.expires_at).getTime() > Date.now()) return;
-      await tx.update(gifts).set({ status: "returned" }).where(eq(gifts.id, g.id));
-      const [o] = await tx.select({ d: offers.validDays }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
-      await tx.update(packs).set({ status: "active", validUntil: new Date(Date.now() + o.d * 86400_000) }).where(eq(packs.id, g.pack_id));
-      await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_returned", meta: { giftId: g.id } });
-    });
-  }
+  const expireGift = (id: string) => returnGift(db, id);
 
   r.get("/gifts", async (c) => {
     const u = c.get("user");
@@ -304,6 +298,26 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
 export { GIFT_DAYS };
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+/** Қабылданбаған сыйлықты жіберушіге қайтару: мерзімі өткенде не (force) сыйлау өшірілгенде */
+async function returnGift(db: Db, id: string, force = false) {
+  return db.transaction(async (tx) => {
+    const res = await tx.execute(sql`select * from app.gifts where id = ${id} for update`);
+    const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string } | undefined;
+    if (!g || g.status !== "sent" || (!force && new Date(g.expires_at).getTime() > Date.now())) return false;
+    await tx.update(gifts).set({ status: "returned" }).where(eq(gifts.id, g.id));
+    const [o] = await tx.select({ d: offers.validDays }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
+    await tx.update(packs).set({ status: "active", validUntil: new Date(Date.now() + o.d * 86400_000) }).where(eq(packs.id, g.pack_id));
+    await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_returned", meta: { giftId: g.id } });
+    return true;
+  });
+}
+/** Жоспарлы жұмыс: сыйлау өшірулі болса, жолда қалған сыйлықты алушы аша алмайды — төленген пакет жоғалмасын деп жіберушіге қайтады */
+export async function returnPendingGifts(db: Db): Promise<number> {
+  if (await featureOn(db, "gifts")) return 0;
+  let n = 0;
+  for (const g of (await db.execute(sql`select id from app.gifts where status = 'sent' order by created_at limit 200`)).rows as { id: string }[]) if (await returnGift(db, g.id, true)) n++;
+  return n;
+}
 /** Ұзартуды қолдану (транзакция ішінде): мерзім, тарих, чек */
 async function applyExtend(tx: Tx, p: { id: string; valid_until: Date; free_extend_used: boolean; venueId: string; title: string }, days: number, price: number, paymentId: string | null) {
   const base = Math.max(Date.now(), new Date(p.valid_until).getTime());

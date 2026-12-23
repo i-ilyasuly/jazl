@@ -5,6 +5,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { makeDynamicQr } from "../src/qr.js";
@@ -26,7 +27,7 @@ d("B4", () => {
   beforeAll(async () => {
     const admin = new pg.Client({ connectionString: URL }); await admin.connect();
     await admin.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await admin.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); app = createApp(cfg, dbh.db);
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await featuresOn(dbh.db); app = createApp(cfg, dbh.db);
     damdi = (await q("select b.id from app.branches b join app.venues v on v.id=b.venue_id where v.slug='damdi'"))[0].id;
   });
   afterAll(async () => { await dbh?.pool.end(); });

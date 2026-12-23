@@ -3,11 +3,13 @@
 // (пакеттің толық құнынан қалған бөлігі, value.ts: көшірілген құн да ескеріледі, тиын жоғалмайды) клиентке бонус болып қайтады.
 // Патша, 2026-11-28 («Ә» нұсқасы, 31-құжат Д5): 0042-ден кейін сатылған пакеттің бонусы тек СОЛ мекемеде жұмсалады, 3 ай (settings.bonusVenueMonths).
 // Бұрын сатылғандардың бонусы (packs.bonus_scope = 'any') — бұрынғыша кез келген мекемеде, 12 ай (settings.bonusMonths). Басқару берген бонус — кез келген мекемеде.
+// Бонус features.bonus қосқышымен басқарылады: өшірулі кезде сатылған пакеттің bonus_scope = 'none' — күту кезеңі біткенде бонус емес, «burn» оқиғасы жазылады.
 // Себебі: көп мекемеде жұмсалатын теңгелік баланс электрондық ақшаға ұқсайды (ҚР «Төлемдер туралы» заңы); ақша сол мекемеде қалады.
 // Мысал: 12 кесе латте 10 800 ₸ (бірлігі 900 ₸), 3 кесе қалды → 2 700 ₸ бонус; келесі пакет 12 000 ₸ → картадан 9 300 ₸ алынады.
 import { sql } from "drizzle-orm";
 import type { Db } from "./db/client.js";
 import { getSettings } from "./settings.js";
+import { CARRY_DAYS, rebuyClosed } from "./rebuy.js";
 import { leftValueSql } from "./value.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -63,19 +65,42 @@ export async function releaseBonus(db: Db, paymentId: string) {
   });
 }
 
-/** Жоспарлы жұмыс (/cron/tick): күту кезеңі біткен пакеттердің қалған бірлігі → бонус. Пакет «expired» болып, қалдығы 0-ге түседі
- *  (кейін Басқару мерзімін ұзартса да, екі рет пайда болмайды). Қайтарады: хабарлама үшін жаңа бонустар. */
-export async function creditBreakage(db: Db, now = new Date()) {
+/** Бонус өшірулі тұрғанда (features.bonus) бұрын жазылған бонус көрінбейді — сол уақытта мерзімі бітіп жоғалмауы үшін ұзартылып отырады:
+ *  қосқыш қосылғанда қалдығы сол күйі шығады. Қайталап шақырылса да бір күнде бір рет қана жылжиды (мерзіміне 7 күн қалғандар ғана). */
+export async function keepHiddenBonus(db: Db) {
+  if ((await getSettings(db)).features.bonus) return 0;
+  return (await rows(db, sql`update app.bonuses set expires_at = now() + interval '30 days' where "left" > 0 and expires_at between now() and now() + interval '7 days' returning id`)).length;
+}
+
+/** Жоспарлы жұмыс (/cron/tick): күту кезеңі біткен пакеттердің қалған бірлігі. Пакет «expired» болып, қалдығы 0-ге түседі
+ *  (кейін Басқару мерзімін ұзартса да, екі рет пайда болмайды). Пакет сатылғандағы шартына қарай (packs.bonus_scope):
+ *  • venue | any — құны бонусқа жазылады (бұрынғы шарт; қосқыш өшірулі болса да жазылады, тек көрінбейді);
+ *  • none — бірлік күйеді: pack_events «burn» { value, feePct, cannot_rebuy? } — құны, сол сәттегі комиссия, қайта алу жабық болды ма.
+ *  Бір бірлік екі рет жазылмайды: пакет жолы құлыптаулы, оқиға мен қалдықтың 0-ге түсуі бір транзакцияда.
+ *  Осы ұсынысқа төлемі әлі расталмаған сатып алуы бар клиенттің пакетіне тимейміз (ең көбі 2 сағат) — бірліктері жаңа пакетке көшеді.
+ *  Қайтарады: хабарлама үшін жаңа бонустар. */
+export async function creditBreakage(db: Db, now = new Date(), defFee = 10) {
   const s = await getSettings(db);
   return db.transaction(async (tx) => {
-    const due = await rows<{ id: string; user_id: string; units_left: number; left_value: number; title: string; title_ru: string | null; title_en: string | null; venue_id: string; scope: string; venue: string }>(tx, sql`
-      select p.id, p.user_id, p.units_left, ${leftValueSql()} as left_value, o.title, o.title_ru, o.title_en, o.venue_id, p.bonus_scope as scope, v.name as venue
+    const due = await rows<{ id: string; user_id: string; offer_id: string; units_left: number; left_value: number; title: string; title_ru: string | null; title_en: string | null; venue_id: string; scope: string; venue: string; fee_pct: number }>(tx, sql`
+      select p.id, p.user_id, p.offer_id, p.units_left, ${leftValueSql()} as left_value, o.title, o.title_ru, o.title_en, o.venue_id, p.bonus_scope as scope, v.name as venue,
+        coalesce(v.fee_pct, v.auto_fee_pct, ${defFee})::int as fee_pct
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id
-      where p.status = 'active' and p.units_left > 0 and p.value_total > 0 and p.valid_until < ${now}::timestamptz - make_interval(days => ${s.graceDays})
-        and not exists (select 1 from app.bonuses b where b.pack_id = p.id)
+      where p.status = 'active' and p.units_left > 0
+        and p.valid_until < ${now}::timestamptz - make_interval(days => case when p.bonus_scope = 'none' then ${Math.max(s.graceDays, CARRY_DAYS)}::int else ${s.graceDays}::int end)
+        and (p.bonus_scope = 'none' or (p.value_total > 0 and not exists (select 1 from app.bonuses b where b.pack_id = p.id)))
+        and not exists (select 1 from app.packs q where q.user_id = p.user_id and q.offer_id = p.offer_id and q.status = 'pending_payment' and q.created_at > now() - interval '2 hours')
       order by p.valid_until limit 500 for update of p skip locked`);
+    const burned = due.filter((p) => p.scope === "none");
+    const closed = await rebuyClosed(tx, s, burned.map((p) => ({ id: p.id, offerId: p.offer_id, userId: p.user_id })));
+    for (const p of burned) {
+      await tx.execute(sql`update app.packs set status = 'expired', units_left = 0 where id = ${p.id}`);
+      await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'burn', ${-p.units_left},
+        ${JSON.stringify({ value: Number(p.left_value), feePct: Number(p.fee_pct), ...(closed.has(p.id) ? { cannot_rebuy: true } : {}) })}::jsonb)`);
+    }
     const out: { userId: string; packId: string; amount: number; units: number; title: string; titleRu: string | null; titleEn: string | null; onlyAt: string | null; months: number }[] = [];
     for (const p of due) {
+      if (p.scope === "none") continue;
       const amount = Number(p.left_value);
       const only = p.scope === "venue"; const months = only ? s.bonusVenueMonths : s.bonusMonths;
       await tx.execute(sql`update app.packs set status = 'expired', units_left = 0 where id = ${p.id}`);

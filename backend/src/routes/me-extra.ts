@@ -16,6 +16,8 @@ import { z } from "zod";
 import type { Db } from "../db/client.js";
 import type { Env } from "../app.js";
 import { langOf, loc } from "../i18n.js";
+import { inboxVisible } from "../inbox.js";
+import { getSettings } from "../settings.js";
 
 const KINDS = ["food", "coffee", "hair"] as const;
 type Kind = (typeof KINDS)[number];
@@ -27,17 +29,20 @@ export function meExtraRoutes(db: Db) {
   const r = new Hono<Env>();
   const rows = async <T>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
 
+  /** Оқылмағандар саны: өшірулі мүмкіндіктің хабарлары есептелмейді (inbox.ts) */
+  const unreadOf = async (userId: string) => (await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${userId} and read_at is null and hidden_at is null ${inboxVisible((await getSettings(db)).features)}`))[0].n;
   r.get("/me/inbox", async (c) => {
     const u = c.get("user");
     const limit = Math.min(50, Math.max(1, Number(c.req.query("limit")) || 20));
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
     const lang = langOf(u.lang);
+    const vis = inboxVisible((await getSettings(db)).features);
     const list = await rows<{ id: string; text_kk: string; text_ru: string; text_en: string | null; start: string | null; url: string | null; read_at: Date | null; created_at: Date }>(sql`
       select id, text_kk, text_ru, text_en, start, url, read_at, created_at from app.user_inbox
-      where user_id = ${u.id} and hidden_at is null ${before ? sql`and created_at < ${before}` : sql``}
+      where user_id = ${u.id} and hidden_at is null ${vis} ${before ? sql`and created_at < ${before}` : sql``}
       order by created_at desc, id desc limit ${limit + 1}`);
-    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
+    const n = await unreadOf(u.id);
     const page = list.slice(0, limit);
     return c.json({
       ok: true, unread: n,
@@ -54,7 +59,7 @@ export function meExtraRoutes(db: Db) {
     if ("all" in b.data) await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null`);
     else await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null
       and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
-    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
+    const n = await unreadOf(u.id);
     return c.json({ ok: true, unread: n });
   });
 
@@ -65,7 +70,7 @@ export function meExtraRoutes(db: Db) {
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     await db.execute(sql`update app.user_inbox set hidden_at = now(), read_at = coalesce(read_at, now()) where user_id = ${u.id} and hidden_at is null
       and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
-    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
+    const n = await unreadOf(u.id);
     return c.json({ ok: true, unread: n });
   });
 

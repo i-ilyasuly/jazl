@@ -5,6 +5,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { featuresOn } from "./on.js";
 import { signInitData, signLoginWidget } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import type { Msg } from "../src/notify.js";
@@ -30,7 +31,7 @@ d("Medeo Басқару", () => {
   beforeAll(async () => {
     const admin = new pg.Client({ connectionString: URL }); await admin.connect();
     await admin.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await admin.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db);
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await featuresOn(dbh.db);
     app = createApp(cfg, dbh.db, { send: async (m) => { sent.push(m); } });
     await post("/v1/venue/dev-join", { venueSlug: "damdi" }, OWNER);
     const r = (await dbh.pool.query("select v.id as v, b.id as b from app.venues v join app.branches b on b.venue_id = v.id where v.slug='damdi' limit 1")).rows[0];

@@ -414,6 +414,13 @@
       "when": 1796900000000,
       "tag": "0058_pack_texts_en",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0059_offer_ended_at",
+      "breakpoints": true
     }
   ]
 }

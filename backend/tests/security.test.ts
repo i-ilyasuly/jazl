@@ -5,6 +5,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { devToolsFor, loadConfig } from "../src/config.js";
 
@@ -33,7 +34,7 @@ d("нақты режим (live)", () => {
     const admin = new pg.Client({ connectionString: URL }); await admin.connect();
     await admin.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await admin.end();
     await runMigrations(URL!, "disable");
-    dbh = createDb(cfg); await seedCatalog(dbh.db); app = createApp(cfg, dbh.db);
+    dbh = createDb(cfg); await seedCatalog(dbh.db); await featuresOn(dbh.db); app = createApp(cfg, dbh.db);
   });
   afterAll(async () => { await dbh?.pool.end(); });
 

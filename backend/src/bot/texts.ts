@@ -1,6 +1,7 @@
 // Medeo ботының мәтіндері (Патша, 2026-11-18: мінезі «байсалды-жылы, орнымен көңілді», символсыз; клиентке «сен»).
 // Ережелер: хабар 3–5 жолдан аспайды, бір эмодзи, ақша туралы мәтінде әзіл жоқ. Қазақша — әдепкі (language_code жоқ), орысша — «ru», ағылшынша — «en» (42-құжат, 2026-12-23).
 import { moneyIn } from "../i18n.js";
+import type { Settings } from "../settings.js";
 
 export type BotLang = "kk" | "ru" | "en";
 export const LANGS: BotLang[] = ["kk", "ru", "en"];
@@ -15,9 +16,9 @@ export const SHORT: Record<BotLang, string> = {
 };
 /** «Бот не істей алады?» — бос чатта көрінеді (≤512 таңба) */
 export const DESCRIPTION: Record<BotLang, string> = {
-  kk: "Medeo — сүйікті орындарыңа пакетпен төлеу.\n\n☕ Кофе, тағам, шаштараз — 4, 8, 12 данадан\n💸 Бөлек алғаннан 30%-ға дейін арзан\n📲 Кассада QR сканерлейсің — болды\n🎁 Досыңа пакет сыйлай аласың\n🛡 Қолданылмаған пакет 14 күнде қайтарылады\n\nБастау үшін төмендегі батырманы бас 👇",
-  ru: "Medeo — оплата пакетами в любимых местах.\n\n☕ Кофе, еда, стрижки — пакеты по 4, 8, 12\n💸 До 30% дешевле, чем по отдельности\n📲 На кассе сканируешь QR — и готово\n🎁 Пакет можно подарить другу\n🛡 Неиспользованный пакет вернём в течение 14 дней\n\nНажми кнопку ниже, чтобы начать 👇",
-  en: "Medeo lets you pay with packs at your favorite places.\n\n☕ Coffee, food, haircuts: packs of 4, 8 or 12\n💸 Up to 30% cheaper than paying one by one\n📲 Scan the QR at the counter, and you're done\n🎁 You can gift a pack to a friend\n🛡 We refund an unused pack within 14 days\n\nTap the button below to start 👇",
+  kk: "Medeo — сүйікті орындарыңа пакетпен төлеу.\n\n☕ Кофе, тағам, шаштараз — 4, 8, 12 данадан\n💸 Бөлек алғаннан 30%-ға дейін арзан\n📲 Кассада QR сканерлейсің — болды\n🛡 Қолданылмаған пакет 14 күнде қайтарылады\n\nБастау үшін төмендегі батырманы бас 👇",
+  ru: "Medeo — оплата пакетами в любимых местах.\n\n☕ Кофе, еда, стрижки — пакеты по 4, 8, 12\n💸 До 30% дешевле, чем по отдельности\n📲 На кассе сканируешь QR — и готово\n🛡 Неиспользованный пакет вернём в течение 14 дней\n\nНажми кнопку ниже, чтобы начать 👇",
+  en: "Medeo lets you pay with packs at your favorite places.\n\n☕ Coffee, food, haircuts: packs of 4, 8 or 12\n💸 Up to 30% cheaper than paying one by one\n📲 Scan the QR at the counter, and you're done\n🛡 We refund an unused pack within 14 days\n\nTap the button below to start 👇",
 };
 /** Командалар мәзірі («/» басқанда) */
 export const COMMANDS: Record<BotLang, { command: string; description: string }[]> = {
@@ -85,11 +86,27 @@ export const TXT = {
     ru: `С возвращением, ${esc(name)}!\nАктивных пакетов: <b>${packs}</b>${bonus ? `, бонусов: <b>${bonus.toLocaleString("ru-RU").replace(/\s/g, " ")} ₸</b>` : ""}.${nearest ? `\nБлижайший срок: ${nearest}` : ""}`,
     en: `Welcome back, ${esc(name)}!\nActive packs: <b>${packs}</b>${bonus ? `, bonus: <b>${moneyIn("en", bonus)}</b>` : ""}.${nearest ? `\nNext expiry: ${nearest}` : ""}`,
   }),
-  help: {
-    kk: "<b>Medeo қалай жұмыс істейді</b>\n\n1️⃣ Ұсынысты таңда — пакетті бір рет төле\n2️⃣ Кассада «Medeo бойынша» де, QR-ды сканерле\n3️⃣ Әр жолы бір бірлік шегеріледі, үнем сенде қалады\n\n<blockquote expandable><b>Пакетті қолданбай қалсам ше?</b>\nМерзімі өтіп, бірліктер қалса — олардың құны Medeo бонусы болып қайтады, сол мекемеде келесі сатып алуда жұмсайсың.\n\n<b>Қайтаруға бола ма?</b>\nБірде-бір бірлік қолданылмаса, 14 күн ішінде ақша толық қайтарылады.\n\n<b>Мерзімін ұзартуға бола ма?</b>\nИә, пакет бетінде «Мерзімін ұзарту» бар.\n\n<b>Досыма сыйласам ше?</b>\nҰсыныс бетінде «Сыйлау» — сілтемені досыңа жібересің.</blockquote>",
-    ru: "<b>Как работает Medeo</b>\n\n1️⃣ Выбери предложение — оплати пакет один раз\n2️⃣ На кассе скажи «по Medeo» и отсканируй QR\n3️⃣ Каждый раз списывается одна единица, а экономия остаётся у тебя\n\n<blockquote expandable><b>А если не успею использовать?</b>\nЕсли срок истёк и единицы остались — их стоимость вернётся бонусом Medeo на следующую покупку в том же заведении.\n\n<b>Можно вернуть деньги?</b>\nЕсли не использована ни одна единица — в течение 14 дней вернём полностью.\n\n<b>Можно продлить срок?</b>\nДа, на странице пакета есть «Продлить срок».\n\n<b>Можно подарить другу?</b>\nНа странице предложения нажми «Подарить» и отправь ссылку.</blockquote>",
-    en: "<b>How Medeo works</b>\n\n1️⃣ Pick an offer and pay for the pack once\n2️⃣ At the counter, say “with Medeo” and scan the QR code\n3️⃣ Each time, one use comes off your pack, and you keep the savings\n\n<blockquote expandable><b>What if I don't use it all?</b>\nIf the pack expires with uses left, their value comes back as a Medeo bonus for your next purchase at the same place.\n\n<b>Can I get a refund?</b>\nIf you haven't used anything, we'll refund the full amount within 14 days.\n\n<b>Can I extend it?</b>\nYes, the pack page has “Extend”.\n\n<b>Can I gift it to a friend?</b>\nOn the offer page, tap “Gift” and send the link.</blockquote>",
-  } as T,
+  /** «Қалай жұмыс істейді». Бонус, ұзарту, сыйлау туралы жауаптар тек қосқыштары қосулы кезде шығады (settings.features) */
+  help: (f: Settings["features"]): T => {
+    const faq = (...q: (string | false)[]) => `<blockquote expandable>${q.filter(Boolean).join("\n\n")}</blockquote>`;
+    return {
+      kk: "<b>Medeo қалай жұмыс істейді</b>\n\n1️⃣ Ұсынысты таңда — пакетті бір рет төле\n2️⃣ Кассада «Medeo бойынша» де, QR-ды сканерле\n3️⃣ Әр жолы бір бірлік шегеріледі, үнем сенде қалады\n\n" + faq(
+        f.bonus ? "<b>Пакетті қолданбай қалсам ше?</b>\nМерзімі өтіп, бірліктер қалса — олардың құны Medeo бонусы болып қайтады, сол мекемеде келесі сатып алуда жұмсайсың." : "<b>Пакетті қолданбай қалсам ше?</b>\nМерзімі өткен соң 3 күн ішінде қайта алсаң, қалғаны жаңа пакетке көшеді. Әйтпесе күйеді.",
+        "<b>Қайтаруға бола ма?</b>\nБірде-бір бірлік қолданылмаса, 14 күн ішінде ақша толық қайтарылады.",
+        (f.extendFree || f.extendPaid) && "<b>Мерзімін ұзартуға бола ма?</b>\nИә, пакет бетінде «Мерзімін ұзарту» бар.",
+        f.gifts && "<b>Досыма сыйласам ше?</b>\nҰсыныс бетінде «Сыйлау» — сілтемені досыңа жібересің."),
+      ru: "<b>Как работает Medeo</b>\n\n1️⃣ Выбери предложение — оплати пакет один раз\n2️⃣ На кассе скажи «по Medeo» и отсканируй QR\n3️⃣ Каждый раз списывается одна единица, а экономия остаётся у тебя\n\n" + faq(
+        f.bonus ? "<b>А если не успею использовать?</b>\nЕсли срок истёк и единицы остались — их стоимость вернётся бонусом Medeo на следующую покупку в том же заведении." : "<b>А если не успею использовать?</b>\nКупи снова в течение 3 дней после окончания срока — остаток перейдёт в новый пакет. Иначе он сгорит.",
+        "<b>Можно вернуть деньги?</b>\nЕсли не использована ни одна единица — в течение 14 дней вернём полностью.",
+        (f.extendFree || f.extendPaid) && "<b>Можно продлить срок?</b>\nДа, на странице пакета есть «Продлить срок».",
+        f.gifts && "<b>Можно подарить другу?</b>\nНа странице предложения нажми «Подарить» и отправь ссылку."),
+      en: "<b>How Medeo works</b>\n\n1️⃣ Pick an offer and pay for the pack once\n2️⃣ At the counter, say “with Medeo” and scan the QR code\n3️⃣ Each time, one use comes off your pack, and you keep the savings\n\n" + faq(
+        f.bonus ? "<b>What if I don't use it all?</b>\nIf the pack expires with uses left, their value comes back as a Medeo bonus for your next purchase at the same place." : "<b>What if I don't use it all?</b>\nBuy again within 3 days after the pack expires, and what's left moves to your new pack. Otherwise it expires.",
+        "<b>Can I get a refund?</b>\nIf you haven't used anything, we'll refund the full amount within 14 days.",
+        (f.extendFree || f.extendPaid) && "<b>Can I extend it?</b>\nYes, the pack page has “Extend”.",
+        f.gifts && "<b>Can I gift it to a friend?</b>\nOn the offer page, tap “Gift” and send the link."),
+    };
+  },
   packsEmpty: { kk: "Әзірге белсенді пакетің жоқ. Ұсыныстарды көріп, алғашқы пакетіңді таңда 🙂", ru: "Пока нет активных пакетов. Посмотри предложения и выбери первый 🙂", en: "You don't have any active packs yet. Browse the offers and pick your first one 🙂" } as T,
   packsHead: { kk: "<b>Белсенді пакеттерің</b>", ru: "<b>Твои активные пакеты</b>", en: "<b>Your active packs</b>" } as T,
   packLine: (title: string, left: number, total: number, until: string): T => ({

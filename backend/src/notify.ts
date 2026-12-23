@@ -4,6 +4,8 @@
 // Хабар жіберілмесе (бот бұғатталған, желі) — тек журналға жазылады: негізгі әрекет (тапсырыс, шағым) ешқашан құламайды.
 import { creditBreakage } from "./bonus.js";
 import { limitsOf, soldThisMonth } from "./limits.js";
+import { CARRY_DAYS, rebuyClosed } from "./rebuy.js";
+import { getSettings } from "./settings.js";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
@@ -55,6 +57,8 @@ export function when(d: Date, now = new Date(), l: Lang = "kk") {
 }
 /** Үш тілде бірден: уақыт мәтіні */
 const whenL = (d: Date) => ({ kk: when(d, new Date(), "kk"), ru: when(d, new Date(), "ru"), en: when(d, new Date(), "en") });
+/** «26.12» (Алматы) — пакет бетіндегі пішінмен бірдей; ағылшынша «Dec 26» */
+const dm = (d: Date) => { const x = ymd(d); const en = `${MON_EN[Number(x.slice(5, 7)) - 1]} ${Number(x.slice(8, 10))}`; const n = `${x.slice(8, 10)}.${x.slice(5, 7)}`; return { kk: n, ru: n, en }; };
 /** Ағылшынша хабардағы ұсыныс атауы: title_en ?? title_ru ?? қазақша атау (i18n.loc ережесі) */
 const titleEn = (title: string, ru?: string | null, en?: string | null) => loc("en", head(title), ru, en);
 const moneyEn = (n: number) => moneyIn("en", n);
@@ -156,6 +160,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Жіберушіге: алушы сыйлыққа «Рақмет» айтты (Duet 2 · 18, алушы беті) */
     giftThanks: (giftId: string) => safe("giftThanks", async () => {
+      if (!(await getSettings(db)).features.gifts) return;
       const [g] = await rows<{ tg: string | null; uid: string; title: string; title_ru: string | null; title_en: string | null; first_name: string | null; last_name: string | null }>(sql`
         select s.telegram_id as tg, s.id as uid, f.title, f.title_ru, f.title_en, r.first_name, r.last_name from app.gifts g join app.users s on s.id = g.from_user_id
         join app.packs p on p.id = g.pack_id join app.offers f on f.id = p.offer_id left join app.users r on r.id = g.thanked_by where g.id = ${giftId}`);
@@ -308,10 +313,11 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Жоспарлы жұмыс (Cloud Scheduler, 15 минут сайын): өтінім нәтижелері, 22:00 күндік қорытынды, 10:00 мерзім ескертуі */
     tick: async (now = new Date()) => {
-      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, giftPhone: 0, follow: 0, pushDead: 0 };
-      // 🎁 Күйген бірлік → клиентке Medeo бонусы (мекемеге үлес жоқ — Патша, 2026-11-17)
-      for (const b of await creditBreakage(db, now).catch((e) => { console.error("creditBreakage", e); return []; })) {
-        if (b.amount <= 0 || !(await once(`bonus:${b.packId}`))) continue;
+      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, expiry1: 0, expired: 0, burned: 0, offerClosed: 0, giftPhone: 0, follow: 0, pushDead: 0 };
+      const settings = await getSettings(db); const feat = settings.features;
+      // 🎁 Күйген бірлік → клиентке Medeo бонусы (мекемеге үлес жоқ — Патша, 2026-11-17). Бонус өшірулі болса — дерекқорға жазылады, хабар бармайды
+      for (const b of await creditBreakage(db, now, Number(opts.feePct ?? 10)).catch((e) => { console.error("creditBreakage", e); return []; })) {
+        if (!feat.bonus || b.amount <= 0 || !(await once(`bonus:${b.packId}`))) continue;
         const [u] = await rows<{ tg: string; uid?: string }>(sql`select telegram_id as tg, id as uid from app.users where id = ${b.userId}`);
         if (u) await send({ chatId: Number(u.tg), userId: u.uid, text: L(`🎁 «${head(b.title)}» пакетінің ${b.units} бірлігі пайдаланылмай қалды. Ақшаң күйген жоқ: ${money(b.amount)} Medeo бонусы болып қайтты. ${b.onlyAt ? `Бонус ${b.months} ай жарамды, «${b.onlyAt}» мекемесінде келесі сатып алуға жұмсалады.` : `Бонус ${b.months} ай жарамды, кез келген мекемеде келесі сатып алуға жұмсалады.`}`,
           `🎁 В пакете «${b.titleRu ?? head(b.title)}» осталось неиспользованных единиц: ${b.units}. Деньги не сгорели: ${money(b.amount)} вернулись бонусом Medeo. ${b.onlyAt ? `Бонус действует ${b.months} мес., его можно потратить на следующую покупку в «${b.onlyAt}».` : `Бонус действует ${b.months} мес., его можно потратить на следующую покупку в любом заведении.`}`,
@@ -320,7 +326,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       }
       // ⌛ Сатылым соңы (мекеме қойған күн, Алматы бойынша сол күн қоса): өткен ұсыныс «аяқталды» болады — каталог, сатып алу, «Хабарла», автожаңарту өзі тоқтайды
       await safe("saleEnd", async () => {
-        const ended = await rows(sql`update app.offers set status = 'ended' where status = 'active' and (rules->>'saleUntil') is not null
+        const ended = await rows(sql`update app.offers set status = 'ended', ended_at = now() where status = 'active' and (rules->>'saleUntil') is not null
           and (rules->>'saleUntil')::date < (now() at time zone 'Asia/Almaty')::date returning id`);
         out.saleEnded += ended.length;
       });
@@ -390,34 +396,84 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         }
       }
       if (h >= 10 && h < 21) {
-        // ⏰ Пакет мерзімі 3 күннен кейін бітеді → клиент («Мерзім ескертулері» баптауы)
-        const soon = await rows<{ id: string; tg: string; uid?: string; title: string; title_ru: string | null; title_en: string | null; left: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
-          select p.id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, f.title_en, p.units_left as left, f.unit_name, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
-          where p.status = 'active' and p.units_left > 0 and p.valid_until between now() + interval '2 days' and now() + interval '3 days'
-            and not exists (select 1 from app.notify_log l where l.key = 'exp:' || p.id) limit 500`);
+        const pref = (x: Partial<typeof clientPrefDefaults> | null, k: keyof typeof clientPrefDefaults) => ({ ...clientPrefDefaults, ...(x ?? {}) })[k];
+        // Пакет мерзімі туралы ескертулер («Мерзім ескертулері» баптауы): 5 күн, 3 күн, 1 күн қалғанда және мерзімі біткенде — әрқайсысы бір пакетке бір рет.
+        // «Қайта алсаңыз, көшеді» деген сөз тек дәл қазір қайта алу ашық болса айтылады (rebuy.ts)
+        type Exp = { id: string; offer_id: string; user_id: string; tg: string; uid?: string; title: string; title_ru: string | null; title_en: string | null; left: number; unit_name: string; valid_until: Date; can_extend: boolean; notify: Partial<typeof clientPrefDefaults> | null };
+        const expiring = async (key: string, cond: ReturnType<typeof sql>) => rows<Exp>(sql`
+          select p.id, p.offer_id, p.user_id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, f.title_en, p.units_left as left, f.unit_name, p.valid_until, u.notify,
+            (not p.free_extend_used and coalesce((f.rules->>'extend')::boolean, true)) as can_extend
+          from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
+          where p.status = 'active' and p.units_left > 0 and ${cond}
+            and not exists (select 1 from app.notify_log l where l.key = ${key + ":"} || p.id) limit 500`);
+        const closedOf = (list: Exp[]) => rebuyClosed(db, settings, list.map((p) => ({ id: p.id, offerId: p.offer_id, userId: p.user_id })));
+        const leftOf = (p: Exp) => ({ kk: `${p.left} ${p.unit_name || "дана"}`, ru: `${p.left} ед.`, en: `${p.left} ${unitEn(p.unit_name || "дана", p.left)}` });
+        const nameOf = (p: Exp) => ({ kk: head(p.title), ru: p.title_ru ?? head(p.title), en: titleEn(p.title, p.title_ru, p.title_en) });
+        const openPack = (p: Exp) => ({ text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `pk_${p.id}` });
+
+        // ⏰ 3 күн қалды
+        const soon = await expiring("exp", sql`p.valid_until between now() + interval '2 days' and now() + interval '3 days'`);
+        const soonClosed = await closedOf(soon);
         for (const p of soon) {
-          if (!({ ...clientPrefDefaults, ...(p.notify ?? {}) }).expiry || !(await once(`exp:${p.id}`))) continue;
-          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏰ «${head(p.title)}» пакетінің мерзімі 3 күннен кейін бітеді. ${p.left} ${p.unit_name || "дана"} қалды. Қайта алсаң, қалған бірліктер жаңа пакетке көшеді — ештеңе жоғалмайды.`, `⏰ Срок пакета «${p.title_ru ?? head(p.title)}» истекает через 3 дня. Осталось ${p.left} ед. Если купите пакет снова, оставшиеся единицы перейдут в новый — ничего не пропадёт.`,
-            `⏰ Your “${titleEn(p.title, p.title_ru, p.title_en)}” pack expires in 3 days, with ${p.left} ${unitEn(p.unit_name || "дана", p.left)} left. If you buy it again, what's left moves to the new pack, so nothing is lost.`), button: { text: L("Пакеттерім", "Мои пакеты", "My packs"), start: `pk_${p.id}` } }).catch(() => null);
+          if (!pref(p.notify, "expiry") || !(await once(`exp:${p.id}`))) continue;
+          const t = nameOf(p), l = leftOf(p), d = dm(new Date(p.valid_until));
+          const tail = soonClosed.has(p.id)
+            ? { kk: `Қайта алу жабық. ${d.kk} дейін пайдаланып үлгеріңіз.`, ru: `Купить снова нельзя. Успейте использовать до ${d.ru}.`, en: `This offer is closed. Use what’s left by ${d.en}.` }
+            : { kk: "Қайта алсаңыз, қалғаны жаңа пакетке көшеді.", ru: "Если купите снова, остаток перейдёт в новый пакет.", en: "If you buy it again, what’s left moves to your new pack." };
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏰ «${t.kk}» пакетінің мерзімі 3 күннен кейін бітеді. ${l.kk} қалды. ${tail.kk}`, `⏰ Срок пакета «${t.ru}» истекает через 3 дня. Осталось ${l.ru} ${tail.ru}`,
+            `⏰ Your “${t.en}” pack expires in 3 days. ${l.en} left. ${tail.en}`), button: { text: L("Пакеттерім", "Мои пакеты", "My packs"), start: `pk_${p.id}` } }).catch(() => null);
           out.expiry++;
         }
-        const pref = (x: Partial<typeof clientPrefDefaults> | null, k: keyof typeof clientPrefDefaults) => ({ ...clientPrefDefaults, ...(x ?? {}) })[k];
-        // ⏳ Мерзімге 5 күн қалды (Патша, 2026-11-27: «бір рет тегін 7 күн ұзарту» ережесі): тегін ұзарту әлі қолданылмаса — соны ұсынамыз.
-        // Ұсыныс ұзартуға рұқсат бермесе (rules.extend = false) не тегін ұзарту қолданылған болса — бұл ескерту жіберілмейді (3 күндік ескерту бәрібір келеді)
-        const soon5 = await rows<{ id: string; tg: string; uid?: string; title: string; title_ru: string | null; title_en: string | null; left: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
-          select p.id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, f.title_en, p.units_left as left, f.unit_name, u.notify from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
-          where p.status = 'active' and p.units_left > 0 and not p.free_extend_used and coalesce((f.rules->>'extend')::boolean, true)
-            and p.valid_until between now() + interval '4 days' and now() + interval '5 days'
-            and not exists (select 1 from app.notify_log l where l.key = 'exp5:' || p.id) limit 500`);
-        for (const p of soon5) {
+        // ⏳ 5 күн қалды: бірлігі бар әр пакетке. Тегін ұзарту қосулы (features.extendFree) және бұл пакетте әлі қолданылмаса — соны да ұсынамыз
+        for (const p of await expiring("exp5", sql`p.valid_until between now() + interval '4 days' and now() + interval '5 days'`)) {
           if (!pref(p.notify, "expiry") || !(await once(`exp5:${p.id}`))) continue;
-          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏳ «${head(p.title)}» пакетінің мерзіміне 5 күн қалды, ${p.left} ${p.unit_name || "дана"} әлі бар. Үлгермесең — бір рет тегін 7 күнге ұзартуға болады.`,
-            `⏳ До конца срока пакета «${p.title_ru ?? head(p.title)}» 5 дней, осталось ${p.left} ед. Не успеваете — один раз можно бесплатно продлить на 7 дней.`,
-            `⏳ Your “${titleEn(p.title, p.title_ru, p.title_en)}” pack expires in 5 days, and ${p.left} ${unitEn(p.unit_name || "дана", p.left)} still left. Running short on time? You can extend it once by 7 days for free.`), button: { text: L("Тегін ұзарту", "Продлить бесплатно", "Extend for free"), start: `pk_${p.id}` } }).catch(() => null);
+          const t = nameOf(p), l = leftOf(p); const ext = feat.extendFree && p.can_extend;
+          const tail = ext ? { kk: " Бір рет 7 күнге тегін ұзартуға болады.", ru: " Один раз можно бесплатно продлить на 7 дней.", en: " You can extend it once by 7 days for free." } : { kk: "", ru: "", en: "" };
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏳ «${t.kk}» пакетінің мерзіміне 5 күн қалды. ${l.kk} бар.${tail.kk}`, `⏳ До конца срока пакета «${t.ru}» 5 дней. Осталось ${l.ru}${tail.ru}`,
+            `⏳ Your “${t.en}” pack expires in 5 days. ${l.en} left.${tail.en}`), button: ext ? { text: L("Тегін ұзарту", "Продлить бесплатно", "Extend for free"), start: `pk_${p.id}` } : openPack(p) }).catch(() => null);
           out.expiry5++;
         }
-        // 💰 Бонус мерзіміне 7 күн қалды (Патша, 2026-11-28: жаңа бонус 3 ай, тек сол мекемеде — inKind-тің «кенет күйген» қатесін қайталамау үшін бір рет ескертеміз)
-        const bsoon = await rows<{ id: string; tg: string; uid?: string; left: number; venue: string | null; notify: Record<string, boolean> | null }>(sql`
+        // ⏰ Мерзімі ертең бітеді (Алматы күні бойынша)
+        for (const p of await expiring("exp1", sql`p.valid_until > now() and (p.valid_until at time zone 'Asia/Almaty')::date = (now() at time zone 'Asia/Almaty')::date + 1`)) {
+          if (!pref(p.notify, "expiry") || !(await once(`exp1:${p.id}`))) continue;
+          const t = nameOf(p), l = leftOf(p);
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`⏰ «${t.kk}» пакетінің мерзімі ертең бітеді. ${l.kk} қалды.`, `⏰ Пакет «${t.ru}» заканчивается завтра. Осталось ${l.ru}`, `⏰ Your “${t.en}” pack expires tomorrow. ${l.en} left.`), button: openPack(p) }).catch(() => null);
+          out.expiry1++;
+        }
+        // ⌛ Мерзімі бітті, көшіру терезесі ашық (CARRY_DAYS). Автожаңарту қосулы пакетті сол тапсырма өзі шешеді — оған жазбаймыз
+        const over = await expiring("expd", sql`not p.auto_renew and p.valid_until between now() - make_interval(days => ${CARRY_DAYS - 1}) and now()`);
+        const overClosed = await closedOf(over);
+        for (const p of over) {
+          if (!pref(p.notify, "expiry") || !(await once(`expd:${p.id}`))) continue;
+          const t = nameOf(p), l = leftOf(p);
+          await send({ chatId: Number(p.tg), userId: p.uid, text: overClosed.has(p.id)
+            ? L(`⌛ «${t.kk}» пакетінің мерзімі бітті. Қайта алу қазір жабық.`, `⌛ Срок пакета «${t.ru}» истёк. Купить снова сейчас нельзя.`, `⌛ Your “${t.en}” pack has expired. It can’t be bought again right now.`)
+            : L(`⌛ «${t.kk}» пакетінің мерзімі бітті. 3 күн ішінде қайта алсаңыз, қалған ${l.kk} жаңа пакетке көшеді.`, `⌛ Срок пакета «${t.ru}» истёк. Если купите снова в течение 3 дней, остаток (${l.ru}) перейдёт в новый пакет.`,
+              `⌛ Your “${t.en}” pack has expired. Buy again within 3 days and your ${l.en} left will move to the new pack.`), button: openPack(p) }).catch(() => null);
+          out.expired++;
+        }
+        // 🔒 Пакет жабылды: көшіру терезесі де бітті, пайдаланылмағаны күйді («burn» оқиғасы — bonus.ts creditBreakage)
+        const burned = await rows<{ event: string; id: string; tg: string; uid?: string; title: string; title_ru: string | null; title_en: string | null; units: number; unit_name: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
+          select e.id as event, p.id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, f.title_en, -e.units_delta::int as units, f.unit_name, u.notify
+          from app.pack_events e join app.packs p on p.id = e.pack_id join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
+          where e.type = 'burn' and e.created_at > now() - interval '2 days' and not exists (select 1 from app.notify_log l where l.key = 'burn:' || e.id) limit 500`);
+        for (const p of burned) {
+          if (!pref(p.notify, "expiry") || !(await once(`burn:${p.event}`))) continue;
+          const u = p.unit_name || "дана";
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`🔒 «${head(p.title)}» пакеті жабылды. Пайдаланылмаған ${p.units} ${u} күйді.`, `🔒 Пакет «${p.title_ru ?? head(p.title)}» закрыт. Неиспользованный остаток (${p.units} ед.) сгорел.`,
+            `🔒 Your “${titleEn(p.title, p.title_ru, p.title_en)}” pack is closed. ${p.units} unused ${unitEn(u, p.units)} expired.`), button: { text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `pk_${p.id}` } }).catch(() => null);
+          out.burned++;
+        }
+        // 🚪 Ұсыныс біржола жабылды (offers.ended_at, 0059): бірлігі қалған пакет иелеріне бір рет. Уақытша тоқтатылғанына жіберілмейді — ол қайта ашылуы мүмкін
+        for (const p of await expiring("oend", sql`p.valid_until > now() and f.status = 'ended' and f.ended_at > now() - interval '2 days'`)) {
+          if (!(await once(`oend:${p.id}`))) continue;
+          const t = nameOf(p), l = leftOf(p), d = dm(new Date(p.valid_until));
+          await send({ chatId: Number(p.tg), userId: p.uid, text: L(`🚪 «${t.kk}» ұсынысы жабылды, қайта алу болмайды. Қалған ${l.kk} бар, ${d.kk} дейін пайдаланып үлгеріңіз.`,
+            `🚪 Предложение «${t.ru}» закрыто, купить снова нельзя. Осталось ${l.ru}, успейте использовать до ${d.ru}.`, `🚪 “${t.en}” is closed and can’t be bought again. You have ${l.en} left. Use by ${d.en}.`), button: openPack(p) }).catch(() => null);
+          out.offerClosed++;
+        }
+        // 💰 Бонус мерзіміне 7 күн қалды — тек бонус қосулы болса (Патша, 2026-11-28: жаңа бонус 3 ай, тек сол мекемеде — inKind-тің «кенет күйген» қатесін қайталамау үшін бір рет ескертеміз)
+        const bsoon = !feat.bonus ? [] : await rows<{ id: string; tg: string; uid?: string; left: number; venue: string | null; notify: Record<string, boolean> | null }>(sql`
           select b.id, u.telegram_id as tg, u.id as uid, b."left", v.name as venue, u.notify from app.bonuses b join app.users u on u.id = b.user_id left join app.venues v on v.id = b.venue_id
           where b."left" > 0 and b.expires_at between now() and now() + interval '7 days'
             and not exists (select 1 from app.notify_log l where l.key = 'bexp:' || b.id) limit 500`);
@@ -515,7 +571,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       // 📵 Expo push түбіртектері (0048): өшірілген қосымшаның токені тазаланады
       await safe("pushReceipts", async () => { out.pushDead += (await opts.push?.checkReceipts?.(now)) ?? 0; });
       // 🎁 Нөмір бойынша сыйлық (0047): алушы Medeo-да бар болса — өзіне хабар (тәулік бойы, кешікпей)
-      await safe("giftPhone", async () => {
+      if (feat.gifts) await safe("giftPhone", async () => {
         const list = await rows<{ id: string; code: string; tg: string | null; uid: string; title: string; title_ru: string | null; title_en: string | null; from_name: string; anonymous: boolean }>(sql`
           select g.id, g.code, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, f.title_en, s.first_name as from_name, g.anonymous
           from app.gifts g join app.packs p on p.id = g.pack_id join app.offers f on f.id = p.offer_id join app.users s on s.id = g.from_user_id

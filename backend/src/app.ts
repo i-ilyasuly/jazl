@@ -23,7 +23,7 @@ import { aiEnabled } from "./ai.js";
 import { stickerRoutes } from "./routes/sticker.js";
 import { purchaseRoutes, receiptFileRoutes } from "./routes/purchases.js";
 import { devQrRoutes, usageRoutes } from "./routes/usage.js";
-import { b4Routes } from "./routes/b4.js";
+import { b4Routes, returnPendingGifts } from "./routes/b4.js";
 import { venueRoutes } from "./routes/venue.js";
 import { applyRoutes } from "./routes/apply.js";
 import { complaintRoutes } from "./routes/complaints.js";
@@ -34,7 +34,8 @@ import { adminFileRoutes, adminRoutes, adminSigOk, adminWebRoutes } from "./rout
 import { safeEqual } from "./secret.js";
 import { clientIp, rateLimit, type LimitRule } from "./rateLimit.js";
 import { pinGuard, pinRoutes } from "./routes/pin.js";
-import { getSettings, refreshFees, setSetting } from "./settings.js";
+import { featureOn, getSettings, refreshFees, setSetting } from "./settings.js";
+import { keepHiddenBonus } from "./bonus.js";
 import { refreshVenueScores } from "./venueScore.js";
 import { autoRenewTick } from "./autoRenew.js";
 import { snapshot } from "./metrics.js";
@@ -122,12 +123,14 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     const [m] = (await db.execute(sql`select coalesce(max(floor(100 - 100.0 * x.price / (x.units * o.regular_unit_price))), 0)::int as pct
       from app.offers o cross join lateral jsonb_to_recordset(coalesce(o.sizes, jsonb_build_array(jsonb_build_object('units', o.units, 'price', o.price)))) as x(units int, price int)
       where o.venue_id = ${id} and o.status = 'active'`)).rows as { pct: number }[];
-    const pdf = await tentPdf(v.name, m?.pct ?? 0, `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=venue_${v.slug}`);
+    const pdf = await tentPdf(v.name, m?.pct ?? 0, `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=venue_${v.slug}`, await featureOn(db, "bonus"));
     return c.body(new Uint8Array(pdf), 200, { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="Medeo-taqtaisha.pdf"` });
   });
   // Жоспарлы жұмыс: Cloud Scheduler 15 минут сайын шақырады (өтінім нәтижелері, 22:00 қорытынды, мерзім ескертуі)
   app.post("/cron/tick", async (c) => {
     if (!cfg.CRON_KEY || !safeEqual(c.req.header("X-Cron-Key") ?? "", cfg.CRON_KEY)) return c.json({ ok: false, error: "not_found" }, 404);
+    await returnPendingGifts(db).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
+    await keepHiddenBonus(db).catch((e) => { console.error("keepHiddenBonus", e); return 0; }); // бонус өшірулі болса — жазылған бонус мерзімі бітіп кетпейді
     const sent = await notify.tick();
     await refreshVenueScores(db, cfg, notify).catch((e) => console.error("venueScore", e)); // сенімділік, комиссия деңгейі
     const renewed = await autoRenewTick(db, cfg, notify).catch((e) => { console.error("autoRenew", e); return 0; }); // автожаңарту
@@ -145,7 +148,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     return c.json({ ok: true, xff: c.req.header("x-forwarded-for") ?? null, realIp: c.req.header("x-real-ip") ?? null, chosen: clientIp(c), hops: Number(process.env.IP_HOPS) || 0 });
   });
   app.route("/dev", devQrRoutes(cfg, db)); // тек PAYMENTS_MODE=test
-  app.route("/", appLinkRoutes(cfg)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
+  app.route("/", appLinkRoutes(cfg, db)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
   app.route("/v1/catalog", catalogRoutes(db, { installment: cfg.HALYK_INSTALLMENT === "on", reviewAi: aiEnabled(cfg) }));
   app.route("/v1/catalog", searchRoutes(db)); // іздеу (қашықтық, сұрыптау) және карта аймағы (Figma 14, 21)
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин

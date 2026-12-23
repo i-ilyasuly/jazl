@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { makeNotifier, type Msg } from "../src/notify.js";
@@ -37,7 +38,7 @@ d("Пилот өлшеуі", () => {
   beforeAll(async () => {
     const c = new pg.Client({ connectionString: URL }); await c.connect();
     await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db);
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await featuresOn(dbh.db);
     app = createApp(cfg, dbh.db, { send: async (m) => { sent.push(m); } });
     tok = (await (await app.request("/v1/admin/pin", { method: "POST", headers: h(ADMIN), body: JSON.stringify({ pin: "582193", setup: true }) })).json()).token;
   });
@@ -66,17 +67,21 @@ d("Пилот өлшеуі", () => {
     expect((await q("select prior_visit from app.packs where id = $1", [p1]))[0].prior_visit).toBe("n");
   });
 
-  it("мерзімге 5 күн қалғанда — тегін ұзарту ұсынысы (бір рет); тегін ұзарту қолданылған пакетке — жоқ", async () => {
+  it("мерзімге 5 күн қалғанда — әр пакетке бір ескерту; тегін ұзарту ұсынысы тек ол қосулы әрі әлі қолданылмаған пакетте", async () => {
     const notify = makeNotifier(dbh.db, async (m) => { sent.push(m); });
     const a = await buy(7721); const b = await buy(7722);
     await q("update app.packs set valid_until = now() + interval '4 days 12 hours' where id = any($1)", [[a, b]]);
     await q("update app.packs set free_extend_used = true where id = $1", [b]);
     const r = await notify.tick(noon);
-    expect(r.expiry5).toBe(1);
+    expect(r.expiry5).toBe(2);
     const m = sent.filter((x) => x.chatId === 7721).at(-1)!;
-    expect(m.text).toContain("тегін 7 күнге ұзартуға болады");
+    expect(m.text).toContain("Бір рет 7 күнге тегін ұзартуға болады");
+    expect(m.button?.text).toBe("Тегін ұзарту");
     expect(m.button?.start).toBe(`pk_${a}`);
-    expect(sent.some((x) => x.chatId === 7722 && x.text.includes("тегін 7 күнге"))).toBe(false);
+    const used = sent.filter((x) => x.chatId === 7722).at(-1)!; // тегін ұзарту қолданылған: ескерту бар, ұсыныс жоқ
+    expect(used.text).toContain("мерзіміне 5 күн қалды");
+    expect(used.text).not.toMatch(/ұзарт/);
+    expect(used.button?.text).toBe("Пакетті ашу");
     expect((await notify.tick(noon)).expiry5).toBe(0);
   });
 

@@ -7,6 +7,7 @@ import { runMigrations } from "../src/db/migrate.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { featuresOn } from "./on.js";
 import { makeNotifier } from "../src/notify.js";
 
 const URL = process.env.TEST_DATABASE_URL;
@@ -29,7 +30,7 @@ d("Хабарламалар жәшігі және үнем", () => {
     await admin.end();
     await runMigrations(URL!, "disable");
     dbh = createDb(cfg);
-    await seedCatalog(dbh.db);
+    await seedCatalog(dbh.db); await featuresOn(dbh.db);
     app = createApp(cfg, dbh.db);
   });
   afterAll(async () => { await dbh?.pool.end(); });

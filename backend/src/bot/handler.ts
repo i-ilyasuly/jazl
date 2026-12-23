@@ -9,6 +9,7 @@ import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
 import { B, botLang, TXT, tgTime, type BotLang } from "./texts.js";
 import { loc } from "../i18n.js";
+import { featureOn, getSettings } from "../settings.js";
 
 type Btn = { text: string; url?: string; callback_data?: string; style?: "primary" | "success" | "danger" };
 type Update = {
@@ -48,14 +49,14 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     const name = (user?.first_name || from.first_name || "").trim() || ({ kk: "дос", ru: "друг", en: "friend" } as const)[lang];
     const packs = user ? await packsOf(user.id) : [];
     if (user && packs.length) {
-      const bonus = await bonusOf(user.id);
+      const bonus = (await featureOn(db, "bonus")) ? await bonusOf(user.id) : 0;
       const near = packs[0];
       return send(chatId, TXT.startBack(name, packs.length, bonus, tgTime(new Date(near.valid_until), dayText(new Date(near.valid_until), lang), "D"))[lang],
         [[{ text: B.openPacks[lang], url: app("p_packs"), style: "primary" }], [{ text: B.how[lang], callback_data: "help" }]]);
     }
     return send(chatId, TXT.startNew(name)[lang], [[{ text: B.open[lang], url: app(), style: "primary" }], [{ text: B.how[lang], callback_data: "help" }, { text: B.owner[lang], callback_data: "business" }]]);
   }
-  const help = (chatId: number, l: BotLang) => send(chatId, TXT.help[l], [[{ text: B.open[l], url: app(), style: "primary" }], [{ text: B.faq[l], url: app("p_help") }], supportRow(l)]);
+  const help = async (chatId: number, l: BotLang) => send(chatId, TXT.help((await getSettings(db)).features)[l], [[{ text: B.open[l], url: app(), style: "primary" }], [{ text: B.faq[l], url: app("p_help") }], supportRow(l)]);
   const business = (chatId: number, l: BotLang) => send(chatId, TXT.business[l], [[{ text: B.apply[l], url: app("v_new"), style: "primary" }]]);
   async function packsCmd(chatId: number, from: { id: number; language_code?: string }) {
     const { user, lang } = await userOf(from.id, from.language_code);

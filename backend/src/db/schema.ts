@@ -225,6 +225,8 @@ export const offers = app.table("offers", {
   rules: jsonb("rules"),
   promoted: boolean("promoted").notNull().default(false),
   status: offerStatus("status").notNull().default("draft"),
+  /** Біржола жабылған сәт (0059): status 'ended' болғанда жазылады — пакет иелеріне бір рет хабар барады */
+  endedAt: timestamp("ended_at", { withTimezone: true }),
   /** Medeo тексерушісінің ескертуі (Figma «Ұсыныс: түзету сұралды»): { text, field, at } */
   reviewNote: jsonb("review_note"),
   /** iiko (0055): iiko мәзіріндегі тағам (және өлшемі) — бір бірлік = осы тағамның бір данасы */
@@ -248,7 +250,7 @@ export const packs = app.table("packs", {
   /** Мекеменің бір реттік тегін ұзартуы пайдаланылды ма (B4) */
   freeExtendUsed: boolean("free_extend_used").notNull().default(false),
   /** Күйген бірлік бонусы қайда жұмсалады (0042, Патша 2026-11-28): venue — тек сол мекемеде (жаңа пакеттер), any — кез келген (бұрынғылар) */
-  bonusScope: text("bonus_scope").notNull().default("venue"),
+  bonusScope: text("bonus_scope").notNull().default("venue"), // 'none' — бонус өшірулі кезде сатылған: қалғаны күйеді (pack_events 'burn')
   /** Пакеттің толық құны (₸) = төленген баға + қайта алғанда көшірілген бірліктердің құны. Әр бірліктің құны осыдан бөлінеді,
    *  қалдық тиын соңғы бірлікке түседі (value.ts). Бос болса — дерекқор триггері price_paid-ті қояды. */
   valueTotal: integer("value_total"),

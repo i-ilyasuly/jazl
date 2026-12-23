@@ -30,7 +30,7 @@ export async function guidePdf(venue: string, appUrl: string): Promise<Buffer> {
 
 /** Кассаға/үстелге қоятын клиентке арналған тақтайша (A5, Хормози: мекеме — ең арзан тарату арнасы; Патша, 2026-11-19).
  *  Үлкен уәде (нақты ең үлкен жеңілдік), 3 қадам, мекеме бетіне апаратын QR және кассирдің бір сөйлемі. */
-export async function tentPdf(venue: string, maxPct: number, url: string): Promise<Buffer> {
+export async function tentPdf(venue: string, maxPct: number, url: string, bonus = false): Promise<Buffer> {
   const W = 420, H = 595, P = 32; // A5
   const doc = new PDFDocument({ size: [W, H], margin: 0, info: { Title: `Medeo тақтайша — ${venue}`, Author: "Medeo" } });
   doc.registerFont("R", font("MedeoSans-Regular")); doc.registerFont("B", font("MedeoSans-Bold"));
@@ -51,7 +51,7 @@ export async function tentPdf(venue: string, maxPct: number, url: string): Promi
   const size = 170; const qr = QRCode.create(url, { errorCorrectionLevel: "M" }); const n = qr.modules.size, cell = size / n;
   const qx = (W - size) / 2, qy = y + 14;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (qr.modules.get(i, j)) doc.rect(qx + j * cell, qy + i * cell, cell + 0.15, cell + 0.15).fill("#111A26");
-  doc.font("R").fontSize(11).fillColor("#5F6B7A").text("Ақшаң күймейді: қолданылмаған бірлік Medeo бонусына айналады", P, qy + size + 16, { width: W - 2 * P, align: "center" });
+  if (bonus) doc.font("R").fontSize(11).fillColor("#5F6B7A").text("Ақшаң күймейді: қолданылмаған бірлік Medeo бонусына айналады", P, qy + size + 16, { width: W - 2 * P, align: "center" });
   doc.font("B").fontSize(11).fillColor("#229AF0").text("Пакеттің ақысын Telegram ішінде төлейсің", P, H - P - 14, { width: W - 2 * P, align: "center" });
   doc.end();
   return done;

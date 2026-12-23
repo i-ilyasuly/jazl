@@ -73,10 +73,13 @@ export async function refundPack(db: Db, cfg: Config, userId: string, packId: st
     const bonusBack = bonus - restore;
 
     // Көшірілген бірліктер ескі пакетке оралады
-    const carry = await one<{ from: string; units: number }>(tx, sql`select (meta->>'fromPackId') as "from", units_delta::int as units from app.pack_events where pack_id = ${p.id} and type = 'carry_in' limit 1`);
-    if (carry?.from) {
-      await tx.execute(sql`update app.packs set units_left = least(units_total, units_left + ${carry.units}), status = 'active' where id = ${carry.from}`);
-      await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${carry.from}, 'carry_back', ${carry.units}, ${JSON.stringify({ fromPackId: p.id, reason: "refund" })}::jsonb)`);
+    const carries = (await tx.execute(sql`select (meta->>'fromPackId') as "from", units_delta::int as units from app.pack_events where pack_id = ${p.id} and type = 'carry_in' order by created_at, id`)).rows as { from: string | null; units: number }[];
+    let carriedBack = 0; // бірнеше ескі пакеттен көшкен болса — әрқайсысына өзінікі оралады
+    for (const x of carries) {
+      if (!x.from) continue;
+      await tx.execute(sql`update app.packs set units_left = least(units_total, units_left + ${x.units}), status = 'active' where id = ${x.from}`);
+      await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${x.from}, 'carry_back', ${x.units}, ${JSON.stringify({ fromPackId: p.id, reason: "refund" })}::jsonb)`);
+      carriedBack += x.units;
     }
 
     await tx.execute(sql`update app.packs set status = 'refunded', units_left = 0, auto_renew = false where id = ${p.id}`);
@@ -87,13 +90,13 @@ export async function refundPack(db: Db, cfg: Config, userId: string, packId: st
           status = ${refundedAll >= Number(pay.amount) && (m.count ?? 1) <= 1 ? "refunded" : pay.status}::app.payment_status,
           meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ bonusRefunded: (m.bonusRefunded ?? 0) + bonusBack, lastRefund: cash })}::jsonb where id = ${pay.id}`);
     }
-    await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'refund', ${-p.units_left}, ${JSON.stringify({ amount: p.price_paid, cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: userId, carriedBack: carry?.units ?? 0 })}::jsonb)`);
+    await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'refund', ${-p.units_left}, ${JSON.stringify({ amount: p.price_paid, cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: userId, carriedBack })}::jsonb)`);
     const now = new Date();
     const note = [cash ? `${fmt(cash)} төлем тәсіліңе 1–3 жұмыс күнінде түседі` : "", bonusBack ? `${fmt(bonusBack)} Medeo бонусыңа қайтты` : ""].filter(Boolean).join(". ");
     const rc = await one<{ id: string; no: number }>(tx, sql`insert into app.receipts (kind, user_id, pack_id, payment_id, venue_id, total, public, internal) values ('refund', ${userId}, ${p.id}, ${pay?.id ?? null}, ${p.venue_id}, ${-p.price_paid},
-      ${JSON.stringify({ title: "Ақша қайтарылды", status: "Қайтарылды", dateLocal: almaty(now), seller: { name: p.venue_name, address: p.address, bin: null }, item: { title: p.title, units: p.units_total, unitName: p.unit_name }, refund: { cash, bonus: bonusBack, carriedBack: carry?.units ?? 0 }, note })}::jsonb,
+      ${JSON.stringify({ title: "Ақша қайтарылды", status: "Қайтарылды", dateLocal: almaty(now), seller: { name: p.venue_name, address: p.address, bin: null }, item: { title: p.title, units: p.units_total, unitName: p.unit_name }, refund: { cash, bonus: bonusBack, carriedBack }, note })}::jsonb,
       ${JSON.stringify({ version: 1, amount: p.price_paid, cash, bonus: bonusBack, reason: "unused_within_" + REFUND_DAYS + "d", gift: gift ? gift.id : null, status: { current: "refunded", history: [{ status: "refunded", at: now }] } })}::jsonb) returning id, no`);
-    return { paymentId: cash > 0 ? pay!.id : null, refunded: p.price_paid, cash, bonus: bonusBack, carriedBack: carry?.units ?? 0, receipt: { id: rc!.id, no: "MD-" + rc!.no } };
+    return { paymentId: cash > 0 ? pay!.id : null, refunded: p.price_paid, cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } };
   });
   const refundStatus = out.paymentId ? await pushRefund(db, cfg, out.paymentId, out.cash) : "done";
   return { ...out, refundStatus };

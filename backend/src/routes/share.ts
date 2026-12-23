@@ -9,6 +9,7 @@ import { Hono, type Context } from "hono";
 import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { featureOn } from "../settings.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const money = (n: number) => n.toLocaleString("ru-RU").replace(/[\s,]/g, " ") + " ₸";
@@ -74,6 +75,12 @@ export function shareRoutes(cfg: Config, db: Db) {
 
   r.get("/gift/:code", async (c) => {
     const code = c.req.param("code"); const url = c.req.url;
+    // Сыйлау өшірулі (settings.features.gifts): ескі сілтеме бейтарап бетке апарады
+    if (!(await featureOn(db, "gifts"))) {
+      c.header("X-Robots-Tag", "noindex");
+      return html(c, page({ title: "Medeo", desc: "Бұл сілтеме жұмыс істемейді · Эта ссылка не работает", url: base(url), noindex: true,
+        body: `<div class="card"><div class="in"><h1>Бұл сілтеме жұмыс істемейді</h1><p class="m">Эта ссылка не работает</p><a class="btn pri" href="${tg("home")}">Medeo-ны ашу · Открыть Medeo</a>${stores()}</div></div>` }), 404);
+    }
     if (!CODE.test(code)) return html(c, notFound(url), 404);
     const [g] = (await db.execute(sql`select g.status, g.expires_at, f.title, f.photos[1] as photo, v.name as venue from app.gifts g join app.packs p on p.id = g.pack_id
       join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id where g.code = ${code} limit 1`)).rows as { status: string; expires_at: Date; title: string; photo: string | null; venue: string }[];
@@ -87,13 +94,14 @@ export function shareRoutes(cfg: Config, db: Db) {
   });
 
   // Аккаунтты жою (Google Play). Бет статикалық; барлық тексеріс — серверде (API арқылы). Кілттер/токендер бетте сақталмайды (тек жадта).
-  r.get("/account/delete", (c) => {
+  r.get("/account/delete", async (c) => {
+    const bonus = await featureOn(db, "bonus").catch(() => false);
     c.header("Cache-Control", "no-store");
     return c.html(page({ title: "Medeo аккаунтын жою · Удаление аккаунта", desc: "Medeo аккаунтын және барлық деректерін жою", url: c.req.url, noindex: true, body: `
 <div class="card"><div class="in">
 <h1>Аккаунтты жою</h1><p class="m">Удаление аккаунта Medeo</p>
-<p class="m" style="margin-top:12px">Жойылғанда: пакеттер, бонустар, таңдаулылар, кіру жолдары өшеді, ақша қайтарылмайды. Чек жазбалары заң бойынша аты-жөнсіз сақталады.<br>
-При удалении: пакеты, бонусы, избранное и способы входа удаляются, деньги не возвращаются. Чеки по закону хранятся обезличенно.</p>
+<p class="m" style="margin-top:12px">Жойылғанда: пакеттер,${bonus ? " бонустар," : ""} таңдаулылар, кіру жолдары өшеді, ақша қайтарылмайды. Чек жазбалары заң бойынша аты-жөнсіз сақталады.<br>
+При удалении: пакеты,${bonus ? " бонусы," : ""} избранное и способы входа удаляются, деньги не возвращаются. Чеки по закону хранятся обезличенно.</p>
 <p class="m" style="margin-top:8px">Тек Telegram арқылы кірген болсаңыз — @${esc(cfg.MINIAPP_BOT_USERNAME)} ботындағы Профиль → «Аккаунтты жою».<br>Если вы входили только через Telegram — Профиль → «Удалить аккаунт» в боте @${esc(cfg.MINIAPP_BOT_USERNAME)}.</p>
 <div id="s1"><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><button class="btn pri" id="b1">Код алу · Получить код</button></div>
 <div id="s2" class="hide"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"><button class="btn pri" id="b2">Растау · Подтвердить</button></div>
