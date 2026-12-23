@@ -43,6 +43,7 @@ EXPO_PUBLIC_API_URL=http://<компьютер-IP>:8787 npx expo start          
 
 `modules/medeo-google` (Android Credential Manager) → `src/auth/google.ts` → `POST /v1/auth/google`. Қосылуы үшін Google Cloud → Google Auth Platform-да
 екі клиент керек: **Web** (ID-і серверде `GOOGLE_CLIENT_IDS`-тің біріншісі) және **Android** (`medeo.app` + жинақтың SHA-1 ізі; Play Store-ға шыққанда Play қолтаңбасының SHA-1-і де).
+SHA-1 — Medeo-ның өз кілтінікі (`medeo-android-keystore`): `bash ops/apk-cloud.sh doctor` көрсетеді. `ops/halal-apk.sh`-тағы SHA-1 — басқа қосымшанікі (Halal Damu), шатастырмаңыз.
 Терезе «[16]» қатесімен жабылса — Android клиентінің пакеті не SHA-1-і сәйкес емес. iOS модулі әзірге жоқ: онда батырма көрінбейді.
 
 ## Нативті жинау — ескертпелер (қайталанбасын)
