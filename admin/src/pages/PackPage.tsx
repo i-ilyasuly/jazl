@@ -1,11 +1,11 @@
-// Пакет беті (Figma 41:432 · bonusPin 41:6473): клиент, қалдық, тарих; мерзімді ұзарту, бонус беру, қолдануды қайтару — PIN-мен.
+// Пакет беті (Figma 41:432 · bonusPin 41:6473): клиент, қалдық, тарих; мерзімді ұзарту, қолдануды қайтару — PIN-мен. Бонус беру — features.bonus қосулы болса ғана.
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Gift, Undo2 } from "lucide-react";
 import { useL } from "../i18n";
 import { ApiError } from "../api";
 import { Adm, type PackFull } from "../adm";
-import { dayMonth, dropCache, mask, money, useData, when } from "../data";
+import { dayMonth, dropCache, mask, money, useData, useFeatureOn, when } from "../data";
 import { Card, Chip, Field, Load, Meter, PageSkeleton, PinConfirm, useToast } from "../ui";
 
 export default function PackPage() {
@@ -19,10 +19,11 @@ export default function PackPage() {
   );
 }
 
-const evName = (t: string, L: (k: string, r: string) => string) => ({ purchase: L("Сатып алынды", "Куплен"), gift: L("Сыйлық", "Подарок"), use: L("Қолданылды", "Использован"), use_cancelled: L("Қолдану қайтарылды", "Использование возвращено"), extend: L("Мерзім ұзартылды", "Срок продлён"), complaint_refund: L("Шағым бойынша қайтарылды", "Возврат по жалобе"), expire: L("Мерзімі өтті", "Срок истёк"), carry: L("Жаңа пакетке ауысты", "Перенесён"), refund: L("Ақша қайтарылды", "Деньги возвращены") }[t] ?? t);
+const evName = (t: string, L: (k: string, r: string) => string) => ({ purchase: L("Сатып алынды", "Куплен"), gift: L("Сыйлық", "Подарок"), use: L("Қолданылды", "Использован"), use_cancelled: L("Қолдану қайтарылды", "Использование возвращено"), extend: L("Мерзім ұзартылды", "Срок продлён"), complaint_refund: L("Шағым бойынша қайтарылды", "Возврат по жалобе"), expire: L("Мерзімі өтті", "Срок истёк"), burn: L("Қалдық күйді", "Остаток сгорел"), bonus: L("Пакет жабылды", "Пакет закрыт"), carry: L("Жаңа пакетке ауысты", "Перенесён"), carry_out: L("Қалғаны жаңа пакетке көшті", "Остаток перенесён в новый пакет"), carry_in: L("Бұрынғы пакеттен қосылды", "Добавлено из прежнего пакета"), carry_back: L("Көшкен бірлік қайта оралды", "Перенесённые единицы вернулись"), refund: L("Ақша қайтарылды", "Деньги возвращены") }[t] ?? t);
 
 function View({ p, reload }: { p: PackFull; reload: () => void }) {
   const L = useL(); const toast = useToast();
+  const bonusOn = useFeatureOn("bonus");
   const [dlg, setDlg] = useState<null | "extend" | "bonus" | { use: string | null }>(null);
   const [days, setDays] = useState(7); const [reason, setReason] = useState(""); const [amount, setAmount] = useState("1000");
   const close = () => { setDlg(null); setReason(""); };
@@ -35,7 +36,7 @@ function View({ p, reload }: { p: PackFull; reload: () => void }) {
           <div className="c2">{mask(p.customer)} · <Link to={`/venues/${p.venueId}`} className="cb">{p.venue}</Link> · <span className="t-mono">{p.ref}</span></div></div>
         <div className="row wrap">
           <button className="btn secondary" onClick={() => setDlg("extend")}><CalendarPlus size={15} />{L("Ұзарту", "Продлить")}</button>
-          <button className="btn secondary" onClick={() => setDlg("bonus")}><Gift size={15} />{L("Бонус беру", "Начислить бонус")}</button>
+          {bonusOn && <button className="btn secondary" onClick={() => setDlg("bonus")}><Gift size={15} />{L("Бонус беру", "Начислить бонус")}</button>}
           <button className="btn danger" disabled={!lastUse} onClick={() => setDlg({ use: null })}><Undo2 size={15} />{L("Қолдануды қайтару", "Вернуть использование")}</button>
         </div>
       </div>

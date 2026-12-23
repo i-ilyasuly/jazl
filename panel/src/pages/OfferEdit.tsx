@@ -43,6 +43,8 @@ export default function OfferEdit() {
 function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload?: () => Promise<void> }) {
   const L = useL(); const nav = useNavigate(); const toast = useToast();
   const cur = useCurrent()!;
+  const feat = useData("features", V.features).data;
+  const canExtend = !!(feat?.extendFree || feat?.extendPaid);
   const [f, setF] = useState<Form>(() => (offer ? fromOffer(offer) : empty));
   const [err, setErr] = useState<string | null>(null);
   const [price, setPrice] = useState<Size | null>(null);
@@ -214,8 +216,8 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
           <Card title={L("Ережелер", "Правила")} pad={false}>
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Жарамдылық мерзімі", "Срок действия")}</div><div className="t-cap c3">{L("7–365 күн", "7–365 дней")}</div></div>
               <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.validDays || ""} onChange={(e) => set("validDays", Math.min(365, Number(e.target.value.replace(/\D/g, "")) || 0))} aria-label={L("Күн", "Дней")} /><span className="t-cap c3">{L("күн", "дн.")}</span></div></div>
-            {([["carry", "Қалғанын келесі пакетке көшіру", "Перенос остатка в следующий пакет", "Мерзімі біткенде клиент жаңа пакет алса", "Если клиент купит новый пакет после окончания срока"],
-              ["extend", "Мерзімін ұзартуға рұқсат", "Разрешить продление срока", "Клиент сұрауымен", "По запросу клиента"],
+            {/* Көшіру (carry) барлық мекемеге міндетті: ауыстырғышы жоқ. Ұзарту (extend) — features.extendFree не extendPaid қосулы болса ғана; өшіп тұрса сақталған мәні сол күйі қайтады */}
+            {([...(canExtend ? [["extend", "Мерзімін ұзартуға рұқсат", "Разрешить продление срока", "Клиент сұрауымен", "По запросу клиента"]] as const : []),
               ["preorder", "Алдын ала тапсырыс", "Предзаказ", "Клиент уақытты таңдап тапсырыс береді", "Клиент заказывает на выбранное время"],
               ["planOnly", "Тек жоспар бойынша", "Только по записи", "QR мен «қазір» тапсырыс жабық", "QR и заказ «сейчас» закрыты"]] as const).map(([k, kk, ru, hk, hr]) => (
               <div key={k} className="setting"><div className="grow"><div className="t-s t-strong">{L(kk, ru)}</div><div className="t-cap c3">{L(hk, hr)}</div></div><Toggle on={!!f.rules[k]} onChange={(v) => rule(k, v)} label={L(kk, ru)} /></div>

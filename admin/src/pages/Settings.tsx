@@ -3,15 +3,23 @@ import { useEffect, useState } from "react";
 import { Lock, Wrench } from "lucide-react";
 import { useL, setLang, useLang } from "../i18n";
 import { setTheme, useTheme } from "../theme";
-import { Adm, type Prefs, type Settings as S } from "../adm";
-import { useData } from "../data";
+import { Adm, type FeatureKey, type Prefs, type Settings as S } from "../adm";
+import { dropCache, useData } from "../data";
 import { Card, Chip, Field, Load, PageHead, PinConfirm, Seg, Skeleton, Toggle, useAction, useToast } from "../ui";
 
 type Change = { key: string; value: boolean | number | string; title: string };
+/** Төрт қосқыштың атауы мен түсініктемесі (Figma 48.1) */
+const extra = (L: (kk: string, ru: string) => string): [FeatureKey, string, string][] => [
+  ["gifts", L("Сыйлау", "Подарки"), L("Клиент пакетті басқа адамға сыйлай алады", "Клиент может подарить пакет другому человеку")],
+  ["bonus", L("Medeo бонусы", "Бонус Medeo"), L("Мерзімі өткен бірліктің құны бонусқа айналады. Өшірулі болса, қалдық күйеді", "Стоимость просроченных единиц становится бонусом. Если выключено, остаток сгорает")],
+  ["extendPaid", L("Ақылы ұзарту", "Платное продление"), L("Клиент пакет мерзімін 14 не 30 күнге ақылы ұзартады", "Клиент платно продлевает срок пакета на 14 или 30 дней")],
+  ["extendFree", L("Тегін ұзарту", "Бесплатное продление"), L("Клиент пакет мерзімін бір рет 7 күнге тегін ұзартады", "Клиент один раз бесплатно продлевает срок пакета на 7 дней")],
+];
 export default function Settings() {
   const L = useL(); const toast = useToast();
   const q = useData("settings", Adm.settings);
   const [ch, setCh] = useState<Change | null>(null);
+  const [feat, setFeat] = useState<{ key: FeatureKey; on: boolean; title: string } | null>(null);
   const [text, setText] = useState("");
   useEffect(() => { if (q.data) setText(q.data.settings.maintenanceText); }, [q.data]);
   const opts = (k: keyof S & string, vals: number[], unit: string, title: string, sub: string) => q.data && (
@@ -35,13 +43,20 @@ export default function Settings() {
               </Card>
               <Card pad={false} title={L("Бизнес-ережелер", "Бизнес-правила")} extra={<span className="row t-cap c3" style={{ gap: 4 }}><Lock size={12} />PIN</span>}>
                 <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Ұсыныс модерациясы", "Модерация предложений")}</div><div className="t-cap c3">{L("Жаңа ұсыныс Medeo тексеруінен өтеді", "Новые предложения проходят проверку Medeo")}</div></div><Toggle on={d.settings.moderation} onChange={(v) => setCh({ key: "moderation", value: v, title: L("Модерация", "Модерация") })} label={L("Модерация", "Модерация")} /></div>
-                {opts("graceDays", [1, 2, 3, 5, 7, 10, 14], L("күн", "дн."), L("Күту кезеңі", "Льготный срок"), L("Мерзімі өткен пакетті қолдануға болатын күн", "Сколько дней можно пользоваться истёкшим пакетом"))}
+                {opts("graceDays", [1, 2, 3, 5, 7, 10, 14], L("күн", "дн."), L("Күту кезеңі", "Льготный срок"), L("Мерзімі өткен пакет: қалдық күймес бұрын осынша күн күтеміз, кемі 3 күн", "Просроченный пакет: столько дней ждём, прежде чем остаток сгорит, но не меньше 3"))}
                 {opts("complaintHours", [12, 24, 48, 72], L("сағ", "ч"), L("Шағымға жауап мерзімі", "Срок ответа на жалобу"), L("Мекеме осы уақытта жауап беруі керек", "За это время должно ответить заведение"))}
                 {opts("maxDiscount", [20, 30, 40, 50], "%", L("Ең үлкен жеңілдік", "Максимальная скидка"), L("Тым арзан пакет мекемеге зиян", "Слишком дешёвый пакет вредит заведению"))}
                 {opts("refusedPauseAt", [3, 5, 7, 10], L("клиент", "клиент."), L("«Қабылдамады» → автоматты тоқтату", "«Отказали» → авто-пауза"), L("30 күнде осынша түрлі клиенттен шағым түссе", "Если за 30 дней жалобы от стольких клиентов"))}
                 <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Негізгі комиссия", "Базовая комиссия")}</div><div className="t-cap c3">{L("Сервер баптауы · өзгерту — тек сіздің шешіміңізбен, деплой арқылы", "Настройка сервера · меняется только по вашему решению")}</div></div><b>{d.feePct}%</b></div>
                 <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Төлем режимі", "Режим оплат")}</div></div><Chip tone={d.paymentsMode === "live" ? "green" : "amber"}>{d.paymentsMode}</Chip></div>
               </Card>
+              {d.settings.features && (
+                <Card pad={false} title={L("Қосымша мүмкіндіктер", "Дополнительные функции")} extra={<span className="row t-cap c3" style={{ gap: 4 }}><Lock size={12} />PIN</span>}>
+                  {extra(L).map(([k, t, sub]) => (
+                    <div key={k} className="setting"><div className="grow"><div className="t-s t-strong">{t}</div><div className="t-cap c3">{sub}</div></div><Toggle on={d.settings.features![k]} onChange={(v) => setFeat({ key: k, on: v, title: v ? L(`«${t}» қосу`, `Включить «${t}»`) : L(`«${t}» өшіру`, `Выключить «${t}»`) })} label={t} /></div>
+                  ))}
+                </Card>
+              )}
             </>
           )}</Load>
         </div>
@@ -52,6 +67,8 @@ export default function Settings() {
       </div>
       {ch && <PinConfirm title={ch.title} danger={ch.key === "maintenance" && ch.value === true} text={ch.key === "maintenance" && ch.value === true ? L("Клиенттер мен мекемелер қосымшаны уақытша пайдалана алмайды.", "Клиенты и заведения временно не смогут пользоваться приложением.") : L("Өзгеріс бірден күшіне енеді.", "Изменение вступит в силу сразу.")} onClose={() => setCh(null)}
         onConfirm={async (pin) => { await Adm.setSetting(ch.key, ch.value, pin); toast(L("Сақталды", "Сохранено")); setCh(null); await q.reload(); }} />}
+      {feat && <PinConfirm title={feat.title} text={feat.on ? L("Клиенттер мұны жаңа нұсқа орнатпай-ақ, қосымшаны келесі ашқанда көреді.", "Клиенты увидят это при следующем открытии приложения, без обновления.") : L("Бұл мүмкіндік клиенттерден жасырылады. Бұрынғы деректер сақталады.", "Функция скроется у клиентов. Прежние данные сохранятся.")} onClose={() => setFeat(null)}
+        onConfirm={async (pin) => { await Adm.setFeature(feat.key, feat.on, pin); toast(L("Сақталды", "Сохранено")); setFeat(null); dropCache("pulse:"); await q.reload(); }} />}
     </>
   );
 }

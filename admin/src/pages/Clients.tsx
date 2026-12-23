@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
 import { useL } from "../i18n";
 import { Adm } from "../adm";
-import { dayMonth, mask, useData } from "../data";
+import { dayMonth, mask, useData, useFeatureOn } from "../data";
 import { Card, Chip, Empty, Load, Meter, PageHead, Skeleton } from "../ui";
 
 export default function Clients() {
@@ -13,11 +13,13 @@ export default function Clients() {
   const qs = sp.get("q") ?? "";
   const [s, setS] = useState(qs);
   const [tab, setTab] = useState("active");
+  const bonusOn = useFeatureOn("bonus");
   const q = useData(`packs:${tab}:${qs}`, () => Adm.packs(tab, qs));
   const c = q.data?.counts;
   return (
     <>
-      <PageHead title={L("Клиенттер", "Клиенты")} sub={L("Клиенттердің пакеттері: қалдық, мерзім, қолдану тарихы. Ұзарту, бонус, қолдануды қайтару — PIN-мен.", "Пакеты клиентов: остаток, срок, история. Продление, бонус, возврат использования — по PIN.")} />
+      <PageHead title={L("Клиенттер", "Клиенты")} sub={bonusOn ? L("Клиенттердің пакеттері: қалдық, мерзім, қолдану тарихы. Ұзарту, бонус, қолдануды қайтару — PIN-мен.", "Пакеты клиентов: остаток, срок, история. Продление, бонус, возврат использования — по PIN.")
+        : L("Клиенттердің пакеттері: қалдық, мерзім, қолдану тарихы. Ұзарту, қолдануды қайтару — PIN-мен.", "Пакеты клиентов: остаток, срок, история. Продление, возврат использования — по PIN.")} />
       <Card pad={false}>
         <div className="tabs">{([["active", L("Белсенді", "Активные"), c?.active], ["expiring", L("7 күнде бітеді", "Истекают за 7 дн."), c?.expiring], ["grace", L("Күту кезеңі", "Льготный срок"), c?.grace], ["ended", L("Аяқталған", "Завершены"), undefined]] as [string, string, number | undefined][]).map(([k, t, n]) => <button key={k} className={tab === k && !qs ? "on" : ""} onClick={() => { setTab(k); setSp({}); setS(""); }}>{t}{n != null && <span className="n">{n}</span>}</button>)}</div>
         <form className="row" style={{ padding: "12px 20px", borderBottom: "1px solid var(--border)" }} onSubmit={(e) => { e.preventDefault(); setSp(s.trim() ? { q: s.trim() } : {}); }}>

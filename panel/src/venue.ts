@@ -15,6 +15,9 @@ export interface Dashboard { total?: number; record?: number; offers?: number; c
 export interface VOrder { id: string; no: number; type: "now" | "plan"; status: string; scheduledAt: string | null; courier: boolean; title: string; customer: string; branch: string; branchId: string; createdAt: string; code: string; slug: string; doneAt: string | null; choice?: Record<string, string> | null }
 export type OfferStatus = "active" | "paused" | "draft" | "review" | "ended";
 export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number }
+/** Қосымша мүмкіндіктер (сервердегі settings.features). Мән келмесе — өшірулі */
+export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree", boolean>>;
+/** carry мен extend — серверде сақталған мән: өңдегенде өзгермей қайтады */
 export interface OfferRules { carry: boolean; extend: boolean; preorder: boolean; branches: string[] | null; planOnly?: boolean; offPeak?: unknown; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null; installment?: number[] | null; [k: string]: unknown }
 export interface OfferFull {
   id: string; slug: string; title: string; titleRu: string | null; titleEn?: string | null; kind: string; status: OfferStatus; reviewNote: string | null; category: string | null; about: string; aboutRu: string | null;
@@ -77,6 +80,7 @@ export function useCurrent(): StaffOf | null {
 
 const q = (o: Record<string, string | number | undefined | null>) => { const s = Object.entries(o).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&"); return s ? "?" + s : ""; };
 export const V = {
+  features: () => api<{ features?: Features }>("/v1/app/config").then((r) => r.features ?? {}),
   dashboard: (vid: string, branch?: string) => api<{ dashboard: Dashboard }>(`/v1/venue/${vid}/dashboard${q({ branch })}`).then((r) => r.dashboard),
   pulse: (vid: string) => api<Pulse>(`/v1/venue/${vid}/pulse`),
   history: (vid: string, days: number, branch?: string) => api<{ summary: { count: number; amount: number; refunds: number }; items: Use[] }>(`/v1/venue/${vid}/history${q({ days, branch })}`),

@@ -42,7 +42,7 @@ export default function Analytics() {
               <Row k={L("Клиенттердегі қалдық", "Остаток у клиентов")} v={money(d.money.liability)} />
               <Row k={L("Қолданылмаған бірлік", "Неиспользованных ед.")} v={num(d.money.unitsLeft)} />
               <Row k={L("Белсенді пакет", "Активных пакетов")} v={num(d.money.activePacks)} />
-              <Row k={L("Мерзімі өткен", "Сгорело")} v={`${num(d.money.expiredUnits)} · ${money(d.money.expiredValue)}`} />
+              <Row k={L("Күйді", "Сгорело")} v={`${num(d.money.expiredUnits)} · ${money(d.money.expiredValue)}`} />
             </Card>
             <Card title={L("Рейтинг", "Рейтинг")}>
               <Row k={L("Жалпы", "Общий")} v={d.rating.all?.toFixed(1) ?? "—"} />

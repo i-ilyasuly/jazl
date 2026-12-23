@@ -1,0 +1,34 @@
+// Ұсыныс ережелері: көшіру ауыстырғышы жоқ (барлық мекемеге міндетті), «Мерзімін ұзартуға рұқсат» тек features қосулы кезде. Мекеменің өз сыйлығы қозғалмайды.
+import { renderToString } from "react-dom/server";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { expect, it, vi } from "vitest";
+
+const st = vi.hoisted(() => ({ lang: "kk", data: {} as Record<string, unknown> }));
+vi.mock("./i18n", () => { const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk); return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c }; });
+vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, sysState: () => null }));
+vi.mock("./venue", async (orig) => ({ ...(await orig<typeof import("./venue")>()),
+  useCurrent: () => ({ role: "owner", venue: { id: "v1", name: "Arabica" }, branches: [] }),
+  useData: (key: string) => ({ data: st.data[key] ?? null, error: null, loading: false, reload: async () => {}, set: () => {} }) }));
+import OfferEdit from "./pages/OfferEdit";
+
+const offer = { id: "o1", status: "active", title: "Латте", titleRu: "Латте", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "Әр донерге тегін шай", bonusRu: "Чай к каждому донеру", perk: "", perkRu: "", keywords: [], photos: [], regularUnitPrice: 1000, validDays: 30,
+  sizes: [{ units: 10, price: 8000, sold: 1 }], rules: { carry: false, extend: false, preorder: true, branches: null }, soldMonth: 1, stats: { sold: 1, active: 1, used: 0, gross: 8000, revenue: 7200, series: [], growth: null } };
+const page = (features?: Record<string, boolean>) => { st.data = { "offer:v1:o1": offer, ...(features ? { features } : {}) };
+  return renderToString(<MemoryRouter initialEntries={["/offers/o1"]}><Routes><Route path="/offers/:id" element={<OfferEdit />} /></Routes></MemoryRouter>).replace(/<!-- -->/g, ""); };
+
+for (const lang of ["kk", "ru"]) {
+  const carry = lang === "ru" ? "Перенос остатка" : "келесі пакетке көшіру", extend = lang === "ru" ? "Разрешить продление срока" : "Мерзімін ұзартуға рұқсат";
+  it(`өшірулі не белгісіз: екі ауыстырғыш та жоқ, мекеменің өз сыйлығы бар (${lang})`, () => {
+    st.lang = lang;
+    for (const h of [page(), page({ extendFree: false, extendPaid: false })]) {
+      expect(h).not.toContain(carry); expect(h).not.toContain(extend);
+      expect(h).toContain(lang === "ru" ? "Предзаказ" : "Алдын ала тапсырыс");
+      expect(h).toContain("Әр донерге тегін шай");
+    }
+  });
+  it(`ұзарту қосулы: рұқсат ауыстырғышы қайта шығады, сақталған мәнімен (${lang})`, () => {
+    st.lang = lang;
+    const h = page({ extendFree: true });
+    expect(h).toMatch(new RegExp(`aria-checked="false" aria-label="${extend}"`)); expect(h).not.toContain(carry);
+  });
+}

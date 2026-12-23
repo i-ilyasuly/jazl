@@ -31,6 +31,7 @@ export default function Money() {
             <div><span className="t-label">{L("Мекемелерге", "Заведениям")}</span><span className="t-num">{short(m.venue)}</span><span className="t-cap c3">{num(m.uses)} {L("қолдану", "использ.")}</span></div>
             <div><span className="t-label">{L("Міндеттеме", "Обязательства")}</span><span className="t-num">{short(m.balance)}</span><span className="t-cap c3">{L("жұмсалмаған бірлік", "неиспольз. единицы")}</span></div>
             <div><span className="t-label">{L("Қайтару", "Возвраты")}</span><span className="t-num">{num(m.refunds)}</span><span className="t-cap c3">{num(m.payments)} {L("сәтті төлем", "успешных оплат")}</span></div>
+            {m.burned != null && <div><span className="t-label">{L("Күйген қалдық", "Сгоревший остаток")}</span><span className="t-num">{short(m.burned)}</span><span className="t-cap c3">{L("соңғы 60 күнде", "за последние 60 дней")}</span></div>}
           </div>
         </>
       )}</Load>

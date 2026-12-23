@@ -1,6 +1,7 @@
 // Деректер кэші (бетке қайта оралғанда бірден көрсетіледі, фонда жаңарады) және пішімдеу (Алматы уақыты).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLang, L } from "./i18n";
+import { Adm, type FeatureKey } from "./adm";
 
 const cache = new Map<string, unknown>();
 export interface Q<T> { data: T | null; error: unknown; loading: boolean; reload: () => Promise<void>; set: (v: T) => void }
@@ -21,6 +22,8 @@ export function useData<T>(key: string | null, fetcher: () => Promise<T>): Q<T> 
   useEffect(() => { if (!key) return; setData(cache.has(key) ? (cache.get(key) as T) : null); setError(null); void reload(); }, [key, reload]);
   return { data, error, loading, reload, set };
 }
+/** Қосымша мүмкіндік қосулы ма (settings.features). Баптау келмейінше — өшірулі: жасырын тұруы тиіс батырма жылт етіп шықпайды */
+export const useFeatureOn = (k: FeatureKey) => useData("settings", Adm.settings).data?.settings.features?.[k] === true;
 export const clearCache = () => cache.clear();
 /** Кэштен өшіру (кілт басы бойынша): әрекеттен кейін басқа беттер жаңа дерек алсын */
 export const dropCache = (prefix: string) => { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k); };

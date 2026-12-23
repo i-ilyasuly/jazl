@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useL } from "../i18n";
 import { Adm } from "../adm";
-import { dayKey, dayMonth, money, num, short, useData, when } from "../data";
+import { dayKey, dayMonth, money, num, short, useData, useFeatureOn, when } from "../data";
 import { Card, Chip, Delta, Empty, Field, Load, Meter, PageHead, PageSkeleton, PinConfirm, Seg, Skeleton, useAction } from "../ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -61,13 +61,14 @@ function Kv({ title, rows }: { title: string; rows: [string, React.ReactNode][] 
 
 function Pilot() {
   const L = useL();
+  const giftsOn = useFeatureOn("gifts");
   const q = useData("pilot:30", () => Adm.pilot(30));
   const g = (x: string | undefined) => x === "pass" ? <Chip tone="green">{L("өтті", "прошло")}</Chip> : x === "fix" ? <Chip tone="red">{L("өзгерту керек", "нужно менять")}</Chip> : <Chip>{L("дерек аз", "мало данных")}</Chip>;
   return (
     <Card title={L("Пилот · 30 күн", "Пилот · 30 дней")}>
       <Load q={q} skeleton={<Skeleton rows={4} />}>{(p0) => { const p = p0 as Any; return (
         <div className="col" style={{ gap: 0 }}>
-          {[[L("Екінші пакет", "Второй пакет"), pc(p.secondPack?.value), p.secondPack?.grade], [L("Мекемеге жаңа клиент", "Новые для заведения"), pc(p.newToVenue?.value), p.newToVenue?.grade], [L("Сыйлық үлесі", "Доля подарков"), pc(p.gifts?.value), p.gifts?.grade], [L("Кассадағы уақыт (медиана)", "Время на кассе (медиана)"), p.till?.medianSec != null ? `${p.till.medianSec} с` : "—", p.till?.grade]].map(([t, v, gr]) => (
+          {[[L("Екінші пакет", "Второй пакет"), pc(p.secondPack?.value), p.secondPack?.grade], [L("Мекемеге жаңа клиент", "Новые для заведения"), pc(p.newToVenue?.value), p.newToVenue?.grade], ...(giftsOn ? [[L("Сыйлық үлесі", "Доля подарков"), pc(p.gifts?.value), p.gifts?.grade]] : []), [L("Кассадағы уақыт (медиана)", "Время на кассе (медиана)"), p.till?.medianSec != null ? `${p.till.medianSec} с` : "—", p.till?.grade]].map(([t, v, gr]) => (
             <div key={String(t)} className="chk"><div className="grow t-s">{t}</div><b className="t-s">{v}</b>{g(gr as string)}</div>
           ))}
           <div className="t-cap c3" style={{ paddingTop: 8 }}>{L(`Күніне ${p.sales?.perDay ?? 0} пакет · ${p.sales?.buyers ?? 0} сатып алушы`, `${p.sales?.perDay ?? 0} пакетов в день · ${p.sales?.buyers ?? 0} покупателей`)}</div>

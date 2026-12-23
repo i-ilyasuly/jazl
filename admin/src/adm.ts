@@ -28,14 +28,16 @@ export interface OfferFull extends OfferRow { about: string; photosList: string[
 export interface PackRow { id: string; ref: string; title: string; kind: string; left: number; total: number; validUntil: string; status: string; customer: string; venue: string; daysLeft: number }
 export interface PackFull { id: string; ref: string; title: string; unitName: string; units: number; left: number; total: number; validUntil: string; status: string; customer: string; venue: string; venueId: string; unitPrice: number; pricePaid: number; createdAt: string; method: string | null;
   timeline: { type: string; at: string; units: number; redemptionId: string | null; cancelled: boolean; address: string | null; cashier: string | null; venueAmount: number | null; fee: number | null; days: number | null }[] }
-export interface MoneyOv { sales: number; salesGrowth: number | null; fee: number; feeGrowth: number | null; venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; testMode?: boolean }
+export interface MoneyOv { sales: number; salesGrowth: number | null; fee: number; feeGrowth: number | null; venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; burned?: number; testMode?: boolean }
 export interface Payment { id: string; amount: number; status: string; method: string | null; at: string; customer: string; title: string }
 export interface Settlement { id: string; name: string; status: string; fee: number; uses: number; amount: number; gross: number }
 export interface Refund { id: string; units: number; at: string; customer: string; title: string; venue: string; amount: number; why: string; platform: boolean }
 export interface FailedRefund { id: string; amount: number; status: string; reason: string | null; at: string | null; customer: string }
 export interface ComplaintRow { id: string; no: number; status: string; reason: string; at: string; customer: string; offer: string; venue: string; hoursLeft: number }
 export interface ComplaintFull { id: string; no: number; status: string; reason: string; text: string | null; reply: string | null; byAdmin: boolean; at: string; decidedAt: string | null; customer: string; userId: string; clientPacks: number; firstComplaint: boolean; packId: string; offer: string; venue: string; venueId: string; usedAt: string | null; units: number; cashier: string | null; amount: number }
-export interface Settings { maintenance: boolean; maintenanceText: string; moderation: boolean; graceDays: number; complaintHours: number; maxDiscount: number; refusedPauseAt: number; [k: string]: unknown }
+/** Қосымша мүмкіндіктер (settings.features): төрт қосқыш, PIN-мен ауысады. Мән келмесе — өшірулі */
+export type FeatureKey = "gifts" | "bonus" | "extendPaid" | "extendFree";
+export interface Settings { features?: Record<FeatureKey, boolean>; maintenance: boolean; maintenanceText: string; moderation: boolean; graceDays: number; complaintHours: number; maxDiscount: number; refusedPauseAt: number; [k: string]: unknown }
 export type Prefs = Record<"complaint" | "payFail" | "pos" | "priceDrop" | "application" | "moderation" | "daily" | "weekly" | "quiet", boolean>;
 export interface LogRow { id: string; action: string; target: string; at: string; author: string }
 export interface FinEntry { id: string; kind: "marketing" | "cost" | "cash"; category: string; amount: number; day: string; note: string | null; at: string }
@@ -107,6 +109,7 @@ export const Adm = {
 
   settings: () => A<{ settings: Settings; defaults: Settings; feePct: number; paymentsMode: string }>("/settings"),
   setSetting: (key: string, value: boolean | number | string, pin: string) => post("/settings", { key, value, pin }),
+  setFeature: (key: FeatureKey, on: boolean, pin: string) => post<{ ok: true; features: Record<FeatureKey, boolean> }>("/features", { key, on, pin }),
   prefs: () => A<{ prefs: Prefs }>("/prefs").then((r) => r.prefs),
   savePrefs: (p: Prefs) => put("/prefs", p),
   log: () => A<{ log: LogRow[] }>("/log").then((r) => r.log),
