@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
 import { byLang, useT, type Lang } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { useLocation } from '@/location/LocationProvider';
 import { CITIES, nearestCity, type City } from '@/onboarding/cities';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
@@ -217,6 +218,7 @@ export function ThemeSheet({ open, onClose, value, onPick }: { open: boolean; on
  *  «Қайта кіру: …» (surface, бұрышы 16, 12/14, кілт 19.8 + Caption ink2) → «Шығу» (dangerSoft, бұрышы 16, 52) → «Қалу» (мөлдір). */
 export function LogoutSheet({ open, onClose, onConfirm, busy, relogin }: { open: boolean; onClose: () => void; onConfirm: () => void; busy?: boolean; relogin?: string | null }) {
   const { c } = useTheme();
+  const bonusOn = useFeature('bonus');
   const { t, tt } = useT();
   const k = usePageScale();
   return (
@@ -226,7 +228,7 @@ export function LogoutSheet({ open, onClose, onConfirm, busy, relogin }: { open:
           <Icon name="back" size={sc(24, k)} color="dDanger" />
         </View>
         <Text type="h2" align="center" accessibilityRole="header">{t('Аккаунттан шығасыз ба?')}</Text>
-        <Text type="body" color="ink2" align="center">{t('Пакеттеріңіз бен бонусыңыз сақталады. Қайта кіргенде бәрі орнында болады.')}</Text>
+        <Text type="body" color="ink2" align="center">{bonusOn ? t('Пакеттеріңіз бен бонусыңыз сақталады. Қайта кіргенде бәрі орнында болады.') : t('Пакеттеріңіз сақталады. Қайта кіргенде бәрі орнында болады.')}</Text>
         {relogin ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(8, k), paddingVertical: sc(12, k), paddingHorizontal: sc(14, k), borderRadius: sc(16, k), backgroundColor: c.dSurface }}>
             <Icon name="gKeyR" size={sc(19.8, k)} color="ink2" strokePx={1.65 * k} />

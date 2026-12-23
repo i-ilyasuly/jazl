@@ -125,7 +125,7 @@ export function TillCards({ on, y, right }: { on: boolean; y: number; right: num
 /** Орны — Figma (393 × 476 фото аймағы), ортасымен; r — диаметрі */
 const SERVICES: { icon: IconName; x: number; y: number; r: number }[] = [
   { icon: 'cup', x: 56, y: 172, r: 60 }, { icon: 'burger', x: 350, y: 294, r: 64 }, { icon: 'scissors', x: 50, y: 266, r: 68 },
-  { icon: 'gift', x: 358, y: 152, r: 48 }, { icon: 'store', x: 54, y: 392, r: 52 }, { icon: 'pin', x: 335, y: 405, r: 58 },
+  { icon: 'qr', x: 358, y: 152, r: 48 }, { icon: 'store', x: 54, y: 392, r: 52 }, { icon: 'pin', x: 335, y: 405, r: 58 },
 ];
 const FROM = { x: 168, y: 330 }; // донер
 /** Қосымшадағы түсті белгішелердің ақ нұсқасы: фото үстінде бірыңғай көрінеді */

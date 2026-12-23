@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeature } from '@/lib/features';
 
 import { lastPacks, readPacks, savePacks } from './cache';
 
@@ -19,6 +20,8 @@ export type Pack = {
   status: 'active' | 'used' | 'expired'; source: string; createdAt: string;
   freeExtendUsed?: boolean; autoRenew?: boolean; extendLeft?: number;
   receipt?: { id: string; no: string } | null; rated?: number | null; usedAt?: string | null;
+  /** Мерзімі өткен бірлік не болады: none — күйеді, venue / any — Medeo бонусына айналады (сатып алғандағы шарт) */
+  bonusScope?: 'none' | 'venue' | 'any'; /** күйген бірлік саны */ burned?: number; /** қайта алу дәл қазір жабық (ұсыныс жабылған, шегі толған) */ rebuyClosed?: boolean;
 };
 export type PackEvent = { id: string; type: string; units: number; at: string; price: number | null; days: number | null; orderNo: number | null; scheduledAt: string | null; via: string | null };
 export type Order = {
@@ -32,9 +35,13 @@ export type Branch = { id: string; address: string; lat: number | null; lng: num
 export const SOON_DAYS = 3;
 export const daysLeft = (validUntil: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(validUntil) - now) / 86_400_000));
 
-export type PackState = 'active' | 'soon' | 'used' | 'expired';
+/** expired — мерзімі өтті, қалдығын көшіруге әлі болады; closed — көшіру мерзімі де өтті, пакет жабылды */
+export type PackState = 'active' | 'soon' | 'used' | 'expired' | 'closed';
 export function packState(p: Pack, now = Date.now()): PackState {
-  if (p.status === 'expired' || Date.parse(p.validUntil) <= now) return p.unitsLeft > 0 ? 'expired' : 'used';
+  if (p.status === 'expired' || Date.parse(p.validUntil) <= now) {
+    if (p.unitsLeft > 0) return carryOpen(p, now) ? 'expired' : 'closed';
+    return p.status === 'expired' ? 'closed' : 'used'; // толық қолданылған пакет — «used» күйінде
+  }
   if (p.unitsLeft < 1 || p.status === 'used') return 'used';
   return daysLeft(p.validUntil, now) <= SOON_DAYS ? 'soon' : 'active';
 }
@@ -42,6 +49,13 @@ export function packState(p: Pack, now = Date.now()): PackState {
 export const canRefund = (p: Pack, now = Date.now()) => p.status === 'active' && p.unitsLeft === p.unitsTotal && p.source !== 'gift' && now - Date.parse(p.createdAt) < 14 * 86_400_000;
 /** Мерзімі өткен пакеттің қалдығы 3 күн ішінде қайта алғанда жаңасына көшеді (CARRY_DAYS) */
 export const carryOpen = (p: Pack, now = Date.now()) => p.unitsLeft > 0 && now - Date.parse(p.validUntil) <= 3 * 86_400_000;
+/** Қайта алса, жаңа пакетке көшетін бірлік (сервердің ережесі): таңдалған пакет (белсенді болса да) және сол ұсыныстың
+ *  мерзімі өткеніне 3 күн болмаған пакеттерінің бәрі */
+export const carryUnits = (list: Pack[] | undefined, offerSlug: string, fromPackId?: string, now = Date.now()) => (list ?? [])
+  .filter((p) => p.offerSlug === offerSlug && carryOpen(p, now) && (p.id === fromPackId || Date.parse(p.validUntil) <= now))
+  .reduce((a, p) => a + p.unitsLeft, 0);
+/** Күйген бірлік: сервер жазғаны не жабылған, бірақ серверде әлі есептелмеген қалдық (шарты «күйеді» болса) */
+export const burnedUnits = (p: Pack) => p.burned || (p.bonusScope === 'none' ? p.unitsLeft : 0);
 
 export function usePacks() {
   const { status } = useAuth();
@@ -99,7 +113,8 @@ export function useHistory() {
 
 export function useBonusBalance() {
   const { status } = useAuth();
-  return useQuery({ queryKey: ['bonus'], queryFn: () => api.get<{ balance: number }>('/v1/bonus').then((r) => r.balance), enabled: status === 'signedIn', staleTime: 60_000 });
+  const has = useFeature('bonus');
+  return useQuery({ queryKey: ['bonus', 'balance', has], queryFn: () => api.get<{ balance: number }>('/v1/bonus').then((r) => r.balance), enabled: status === 'signedIn' && has, staleTime: 60_000 });
 }
 
 export function usePackBranches(id: string | undefined) {

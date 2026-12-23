@@ -23,7 +23,7 @@ import { Text, TextScale } from '@/ui/Text';
 import { carryOpen, liveOrder, packState, type HistoryItem, type Order } from './api';
 import { Stars } from './parts';
 import { cap, dayWord, hhmm, useNow, when } from './time';
-import type { PackVM } from './view';
+import { canRebuy, type PackVM } from './view';
 
 
 export function Header({ bonus }: { bonus: number | null }) {
@@ -169,10 +169,10 @@ export function HistoryTab({ all, items, loading, onRate, bg = 'dSurface' }: { a
   }
   for (const vm of all) {
     const st = packState(vm.pack);
-    if (st !== 'used' && st !== 'expired') continue;
+    if (st !== 'used' && st !== 'expired' && st !== 'closed') continue;
     const end = st === 'used' && vm.pack.usedAt ? Date.parse(vm.pack.usedAt) : Math.min(Date.parse(vm.pack.validUntil), now);
     rows.push({ key: 'p' + vm.pack.id, at: end, vm, kind: vm.kind, slug: vm.pack.offerSlug, title: tt('{0} аяқталды', [vm.name]),
-      sub: `${tt('{0} / {1} қолданылды', [vm.pack.unitsTotal - vm.pack.unitsLeft, vm.pack.unitsTotal])} · ${dayWord(new Date(end).toISOString(), lang, t)}`, right: vm.offerActive ? 'again' : null });
+      sub: `${tt('{0} / {1} қолданылды', [vm.pack.unitsTotal - vm.pack.unitsLeft - (vm.pack.burned ?? 0), vm.pack.unitsTotal])} · ${dayWord(new Date(end).toISOString(), lang, t)}`, right: canRebuy(vm) ? 'again' : null });
   }
   rows.sort((a, b) => b.at - a.at);
   if (loading) return <Skeleton height={z(260)} radius={z(16)} />;

@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { SUPPORT_BOT } from '@/lib/links';
 import { Card, Page, Sep } from '@/profile/ui';
@@ -19,14 +20,16 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-const FAQ: [string, string][] = [
-  ['Қалай төлеймін?', 'Мекемеде навигациядағы «Сканер» батырмасын басып, кассирдің QR-ын сканерлеңіз. Бірлік пакеттен өзі шегеріледі.'],
-  ['Пакеттің мерзімі өтсе не болады?', 'Мерзімі өткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе пайдаланылмаған бірліктің құны Medeo бонусы болып түседі.'],
-  ['Ақшаны қалай қайтарамын?', 'Пакеттен бір де бірлік жұмсалмаса, пакет бетінде «Ақшаны қайтару» батырмасы бар. Басқа жағдайда қолдауға жазыңыз — 24 сағат ішінде хабарласамыз.'],
-  ['Төлем өтпесе не істеймін?', 'Кассирден QR-ды қайта шығаруын сұраңыз. Бірлік төлем өткен соң ғана шегеріледі, интернет керек.'],
-  ['Сыйлықты қалай жіберемін?', 'Пакет бетінде «Сыйлау» батырмасын басыңыз. Досыңыз 7 күнде қабылдамаса, пакет өзіңізге қайтады.'],
-  ['Мекеме жабық болса?', 'Мекеме бетінде жұмыс уақыты көрсетіледі. Пакетті мерзімі ішінде басқа күні қолдана аласыз.'],
+/** gift — сұрақ features.gifts қосулы болса ғана; expiry — жауабы бонус пен тегін ұзарту қосқыштарына қарай */
+const FAQ: { q: string; a: string; gift?: boolean; expiry?: boolean }[] = [
+  { q: 'Қалай төлеймін?', a: 'Мекемеде навигациядағы «Сканер» батырмасын басып, кассирдің QR-ын сканерлеңіз. Бірлік пакеттен өзі шегеріледі.' },
+  { expiry: true, q: 'Пакеттің мерзімі өтсе не болады?', a: '3 күн ішінде қайта алсаңыз, қалғаны жаңа пакетке көшеді. Әйтпесе күйеді.' },
+  { q: 'Ақшаны қалай қайтарамын?', a: 'Пакеттен бір де бірлік жұмсалмаса, пакет бетінде «Ақшаны қайтару» батырмасы бар. Басқа жағдайда қолдауға жазыңыз — 24 сағат ішінде хабарласамыз.' },
+  { q: 'Төлем өтпесе не істеймін?', a: 'Кассирден QR-ды қайта шығаруын сұраңыз. Бірлік төлем өткен соң ғана шегеріледі, интернет керек.' },
+  { gift: true, q: 'Сыйлықты қалай жіберемін?', a: 'Пакет бетінде «Сыйлау» батырмасын басыңыз. Досыңыз 7 күнде қабылдамаса, пакет өзіңізге қайтады.' },
+  { q: 'Мекеме жабық болса?', a: 'Мекеме бетінде жұмыс уақыты көрсетіледі. Пакетті мерзімі ішінде басқа күні қолдана аласыз.' },
 ];
+const EXPIRY_BONUS = 'Мерзімі өткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе пайдаланылмаған бірліктің құны Medeo бонусы болып түседі.';
 
 export default function Help() {
   const { c } = useTheme();
@@ -36,10 +39,14 @@ export default function Help() {
   const [open, setOpen] = useState(0);
   const [q, setQ] = useState('');
   const toggle = (i: number) => { haptic.selection(); setOpen(open === i ? -1 : i); }; // 2.1: серіппелі ашылу (ui/Motion Collapse)
+  const giftsOn = useFeature('gifts');
+  const bonusOn = useFeature('bonus');
+  const extendOn = useFeature('extendFree');
   const list = useMemo(() => {
     const s = q.trim().toLocaleLowerCase();
-    return FAQ.map(([a, b], i) => ({ i, q: t(a), a: t(b) })).filter((x) => !s || x.q.toLocaleLowerCase().includes(s) || x.a.toLocaleLowerCase().includes(s));
-  }, [q, t]);
+    const answer = (x: (typeof FAQ)[number]) => (!x.expiry ? t(x.a) : `${t(bonusOn ? EXPIRY_BONUS : x.a)}${extendOn ? ` ${t('Бір рет 7 күнге тегін ұзартуға болады')}.` : ''}`);
+    return FAQ.filter((x) => giftsOn || !x.gift).map((x, i) => ({ i, q: t(x.q), a: answer(x) })).filter((x) => !s || x.q.toLocaleLowerCase().includes(s) || x.a.toLocaleLowerCase().includes(s));
+  }, [q, t, giftsOn, bonusOn, extendOn]);
   const body = roles.body;
   return (
     <Page title={t('Көмек')} gap={14} testID="help-page">

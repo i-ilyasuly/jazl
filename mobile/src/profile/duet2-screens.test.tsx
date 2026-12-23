@@ -11,6 +11,7 @@ import Notifications, { parseInbox } from '@/app/notifications';
 import Receipt from '@/app/receipt/[no]';
 import Savings from '@/app/savings';
 import { LangProvider, type Lang } from '@/i18n';
+import { allOn } from '@/lib/features.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 
@@ -78,6 +79,9 @@ const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
   </SafeAreaProvider></QueryClientProvider>,
 );
+
+// Бұл экрандар қосқыштары қосулы кезде бұрынғыдай жұмыс істейді (өшірулі күйі — lib/features.test.tsx, app-walk.test.tsx)
+beforeAll(allOn);
 
 describe('Duet 2 · 15', () => {
   it('Үнем: айлық үнем, салыстыру, барлық уақыт', async () => {

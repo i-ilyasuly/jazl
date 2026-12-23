@@ -27,6 +27,7 @@ import { closedText, dailyHours, discountOf, fmtKm, isOpen, packTexts, productLi
 import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
 import { content, decimal, money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
 import { track } from '@/lib/track';
 import { HeartPop } from '@/ui/HeartPop';
@@ -34,7 +35,7 @@ import { FlowMoney } from '@/ui/FlowMoney';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack } from '@/offer/parts';
 import { Accordion, Contents, genitive, HelpCard, Place, SaveCard, Section, Steps, VenuePacks } from '@/offer/v2';
-import { activePacks, daysLeft, usePacks } from '@/packs/api';
+import { activePacks, carryUnits, daysLeft, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsV2, type ReviewsData } from '@/offer/Reviews';
 import { choiceItems, choiceTitle } from '@/packs/Choice';
 import { BuySheet } from '@/purchase/BuySheet';
@@ -85,6 +86,10 @@ export default function OfferScreen() {
   const vvm = model?.venues.find((v) => v.slug === raw?.venueSlug);
   const packs = usePacks();
   const mine = activePacks(packs.data).find((p) => p.offerSlug === slug);
+  const giftsOn = useFeature('gifts');
+  const bonusOn = useFeature('bonus');
+  const extendOn = useFeature('extendFree');
+  const extendPaidOn = useFeature('extendPaid');
   const mineVm = usePackVM(mine);
   const { start, sheet: useSheet } = useUse();
   const favs = useFavorites();
@@ -117,7 +122,7 @@ export default function OfferScreen() {
   const now = useNow();
   const nav = useNavigation();
   const [rest, setRest] = useState(false);
-  const [moreOpen, setMore] = useState(false); // «Тағы алу» → өзіме не сыйлау (Патша, 2026-12-04)
+  const [moreOpen, setMore] = useState(false); // «Тағы алу» → өзіме не сыйлау (Патша, 2026-12-04); сыйлау өшірулі болса — бірден төлем парағы
   useEffect(() => {
     const show = () => setRest(true);
     const off = nav.addListener('transitionEnd' as never, show);
@@ -205,16 +210,22 @@ export default function OfferScreen() {
         <Pressable testID="terms-refund-more" accessibilityRole="link" onPress={() => openLegal(lang, 'refund')} hitSlop={6}><Text exact size={14} weight="semibold" tracking={0} color="accentInk">{`${t('Толық ереже')} ›`}</Text></Pressable>
       </>
     ) },
-    { title: t('Мерзімі және ұзарту'), body: <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{tt('Пакет {0} күн жарамды. Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы. Мерзімі біткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе олардың құны осы мекемеде 3 ай жарамды бонус болып қайтады.', [raw.validDays])}</Text> },
-    { title: t('Сыйға беру'), body: <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{t('«Сыйлау» батырмасымен пакетті досыңызға жібересіз. Досыңыз 7 күнде қабылдамаса, пакет өзіңізге қайтады.')}</Text> },
+    { title: extendOn ? t('Мерзімі және ұзарту') : t('Мерзімі'), body: <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{[
+      tt('Пакет {0} күн жарамды.', [raw.validDays]),
+      extendOn ? (extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы.') : t('Мерзімін бір рет 7 күнге тегін ұзартуға болады.')) : null,
+      bonusOn ? t('Мерзімі біткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе олардың құны осы мекемеде 3 ай жарамды бонус болып қайтады.')
+        : t('Мерзімі біткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе күйеді.'),
+    ].filter(Boolean).join(' ')}</Text> },
+    ...(giftsOn ? [{ title: t('Сыйға беру'), body: <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{t('«Сыйлау» батырмасымен пакетті досыңызға жібересіз. Досыңыз 7 күнде қабылдамаса, пакет өзіңізге қайтады.')}</Text> }] : []),
     { title: t('Жиі қойылатын сұрақтар'), body: (
       <>
-        <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{t('Төлем, мерзім, сыйлық және ақшаны қайтару туралы жауаптар «Көмек» бөлімінде.')}</Text>
+        <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{giftsOn ? t('Төлем, мерзім, сыйлық және ақшаны қайтару туралы жауаптар «Көмек» бөлімінде.') : t('Төлем, мерзім және ақшаны қайтару туралы жауаптар «Көмек» бөлімінде.')}</Text>
         <Pressable testID="terms-faq" accessibilityRole="link" onPress={() => router.push('/help')} hitSlop={6}><Text exact size={14} weight="semibold" tracking={0} color="accentInk">{`${t('Көмекті ашу')} ›`}</Text></Pressable>
       </>
     ) },
   ];
   const fav = favs.has(slug);
+  const left = carryUnits(packs.data, slug, mine?.id, now); // қайта алса, жаңа пакетке көшетін бірлік
   const shareIt = () => { void Share.share({ message: `${vm.name} — ${vm.venueName}, ${money(size.price)}\n${API_BASE}/o/${slug}` }).catch(() => undefined); };
   const directions = () => {
     if (!branch?.lat || !branch.lng) return;
@@ -376,14 +387,14 @@ export default function OfferScreen() {
       <View style={[S.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingBottom: padB }, !mine && !ended && !soldOut ? { gap: 10 } : null]}>
         {mine ? (
           <>
-            <Button variant="secondary" width="auto" title={t('Тағы алу')} onPress={() => setMore(true)} testID="offer-buy-more" />
+            {ended || mine.rebuyClosed ? null : <Button variant="secondary" width="auto" title={t('Тағы алу')} onPress={() => (giftsOn ? setMore(true) : onBuy())} testID="offer-buy-more" />}
             <Button title={t('Қолдану · QR')} onPress={() => { if (mineVm) start(mineVm); }} testID="offer-use" style={{ flex: 1 }} />
           </>
         ) : ended || soldOut ? (
           <Button variant={waiting ? 'secondary' : 'primary'} title={waiting ? t('Хабарлама қосулы') : t('Ашылғанда хабарлау')} onPress={onWait} testID="offer-wait" style={{ flex: 1 }} />
         ) : (
           <>
-            <PayBar price={money(size.price)} save={size.old && size.old > size.price ? tt('{0} үнем', [money(size.old - size.price)]) : null} onBuy={onBuy} onGift={onGift} />
+            <PayBar price={money(size.price)} save={size.old && size.old > size.price ? tt('{0} үнем', [money(size.old - size.price)]) : null} onBuy={onBuy} onGift={giftsOn ? onGift : undefined} />
           </>
         )}
       </View>
@@ -409,14 +420,17 @@ export default function OfferScreen() {
         </View>
       </Sheet>
 
-      <Sheet open={moreOpen} onClose={() => setMore(false)}>
-        <View style={{ gap: sc(10, k) }} testID="offer-more-menu">
-          <Text type="h2" accessibilityRole="header" style={{ marginBottom: sc(4, k) }}>{t('Тағы алу')}</Text>
-          <MoreRow icon="bag" title={t('Өзіме алу')} sub={t('Пакет Пакеттерімге қосылады')} onPress={() => pickMore(onBuy)} testID="offer-more-self" />
-          <MoreRow icon="gift" title={t('Сыйлау')} sub={t('Сілтемені досыңызға жібересіз')} onPress={() => pickMore(onGift)} testID="offer-more-gift" />
-        </View>
-      </Sheet>
-      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size} />
+      {giftsOn ? (
+        <Sheet open={moreOpen} onClose={() => setMore(false)}>
+          <View style={{ gap: sc(10, k) }} testID="offer-more-menu">
+            <Text type="h2" accessibilityRole="header" style={{ marginBottom: sc(4, k) }}>{t('Тағы алу')}</Text>
+            <MoreRow icon="bag" title={t('Өзіме алу')} sub={t('Пакет Пакеттерімге қосылады')} onPress={() => pickMore(onBuy)} testID="offer-more-self" />
+            <MoreRow icon="gift" title={t('Сыйлау')} sub={t('Сілтемені досыңызға жібересіз')} onPress={() => pickMore(onGift)} testID="offer-more-gift" />
+          </View>
+        </Sheet>
+      ) : null}
+      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size}
+        fromPackId={mine?.id} carry={{ n: left, word: unitWord(raw.unitName, left, lang) }} />
       </> : null}
       {useSheet}
     </View>
@@ -488,9 +502,9 @@ function MoreRow({ icon, title, sub, onPress, testID }: { icon: 'bag' | 'gift'; 
   );
 }
 
-/** Duet 2 · 05 v2-a төменгі панель (900:4730): сол жақта баға 20 bold + «X ₸ үнем» 12 semibold success (аралық 2), «Сыйлау» — Екінші, ені 96;
+/** Duet 2 · 05 v2-a төменгі панель (900:4730): сол жақта баға 20 bold + «X ₸ үнем» 12 semibold success (аралық 2), «Сыйлау» — Екінші, ені 96 (features.gifts);
  *  «Төлеу» — Негізгі, қалған енге; аралық 10. «Төлеу» үстінен жұмсақ жылтыр әр 3,2 с сайын өтеді (35-құжат 2.6). */
-function PayBar({ price, save, onBuy, onGift }: { price: string; save: string | null; onBuy: () => void; onGift: () => void }) {
+function PayBar({ price, save, onBuy, onGift }: { price: string; save: string | null; onBuy: () => void; onGift?: () => void }) {
   const { t } = useT();
   const k = usePageScale();
   return (
@@ -499,7 +513,7 @@ function PayBar({ price, save, onBuy, onGift }: { price: string; save: string | 
         <Text exact size={20} weight="bold" tracking={0} tabular numberOfLines={1}>{price}</Text>
         {save ? <Text exact size={12} weight="semibold" tracking={0} color="success" numberOfLines={1} testID="offer-pay-save">{save}</Text> : null}
       </View>
-      <Button variant="secondary" title={t('Сыйлау')} onPress={onGift} testID="offer-gift" style={{ width: sc(96, k), paddingHorizontal: 0 }} />
+      {onGift ? <Button variant="secondary" title={t('Сыйлау')} onPress={onGift} testID="offer-gift" style={{ width: sc(96, k), paddingHorizontal: 0 }} /> : null}
       <Shine delay={700} every={3200} style={{ flex: 1, borderRadius: 999 }} color={alpha(fixed.white, 0.32)}>
         <Button title={t('Төлеу')} onPress={onBuy} testID="offer-pay" />
       </Shine>

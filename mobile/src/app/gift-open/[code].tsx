@@ -15,6 +15,7 @@ import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
 import { nameOf, unitWord } from '@/catalog/model';
 import { useT } from '@/i18n';
+import { withFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
 import { dayTo } from '@/packs/time';
@@ -31,7 +32,9 @@ import { Text } from '@/ui/Text';
 const GROW_MS = 1700;
 const ERR: Record<string, string> = { own_gift: 'Бұл — өзіңіз жіберген сыйлық', not_for_you: 'Бұл сыйлық басқа адамға арналған', gift_accepted: 'Сыйлық бұрын қабылданған', gift_expired: 'Сыйлықтың мерзімі өтті', gift_returned: 'Сыйлықтың мерзімі өтті', gift_cancelled: 'Жіберуші сыйлықты болдырмады' };
 
-export default function GiftOpen() {
+export default withFeature('gifts', GiftOpen);
+
+function GiftOpen() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();

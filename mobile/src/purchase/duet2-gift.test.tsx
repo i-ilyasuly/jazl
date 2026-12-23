@@ -12,6 +12,7 @@ import GiftSent from '@/app/gift-sent';
 import Rebuy, { cells } from '@/app/rebuy/[pack]';
 import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
+import { allOn } from '@/lib/features.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 const mockDay = 86_400_000;
@@ -55,6 +56,9 @@ const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
   </SafeAreaProvider></QueryClientProvider>,
 );
+
+// Бұл экрандар қосқыштары қосулы кезде бұрынғыдай жұмыс істейді (өшірулі күйі — lib/features.test.tsx, app-walk.test.tsx)
+beforeAll(allOn);
 
 describe('Duet 2 · 18 Сыйлық', () => {
   it('сыйлау беті: тақырып, қойындылар, құттықтау, табылған алушы, барыс септігімен батырма', async () => {

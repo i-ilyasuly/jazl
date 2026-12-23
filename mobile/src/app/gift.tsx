@@ -14,6 +14,7 @@ import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { unitWord } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
+import { withFeature } from '@/lib/features';
 import { dativeKk } from '@/lib/kk';
 import { fmtNational, nationalDigits } from '@/lib/phone';
 import { sizesOf } from '@/offer/sizes';
@@ -39,7 +40,9 @@ const GIFT_DAYS = 7, BULK_GIFT_DAYS = 30;
 /** Дайын құттықтаулар (чиптер) */
 const PRESETS = ['Туған күніңмен!', 'Рақмет!', 'Жай ғана 🙂'];
 
-export default function Gift() {
+export default withFeature('gifts', Gift);
+
+function Gift() {
   const { slug, units } = useLocalSearchParams<{ slug?: string; units?: string }>();
   return slug ? <GiftForm slug={slug} units={Number(units) || 0} /> : <PickOffer />;
 }

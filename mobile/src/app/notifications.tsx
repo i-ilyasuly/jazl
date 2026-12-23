@@ -22,6 +22,7 @@ import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { useT, type Lang } from '@/i18n';
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeature } from '@/lib/features';
 import { prefs } from '@/lib/prefs';
 import { isSafeUrl } from '@/lib/safeUrl';
 import { ratePack } from '@/packs/api';
@@ -70,12 +71,12 @@ const isOrder = (x: InboxItem) => /^🍽\s*(Тапсырыс|Заказ|Order|Yo
 const kindOf = (x: InboxItem): Filter => (isOrder(x) ? 'orders' : x.start?.startsWith('offer_') || x.start?.startsWith('v_') || /^(🔔|🆕)/u.test(x.text) ? 'offers' : 'packs');
 const isRateAsk = (x: InboxItem) => /^⭐/u.test(x.text) && Boolean(x.start?.startsWith('pk_'));
 
-function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) => string): { label: string; go: () => void } | null {
+function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) => string, canExtend: boolean): { label: string; go: () => void } | null {
   const s = x.start ?? '';
   if (p.receipt) { const no = p.receipt; return { label: t('Чекті ашу'), go: () => router.push({ pathname: '/receipt/[no]', params: { no } }) }; }
   if (s.startsWith('pk_')) {
     const id = s.slice(3);
-    const label = isOrder(x) ? t('Кодты көру') : p.emoji === '⏳' && /ұзарт|продл|extend/i.test(x.text) ? t('Тегін ұзарту') : t('Пакетті ашу');
+    const label = isOrder(x) ? t('Кодты көру') : canExtend && p.emoji === '⏳' && /ұзарт|продл|extend/i.test(x.text) ? t('Тегін ұзарту') : t('Пакетті ашу');
     return { label, go: () => router.push({ pathname: '/pack/[id]', params: { id } }) };
   }
   if (s.startsWith('offer_')) {
@@ -196,7 +197,7 @@ function Row({ x, last }: { x: InboxItem; last: boolean }) {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const p = parseInbox(x.text);
-  const a = action(x, p, t);
+  const a = action(x, p, t, useFeature('extendFree'));
   const d = new Date(x.createdAt);
   const today = startOf(d) === startOf(new Date());
   const time = today ? hhmm(d) : dayHead(startOf(d), lang, t);

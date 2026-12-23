@@ -23,7 +23,7 @@ import { sc } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 import { goBack } from '@/lib/nav';
 import { daysLeft, packState, type PackState } from './api';
-import type { PackVM } from './view';
+import { canRebuy, type PackVM } from './view';
 import { fixed } from '@/theme/tokens';
 
 export const SOON_INK = fixed.soonInk;
@@ -122,7 +122,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
         </Pressable>
       </View>
       <Units left={p.unitsLeft} total={p.unitsTotal} tone={soon ? 'warning' : 'accent'} max={20} h={z(6)} />
-      {soon && vm.offerActive ? (
+      {soon && canRebuy(vm) ? (
         <View style={[u.rowC, { backgroundColor: c.accentSoft, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
           <Text type="caption" style={{ flex: 1 }}>{tt('Қазір қайта алсаңыз, қалған {0} {1} жаңа пакетке қосылады', [p.unitsLeft, vm.unitWord(p.unitsLeft)])}</Text>
           <Pressable testID={`again-${p.id}`} hitSlop={8} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })}>

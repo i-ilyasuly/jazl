@@ -13,6 +13,7 @@ import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
 import { nameOf, unitWord } from '@/catalog/model';
 import { useT } from '@/i18n';
+import { withFeature } from '@/lib/features';
 import { dativeKk } from '@/lib/kk';
 import { ddmm } from '@/packs/time';
 import { BigButton } from '@/profile/ui';
@@ -27,7 +28,9 @@ import { Text } from '@/ui/Text';
 
 export const giftLink = (code: string) => `https://t.me/Mmedeo_bot?startapp=gift_${code}`;
 
-export default function GiftSent() {
+export default withFeature('gifts', GiftSent);
+
+function GiftSent() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const toast = useToast();

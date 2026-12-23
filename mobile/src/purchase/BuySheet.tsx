@@ -3,7 +3,8 @@
 // «Төленеді» → тәсіл (Өзгерту) → келісім мәтіні (белгісіз: «Төлей отырып, … қабылдайсыз») → қорғау жолы + төлем логотиптері
 // (ресми белгілер, Halyk ePay талабы — Duet-те жоқ, бірақ банк талабы болғандықтан қалды) → «Төлеу · X ₸». Бәрі бет масштабымен k.
 // Сынақ/ескерту жазулары қойылмайды (Патша, 2026-11-30).
-// Medeo бонусы жолы әрқашан көрінеді (Figma 61:2): бонус жоқ болса — 0 ₸, қосқыш өшірулі.
+// Medeo бонусы жолы (Figma 61:2) features.bonus қосулы болса ғана: бонус жоқ болса — 0 ₸, қосқыш өшірулі.
+// Бұрынғы пакеттен қалған бірлік болса — «Қалған 1 донер жаңа пакетке қосылады» (1073:2119); «Төлеу» үстінде пакет мерзімі мен қалғанына не болатыны.
 // Тәсілдер: Kaspi Pay (Патша шешімі: Figma-дағыдай; нақты режимде сервер қабылдамаса — түсінікті қате), банк картасы және бөліп төлеу
 // (Halyk ePay беті — браузерде), Homebank QR кейін. Банк бетінен оралғанда төлем күйін өзіміз сұраймыз.
 import { useQueryClient } from '@tanstack/react-query';
@@ -20,6 +21,7 @@ import { ApiError } from '@/api';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { track } from '@/lib/track';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
@@ -60,7 +62,8 @@ export const KASPI_WAIT_MS = 5 * 60_000;
 
 /** gift — сыйлыққа алу (Figma 20 G1): төленген соң «Сілтеме дайын» (G2) беті ашылады; count > 1 — бағасы × адам саны */
 /** fromPackId — қайта алу (Figma 20 R1): ескі пакеттің қалған бірлігі жаңасына көшеді, төленген соң R2 беті */
-export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string }) {
+/** carry — жаңа пакетке көшетін бірлік (packs/api carryUnits) және сөзі: «1 донер» */
+export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; carry?: { n: number; word: string } }) {
   const { c } = useTheme();
   const k = usePageScale();
   const { t, tt, lang } = useT();
@@ -70,6 +73,8 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
   const cfg = usePayConfig();
   const bonusQ = useBonus(offer.slug);
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
+  const bonusOn = useFeature('bonus');
+  const extendOn = useFeature('extendFree');
   const halyk = Boolean(cfg.data?.hosted.some((h) => h.id === 'halyk'));
   const cards = useCards();
   const [kaspiPhone, setKaspiPhone] = useState('');
@@ -129,6 +134,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
     haptic.error();
     if (full) { setStage({ k: 'kaspiFail', timeout }); return; }
     const code = e instanceof ApiError ? e.code : undefined;
+    if (code === 'feature_off') void qc.invalidateQueries({ queryKey: ['app-config'] }); // қосқыш жаңа ғана өшірілген: экран да жаңарсын
     const reason = e instanceof ApiError ? (e.data as { reason?: string } | undefined)?.reason : undefined;
     setStage({ k: 'form', err: { title: t(payError(code, reason)), sub: t('Ақша алынған жоқ. Қайталаңыз немесе басқа тәсілді таңдаңыз.') } });
   };
@@ -303,14 +309,17 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
             {line}
             <Row k={t('Бөлек алсаңыз')} v={<Strike type="body">{money(size.old)}</Strike>} z={z} />
             {size.old > size.price ? <Row k={t('Пакет үнемі')} v={<Text type="body" color="success">{`−${money(size.old - size.price)}`}</Text>} z={z} /> : null}
-            <View style={[s.row, { gap: z(10) }]}>
-              <View style={{ flex: 1 }}>
-                <Text type="body" color="ink2">{t('Medeo бонусы')}</Text>
-                <Text type="micro" color="ink3">{t('Тек осы мекемеде')}</Text>
+            {!gift && carry?.n ? <Text type="body" color="success" testID="pay-carry">{tt('Қалған {0} {1} жаңа пакетке қосылады', [carry.n, carry.word])}</Text> : null}
+            {bonusOn ? (
+              <View style={[s.row, { gap: z(10) }]}>
+                <View style={{ flex: 1 }}>
+                  <Text type="body" color="ink2">{t('Medeo бонусы')}</Text>
+                  <Text type="micro" color="ink3">{t('Тек осы мекемеде')}</Text>
+                </View>
+                <Text type="body" color={usable > 0 ? 'success' : 'ink3'}>{usable > 0 ? `−${money(usable)}` : money(0)}</Text>
+                <Toggle testID="pay-bonus" label={t('Medeo бонусы')} value={usable > 0 && useBon} disabled={usable <= 0} onChange={setUseBon} />
               </View>
-              <Text type="body" color={usable > 0 ? 'success' : 'ink3'}>{usable > 0 ? `−${money(usable)}` : money(0)}</Text>
-              <Toggle testID="pay-bonus" label={t('Medeo бонусы')} value={usable > 0 && useBon} disabled={usable <= 0} onChange={setUseBon} />
-            </View>
+            ) : null}
             {line}
             <View style={[s.row, { gap: z(8) }]}>
               <Text type="h3" style={{ flex: 1 }}>{t('Төленеді')}</Text>
@@ -348,6 +357,14 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId }: { ope
                 <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: brands.halyk }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
               </View>
             </View>
+            {/* Клиент төлемей тұрып білсін: мерзімі қанша және пайдаланылмағанына не болады */}
+            {gift ? null : (
+              <Text type="caption" color="ink2" testID="pay-term">
+                {[bonusOn ? tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе Medeo бонусына айналады', [offer.validDays])
+                  : tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе күйеді', [offer.validDays]),
+                extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады') : null].filter(Boolean).join('. ')}
+              </Text>
+            )}
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} onPress={() => void pay()} testID="pay-submit" />
             {stage.k === 'busy' && stage.bank ? (
               <View style={[s.row, { gap: z(8) }]}>

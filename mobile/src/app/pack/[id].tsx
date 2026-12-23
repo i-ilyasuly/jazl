@@ -5,7 +5,7 @@
 // шкала 8 (accent / line); «22.12 дейін · 24 күн қалды» 13; қалай қолдану — infoSoft, бұрыш 12, 13/19 →
 // «Пайдалану тарихы» (нүкте: қолдану — accent, сатып алу — ink3) → «Ақпарат» (бағасы, төлем тәсілі, чек ›) → «Автожаңарту» (Duet ауыстырғышы)
 // → көмек (баға беру, шағым) → төменде бір негізгі батырма «Қолдану» (elevated жолақ; тәсілін Пайдалану парағы таңдатады).
-// Figma салмаған күйлер (К1 ≤ 3 күн, К2 толық пайдаланылды, К3 мерзімі өтті, К4 ақшаны қайтару) — осы беттің тілімен (Duet түстері, сары — шұғылдық).
+// Күйлер (К1 ≤ 3 күн, К2 толық пайдаланылды, К3 мерзімі өтті, К4 ақшаны қайтару, К6 пакет жабылды — қалғаны күйді, К7 қайта алу жабық) — осы беттің тілімен (Duet түстері, сары — шұғылдық).
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -13,16 +13,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError } from '@/api';
-import { money, useT } from '@/i18n';
+import { byLang, money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
-import { actionError, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
+import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
 import { Stars, Thumb, Units } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
-import { ddmm, when } from '@/packs/time';
+import { dayMonth, ddmm, when } from '@/packs/time';
 import { useUse } from '@/packs/UseSheet';
-import { usePackVM } from '@/packs/view';
+import { canRebuy, usePackVM } from '@/packs/view';
 import { usePurchases } from '@/profile/api';
 import { useCards } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -60,7 +61,11 @@ function PackPage({ k }: { k: number }) {
   const { start, sheet: useSheet } = useUse();
   // Төлем тәсілі (Figma «Ақпарат»): сатып алу тарихынан осы пакеттің төлемі табылса ғана көрінеді (мыс. «Visa •• 4417», «Kaspi Pay»)
   const purchases = usePurchases();
-  const paidWith = useMemo(() => purchases.data?.pages.flatMap((p) => p.items).find((x) => x.packId === id)?.label ?? null, [purchases.data, id]);
+  const bought = useMemo(() => purchases.data?.pages.flatMap((p) => p.items).find((x) => x.packId === id) ?? null, [purchases.data, id]);
+  const paidWith = bought?.label ?? null;
+  const bonusOn = useFeature('bonus');
+  const canExtendFree = useFeature('extendFree');
+  const canExtendPaid = useFeature('extendPaid');
   // rate=1 — ұсыныс бетіндегі «Бірінші болып бағалау»: бағалау парағы бірден ашылады
   const cards = useCards();
   const [renewSet, setRenew] = useState<boolean | null>(null);
@@ -84,10 +89,11 @@ function PackPage({ k }: { k: number }) {
   const d = daysLeft(pack.validUntil);
   const until = new Date(pack.validUntil);
   const refundable = canRefund(pack);
-  const extendable = st === 'soon' && !pack.freeExtendUsed && (pack.extendLeft ?? 7) >= 7;
+  const extendable = canExtendFree && st === 'soon' && !pack.freeExtendUsed && (pack.extendLeft ?? 7) >= 7;
   const rated = pack.rated ?? stars;
   // Қалған бірлік көше алса — «Қайта алу» беті (Figma 20 R1), әйтпесе ұсыныс беті
-  const again = () => (carryOpen(pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }));
+  const rebuy = canRebuy(vm);
+  const again = () => (rebuy && carryOpen(pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }));
   // Автожаңарту (сервер: POST /v1/packs/:id/auto-renew; src/autoRenew.ts): пакет біткенде сақталған картадан сол көлем қайта алынады.
   // Қосу үшін сақталған карта керек; өшірсе — бір сұрақ (себеп, міндетті емес: /v1/feedback renew_off).
   const renewOn = renewSet ?? Boolean(pack.autoRenew);
@@ -128,15 +134,22 @@ function PackPage({ k }: { k: number }) {
   const doExtend = async () => {
     setBusy(true);
     try { await extendPack(pack.id, 7); setSheet(null); haptic.success(); toast(t('Мерзімі 7 күнге ұзартылды')); await refresh(); }
-    catch (e) { haptic.error(); toast(t(e instanceof ApiError && (e.code === 'extend_limit' || e.code === 'free_used') ? 'Ұзарту шегі толды' : 'Ұзартылмады. Қайталап көріңіз'), 'error'); }
+    catch (e) { haptic.error(); toast(t(e instanceof ApiError && (e.code === 'extend_limit' || e.code === 'free_used') ? 'Ұзарту шегі толды' : e instanceof ApiError && e.code === 'feature_off' ? 'Бұл мүмкіндік қазір өшірулі' : 'Ұзартылмады. Қайталап көріңіз'), 'error'); }
     finally { setBusy(false); }
   };
 
   // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — сары (шұғылдық), өткен/біткен — сұр.
   const pill: [string, ColorName, ColorName] = st === 'soon' ? [tt('{0} күн қалды', [d]), 'warningSoft', 'warning']
     : st === 'expired' ? [t('Мерзімі өтті'), 'surface2', 'ink2']
-      : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
-        : [t('Белсенді'), 'successSoft', 'success'];
+      : st === 'closed' ? [t('Жабылды'), 'surface2', 'ink2']
+        : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
+          : [t('Белсенді'), 'successSoft', 'success'];
+  // Мерзімі өткен пакеттің түсіндірмесі. Бұрынғы шартпен (bonusScope venue / any) сатылған пакетте «күйді» демейміз
+  const units = st === 'closed' ? 0 : pack.unitsLeft;
+  const burned = burnedUnits(pack);
+  const over = st === 'expired' ? (pack.rebuyClosed ? t('Пакеттің мерзімі бітті. Қайта алу қазір жабық') : tt('Пакеттің мерзімі бітті. 3 күн ішінде қайта алсаңыз, қалған {0} {1} жаңа пакетке көшеді', [units, vm.unitWord(units)]))
+    : burned ? tt('Пакет жабылды. Пайдаланылмаған {0} {1} күйді', [burned, vm.unitWord(burned)])
+      : bonusOn ? t('Пакеттің мерзімі өтті. Пайдаланылмаған бірліктер Medeo бонусына айналады.') : t('Пакет жабылды');
   const card16 = { backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16) };
   const numStyle = { fontFamily: fonts.bold, fontSize: z(40), lineHeight: z(48), letterSpacing: Math.round(z(40) * -2.5) / 100, color: c.ink };
 
@@ -179,29 +192,34 @@ function PackPage({ k }: { k: number }) {
             {st === 'active' ? <View style={{ height: 1, backgroundColor: c.line }} /> : null}
             {/* RollNumber — View (айналатын цифрлар), оның «baseline»-ы жоқ: жазуды астынан 5-ке көтереміз (Figma: сан 48 биік, жазу асты сан астынан 5 жоғары) */}
             <View style={[s.end, { gap: z(8) }]}>
-              <RollNumber value={pack.unitsLeft} suffix={` / ${pack.unitsTotal}`} testID="pack-left" textStyle={numStyle} />
-              <Text exact size={15} weight="medium" color="ink2" numberOfLines={1} style={{ flexShrink: 1, marginBottom: z(5) }}>{tt('{0} қалды', [vm.unitWord(pack.unitsLeft)])}</Text>
+              <RollNumber value={units} suffix={` / ${pack.unitsTotal}`} testID="pack-left" textStyle={numStyle} />
+              <Text exact size={15} weight="medium" color="ink2" numberOfLines={1} style={{ flexShrink: 1, marginBottom: z(5) }}>{tt('{0} қалды', [vm.unitWord(units)])}</Text>
             </View>
-            <Units left={pack.unitsLeft} total={pack.unitsTotal} tone={st === 'soon' ? 'warning' : st === 'expired' ? 'ink3' : 'accent'} h={z(8)} />
+            <Units left={units} total={pack.unitsTotal} tone={st === 'soon' ? 'warning' : st === 'expired' ? 'ink3' : 'accent'} h={z(8)} />
             <Text exact size={13} weight="medium" color={st === 'soon' ? 'warning' : 'ink2'}>
-              {st === 'expired' ? tt('{0} аяқталды', [ddmm(until)]) : `${tt('{0} дейін', [ddmm(until)])} · ${tt('{0} күн қалды', [d])}`}
+              {st === 'expired' || st === 'closed' ? tt('{0} аяқталды', [ddmm(until)]) : `${tt('{0} дейін', [ddmm(until)])} · ${tt('{0} күн қалды', [d])}`}
             </Text>
             {st === 'active' ? (
               <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.infoSoft }}>
                 <Text exact size={13} lineHeight={19} color="ink2">{vm.planOnly ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Кассада «Medeo бойынша» деп айтып, QR-ды сканерлеңіз. Ақша төленбейді, бірлік пакеттен шегеріледі.')}</Text>
               </View>
-            ) : st === 'soon' && vm.offerActive ? (
+            ) : st === 'soon' && rebuy ? (
               // К1: Пакеттерімдегі «Қазір қайта алсаңыз…» жолағымен бір тіл — accentSoft + «Қайта алу ›»
               <View style={[s.row, { borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8), backgroundColor: c.accentSoft }]}>
                 <Text exact size={13} lineHeight={19} style={{ flex: 1 }}>{tt('Қайта алсаңыз, қалған {0} {1} келесі пакетке көшеді', [pack.unitsLeft, vm.unitWord(pack.unitsLeft)])}</Text>
                 <Pressable testID="pack-again" hitSlop={8} onPress={again}><Text exact size={15} weight="semibold" color="accentInk">{`${t('Қайта алу')} ›`}</Text></Pressable>
               </View>
-            ) : st === 'expired' ? (
+            ) : st === 'soon' && pack.rebuyClosed ? (
+              // К7: мерзімі әлі бітпеген, бірақ қайта алу жабық — «көшеді» деп уәде бермейміз
+              <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.warningSoft }} testID="pack-rebuy-closed">
+                <Text exact size={13} lineHeight={19}>{tt('Қайта алу жабық. {0} дейін пайдаланып үлгеріңіз', [byLang(lang, { kk: ddmm(until), ru: ddmm(until), en: dayMonth(until, 'en') })])}</Text>
+              </View>
+            ) : st === 'expired' || st === 'closed' ? (
               <>
-                <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.warningSoft }}>
-                  <Text exact size={13} lineHeight={19}>{carryOpen(pack) ? tt('Пакеттің мерзімі өтті. 3 күн ішінде қайта алсаңыз, пайдаланылмаған {0} {1} жаңа пакетке көшеді.', [pack.unitsLeft, vm.unitWord(pack.unitsLeft)]) : t('Пакеттің мерзімі өтті. Пайдаланылмаған бірліктер Medeo бонусына айналады.')}</Text>
+                <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.warningSoft }} testID="pack-over">
+                  <Text exact size={13} lineHeight={19}>{over}</Text>
                 </View>
-                <Pressable onPress={() => openLegal(lang, 'refund')}><Text exact size={13} weight="semibold" color="accentInk">{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable>
+                {st === 'expired' ? <Pressable onPress={() => openLegal(lang, 'refund')}><Text exact size={13} weight="semibold" color="accentInk">{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable> : null}
               </>
             ) : null}
           </View>
@@ -209,7 +227,7 @@ function PackPage({ k }: { k: number }) {
 
         {st === 'soon' && extendable ? (
           <View style={[card16, { paddingVertical: z(4) }]}>
-            <Row last testID="pack-extend" title={t('Мерзімін ұзарту')} sub={t('Бір рет тегін, кейін ақылы')} onPress={() => setSheet('extend')} />
+            <Row last testID="pack-extend" title={t('Мерзімін ұзарту')} sub={canExtendPaid ? t('Бір рет тегін, кейін ақылы') : t('Бір рет тегін')} onPress={() => setSheet('extend')} />
           </View>
         ) : null}
         {/* «Ақшаны қайтару» — тек ⋯ мәзірінде (Патша, 2026-12-01: көзге түспесін) */}
@@ -248,7 +266,7 @@ function PackPage({ k }: { k: number }) {
       </ScrollView>
 
       {/* Төменгі жолақ (Figma «Төменгі батырмалар»): elevated, үстінде сызық, бір негізгі батырма. Біткен/өткен пакетте — «Қайта алу · баға». */}
-      {st === 'used' || st === 'expired' ? (vm.offerActive ? (
+      {st === 'used' || st === 'expired' || st === 'closed' ? (rebuy ? (
         <View style={[s.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
           <Button testID="pack-rebuy" title={tt('Қайта алу · {0}', [money(vm.price)])} onPress={again} />
         </View>
@@ -290,7 +308,9 @@ function PackPage({ k }: { k: number }) {
       <Sheet open={sheet === 'refund'} onClose={() => { if (!busy) setSheet(null); }}>
         <View style={{ gap: z(14) }} testID="refund-sheet">
           <Text type="h2">{t('Ақшаны қайтару?')}</Text>
-          <Text type="body" color="ink2">{t('Пакеттен бірде-бір бірлік жұмсалмаған — ақша толық қайтарылады, пакет жабылады. Картадан төленген бөлігі картаңызға, Medeo бонусымен төленген бөлігі бонусыңызға оралады.')}</Text>
+          <Text type="body" color="ink2">{bonusOn || bought?.bonus
+            ? t('Пакеттен бірде-бір бірлік жұмсалмаған — ақша толық қайтарылады, пакет жабылады. Картадан төленген бөлігі картаңызға, Medeo бонусымен төленген бөлігі бонусыңызға оралады.')
+            : t('Пакеттен бірде-бір бірлік жұмсалмаған — ақша толық қайтарылады, пакет жабылады. Ақша төлеген тәсіліңізбен оралады.')}</Text>
           <View style={[s.row, { borderRadius: z(16), padding: z(16), backgroundColor: c.dSurface }]}>
             <Text type="body" color="ink2" style={{ flex: 1 }}>{t('Қайтарылады')}</Text>
             <Text type="price">{money(pack.pricePaid)}</Text>
@@ -301,14 +321,16 @@ function PackPage({ k }: { k: number }) {
       </Sheet>
 
       {/* К1 — мерзімін ұзарту (бір рет тегін 7 күн) */}
-      <Sheet open={sheet === 'extend'} onClose={() => { if (!busy) setSheet(null); }}>
-        <View style={{ gap: z(14) }} testID="extend-sheet">
-          <Text type="h2">{t('Мерзімін ұзарту')}</Text>
-          <Text type="body" color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(new Date(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
-          <Button testID="extend-yes" loading={busy} disabled={busy} title={t('7 күнге тегін ұзарту')} onPress={() => void doExtend()} />
-          <Button variant="secondary" title={t('Жоқ')} onPress={() => setSheet(null)} />
-        </View>
-      </Sheet>
+      {canExtendFree ? (
+        <Sheet open={sheet === 'extend'} onClose={() => { if (!busy) setSheet(null); }}>
+          <View style={{ gap: z(14) }} testID="extend-sheet">
+            <Text type="h2">{t('Мерзімін ұзарту')}</Text>
+            <Text type="body" color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(new Date(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
+            <Button testID="extend-yes" loading={busy} disabled={busy} title={t('7 күнге тегін ұзарту')} onPress={() => void doExtend()} />
+            <Button variant="secondary" title={t('Жоқ')} onPress={() => setSheet(null)} />
+          </View>
+        </Sheet>
+      ) : null}
 
       <Complain open={sheet === 'complain'} packId={pack.id} onClose={() => setSheet(null)} />
       {useSheet}
@@ -373,13 +395,14 @@ function KV({ k: label, v, line }: { k: string; v: string; line?: boolean }) {
 // «Пайдалану тарихы»: тақырып 17 Bold; жол — шегініс 10/0, аралық 12: нүкте 10 (қолдану — accent, қалғаны — ink3), 15 SemiBold + 13 ink2
 function History({ events, unitWord, loading }: { events: PackEvent[] | undefined; unitWord: (n: number) => string; loading: boolean }) {
   const { c } = useTheme();
+  const giftsOn = useFeature('gifts');
   const { t, tt, lang } = useT();
   const k = usePageScale();
   const label = (e: PackEvent): string | null => {
     const n = Math.abs(e.units);
     switch (e.type) {
       case 'purchase': case 'gift_bought': return t('Пакет сатып алынды');
-      case 'gift_accepted': return t('Сыйлық ретінде алынды');
+      case 'gift_accepted': return giftsOn ? t('Сыйлық ретінде алынды') : t('Пакет алынды');
       case 'use': return tt('{0} {1} пайдаланылды', [n, unitWord(n)]);
       case 'order': return tt('Тапсырыс · {0} {1}', [n, unitWord(n)]);
       case 'plan': return tt('Жоспарланды · {0} {1}', [n, unitWord(n)]);

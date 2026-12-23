@@ -7,6 +7,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { pinHeaders } from '@/packs/api';
 
 type Kind = 'food' | 'coffee' | 'hair';
@@ -32,9 +33,11 @@ export function useSavings() {
   const { lang } = useT();
   return useQuery({ queryKey: ['savings', lang], queryFn: () => api.get<Savings>('/v1/me/savings?months=6'), enabled: on, staleTime: 60_000 });
 }
+// Өшірулі мүмкіндіктің дерегі сұралмайды әрі бұрынғысы да көрінбейді (кілті бөлек)
 export function useBonus() {
-  const on = useSigned();
-  return useQuery({ queryKey: ['bonus-full'], queryFn: () => api.get<Bonus>('/v1/bonus'), enabled: on, staleTime: 60_000 });
+  const has = useFeature('bonus');
+  const on = useSigned() && has;
+  return useQuery({ queryKey: ['bonus-full', has], queryFn: () => api.get<Bonus>('/v1/bonus'), enabled: on, staleTime: 60_000 });
 }
 export function useFavorites() {
   const on = useSigned();
@@ -65,8 +68,9 @@ export function usePurchases() {
   });
 }
 export function useGifts() {
-  const on = useSigned();
-  return useQuery({ queryKey: ['gifts'], queryFn: () => api.get<{ gifts: Gift[] }>('/v1/gifts').then((r) => r.gifts), enabled: on, staleTime: 30_000 });
+  const has = useFeature('gifts');
+  const on = useSigned() && has;
+  return useQuery({ queryKey: ['gifts', has], queryFn: () => api.get<{ gifts: Gift[] }>('/v1/gifts').then((r) => r.gifts), enabled: on, staleTime: 30_000 });
 }
 
 /** Жіберілген, әлі қабылданбаған сыйлықты қайтарып алу: пакет өзіңізге оралады (сервер: /v1/gifts/:code/cancel) */

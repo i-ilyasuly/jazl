@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { api, APP_VERSION, ApiError, NetworkError } from '@/api';
 import type { Tokens } from '@/api/tokens';
 import type { Lang } from '@/i18n';
+import type { Features } from '@/lib/feature-store';
 import type { User } from './AuthProvider';
 
 export type OtpChannel = 'telegram' | 'whatsapp' | 'sms';
@@ -15,6 +16,8 @@ export type AppConfig = {
   storeUrls: { ios: string | null; android: string | null };
   auth: { phone: boolean; apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; /** Telegram-ның ресми кіруі қосулы болса (src/auth/telegramLogin.ts); әйтпесе бот арқылы растау */ telegramLogin?: TgLoginConfig | null; otpChannels: OtpChannel[] };
   support: { telegram: string };
+  /** Қосымша мүмкіндіктер (ескі серверде жоқ) — lib/features.tsx */
+  features?: Partial<Features>;
 };
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';

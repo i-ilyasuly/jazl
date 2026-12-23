@@ -22,6 +22,7 @@ import { photoBg } from '@/catalog/OfferCard';
 import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { daysLeft, SOON_DAYS, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
@@ -169,9 +170,10 @@ export function Banners({ k }: { k: number }) {
   const W = sc(SLIDE_W, k), G = sc(GAP, k), PAD = sc(16, k);
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
+  const giftsOn = useFeature('gifts');
   const slides: Slide[] = [
     { key: 'save', bg: 'accent', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
-    { key: 'gift', bg: 'success', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') },
+    ...(giftsOn ? [{ key: 'gift', bg: 'success', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') } as Slide] : []),
     { key: 'map', bg: 'accent', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
   ];
   // Шексіз айналым (Патша, 2026-11-30): соңғысынан кейін — біріншінің көшірмесі; оған жеткенде көрінбей басына ауысамыз,
@@ -183,7 +185,7 @@ export function Banners({ k }: { k: number }) {
     const id = setTimeout(() => {
       const n = i + 1;
       list.current?.scrollToOffset({ offset: n * STEP, animated: true });
-      if (n === N) setTimeout(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); }, 450);
+      if (n >= N) setTimeout(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); }, 450);
       else setI(n);
     }, 8000);
     return () => clearTimeout(id);

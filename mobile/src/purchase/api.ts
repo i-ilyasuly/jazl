@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { useFeature } from '@/lib/features';
 
 export type PayConfig = { live: boolean; /** xPayment қосулы: Kaspi нақты Kaspi арқылы өтеді */ kaspi?: boolean; hosted: { id: string; test: boolean; qr: boolean }[] };
 /** homebank — «Halyk арқылы төлеу»: Homebank қосымшасында растау (сервер HALYK_QR=on болса, payments/config hosted[].qr) */
@@ -19,10 +20,11 @@ export function usePayConfig() {
 
 export function useBonus(slug: string) {
   const { status } = useAuth();
+  const has = useFeature('bonus');
   return useQuery({
-    queryKey: ['bonus', slug],
+    queryKey: ['bonus', slug, has],
     queryFn: () => api.get<{ balance: number; usable?: number }>(`/v1/bonus?offer=${encodeURIComponent(slug)}`),
-    enabled: status === 'signedIn',
+    enabled: status === 'signedIn' && has,
     staleTime: 30_000,
   });
 }
@@ -72,6 +74,7 @@ export function payError(code: string | undefined, reason?: string): string {
     return 'Төлем өтпеді';
   }
   if (code === 'payment_method_unavailable' || code === 'provider_unavailable') return 'Бұл тәсіл әзірге қолжетімсіз. Басқа тәсілді таңдаңыз';
+  if (code === 'feature_off') return 'Бұл мүмкіндік қазір өшірулі';
   if (code === 'bad_phone') return 'Нөмір дұрыс емес';
   if (code === 'sold_out') return 'Осы айға таусылды';
   if (code === 'user_limit') return 'Бір адамға айлық шек толды';

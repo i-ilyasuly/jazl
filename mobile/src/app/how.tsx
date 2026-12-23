@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { BigButton, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -16,8 +17,9 @@ import { Text } from '@/ui/Text';
 const STEPS: { title: string; text: string }[] = [
   { title: 'Пакетті алдын ала алыңыз', text: '4–12 бірлік, бір төлеммен, жеңілдікпен' },
   { title: 'Кассада сканерлеңіз', text: '«Medeo бойынша» деп айтыңыз — кассир QR көрсетеді, сіз сканерлейсіз. Бірлік пакеттен шегеріледі.' },
-  { title: 'Қалғанын бақылаңыз', text: 'Мерзімі өтсе, пайдаланылмаған бірліктің құны бонус болып қайтады' },
+  { title: 'Қалғанын бақылаңыз', text: 'Мерзімі өтсе, 3 күн ішінде қайта алсаңыз, қалғаны жаңа пакетке көшеді. Әйтпесе күйеді' },
 ];
+const BONUS_TEXT = 'Мерзімі өтсе, пайдаланылмаған бірліктің құны бонус болып қайтады'; // features.bonus қосулы болса, 3-қадамда
 // Мысал (Figma «Мысал»): жеке-жеке 4 × 2 000 ₸, пакетпен 6 000 ₸ — көрнекі сандар
 const SINGLE = 8000;
 const PACK = 6000;
@@ -26,6 +28,7 @@ const UNITS = 4;
 export default function How() {
   const { c } = useTheme();
   const { t, tt } = useT();
+  const bonusOn = useFeature('bonus');
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const bar = (label: string, sum: number, fill: 'ink3' | 'success') => (
@@ -56,7 +59,7 @@ export default function How() {
               </View>
               <View style={{ flex: 1, gap: z(4), paddingTop: z(4), paddingBottom: last ? 0 : z(22) }}>
                 <Text type="h3">{t(x.title)}</Text>
-                <Text type="body" color="ink2">{t(x.text)}</Text>
+                <Text type="body" color="ink2">{t(last && bonusOn ? BONUS_TEXT : x.text)}</Text>
               </View>
             </View>
           );

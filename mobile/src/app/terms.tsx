@@ -8,6 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { View } from 'react-native';
 
 import { useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { siteUrl } from '@/lib/links';
 import { Card, Page, Section, Sep } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -26,11 +27,13 @@ const DATA: Doc[] = [
   { id: 'terms', title: 'Пайдалану шарттары', short: 'Сервисті пайдалану ережесі' },
   { id: 'venue', title: 'Мекеме шарты', short: 'Серіктес мекемелерге арналған оферта' },
 ];
-const KEY = ['Мерзімі өткен бірліктің құны бонус болып қайтады', 'Қайта алғанда қалған бірліктер жаңа пакетке көшеді', 'Қайтару шарттары «Қайтару ережесі» бетінде'];
+const EXPIRY = { burn: 'Мерзімі өткен соң 3 күн ішінде қайта алмасаңыз, қалғаны күйеді', bonus: 'Мерзімі өткен бірліктің құны бонус болып қайтады' };
+const KEY = ['Қайта алғанда қалған бірліктер жаңа пакетке көшеді', 'Қайтару шарттары «Қайтару ережесі» бетінде'];
 
 export default function Terms() {
   const { c } = useTheme();
   const { t, lang } = useT();
+  const bonusOn = useFeature('bonus');
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const open = (id: string) => void WebBrowser.openBrowserAsync(siteUrl(lang, `/docs/${id}`), { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET }).catch(() => undefined);
@@ -58,7 +61,7 @@ export default function Terms() {
     <Page title={t('Шарттар')} gap={10} testID="terms-page">
       <View style={{ backgroundColor: c.accentSoft, borderRadius: z(24), paddingVertical: z(14), paddingHorizontal: z(16), gap: z(8) }}>
         <Text type="bodyStrong" color="accentInk">{t('Қысқаша, басты үш нәрсе')}</Text>
-        {KEY.map((x) => (
+        {[bonusOn ? EXPIRY.bonus : EXPIRY.burn, ...KEY].map((x) => (
           <View key={x} style={{ flexDirection: 'row', gap: z(8) }}>
             <Icon name="gTick" size={z(18)} color="accent" />
             <Text type="body" style={{ flex: 1 }}>{t(x)}</Text>

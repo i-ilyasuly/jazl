@@ -17,6 +17,8 @@ import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
 import { primeCamera } from '@/lib/camera';
 import { installErrorReporting } from '@/lib/errors';
+import { featureStore } from '@/lib/feature-store';
+import { useKeepFeatures } from '@/lib/features';
 import { hideSplash } from '@/lib/splash';
 import { startup } from '@/lib/startup';
 import { primePacks } from '@/packs/cache';
@@ -59,7 +61,8 @@ function Shell() {
   // + каталог кэші жадқа оқылды (басты бет бос күтпейді); AsyncStorage оқуы — бірнеше мс, 1,5 с-тан артық күтпейміз
   const [primed, setPrimed] = useState(false);
   useEffect(() => { primeCamera(); }, []);
-  useEffect(() => { void Promise.race([Promise.all([primeCatalog(), primePacks()]), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
+  useKeepFeatures();
+  useEffect(() => { void Promise.race([Promise.all([primeCatalog(), primePacks(), featureStore.prime()]), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
   const booted = ready && status !== 'loading' && onboarded !== null && primed;
   // Ашылу қабаты (brand/Opening.tsx) түбірде тұр: дайын болғанымызды айтамыз. Алғаш ашқан адамда — қара сахнаға (welcome) көшеді
   const phase = useOpening();

@@ -20,3 +20,10 @@ export function cyrillicLeft(tree: unknown, allow: readonly string[] = []): stri
   walk(tree as Node, out);
   return [...new Set(out.map((s) => allow.reduce((x, a) => x.split(a).join(''), s)).filter((s) => CYR.test(s)))];
 }
+
+/** Экрандағы барлық мәтін (экран оқығыш жазуымен бірге) */
+export function screenTexts(tree: unknown): string[] {
+  const out: string[] = [];
+  walk(tree as Node, out);
+  return [...new Set(out)];
+}

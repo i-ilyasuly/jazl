@@ -39,4 +39,7 @@ export function usePackVMs(list: Pack[] | undefined): PackVM[] {
   }), [list, cat.data, model, lang, t]);
 }
 
+/** Қайта алуға бола ма: «Қайта алу» батырмасы мен «қайта алсаңыз, көшеді» деген сөз тек осы шындық болса шығады */
+export const canRebuy = (vm: PackVM) => vm.offerActive && !vm.pack.rebuyClosed;
+
 export const usePackVM = (p: Pack | undefined) => usePackVMs(p ? [p] : undefined)[0] as PackVM | undefined;

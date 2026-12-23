@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { nameOf } from '@/catalog/model';
 import { useT } from '@/i18n';
+import { withFeature } from '@/lib/features';
 import { dayWord, useNow } from '@/packs/time';
 import { cancelGift, useGifts, type Gift } from '@/profile/api';
 import { BigButton, Card, Note, Page, StatusTag } from '@/profile/ui';
@@ -27,7 +28,9 @@ import { Text } from '@/ui/Text';
 
 type Tab = 'sent' | 'got';
 
-export default function Gifts() {
+export default withFeature('gifts', Gifts);
+
+function Gifts() {
   const { c } = useTheme();
   const { t } = useT();
   const q = useGifts();

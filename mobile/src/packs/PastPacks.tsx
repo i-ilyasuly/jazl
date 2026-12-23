@@ -15,6 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
+import { packState } from './api';
 import { dayMonth } from './time';
 import type { PackVM } from './view';
 
@@ -39,7 +40,7 @@ export function pastRows(all: PackVM[]): Row[] {
 export function lastEnd(all: PackVM[]): { used: boolean; at: Date } | null {
   let best: { used: boolean; at: Date } | null = null;
   for (const { pack: p } of all) {
-    const used = p.unitsLeft === 0;
+    const used = p.unitsLeft === 0 && packState(p) !== 'closed'; // жабылған пакет толық қолданылған жоқ
     const at = new Date(used ? (p.usedAt ?? p.validUntil) : p.validUntil);
     if (!best || at > best.at) best = { used, at };
   }

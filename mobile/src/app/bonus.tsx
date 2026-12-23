@@ -19,6 +19,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { MON_EN, MONTH_IN_KK, MONTHS_RU } from '@/catalog/dict';
 import { byLang, money, useT, type Lang } from '@/i18n';
+import { withFeature } from '@/lib/features';
 import { ddmm, useNow } from '@/packs/time';
 import { useBonus, type Bonus, type BonusItem } from '@/profile/api';
 import { BigButton, Card, NavCircle, Page, st } from '@/profile/ui';
@@ -42,7 +43,9 @@ const DAY = 86_400_000;
 const onDay = (d: Date, lang: Lang) => byLang(lang, { kk: `${d.getDate()} ${MONTH_IN_KK[d.getMonth()].toLowerCase()}`, ru: `${d.getDate()} ${MONTHS_RU[d.getMonth()]}`, en: `on ${MON_EN[d.getMonth()]} ${d.getDate()}` });
 const live = (x: BonusItem) => !x.expired && x.left > 0;
 
-export default function BonusScreen() {
+export default withFeature('bonus', BonusScreen);
+
+function BonusScreen() {
   const { t } = useT();
   const q = useBonus();
   const d = q.data;

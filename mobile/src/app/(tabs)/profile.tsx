@@ -1,8 +1,8 @@
 // Профиль — Duet 07 v1-a (Figma 832:7168 жарық / 832:7274 түнгі). Өлшемдер Figma 393 × k (тар телефонда бүтіндей кішірейеді).
 // Бет фоны bg; шегініс 16, бөліктер арасы 20, үсті күй жолағынан 8. Бас: аватар 64 (accentSoft + бас әріп H2 accentInk, суреті болса — сурет),
 // аты H3, «телефон · қала» Caption ink2, «Профильді өзгерту» Caption accentInk, оң жақта «›» — бүкіл жол «Профильді өзгерту»-ге апарады.
-// 4 жылдам әрекет (surface, бұрыш 16; дөңгелек 40 surface2 ішінде бір түсті ink белгіше 24; Caption): Чектер, Сыйлықтар, Төлем, Хабарлар (+ қызыл сан).
-// Үнем мен бонус — тізімнің кәдімгі екі жолы (Патша, 20.12): «Осы айдағы үнем · N пакет қолданылды» → сома, «Бонус» → баланс. Таңдаулы жолы алынды — ол навигацияда бар. БАПТАУЛАР (Қауіпсіздік, Тіл, Қала, Тақырып) →
+// Жылдам әрекеттер (surface, бұрыш 16; дөңгелек 40 surface2 ішінде бір түсті ink белгіше 24; Caption; ені тең бөлінеді): Чектер, Сыйлықтар (features.gifts), Төлем, Хабарлар (+ қызыл сан).
+// Үнем мен бонус — тізімнің кәдімгі екі жолы (Патша, 20.12): «Осы айдағы үнем · N пакет қолданылды» → сома, «Бонус» → баланс (features.bonus). Таңдаулы жолы алынды — ол навигацияда бар. БАПТАУЛАР (Қауіпсіздік, Тіл, Қала, Тақырып) →
 // КӨМЕК (Сұрақ қою, Қалай жұмыс істейді?, Шарттар және құпиялылық, Мекеме болып қосылу) → «Аккаунттан шығу» (surface) → нұсқа.
 // «Аккаунтты жою» — «Қауіпсіздік» ішінде (Figma: «…, аккаунтты жою»). Тіл, қала, тақырып, шығу — төменгі парақтар (profile/sheets.tsx).
 // Қонақта: аватар орнында белгіше, «Кіру» батырмасы; баптаулар мен көмек қалады.
@@ -16,6 +16,7 @@ import { APP_VERSION } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { byLang, money, useT, type Lang } from '@/i18n';
 import { CITIES } from '@/onboarding/cities';
+import { useFeature } from '@/lib/features';
 import { prefs } from '@/lib/prefs';
 import { useBonus, useRefetchLocalized, useSavings, useUnread } from '@/profile/api';
 import { CitySheet, LangSheet, LogoutSheet, ThemeSheet } from '@/profile/sheets';
@@ -47,6 +48,8 @@ export default function Profile() {
   const signed = status === 'signedIn';
   const savings = useSavings();
   const bonus = useBonus();
+  const giftsOn = useFeature('gifts');
+  const bonusOn = useFeature('bonus');
   const unread = useUnread();
   const relocalize = useRefetchLocalized();
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -91,7 +94,7 @@ export default function Profile() {
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="profile">
       <ScrollView showsVerticalScrollIndicator={false} ref={scrollRef} contentContainerStyle={{ paddingTop: ins.top + sc(8, k), paddingHorizontal: sc(16, k), paddingBottom: tabBarSpace(ins.bottom) + sc(22, k), gap: sc(20, k) }}
-        refreshControl={signed ? <RefreshControl refreshing={false} onRefresh={() => { void savings.refetch(); void bonus.refetch(); }} tintColor={c.ink3} /> : undefined}>
+        refreshControl={signed ? <RefreshControl refreshing={false} onRefresh={() => { void savings.refetch(); if (bonusOn) void bonus.refetch(); }} tintColor={c.ink3} /> : undefined}>
         {/* Бас */}
         {signed ? (
           <Pressable testID="profile-edit" onPress={() => router.push('/profile-edit')} scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${name}. ${t('Профильді өзгерту')}`} style={st.head}>
@@ -120,7 +123,7 @@ export default function Profile() {
           <>
             <View style={st.quickRow}>
               <Quick icon="gReceipt" label={t('Чектер')} onPress={() => go('/purchases')} testID="quick-receipts" />
-              <Quick icon="gGift" label={t('Сыйлықтар')} onPress={() => go('/gifts')} testID="quick-gifts" />
+              {giftsOn ? <Quick icon="gGift" label={t('Сыйлықтар')} onPress={() => go('/gifts')} testID="quick-gifts" /> : null}
               <Quick icon="gCard" label={t('Төлем')} onPress={() => go('/cards')} testID="quick-cards" />
               <Quick icon="bell" label={t('Хабарлар')} badge={unread} onPress={() => go('/notifications')} testID="quick-inbox" />
             </View>
@@ -128,7 +131,7 @@ export default function Profile() {
             {/* Үнем мен бонус — кәдімгі тізім жолдары (Патша, 20.12: бөлек карточка керек емес) */}
             <ListGroup>
               <ListRow testID="row-savings" icon="gCoins" title={t('Осы айдағы үнем')} subtitle={tt('{0} пакет қолданылды', [usedPacks])} value={money(sv?.current.total ?? 0)} onPress={() => go('/savings')} />
-              <ListRow testID="row-bonus" icon="gSpark" title={t('Бонус')} value={money(balance)} onPress={() => go('/bonus')} />
+              {bonusOn ? <ListRow testID="row-bonus" icon="gSpark" title={t('Бонус')} value={money(balance)} onPress={() => go('/bonus')} /> : null}
             </ListGroup>
           </>
         ) : null}

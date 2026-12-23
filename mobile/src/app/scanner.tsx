@@ -26,7 +26,7 @@ import { api, ApiError } from '@/api';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
-import { actionError, activePacks, daysLeft, newKey, qrByCode, redeem, resolveQr, usePacks, useRefreshPacks, type QrInfo, type RedeemOut } from '@/packs/api';
+import { actionError, activePacks, carryUnits, daysLeft, newKey, qrByCode, redeem, resolveQr, usePacks, useRefreshPacks, type QrInfo, type RedeemOut } from '@/packs/api';
 import { Thumb } from '@/packs/parts';
 import { hasBioSecret, tryBio } from '@/packs/bio';
 import { usePinGate } from '@/packs/PinSheet';
@@ -96,6 +96,7 @@ export default function Scanner() {
 
   const fail = (title: string, text: string, icon?: IconName, tips?: boolean) => { haptic.error(); setStage({ k: 'error', title, text, icon, tips }); };
   const again = () => { lock.current = false; setStage({ k: 'scan' }); };
+  const carryOf = (vm: PackVM) => { const n = carryUnits(packsQ.data, vm.pack.offerSlug); return { n, word: vm.unitWord(n) }; };
 
   async function onQr(raw: string) {
     if (lock.current) return;
@@ -269,7 +270,7 @@ export default function Scanner() {
         {stage.k === 'empty' ? <EmptyBody vm={stage.vm} onSkip={goBack} onBuy={(size, validDays) => setStage({ k: 'rebuy', vm: stage.vm, size, validDays })} /> : null}
       </Sheet>
       {stage.k === 'rebuy' ? (
-        <BuySheet open onClose={again} size={stage.size}
+        <BuySheet open onClose={again} size={stage.size} carry={carryOf(stage.vm)}
           offer={{ slug: stage.vm.pack.offerSlug, name: stage.vm.name, venueName: stage.vm.venueName, kind: stage.vm.kind, photo: stage.vm.photo, validDays: stage.validDays, qtyWord: stage.vm.unitWord(stage.size.units), installment: null }} />
       ) : null}
       {/* Қате (v3-i: QR оқылмады — кеңестермен; басқалары — сол үлгіде, кеңессіз) */}
