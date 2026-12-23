@@ -64,7 +64,7 @@ export const EN: Record<string, string> = {
   'Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр': 'This is a new account. Your earlier packs are in the account you used to sign in before',
   'Google байланды': 'Google linked',
   'Medeo клиенті': 'Medeo customer',
-  'Medeo хабарламасы': 'By Medeo message',
+  'Medeo хабарламасы': 'A message from Medeo',
   'Telegram ашылды. «Растау» батырмасын басып, осы қосымшаға қайта оралыңыз': 'Telegram is open. Tap “Confirm” and come back to this app',
   'Кіріп жатырсыз…': 'Signing you in…',
   'Кіру уақыты өтті. Қайта басып көріңіз': 'Sign-in timed out. Please tap again',
