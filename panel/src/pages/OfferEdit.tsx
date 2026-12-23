@@ -14,14 +14,20 @@ const MAX_PHOTOS = 6; // Патша, 2026-12-06: 1–6 сурет; карточ�
 type Size = { units: number; price: number };
 interface Form {
   title: string; titleRu: string; titleEn: string; about: string; aboutRu: string; composition: string; compositionRu: string; packName: string; packNameRu: string;
-  bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string; regularUnitPrice: number; validDays: number; sizes: Size[]; photos: string[]; rules: OfferRules;
+  bonus: string; bonusRu: string; perk: string; perkRu: string;
+  /** Ағылшынша мәтіндер (42-құжат): бәрі міндетті емес */
+  aboutEn: string; compositionEn: string; packNameEn: string; bonusEn: string; perkEn: string;
+  keywords: string; regularUnitPrice: number; validDays: number; sizes: Size[]; photos: string[]; rules: OfferRules;
 }
-const empty: Form = { title: "", titleRu: "", titleEn: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "", keywords: "",
+const empty: Form = { title: "", titleRu: "", titleEn: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "",
+  aboutEn: "", compositionEn: "", packNameEn: "", bonusEn: "", perkEn: "", keywords: "",
   regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
 /** Ескі сид-деректерде сипаттама мәтін емес, бөліктер тізімі болуы мүмкін ([«мәтін», {g: «қалың»}]) — қарапайым мәтінге айналдырамыз */
 const plain = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? Object.values(x).join("") : "")).join("") : "");
 const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu ?? "", titleEn: o.titleEn ?? "", about: plain(o.about).slice(0, 500), aboutRu: plain(o.aboutRu).slice(0, 500), composition: o.composition, compositionRu: o.compositionRu, packName: o.packName, packNameRu: o.packNameRu,
-  bonus: o.bonus, bonusRu: o.bonusRu, perk: o.perk, perkRu: o.perkRu, keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
+  bonus: o.bonus, bonusRu: o.bonusRu, perk: o.perk, perkRu: o.perkRu,
+  aboutEn: plain(o.aboutEn).slice(0, 500), compositionEn: o.compositionEn ?? "", packNameEn: o.packNameEn ?? "", bonusEn: o.bonusEn ?? "", perkEn: o.perkEn ?? "",
+  keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
   sizes: o.sizes.map((s) => ({ units: s.units, price: s.price })), photos: o.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null, ...(o.rules as Partial<OfferRules>) } }); // сервер әдепкісі: жоқ ереже — қосулы
 
 export default function OfferEdit() {
@@ -62,6 +68,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   const body = (publish: boolean) => ({
     title: f.title.trim(), ...(f.titleRu.trim() ? { titleRu: f.titleRu.trim() } : {}), titleEn: f.titleEn.trim(), about: f.about, ...(f.aboutRu ? { aboutRu: f.aboutRu } : {}),
     composition: f.composition, compositionRu: f.compositionRu, packName: f.packName, packNameRu: f.packNameRu, bonus: f.bonus, bonusRu: f.bonusRu, perk: f.perk, perkRu: f.perkRu,
+    aboutEn: f.aboutEn, compositionEn: f.compositionEn.trim(), packNameEn: f.packNameEn.trim(), bonusEn: f.bonusEn.trim(), perkEn: f.perkEn.trim(),
     keywords: f.keywords.split(",").map((k) => k.trim()).filter((k) => k.length >= 2 && k.length <= 24).slice(0, 8),
     sizes: f.sizes, regularUnitPrice: f.regularUnitPrice, validDays: f.validDays, photos: f.photos, publish,
     rules: { ...f.rules, monthlyLimit: f.rules.monthlyLimit || null, perUserLimit: f.rules.perUserLimit || null, saleUntil: f.rules.saleUntil || null },
@@ -122,6 +129,18 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
               <Field label={L("Құрамы (орысша)", "Состав (рус.)")}><textarea rows={2} maxLength={300} value={f.compositionRu} onChange={(e) => set("compositionRu", e.target.value)} /></Field>
             </div>
             <Field label={L("Іздеу сөздері (үтірмен, 8-ге дейін)", "Ключевые слова (через запятую, до 8)")}><input value={f.keywords} onChange={(e) => set("keywords", e.target.value)} placeholder={L("кофе, латте, таңғы ас", "кофе, латте, завтрак")} /></Field>
+          </Card>
+
+          {/* 42-құжат (Патша, 2026-12-24): ағылшынша режимде клиент осы мәтінді көреді; бос болса — орысшасын, ол да жоқ болса — қазақшасын */}
+          <Card title={L("Ағылшынша мәтіндер (міндетті емес)", "Тексты на английском (необязательно)")}>
+            <div className="hint">{L("Бос қалса, ағылшын тілді клиент орысша мәтінді көреді.", "Если пусто, англоязычный клиент увидит текст на русском.")}</div>
+            <div className="grid g2" style={{ gap: 12 }}>
+              <Field label={L("Пакет атауы (ағылшынша)", "Название пакета (англ.)")}><input lang="en" value={f.packNameEn} maxLength={40} onChange={(e) => set("packNameEn", e.target.value)} placeholder="Morning coffee pack" /></Field>
+              <Field label={L("Құрамы (ағылшынша)", "Состав (англ.)")}><textarea lang="en" rows={2} maxLength={300} value={f.compositionEn} onChange={(e) => set("compositionEn", e.target.value)} placeholder="Lavash, chicken, vegetables" /></Field>
+              <div style={{ gridColumn: "1 / -1" }}><Field label={L("Сипаттама (ағылшынша)", "Описание (англ.)")}><textarea lang="en" rows={3} maxLength={500} value={f.aboutEn} onChange={(e) => set("aboutEn", e.target.value)} /></Field></div>
+              <Field label={L("Сыйлық (ағылшынша)", "Подарок (англ.)")}><input lang="en" maxLength={80} value={f.bonusEn} onChange={(e) => set("bonusEn", e.target.value)} placeholder="Cookie with every 5th coffee" /></Field>
+              <Field label={L("Артықшылық (ағылшынша)", "Привилегия (англ.)")}><input lang="en" maxLength={80} value={f.perkEn} onChange={(e) => set("perkEn", e.target.value)} placeholder="20% off desserts" /></Field>
+            </div>
           </Card>
 
           <Card title={L("Көлемдер мен бағалар", "Объёмы и цены")} extra={lockSizes && cur.role === "owner" ? <span className="t-cap c3">{L("Бағаны жолдан өзгертіңіз", "Цену меняйте в строке")}</span> : null}>

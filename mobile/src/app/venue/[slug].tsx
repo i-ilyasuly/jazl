@@ -26,7 +26,7 @@ import { closedText, fmtKm, isOpen, type OfferVM } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Hours, SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
-import { decimal, money, useT } from '@/i18n';
+import { content, decimal, money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -211,7 +211,8 @@ export default function VenueScreen() {
             </>
           ) : tab === 'about' ? (
             <View style={{ gap: sc(20, k) }} testID="venue-about">
-              {v.about?.trim() ? <Text type="body" color="ink2">{v.about}</Text> : null}
+              {/* Мекеменің «Біз туралы» мәтіні: ағылшынша режимде ағылшыншасы (бар болса), әйтпесе қазақшасы */}
+              {v.about?.trim() ? <Text type="body" color="ink2">{content(lang, v.about, v.aboutRu, v.aboutEn)}</Text> : null}
               <ListGroup>
                 {ht.schedule ? <ListRow icon="gClock" title={t('Жұмыс кестесі')} subtitle={ht.schedule} /> : null}
                 {phone ? <ListRow icon="gPhone" title={phone} subtitle={t('Қоңырау')} onPress={call} /> : null}

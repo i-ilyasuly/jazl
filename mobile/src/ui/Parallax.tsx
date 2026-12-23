@@ -128,10 +128,14 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
   const edgeSt = useAnimatedStyle(() => ({ opacity: pv.get() }));
   const titleSt = useAnimatedStyle(() => ({ opacity: pv.get(), transform: [{ translateY: (1 - pv.get()) * 10 }] }));
   const list = actions ?? (action ? [action] : []);
+  // «Scroll edge»: жолақтың өзі (сағат жолағы + батырмалар қатары) толық фон түсінде, мөлдірленуі тек жолақтың АСТЫНДА басталады.
+  // Бұрын түс биіктіктің 62%-ында-ақ мөлдірлене бастайтын — атау мен батырмалар қатарының төменгі жартысынан мазмұн
+  // («Pay in installments» сияқты) көрініп тұратын (Патшаның скриншоты, 2026-12-24).
+  const solid = top + sc(BAR, k), fade = sc(24, k);
   return (
-    <View style={[s.wrap, { height: top + sc(BAR, k) }]} pointerEvents="box-none">
-      <Animated.View pointerEvents="none" style={[s.edge, { height: top + sc(BAR, k) + 18 }, edgeSt]}>
-        <LinearGradient colors={[c.dBg, c.dBg, withAlpha(c.dBg, 0)]} locations={[0, 0.62, 1]} style={StyleSheet.absoluteFill} />
+    <View style={[s.wrap, { height: solid }]} pointerEvents="box-none">
+      <Animated.View pointerEvents="none" style={[s.edge, { height: solid + fade }, edgeSt]}>
+        <LinearGradient colors={[c.dBg, c.dBg, withAlpha(c.dBg, 0)]} locations={[0, solid / (solid + fade), 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <View style={[s.row, { paddingTop: top, paddingHorizontal: sc(16, k), gap: sc(8, k) }]} pointerEvents="box-none">
         <View style={s.side}>

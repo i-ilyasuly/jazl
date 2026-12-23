@@ -18,7 +18,8 @@ export interface VOffer { id: string; slug: string; title: string; titleRu?: str
 export interface OfferRules { carry: boolean; extend: boolean; preorder: boolean; branches: string[] | null; planOnly?: boolean; offPeak?: unknown; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null; installment?: number[] | null; [k: string]: unknown }
 export interface OfferFull {
   id: string; slug: string; title: string; titleRu: string | null; titleEn?: string | null; kind: string; status: OfferStatus; reviewNote: string | null; category: string | null; about: string; aboutRu: string | null;
-  packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string[]; composition: string; compositionRu: string; portion: { value: number; unit: string } | null;
+  packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string[]; composition: string; compositionRu: string;
+  aboutEn?: unknown; compositionEn?: string; packNameEn?: string; bonusEn?: string; perkEn?: string; portion: { value: number; unit: string } | null;
   soldMonth: number; regularUnitPrice: number; validDays: number; photos: string[]; rules: OfferRules; sizes: { units: number; price: number; sold: number }[];
   stats: { sold: number; active: number; used: number; gross: number; revenue: number; series: { date: string; n: number }[]; growth: number | null };
 }

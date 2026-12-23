@@ -10,7 +10,7 @@
 //   Сервердегі /v1/catalog/search пакет атауы мен кілт сөздерді іздемейді — сондықтан клиентте (каталог шағын, пилотқа жеткілікті).
 import { byLang, content, currentLang, decimal, plural, pluralEn, translate, type Lang } from '@/i18n';
 import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, PRODUCTS, UNIT_EN, UNIT_RU, WEEKDAY_EN } from './dict';
-import type { Catalog, Day, Hours, Kind, SrvBranch, SrvOffer, SrvVenue } from './types';
+import type { Catalog, Day, Hours, Kind, OfferDetails, Seg, SrvBranch, SrvOffer, SrvVenue } from './types';
 
 export type LatLng = { lat: number; lng: number };
 export type Promo = 'hot' | 'top' | null;
@@ -282,4 +282,17 @@ export function spacePromos<T extends { promo: Promo }>(list: T[]): T[] {
     if (o.promo !== 'hot' && wait.length) out.push(wait.shift()!);
   }
   return out.concat(wait);
+}
+
+/** Мекеме жазған пакет мәтіндері тілге қарай (42-құжат, Патша 2026-12-24): ағылшыншасы жоқ болса — орысшасы, ол да жоқ болса — қазақшасы.
+ *  Бос жол мен бос тізім «жоқ» саналады. Қазақша режимде — тек қазақшасы (бұрынғыдай). */
+export function packTexts(d: OfferDetails, lang: Lang) {
+  const seg = (v: string | Seg[] | null | undefined) => (v && (typeof v !== 'string' || v.trim()) ? v : null);
+  const list = (v: Seg[] | null | undefined) => (v?.length ? v : null);
+  return {
+    about: byLang(lang, { kk: d.about ?? null, ru: seg(d.aboutRu) ?? d.about ?? null, en: seg(d.aboutEn) ?? seg(d.aboutRu) ?? d.about ?? null }),
+    take: content(lang, d.take, d.takeRu, d.takeEn), use: content(lang, d.use, d.useRu, d.useEn),
+    service: content(lang, d.service, d.serviceRu, d.serviceEn), duration: content(lang, d.duration, d.durationRu, d.durationEn),
+    includes: byLang(lang, { kk: d.includes ?? null, ru: list(d.includesRu) ?? d.includes ?? null, en: list(d.includesEn) ?? list(d.includesRu) ?? d.includes ?? null }),
+  };
 }

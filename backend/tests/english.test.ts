@@ -153,4 +153,56 @@ d("Ағылшын тілі: сервер", () => {
     const rows = (await q("select slug, title_en from app.offers where slug in ('doner', 'latte', 'mens-cut') order by slug")).rows;
     expect(rows).toEqual([{ slug: "doner", title_en: "Chicken doner" }, { slug: "latte", title_en: "Our latte" }, { slug: "mens-cut", title_en: "Men's haircut" }]);
   });
+  it("0058: бастапқы пакеттердің мәтіні орысша мен ағылшыншаға толады; мекеме өзгерткені мен өз аудармасы қозғалмайды", async () => {
+    const { readFileSync } = await import("node:fs");
+    const mig = readFileSync(new globalThis.URL("../drizzle/0058_pack_texts_en.sql", import.meta.url), "utf8");
+    // Жұмыс дерекқорындағыдай күй: аудармасы жоқ ескі мәтін
+    await seedCatalog(dbh.db);
+    await q(`update app.offers set title_en = null, details = details - array['takeRu','takeEn','useRu','useEn','serviceRu','serviceEn','durationRu','durationEn','includesRu','includesEn','aboutRu','aboutEn']`);
+    await q("update app.offers set details = details || jsonb_build_object('choices', (select jsonb_agg(c - 'titleEn' - 'itemsEn') from jsonb_array_elements(details->'choices') c)) where details ? 'choices'");
+    await q("update app.offers set details = details || '{\"take\": \"Тек мекемеде\"}'::jsonb where slug = 'pizza'"); // мекеме өзгерткен
+    await q("update app.offers set details = details || '{\"aboutEn\": \"Our own text\"}'::jsonb where slug = 'latte'"); // мекеменің өз аудармасы
+    await q(mig); await q(mig); // екі рет іске қосылса да бірдей
+    const det = async (slug: string) => (await q("select details, title_en from app.offers where slug = $1", [slug])).rows[0] as { details: Record<string, unknown>; title_en: string | null };
+    const doner = await det("doner");
+    expect(doner.details).toMatchObject({ takeRu: "в заведении или с собой", takeEn: "dine in or takeout", useEn: "Scan the QR at the counter" });
+    expect(doner.details.includesEn).toEqual(["Lavash, chicken, vegetables, house sauce", { g: "Packaging included in the price" }, "Drink and extra meat not included"]);
+    expect((doner.details.aboutEn as unknown[])[0]).toEqual({ g: "Hot, freshly made" });
+    expect(doner.details.packNameEn).toBeUndefined(); // пакет атауы — Патшаның шешімін күтеді
+    expect(doner.title_en).toBe("Chicken doner");
+    const pizza = await det("pizza");
+    expect(pizza.details.take).toBe("Тек мекемеде"); expect(pizza.details.takeEn).toBeUndefined();
+    expect(pizza.details.includesEn).toEqual(["Cheese pizza, 30 cm", { g: "Box included in the price" }, "Delivery not included"]);
+    const latte = await det("latte");
+    expect(latte.details.aboutEn).toBe("Our own text"); expect(latte.details.aboutRu ?? null).toBeNull();
+    expect((latte.details.choices as { titleEn: string; itemsEn: string[] }[])[0]).toMatchObject({ titleEn: "Milk", itemsEn: ["Cow's milk", "Almond milk", "Oat milk"] });
+    const cut = await det("mens-cut");
+    expect(cut.details).toMatchObject({ serviceEn: "at the place, by appointment", durationEn: "≈ 45 min", useRu: "Запись или сканирование QR" });
+    // Ағылшынша мәтінде кирилл қалмады
+    const all = (await q("select details from app.offers")).rows.map((r) => JSON.stringify(Object.fromEntries(Object.entries(r.details as object).filter(([k]) => k.endsWith("En")))));
+    expect(all.join("").match(/[А-Яа-яӘәҒғҚқҢңӨөҰұҮүҺһІі]/)).toBeNull();
+  });
+  it("мекеме панелі: ағылшынша мәтіндер сақталады, қайтарылады, бос жол өшіреді; каталогта көрінеді", async () => {
+    await seedCatalog(dbh.db);
+    await app.request("/v1/venue/dev-join", { method: "POST", headers: { ...tma(8301, "Owner"), "Content-Type": "application/json" }, body: JSON.stringify({ venueSlug: "damdi" }) });
+    const vid = (await q("select id from app.venues where slug = 'damdi'")).rows[0].id as string;
+    const oid = (await q("select id from app.offers where slug = 'doner'")).rows[0].id as string;
+    const cur = (await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer;
+    const body = { title: cur.title, titleRu: cur.titleRu, about: "Жаңа сипаттама", aboutRu: "Новое описание", aboutEn: "New description", composition: "Лаваш, тауық", compositionRu: "Лаваш, курица", compositionEn: "Lavash, chicken",
+      packNameEn: "Hearty", bonus: "Тегін шай", bonusRu: "Чай в подарок", bonusEn: "Tea on us", perkEn: "",
+      sizes: cur.sizes.map((x: { units: number; price: number }) => ({ units: x.units, price: x.price })), regularUnitPrice: cur.regularUnitPrice, validDays: cur.validDays, photos: cur.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null } };
+    const put = await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    expect(put.status).toBe(200);
+    const got = (await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer;
+    expect(got).toMatchObject({ aboutEn: "New description", compositionEn: "Lavash, chicken", packNameEn: "Hearty", bonusEn: "Tea on us", perkEn: "" });
+    const cat = await (await app.request("/v1/catalog")).json() as { offers: { slug: string; details: Record<string, unknown> }[] };
+    expect(cat.offers.find((o) => o.slug === "doner")?.details).toMatchObject({ aboutEn: "New description", compositionEn: "Lavash, chicken", packNameEn: "Hearty" });
+    // Ағылшыншасы жоқ (бұрынғы) панель сұрауы: өрістер жіберілмесе — өзгеріссіз қалады
+    const { aboutEn: _a, compositionEn: _c, packNameEn: _p, bonusEn: _b, perkEn: _k, ...old } = body;
+    await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify(old) });
+    expect((await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer.compositionEn).toBe("Lavash, chicken");
+    // Таңдау топтары: ағылшыншасы саны тең болуы керек
+    const bad = await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify({ ...body, choices: [{ key: "drink", title: "Сусын", items: ["Кола", "Су"], itemsEn: ["Cola"] }] }) });
+    expect(bad.status).toBe(400);
+  });
 });

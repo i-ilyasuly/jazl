@@ -291,14 +291,19 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const Portion = z.object({ value: z.number().positive().max(100_000), unit: z.enum(["g", "kg", "ml", "l", "cm", "pcs", "min"]) }).strict();
   /** Клиент тапсырыста таңдайтын нәрсе (H10, Патша 2026-12-03): соус, сусын, сүт… — әр топтан біреу. RU нұсқалары болса — саны тең */
   const Choice = z.object({ key: z.string().regex(/^[a-z0-9_-]{1,24}$/), title: z.string().trim().min(1).max(30), titleRu: z.string().trim().min(1).max(30).nullish(),
-    items: z.array(z.string().trim().min(1).max(40)).min(2).max(8), itemsRu: z.array(z.string().trim().min(1).max(40)).max(8).nullish() }).strict()
+    /** Ағылшыншасы (42-құжат): міндетті емес; бос болса — орысшасы көрінеді */
+    titleEn: z.string().trim().min(1).max(30).nullish(),
+    items: z.array(z.string().trim().min(1).max(40)).min(2).max(8), itemsRu: z.array(z.string().trim().min(1).max(40)).max(8).nullish(),
+    itemsEn: z.array(z.string().trim().min(1).max(40)).max(8).nullish() }).strict()
     .refine((x) => !x.itemsRu?.length || x.itemsRu.length === x.items.length, { message: "itemsRu_length" })
+    .refine((x) => !x.itemsEn?.length || x.itemsEn.length === x.items.length, { message: "itemsEn_length" })
     .refine((x) => new Set(x.items).size === x.items.length, { message: "items_unique" });
   /** Ұсыныстың details ішіне жазылатын құрам/порция (бос жол — жоқ) */
-  const extraDetails = (d: { choices?: z.infer<typeof Choice>[] | null; keywords?: string[]; composition?: string; compositionRu?: string; portion?: { value: number; unit: string } | null; packName?: string; packNameRu?: string; bonus?: string; bonusRu?: string; perk?: string; perkRu?: string }) => ({
-    ...Object.fromEntries((["bonus", "bonusRu", "perk", "perkRu"] as const).filter((k) => d[k] !== undefined).map((k) => [k, d[k] || null])),
-    ...(d.packName !== undefined ? { packName: d.packName || null } : {}), ...(d.packNameRu !== undefined ? { packNameRu: d.packNameRu || null } : {}),
-    ...(d.composition !== undefined ? { composition: d.composition || null } : {}), ...(d.compositionRu !== undefined ? { compositionRu: d.compositionRu || null } : {}),
+  /** Мәтін өрістері: қазақшасы, орысшасы және ағылшыншасы (42-құжат). Жоқ (undefined) — өзгеріссіз, бос жол — өшіру */
+  const TEXT_KEYS = ["bonus", "bonusRu", "bonusEn", "perk", "perkRu", "perkEn", "packName", "packNameRu", "packNameEn", "composition", "compositionRu", "compositionEn", "aboutEn"] as const;
+  type TextKey = (typeof TEXT_KEYS)[number];
+  const extraDetails = (d: { choices?: z.infer<typeof Choice>[] | null; keywords?: string[]; portion?: { value: number; unit: string } | null } & Partial<Record<TextKey, string>>) => ({
+    ...Object.fromEntries(TEXT_KEYS.filter((k) => d[k] !== undefined).map((k) => [k, d[k] || null])),
     ...(d.portion !== undefined ? { portion: d.portion } : {}),
     ...(d.choices !== undefined ? { choices: d.choices?.length ? d.choices : null } : {}),
     // Іздеу сөздері (Патша, 2026-11-25): «ролл, сет, жапон» — клиент «ролл» деп іздесе де табады. Бос тізім — жоқ
@@ -332,6 +337,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     publish: z.boolean().default(false),
     /** Құрамы (екі тілде) және порциясы (Патша, 2026-11-18): «Лаваш, тауық еті, көкөніс…», «350 г» */
     composition: z.string().trim().max(300).optional(), compositionRu: z.string().trim().max(300).optional(),
+    /** Ағылшынша мәтіндер (42-құжат, Патша 2026-12-24): бәрі міндетті емес; бос болса клиент орысшасын, ол да жоқ болса қазақшасын көреді */
+    compositionEn: z.string().trim().max(300).optional(), aboutEn: z.string().max(500).optional(), packNameEn: z.string().trim().max(40).optional(),
+    bonusEn: z.string().trim().max(80).optional(), perkEn: z.string().trim().max(80).optional(),
     /** Пакеттің маркетингтік атауы (Патша, 2026-11-18): «Түскі ас абонементі» — карточкада басты орында, тауар атауы астында. Міндетті емес, екі тілде */
     packName: z.string().trim().max(40).optional(), packNameRu: z.string().trim().max(40).optional(),
     /** Іздеу сөздері: 8-ге дейін, әрқайсысы 2–24 таңба (екі тілде араласа береді) */
@@ -446,8 +454,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const sizes = (o.sizes as { units: number; price: number }[] | null) ?? [{ units: o.units, price: o.price }];
     const all = sizes.some((x) => x.units === o.units) ? sizes : [{ units: o.units, price: o.price }, ...sizes];
     return c.json({ ok: true, offer: { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.titleRu, titleEn: o.titleEn ?? null, kind: o.kind, status: o.status, reviewNote: o.reviewNote, category: o.category, about: (o.details as { about?: string } | null)?.about ?? "", aboutRu: (o.details as { aboutRu?: string } | null)?.aboutRu ?? null,
+      aboutEn: (o.details as { aboutEn?: string } | null)?.aboutEn ?? null,
       packName: (o.details as { packName?: string } | null)?.packName ?? "", packNameRu: (o.details as { packNameRu?: string } | null)?.packNameRu ?? "",
-      ...Object.fromEntries((["bonus", "bonusRu", "perk", "perkRu"] as const).map((k) => [k, (o.details as Record<string, string | undefined> | null)?.[k] ?? ""])),
+      ...Object.fromEntries((["bonus", "bonusRu", "bonusEn", "perk", "perkRu", "perkEn", "packNameEn", "compositionEn"] as const).map((k) => [k, (o.details as Record<string, string | undefined> | null)?.[k] ?? ""])),
       keywords: (o.details as { keywords?: string[] } | null)?.keywords ?? [],
       choices: (o.details as { choices?: unknown[] } | null)?.choices ?? [],
       composition: (o.details as { composition?: string } | null)?.composition ?? "", compositionRu: (o.details as { compositionRu?: string } | null)?.compositionRu ?? "", portion: (o.details as { portion?: unknown } | null)?.portion ?? null,

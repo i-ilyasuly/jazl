@@ -23,10 +23,10 @@ import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCatalogModel, useCatalog } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { closedText, dailyHours, discountOf, fmtKm, isOpen, productLine, unitWord, untilText } from '@/catalog/model';
+import { closedText, dailyHours, discountOf, fmtKm, isOpen, packTexts, productLine, unitWord, untilText } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
-import { byLang, content, decimal, money, useT } from '@/i18n';
+import { content, decimal, money, useT } from '@/i18n';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
 import { track } from '@/lib/track';
 import { HeartPop } from '@/ui/HeartPop';
@@ -165,26 +165,26 @@ export default function OfferScreen() {
   const priceStyle = { fontFamily: fonts.bold, fontSize: h1, lineHeight: sc(36, k), letterSpacing: Math.round(h1 * -1.5) / 100, color: c.ink };
   const photos = raw.photos?.length ? raw.photos : [];
   const d = raw.details ?? {};
-  const seg = (v: string | Seg[] | null | undefined) => (v && (typeof v !== 'string' || v.trim()) ? v : null); // бос сипаттама «жоқ» саналады
-  const about = byLang(lang, { kk: d.about ?? null, ru: seg(d.aboutRu) ?? d.about ?? null, en: seg(d.aboutEn) ?? seg(d.aboutRu) ?? d.about ?? null });
+  // Мекеме жазған жолдар тілге қарай: ағылшыншасы жоқ болса — орысшасы, ол да жоқ болса — қазақшасы (catalog/model packTexts)
+  const { about, take, use, service, duration, includes: incl } = packTexts(d, lang);
   const branch = vvm?.branch ?? venue?.branches[0] ?? null;
   const open = branch ? isOpen(branch.hours) : null;
   const openText = !branch ? null : open ? untilText(branch.hours, lang) : closedText(branch.hours, lang);
   const rows: [string, string][] = [
     [t('Бірлік'), tt('{0} {1}, әрқайсысы бөлек', [size.units, unitWord(raw.unitName, size.units, lang)])],
     ...(d.portion ? [[raw.kind === 'hair' ? t('Ұзақтығы') : t('Порция'), `${d.portion.value} ${d.portion.unit === 'g' ? t('г') : d.portion.unit === 'ml' ? t('мл') : d.portion.unit === 'min' ? t('мин') : d.portion.unit}${raw.kind === 'hair' ? '' : tt(', бір {0}', [unitWord(raw.unitName, 1, lang)])}`] as [string, string]] : []),
-    ...(d.duration ? [[t('Ұзақтығы'), d.duration] as [string, string]] : []),
-    ...(d.service ? [[t('Қызмет'), d.service] as [string, string]] : d.take ? [[t('Алу'), d.take] as [string, string]] : []),
+    ...(duration ? [[t('Ұзақтығы'), duration] as [string, string]] : []),
+    ...(service ? [[t('Қызмет'), service] as [string, string]] : take ? [[t('Алу'), take] as [string, string]] : []),
     ...(d.choices ?? []).map((ch) => [choiceTitle(ch, lang), `${choiceItems(ch, lang)}\n${t('Тапсырыс бергенде таңдайсыз')}`] as [string, string]),
-    [t('Қолдану'), raw.rules?.planOnly ? t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз') : d.use || t('Кассада QR сканерлеп')],
+    [t('Қолдану'), raw.rules?.planOnly ? t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз') : use || t('Кассада QR сканерлеп')],
     ...(inst ? [[t('Бөліп төлеу'), tt('{0} айға, бірінші жарнасыз және үстемесіз', [instList!.join(', ')])] as [string, string]] : []),
   ];
   const comp = content(lang, d.composition, d.compositionRu, d.compositionEn) || null;
-  const includes: Seg[] = comp ? [] : d.includes ?? [];
+  const includes: Seg[] = comp ? [] : incl ?? [];
   // «Пакетке не кіреді» (v2-a): тақырып — мекеме жазған құрамы, болмаса «4 донер · 300 г»; тізім — жұмыс уақыты және «Пакет шарттары» жолдары
   const portionRow = rows.find(([key]) => key === t('Порция'));
   const contentsTitle = comp || [tt('{0} {1}', [size.units, unitWord(raw.unitName, size.units, lang)]), portionRow ? portionRow[1] : null].filter(Boolean).join(' · ');
-  const skip = new Set([t('Бірлік'), t('Бөліп төлеу'), ...(comp ? [] : [t('Порция')]), ...(!raw.rules?.planOnly && !d.use ? [t('Қолдану')] : [])]);
+  const skip = new Set([t('Бірлік'), t('Бөліп төлеу'), ...(comp ? [] : [t('Порция')]), ...(!raw.rules?.planOnly && !use ? [t('Қолдану')] : [])]);
   const every = branch ? dailyHours(branch.hours) : null;
   const bullets = [
     ...(every ? [tt('Күн сайын {0}–{1} аралығында', every)] : []),
