@@ -72,6 +72,10 @@ d("applinks: маршруттар", () => {
     const old = await app.request("/v1/me", { headers: { "X-App-Platform": "ios", "X-App-Version": "1.0.0", Authorization: "Bearer x" } });
     expect(old.status).toBe(426);
     expect(await old.json()).toMatchObject({ error: "update_required", minVersion: "1.2.0", storeUrl: "https://apps.apple.com/app/id1" });
+    // Google: бірінші ID (Web клиенті) қосымшаға беріледі; бапталмаса — null
+    expect(conf.auth.googleClientId).toBeNull();
+    const g = createApp(loadConfig({ ...base, GOOGLE_CLIENT_IDS: "web.apps.googleusercontent.com, ios.apps.googleusercontent.com" }), dbh.db);
+    expect((await (await g.request("/v1/app/config")).json()).auth).toMatchObject({ google: true, googleClientId: "web.apps.googleusercontent.com" });
     // Жаңа нұсқа әрі қарай өтеді (бұл жерде — жарамсыз сессия, 401)
     expect((await app.request("/v1/me", { headers: { "X-App-Platform": "ios", "X-App-Version": "1.3.0", Authorization: "Bearer x" } })).status).toBe(401);
     // Мини апп: X-App-Platform жоқ — нұсқа тексерілмейді

@@ -92,7 +92,7 @@ const Env = z.object({
   AUTH_REFRESH_DAYS: z.coerce.number().int().min(1).max(365).default(60),
   /** Apple арқылы кіру: рұқсат етілген aud мәндері (iOS bundle ID, Service ID), үтірмен. Бос болса — Apple кіруі өшірулі. */
   APPLE_CLIENT_IDS: z.string().default(""),
-  /** Google арқылы кіру: OAuth клиент ID-лері (iOS, Android, Web), үтірмен. Бос болса — Google кіруі өшірулі. */
+  /** Google арқылы кіру: OAuth клиент ID-лері, үтірмен; БІРІНШІСІ — Web клиенті (оны қосымша /v1/app/config-тен алады). Бос болса — Google кіруі өшірулі. */
   GOOGLE_CLIENT_IDS: z.string().default(""),
   /** Растау коды провайдері (src/auth/sms.ts): off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында
    *  жауапта қайтады); mobizon | smsc — нақты SMS (Қазақстан); telegram — SMS-сіз, тек мессенджерлер (Telegram, WhatsApp).

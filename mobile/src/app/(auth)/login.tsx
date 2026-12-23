@@ -3,7 +3,7 @@
 // → 8 → түсініктеме (Duet/Body L, ink2) → бос орын (Figma-да 134; экран биіктігіне қарай созылады) → батырмалар (аралық 12):
 // Telegram (52, accent) · Google + Apple қатар (52, surface) · «Телефон нөмірімен кіру» (Екінші батырма) · Telegram түсініктемесі ·
 // келісім жолы (Caption: ink3, сілтемелер accentInk). Шегіністер: жоғары 16 (күй жолағынан кейін), жан-жағы 24, төмен 34.
-// Логика өзгермеді: Google мен Apple — тек /v1/app/config рұқсат етсе (әзірге өшірулі, сонда қатар мүлде көрінбейді),
+// Google — телефонда модуль бар әрі сервер қосса (src/auth/google.ts), Apple — тек /v1/app/config рұқсат етсе (әзірге өшірулі); екеуі де жоқ болса, қатар мүлде көрінбейді,
 // Telegram сөнсе — оның түсініктемесі де жасырылады; «Телефон нөмірімен кіру» — бұрынғы телефон өрісі (login-phone-field) сияқты /phone-ға.
 // Figma-да жабу батырмасы жоқ, бірақ кіру беті профильден не «кіру керек» әрекетінен ашылады — оң жақ жоғарғы бұрышта 40 дөңгелек «×»
 // белгі қатарының ортасына тураланған, орналасуды ығыстырмайды (absolute).
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppConfig } from '@/auth/api';
 import { AppleLogo, GoogleLogo, TelegramLogo } from '@/auth/brand';
+import { useGoogle } from '@/auth/google';
 import { Wordmark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
@@ -41,6 +42,7 @@ export default function Login() {
   const cfg = useAppConfig();
   const auth = cfg.data?.auth;
   const tg = auth?.telegram !== false;
+  const google = useGoogle();
   const toPhone = () => router.push({ pathname: '/phone', params: next ? { next } : {} });
   const enter = (i: number) => FadeInDown.delay(40 * i).duration(220);
   // Келісім жолы: сөз реті тілге қарай әртүрлі — үлгідегі {0}/{1} орнына сілтемелер қойылады
@@ -79,10 +81,10 @@ export default function Login() {
                 </Pressable>
               </Animated.View>
             ) : null}
-            {auth?.google || auth?.apple ? (
+            {google.ready || auth?.apple ? (
               <Animated.View entering={enter(1)} style={{ flexDirection: 'row', gap: z(8) }}>
-                {auth?.google ? (
-                  <Pressable testID="login-google" accessibilityRole="button" accessibilityLabel={t('Google арқылы кіру')} onPress={() => toast(t('Google арқылы кіру жақында қосылады'), 'info')} style={social}>
+                {google.ready ? (
+                  <Pressable testID="login-google" accessibilityRole="button" accessibilityLabel={t('Google арқылы кіру')} accessibilityState={{ busy: google.busy }} disabled={google.busy} onPress={() => void google.login(next)} style={[social, google.busy && { opacity: 0.6 }]}>
                     <GoogleLogo size={z(20)} />
                     <Text type="bodyStrong">Google</Text>
                   </Pressable>

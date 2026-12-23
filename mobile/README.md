@@ -39,6 +39,12 @@ EXPO_PUBLIC_API_URL=http://<компьютер-IP>:8787 npx expo start          
 - Құпиялар (refresh токен) тек SecureStore-да. Кілттер, токендер репоға жазылмайды.
 - Web-скриншот — тек орналасу. Шыны, діріл, серіппе, камера, SecureStore — нақты құрылғыда тексеріледі.
 
+## Google арқылы кіру (2026-12-23)
+
+`modules/medeo-google` (Android Credential Manager) → `src/auth/google.ts` → `POST /v1/auth/google`. Қосылуы үшін Google Cloud → Google Auth Platform-да
+екі клиент керек: **Web** (ID-і серверде `GOOGLE_CLIENT_IDS`-тің біріншісі) және **Android** (`medeo.app` + жинақтың SHA-1 ізі; Play Store-ға шыққанда Play қолтаңбасының SHA-1-і де).
+Терезе «[16]» қатесімен жабылса — Android клиентінің пакеті не SHA-1-і сәйкес емес. iOS модулі әзірге жоқ: онда батырма көрінбейді.
+
 ## Нативті жинау — ескертпелер (қайталанбасын)
 
 - **2026-12-01 · Android APK ашылған бойда жабылды.** `adb logcat -b crash`: `androidx.startup.InitializationProvider` → WorkManager →

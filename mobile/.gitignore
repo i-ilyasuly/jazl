@@ -54,3 +54,6 @@ dist-web/
 e2e-shots/
 e2e-shots-2/
 e2e-shots-5
+
+# нативті модульдерді жергілікті тексергенде шығатын файлдар
+/modules/*/android/build

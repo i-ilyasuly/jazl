@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; off(); };
   }, [qc]);
 
-  useEffect(() => { if (user) void prefs.set('me', JSON.stringify(user)); }, [user]);
+  useEffect(() => { if (user) { void prefs.set('me', JSON.stringify(user)); void prefs.set('hadAccount', '1'); } }, [user]);
 
   const finishOnboarding = useCallback(async () => { await prefs.set('onboarded', '1'); setOnboarded(true); }, []);
 

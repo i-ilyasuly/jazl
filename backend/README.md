@@ -42,7 +42,7 @@
 `client = { platform: "ios" | "android", device?, appVersion? }`. Жауап: `{ ok, isNew, user, session: { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt } }`.
 Access — 1 сағат (`AUTH_ACCESS_TTL`), refresh — 60 күн (`AUTH_REFRESH_DAYS`), дерекқорда тек хэші. Bearer-мен Басқаруға (`/v1/admin`) кіруге болмайды.
 
-Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS`, `SMS_PROVIDER` (`off` | `test` | `mobizon` | `smsc` | `telegram` — төмендегі «SMS провайдері» бөлімі),
+Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS` (үтірмен; біріншісі — Web клиенті, оны қосымша `/v1/app/config` → `auth.googleClientId`-тен алады), `SMS_PROVIDER` (`off` | `test` | `mobizon` | `smsc` | `telegram` — төмендегі «SMS провайдері» бөлімі),
 `AUTH_REVIEW_PHONE` + `AUTH_REVIEW_CODE` (App Store / Google Play тексерушісіне демо-кіру, Secret Manager). Сессия қолтаңбасы — `APP_SECRET`.
 **Push (N2, `src/push.ts`):** клиенттің push токені болса — хабар Expo арқылы push болып барады (Telegram-ға қайталанбайды), болмаса — Telegram ботымен.
 Таңдау батырмалы сұрақтар (пилот) — тек ботта. Expo «DeviceNotRegistered» қайтарса, токен өшеді. `EXPO_ACCESS_TOKEN` — қосымша (Enhanced security).

@@ -12,7 +12,7 @@ export type OtpChannel = 'telegram' | 'whatsapp' | 'sms';
 export type AppConfig = {
   updateRequired: boolean;
   storeUrls: { ios: string | null; android: string | null };
-  auth: { phone: boolean; apple: boolean; google: boolean; telegram: boolean; otpChannels: OtpChannel[] };
+  auth: { phone: boolean; apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; otpChannels: OtpChannel[] };
   support: { telegram: string };
 };
 
@@ -46,6 +46,11 @@ export type SignedIn = { session: Tokens; user: User; isNew: boolean };
 export function verifyOtp(phone: string, code: string) {
   return api.post<SignedIn>('/v1/auth/phone/verify', { phone, code, client: clientInfo() }, { auth: false });
 }
+
+export type GoogleToken = { idToken: string; nonce: string };
+export const googleSignIn = (g: GoogleToken) => api.post<SignedIn>('/v1/auth/google', { ...g, client: clientInfo() }, { auth: false });
+/** Google-ды кірген аккаунтқа байлау: басқа аккаунтта болса — 409 identity_in_use */
+export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/identities/google', g);
 
 /** Telegram Login деректері (backend TgData — 7 өріс, strict) */
 export type TgLogin = { id: number; first_name: string; last_name?: string; username?: string; photo_url?: string; auth_date: number; hash: string };

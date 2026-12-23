@@ -13,6 +13,7 @@ import { AccessibilityInfo, Keyboard, Platform, StyleSheet, TextInput, View } fr
 
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { useGoogle } from '@/auth/google';
 import { useLinkTelegram } from '@/auth/useLinkTelegram';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
@@ -49,6 +50,8 @@ export default function ProfileEdit() {
   const hasTg = Boolean(user?.telegram) || (ids.data ?? []).some((x) => x.provider === 'telegram');
   const onLinked = useCallback(() => { void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] }); }, [updateMe, qc]);
   const tg = useLinkTelegram(onLinked);
+  const google = useGoogle();
+  const hasGoogle = (ids.data ?? []).some((x) => x.provider === 'google');
   useEffect(() => {
     if (tg.state === 'done') toast(t('Telegram байланды'));
     else if (tg.state === 'in_use') toast(t('Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді'), 'error');
@@ -125,6 +128,12 @@ export default function ProfileEdit() {
         {!hasTg && ids.data ? (
           <>
             {unlinked('Telegram', 'link-telegram', () => void tg.start(), tg.state === 'waiting')}
+            <Sep />
+          </>
+        ) : null}
+        {google.ready && !hasGoogle && ids.data ? (
+          <>
+            {unlinked('Google', 'link-google', () => void google.link(onLinked))}
             <Sep />
           </>
         ) : null}
