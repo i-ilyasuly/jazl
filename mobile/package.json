@@ -89,7 +89,8 @@
       "<rootDir>/jest.setup.ts"
     ],
     "moduleNameMapper": {
-      "\\.lottie$": "<rootDir>/jest.asset.js"
+      "\\.lottie$": "<rootDir>/jest.asset.js",
+      "^@/assets/(.*)$": "<rootDir>/assets/$1"
     },
     "resolver": "react-native-reanimated/jest/resolver.js"
   },

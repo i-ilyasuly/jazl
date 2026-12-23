@@ -29,6 +29,8 @@ const api = (p, b, tok) => fetch(`http://localhost:8787${p}`, { method: 'POST', 
 
 // ── Аккаунт және деректер (бір рет)
 const phone = `705${String(Date.now()).slice(-7)}`;
+// Кіру бетінде телефон батырмасы жоқ (Патша, 2026-12-23), тест сервері тек SMS кодын біледі: Telegram беті → «SMS арқылы кіру»
+const toPhone = async (p) => { for (const id of ['login-telegram', 'tg-sms']) await p.getByTestId(id).locator('visible=true').first().click(); };
 const st0 = await api('/v1/auth/phone/start', { phone: `+7${phone}`, lang: 'kk' });
 const v0 = await api('/v1/auth/phone/verify', { phone: `+7${phone}`, code: st0.devCode, client: { platform: 'web', device: 'e2e', appVersion: '1.0.0' } });
 const uid = v0.user?.id;
@@ -92,7 +94,7 @@ for (const width of [393, 360]) {
     sql(`update app.otp_codes set created_at = now() - interval '10 minutes' where phone = '+7${phone}'`);
     await page.goto('http://localhost:8090/profile', { waitUntil: 'networkidle' });
     await tid('profile-login').click();
-    await tid('login-phone-field').click();
+    await toPhone(page);
     await page.getByTestId('phone-input').fill(phone);
     const startResp = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));
     await page.getByTestId('phone-submit').click();

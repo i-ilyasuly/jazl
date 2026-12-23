@@ -1,20 +1,18 @@
-// Кіру — Duet (27-блок, 01 «Кіру беті», таңдалғаны v1-b «Telegram бірінші», Figma 831:4000 жарық / 831:4040 түнгі).
-// Жоғарыдан: белгі (нүкте + «medeo», 30) → 28 → өнім коллажы (3 тақтайша 108×128, бұрышы 24, аралық 10) → 24 → тақырып (Duet/H1)
-// → 8 → түсініктеме (Duet/Body L, ink2) → бос орын (Figma-да 134; экран биіктігіне қарай созылады) → батырмалар (аралық 12):
-// Telegram (52, accent) · Google + Apple қатар (52, surface) · «Телефон нөмірімен кіру» (Екінші батырма) · Telegram түсініктемесі ·
-// келісім жолы (Caption: ink3, сілтемелер accentInk). Шегіністер: жоғары 16 (күй жолағынан кейін), жан-жағы 24, төмен 34.
-// Google — телефонда модуль бар әрі сервер қосса (src/auth/google.ts), Apple — тек /v1/app/config рұқсат етсе (әзірге өшірулі); екеуі де жоқ болса, қатар мүлде көрінбейді,
-// Telegram сөнсе — оның түсініктемесі де жасырылады; «Телефон нөмірімен кіру» — бұрынғы телефон өрісі (login-phone-field) сияқты /phone-ға.
-// Figma-да жабу батырмасы жоқ, бірақ кіру беті профильден не «кіру керек» әрекетінен ашылады — оң жақ жоғарғы бұрышта 40 дөңгелек «×»
-// белгі қатарының ортасына тураланған, орналасуды ығыстырмайды (absolute).
+// Кіру — қонақ «Кіру» басқанда не кіру керек әрекетте ашылады. Негізі: Duet 27-блок, 01 «Кіру беті» (Figma 831:4000 жарық / 831:4040 түнгі).
+// Жоғарыдан: белгі + «medeo» (30) → 28 → өнім коллажы (3 тақтайша, биіктігі 128, бұрышы 24, аралық 10) → 24 → тақырып (Duet/H1)
+// → 8 → түсініктеме (Duet/Body L, ink2) → бос орын (экран биіктігіне қарай созылады) → батырмалар → келісім жолы (Caption, сілтемелер accentInk).
+// Батырмалар сәлемдесу бетіндегідей (Патша, 2026-12-23): үлкені Google, астында Apple мен Telegram қатар; телефонмен кіру жоқ.
+// Google жоқ телефонда (iOS, Google қызметі жоқ) үлкені — Telegram. Apple тек сервер қосса көрінеді. Түсі: жарықта қара, түнде ақ (Google логотипіне екеуі де рұқсат).
+// Figma-да жабу батырмасы жоқ, бірақ бұл бет профильден не «кіру керек» әрекетінен ашылады — оң жақ жоғарғы бұрышта 40 дөңгелек «×», орналасуды ығыстырмайды.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppConfig } from '@/auth/api';
-import { AppleLogo, GoogleLogo, TelegramLogo } from '@/auth/brand';
+import { AppleLogo, GoogleLogo, TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
 import { useGoogle } from '@/auth/google';
 import { useTelegram } from '@/auth/telegramLogin';
@@ -23,7 +21,6 @@ import { useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -43,17 +40,22 @@ export default function Login() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const cfg = useAppConfig();
   const auth = cfg.data?.auth;
-  const tg = auth?.telegram !== false;
+  const telegramOn = auth?.telegram !== false, appleOn = auth?.apple === true;
   const google = useGoogle();
   const telegram = useTelegram();
-  const toPhone = () => router.push({ pathname: '/phone', params: next ? { next } : {} });
   const enter = (i: number) => FadeInDown.delay(40 * i).duration(220);
   // Келісім жолы: сөз реті тілге қарай әртүрлі — үлгідегі {0}/{1} орнына сілтемелер қойылады
   const consent = t('Жалғастыру арқылы {0} мен {1} қабылдайсыз').split(/(\{[01]\})/);
   const link = (key: 'terms' | 'privacy', label: string) => (
     <Text key={key} type="caption" color="accentInk" accessibilityRole="link" onPress={() => openLegal(lang, key)}>{label}</Text>
   );
-  const social = { flex: 1, height: z(52), borderRadius: 999, backgroundColor: c.dSurface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(8), paddingHorizontal: z(12) } as const;
+  const pill = (id: string, label: string, a11y: string, logo: ReactNode, onPress: () => void, { big = false, busy = false } = {}) => (
+    <Pressable testID={`login-${id}`} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ busy }} disabled={busy} onPress={onPress}
+      style={{ flex: big ? undefined : 1, height: z(52), borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(big ? 10 : 8), paddingHorizontal: z(12), backgroundColor: big ? c.ink : c.dSurface, opacity: busy ? 0.6 : 1 }}>
+      {logo}<Text type="button" color={big ? 'dBg' : 'ink'}>{label}</Text>
+    </Pressable>
+  );
+  const tgPill = pill('telegram', google.ready ? 'Telegram' : t('Telegram арқылы кіру'), t('Telegram арқылы кіру'), <TelegramBig size={z(20)} />, () => void telegram.login(next), { big: !google.ready, busy: telegram.busy });
 
   return (
     <TextScale.Provider value={k}>
@@ -74,36 +76,15 @@ export default function Login() {
           <View style={{ flexGrow: 1, minHeight: z(24) }} />
 
           <View style={{ gap: z(12) }}>
-            {tg ? (
-              <Animated.View entering={enter(0)}>
-                <Pressable testID="login-telegram" accessibilityRole="button" accessibilityLabel={t('Telegram арқылы кіру')}
-                  accessibilityState={{ busy: telegram.busy }} disabled={telegram.busy} onPress={() => void telegram.login(next)}
-                  style={{ height: z(52), borderRadius: 999, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(10), paddingHorizontal: z(12) }}>
-                  <TelegramLogo size={z(20)} />
-                  <Text type="button" color="dOnAccent">{t('Telegram арқылы кіру')}</Text>
-                </Pressable>
-              </Animated.View>
-            ) : null}
-            {google.ready || auth?.apple ? (
-              <Animated.View entering={enter(1)} style={{ flexDirection: 'row', gap: z(8) }}>
-                {google.ready ? (
-                  <Pressable testID="login-google" accessibilityRole="button" accessibilityLabel={t('Google арқылы кіру')} accessibilityState={{ busy: google.busy }} disabled={google.busy} onPress={() => void google.login(() => afterSignIn(next))} style={[social, google.busy && { opacity: 0.6 }]}>
-                    <GoogleLogo size={z(20)} />
-                    <Text type="bodyStrong">Google</Text>
-                  </Pressable>
-                ) : null}
-                {auth?.apple ? (
-                  <Pressable testID="login-apple" accessibilityRole="button" accessibilityLabel={t('Apple арқылы кіру')} onPress={() => toast(t('Apple арқылы кіру жақында қосылады'), 'info')} style={social}>
-                    <AppleLogo size={z(20)} color={c.ink} />
-                    <Text type="bodyStrong">Apple</Text>
-                  </Pressable>
-                ) : null}
-              </Animated.View>
-            ) : null}
-            <Animated.View entering={enter(2)}>
-              <Button title={t('Телефон нөмірімен кіру')} variant="secondary" onPress={toPhone} testID="login-phone-field" />
+            <Animated.View entering={enter(0)}>
+              {google.ready ? pill('google', t('Google арқылы кіру'), t('Google арқылы кіру'), <GoogleLogo size={z(20)} />, () => void google.login(() => afterSignIn(next)), { big: true, busy: google.busy }) : telegramOn ? tgPill : null}
             </Animated.View>
-            {tg ? <Text type="caption" color="ink2" align="center">{t('Telegram бір басумен кіргізеді: SMS код та, құпиясөз де керек емес.')}</Text> : null}
+            {appleOn || (google.ready && telegramOn) ? (
+              <Animated.View entering={enter(1)} style={{ flexDirection: 'row', gap: z(8) }}>
+                {appleOn ? pill('apple', 'Apple', t('Apple арқылы кіру'), <AppleLogo size={z(20)} color={c.ink} />, () => toast(t('Apple арқылы кіру жақында қосылады'), 'info')) : null}
+                {google.ready && telegramOn ? tgPill : null}
+              </Animated.View>
+            ) : null}
             <Text type="caption" color="ink3" align="center">
               {consent.map((p) => (p === '{0}' ? link('terms', t('Шарттар')) : p === '{1}' ? link('privacy', t('Құпиялылық саясатын')) : p))}
             </Text>

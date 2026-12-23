@@ -6,8 +6,10 @@ appId: medeo.app
 - tapOn: "Профиль"
 - tapOn:
     id: "profile-login"
-- tapOn:
-    id: "login-phone-field"
+- assertVisible:
+    id: "login-telegram"
+# Кіру бетінде телефон батырмасы жоқ (2026-12-23), бет сілтемемен ашылады
+- openLink: medeo://phone
 - tapOn:
     id: "phone-input"
 - inputText: ${PHONE}

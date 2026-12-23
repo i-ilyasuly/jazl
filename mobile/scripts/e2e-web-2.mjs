@@ -33,6 +33,8 @@ const catalog = await (await fetch('http://localhost:8787/v1/catalog')).json();
 const active = catalog.offers.filter((o) => o.status === 'active');
 const nFood = active.filter((o) => o.kind === 'food').length;
 
+// Кіру бетінде телефон батырмасы жоқ (Патша, 2026-12-23), тест сервері тек SMS кодын біледі: Telegram беті → «SMS арқылы кіру»
+const toPhone = async (p) => { for (const id of ['login-telegram', 'tg-sms']) await p.getByTestId(id).locator('visible=true').first().click(); };
 async function run({ scheme, lang, full }) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce', locale: lang === 'ru' ? 'ru-RU' : 'kk-KZ' });
   await ctx.addInitScript((l) => { localStorage.setItem('medeo.onboarded', '1'); localStorage.setItem('medeo.lang', l); localStorage.setItem('medeo.locAsked', '1'); }, lang);
@@ -105,7 +107,7 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('login-telegram')), `[${tag}] қонақ ♥ басты → кіру беті`);
 
   // ── Кіру (телефон, тест коды) → пакет қосамыз → басты бет «пакеті бар»
-  await page.getByTestId('login-phone-field').click();
+  await toPhone(page);
   const phone = `702${String(Date.now()).slice(-7)}`;
   await page.getByTestId('phone-input').fill(phone);
   const startResp = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));

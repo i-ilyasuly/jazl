@@ -27,6 +27,8 @@ let failures = 0;
 const vis = (loc) => loc.locator('visible=true').first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) failures++; };
 
+// Кіру бетінде телефон батырмасы жоқ (Патша, 2026-12-23), тест сервері тек SMS кодын біледі: Telegram беті → «SMS арқылы кіру»
+const toPhone = async (p) => { for (const id of ['login-telegram', 'tg-sms']) await p.getByTestId(id).locator('visible=true').first().click(); };
 async function run({ scheme, lang, full }) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce', locale: lang === 'ru' ? 'ru-RU' : 'kk-KZ' });
   if (lang === 'ru') await ctx.addInitScript(() => localStorage.setItem('medeo.lang', 'ru'));
@@ -59,7 +61,7 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByTestId('login-telegram')), `[${tag}] кіру беті: Telegram батырмасы`);
   ok(!(await vis(page.getByTestId('login-google')).catch(() => false)), `[${tag}] Google — конфигте өшірулі, көрінбейді`);
   await shot('10-login');
-  await page.getByTestId('login-phone-field').click();
+  await toPhone(page);
   await page.waitForTimeout(500);
   await shot('10-E1-phone');
   await page.getByTestId('phone-submit').click();

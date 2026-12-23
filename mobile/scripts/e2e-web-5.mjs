@@ -28,6 +28,8 @@ let failures = 0;
 const vis = (loc) => loc.locator('visible=true').first().waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) failures++; };
 
+// Кіру бетінде телефон батырмасы жоқ (Патша, 2026-12-23), тест сервері тек SMS кодын біледі: Telegram беті → «SMS арқылы кіру»
+const toPhone = async (p) => { for (const id of ['login-telegram', 'tg-sms']) await p.getByTestId(id).locator('visible=true').first().click(); };
 async function run(scheme) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce', locale: 'kk-KZ' });
   await ctx.addInitScript(() => { localStorage.setItem('medeo.onboarded', '1'); localStorage.setItem('medeo.lang', 'kk'); localStorage.setItem('medeo.locAsked', '1'); });
@@ -63,7 +65,7 @@ async function run(scheme) {
 
   sql(`update app.otp_codes set created_at = now() - interval '10 minutes' where phone = '+7${phone}'`); // қайта сұрау шегін айналып өту (тек сынақта)
   await tid('profile-login').click();
-  await tid('login-phone-field').click();
+  await toPhone(page);
   await page.getByTestId('phone-input').fill(phone);
   const startResp = page.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));
   await page.getByTestId('phone-submit').click();
@@ -210,7 +212,7 @@ async function run(scheme) {
     await p2.goto(`http://localhost:8090/gift-open/${gcode}`, { waitUntil: 'networkidle' });
     ok(await vis(p2.getByTestId('gift-login')), `[${tag}] G3: қонақ — «Кіру»`);
     await p2.getByTestId('gift-login').locator('visible=true').first().click();
-    await p2.getByTestId('login-phone-field').locator('visible=true').first().click();
+    await toPhone(p2);
     await p2.getByTestId('phone-input').fill(rp);
     const s3 = p2.waitForResponse((r) => r.url().includes('/v1/auth/phone/start'));
     await p2.getByTestId('phone-submit').click();
