@@ -2,28 +2,32 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import Welcome, { REST, SHOW } from '@/app/(onboarding)/welcome';
+import Login from '@/app/(auth)/login';
+import Welcome from '@/app/(onboarding)/welcome';
+import { REST, SHOW } from '@/onboarding/Stage';
 import { LangProvider } from '@/i18n';
 import { prefs } from '@/lib/prefs';
 import { DarkScope, ThemeProvider } from '@/theme/ThemeProvider';
 
-const mockPush = jest.fn(), mockReplace = jest.fn(), mockFinish = jest.fn(async () => undefined), mockHide = jest.fn(), mockLegal = jest.fn(), mockGoogle = jest.fn();
+const mockPush = jest.fn(), mockReplace = jest.fn(), mockFinish = jest.fn(async () => undefined), mockHide = jest.fn(), mockLegal = jest.fn(), mockGoogle = jest.fn(), mockAfter = jest.fn(), mockBack = jest.fn();
 const mockState = { status: 'guest', google: true, auth: { apple: true, telegram: true } };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
-  return { router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockReplace(...a) }, useFocusEffect: (f: () => void) => useEffect(f, [f]) };
+  return { router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockReplace(...a) }, useFocusEffect: (f: () => void) => useEffect(f, [f]), useLocalSearchParams: () => ({ next: '/packs' }) };
 });
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: mockState.status, finishOnboarding: mockFinish }) }));
 jest.mock('@/auth/api', () => ({ useAppConfig: () => ({ data: { auth: mockState.auth } }) }));
 jest.mock('@/auth/google', () => ({ useGoogle: () => ({ ready: mockState.google, busy: false, login: (...a: unknown[]) => mockGoogle(...a) }) }));
+jest.mock('@/auth/flow', () => ({ afterSignIn: (...a: unknown[]) => mockAfter(...a) }));
+jest.mock('@/lib/nav', () => ({ goBack: () => mockBack() }));
 jest.mock('@/lib/splash', () => ({ hideSplash: () => mockHide() }));
 jest.mock('@/lib/links', () => ({ openLegal: (...a: unknown[]) => mockLegal(...a) }));
 jest.mock('@/ui/Feedback', () => ({ useToast: () => jest.fn() }));
 
 jest.setTimeout(30_000); // толық айналым (≈40 с жалған уақыт) жүктелген машинада 5 секундтан ұзаққа созылады
-const open = () => render(
+const open = (page = <Welcome />) => render(
   <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 54, left: 0, right: 0, bottom: 34 } }}>
-    <ThemeProvider><LangProvider initial="kk"><DarkScope><Welcome /></DarkScope></LangProvider></ThemeProvider>
+    <ThemeProvider><LangProvider initial="kk"><DarkScope>{page}</DarkScope></LangProvider></ThemeProvider>
   </SafeAreaProvider>,
 );
 const hidden = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true });
@@ -90,5 +94,24 @@ describe('Сәлемдесу', () => {
     expect(screen.getByLabelText('Привет!')).toBeTruthy(); expect(screen.getByText('Войти через Google')).toBeTruthy();
     for (const d of ['terms', 'privacy']) await fireEvent.press(screen.getByTestId(`welcome-${d}`));
     expect(mockLegal.mock.calls.map((x) => x[1])).toEqual(['terms', 'privacy']);
+  });
+});
+
+describe('Қонақ «Кіру» басқанда', () => {
+  it('дәл сол бет ашылады: адамдар тұрған суреттен басталады, үш сурет пен түймедақ айналады', async () => {
+    await open(<Login />);
+    expect(screen.getByText('Бір рет төлеп,\nалты кофе алыңыз')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeNull();
+    for (const id of ['login-google', 'login-apple', 'login-telegram', 'login-guest']) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(hidden('login-phone-field')).toBeNull();
+    for (const [i, ms] of [[2, SHOW[1]], [3, SHOW[2]], [0, SHOW[3] + REST]] as const) { await wait(ms + 50); expect(hidden(`login-${i}`)).toBeTruthy(); }
+    await wait(50); expect(screen.getByLabelText('Сәлем!')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeTruthy();
+  });
+
+  it('кірген соң тұрған жеріне оралады; кірмесе — артқа; сәлемдесу аяқталды деп белгіленбейді', async () => {
+    await open(<Login />); await wait(10);
+    await fireEvent.press(screen.getByTestId('login-telegram')); expect(mockPush).toHaveBeenCalledWith({ pathname: '/telegram', params: { next: '/packs' } });
+    await fireEvent.press(screen.getByTestId('login-google')); await act(async () => { mockGoogle.mock.calls[0][0](); }); expect(mockAfter).toHaveBeenCalledWith('/packs');
+    await fireEvent.press(screen.getByTestId('login-guest')); expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockFinish).not.toHaveBeenCalled(); expect(mockReplace).not.toHaveBeenCalled();
   });
 });
