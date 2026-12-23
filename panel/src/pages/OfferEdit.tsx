@@ -13,14 +13,14 @@ const MIN_UNITS = 3;
 const MAX_PHOTOS = 6; // Патша, 2026-12-06: 1–6 сурет; карточкада тек біріншісі, ұсыныс бетінде бәрі
 type Size = { units: number; price: number };
 interface Form {
-  title: string; titleRu: string; about: string; aboutRu: string; composition: string; compositionRu: string; packName: string; packNameRu: string;
+  title: string; titleRu: string; titleEn: string; about: string; aboutRu: string; composition: string; compositionRu: string; packName: string; packNameRu: string;
   bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string; regularUnitPrice: number; validDays: number; sizes: Size[]; photos: string[]; rules: OfferRules;
 }
-const empty: Form = { title: "", titleRu: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "", keywords: "",
+const empty: Form = { title: "", titleRu: "", titleEn: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "", keywords: "",
   regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
 /** Ескі сид-деректерде сипаттама мәтін емес, бөліктер тізімі болуы мүмкін ([«мәтін», {g: «қалың»}]) — қарапайым мәтінге айналдырамыз */
 const plain = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? Object.values(x).join("") : "")).join("") : "");
-const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu ?? "", about: plain(o.about).slice(0, 500), aboutRu: plain(o.aboutRu).slice(0, 500), composition: o.composition, compositionRu: o.compositionRu, packName: o.packName, packNameRu: o.packNameRu,
+const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu ?? "", titleEn: o.titleEn ?? "", about: plain(o.about).slice(0, 500), aboutRu: plain(o.aboutRu).slice(0, 500), composition: o.composition, compositionRu: o.compositionRu, packName: o.packName, packNameRu: o.packNameRu,
   bonus: o.bonus, bonusRu: o.bonusRu, perk: o.perk, perkRu: o.perkRu, keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
   sizes: o.sizes.map((s) => ({ units: s.units, price: s.price })), photos: o.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null, ...(o.rules as Partial<OfferRules>) } }); // сервер әдепкісі: жоқ ереже — қосулы
 
@@ -60,7 +60,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   }, [f, draft, L]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const body = (publish: boolean) => ({
-    title: f.title.trim(), ...(f.titleRu.trim() ? { titleRu: f.titleRu.trim() } : {}), about: f.about, ...(f.aboutRu ? { aboutRu: f.aboutRu } : {}),
+    title: f.title.trim(), ...(f.titleRu.trim() ? { titleRu: f.titleRu.trim() } : {}), titleEn: f.titleEn.trim(), about: f.about, ...(f.aboutRu ? { aboutRu: f.aboutRu } : {}),
     composition: f.composition, compositionRu: f.compositionRu, packName: f.packName, packNameRu: f.packNameRu, bonus: f.bonus, bonusRu: f.bonusRu, perk: f.perk, perkRu: f.perkRu,
     keywords: f.keywords.split(",").map((k) => k.trim()).filter((k) => k.length >= 2 && k.length <= 24).slice(0, 8),
     sizes: f.sizes, regularUnitPrice: f.regularUnitPrice, validDays: f.validDays, photos: f.photos, publish,
@@ -112,6 +112,8 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
             <div className="grid g2" style={{ gap: 12 }}>
               <Field label={L("Атауы (қазақша)", "Название (каз.)")} hint={`${f.title.length}/32`}><input value={f.title} maxLength={60} onChange={(e) => set("title", e.target.value)} placeholder={L("Капучино", "Капучино")} /></Field>
               <Field label={L("Атауы (орысша)", "Название (рус.)")} hint={`${f.titleRu.length}/32`}><input value={f.titleRu} maxLength={60} onChange={(e) => set("titleRu", e.target.value)} /></Field>
+              {/* 42-құжат: ағылшын тілді клиентке көрінеді; бос болса — орысшасы, ол да жоқ болса — қазақшасы */}
+              <div style={{ gridColumn: "1 / -1" }}><Field label={L("Ағылшынша атауы (міндетті емес)", "Название на английском (необязательно)")} hint={L(`${f.titleEn.length}/32 · бос болса, ағылшын тілді клиентке орысша атауы көрінеді`, `${f.titleEn.length}/32 · если пусто, англоязычный клиент увидит название на русском`)}><input value={f.titleEn} maxLength={60} lang="en" onChange={(e) => set("titleEn", e.target.value)} placeholder="Cappuccino" /></Field></div>
               <Field label={L("Пакет атауы (міндетті емес)", "Название пакета (необязательно)")}><input value={f.packName} maxLength={40} onChange={(e) => set("packName", e.target.value)} placeholder={L("Таңғы кофе абонементі", "Абонемент на утренний кофе")} /></Field>
               <Field label={L("Пакет атауы (орысша)", "Название пакета (рус.)")}><input value={f.packNameRu} maxLength={40} onChange={(e) => set("packNameRu", e.target.value)} /></Field>
               <Field label={L("Сипаттама (қазақша)", "Описание (каз.)")}><textarea rows={3} maxLength={500} value={f.about} onChange={(e) => set("about", e.target.value)} /></Field>

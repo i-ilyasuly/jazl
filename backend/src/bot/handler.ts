@@ -7,7 +7,8 @@ import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
-import { B, TXT, tgTime, type BotLang } from "./texts.js";
+import { B, botLang, TXT, tgTime, type BotLang } from "./texts.js";
+import { loc } from "../i18n.js";
 
 type Btn = { text: string; url?: string; callback_data?: string; style?: "primary" | "success" | "danger" };
 type Update = {
@@ -15,8 +16,10 @@ type Update = {
   message?: { message_id: number; chat: { id: number; type: string }; from?: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean }; text?: string };
   callback_query?: { id: string; from: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }; message?: { message_id?: number; chat: { id: number } }; data?: string };
 };
-const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"] };
-const dayText = (d: Date, l: BotLang) => { const x = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Almaty" })); return `${x.getDate()} ${MON[l][x.getMonth()]}`; };
+const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
+/** «23 желтоқсан» / «23 декабря» / «Dec 23» */
+const dayText = (d: Date, l: BotLang) => { const x = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Almaty" })); return l === "en" ? `${MON.en[x.getMonth()]} ${x.getDate()}` : `${x.getDate()} ${MON[l][x.getMonth()]}`; };
 
 export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
   const app = (start = "") => `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp${start ? "=" + start : ""}`;
@@ -26,12 +29,13 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
 
   async function userOf(tgId: number, code?: string) {
     const r = (await db.execute(sql`select id, first_name, lang from app.users where telegram_id = ${tgId} limit 1`)).rows[0] as { id: string; first_name: string; lang: string } | undefined;
-    const lang: BotLang = r ? (r.lang === "ru" ? "ru" : "kk") : /^(ru|be|uk)/i.test(code ?? "") ? "ru" : "kk";
+    // Тіркелген адам — users.lang (бұрынғы клиенттің тілі ауыспайды); тіркелмеген — Telegram тілі (орысша, ағылшынша, қалғаны қазақша)
+    const lang: BotLang = r ? botLang(r.lang) : /^(ru|be|uk)/i.test(code ?? "") ? "ru" : /^en/i.test(code ?? "") ? "en" : "kk";
     return { user: r, lang };
   }
   async function packsOf(userId: string) {
-    return (await db.execute(sql`select o.title, o.title_ru, p.units_left, p.units_total, p.valid_until from app.packs p join app.offers o on o.id = p.offer_id
-      where p.user_id = ${userId} and p.status = 'active' and p.units_left > 0 and p.valid_until > now() order by p.valid_until`)).rows as { title: string; title_ru: string | null; units_left: number; units_total: number; valid_until: Date }[];
+    return (await db.execute(sql`select o.title, o.title_ru, o.title_en, p.units_left, p.units_total, p.valid_until from app.packs p join app.offers o on o.id = p.offer_id
+      where p.user_id = ${userId} and p.status = 'active' and p.units_left > 0 and p.valid_until > now() order by p.valid_until`)).rows as { title: string; title_ru: string | null; title_en: string | null; units_left: number; units_total: number; valid_until: Date }[];
   }
   async function bonusOf(userId: string) {
     const r = (await db.execute(sql`select coalesce(sum("left"), 0)::int as s from app.bonuses where user_id = ${userId} and "left" > 0 and expires_at > now()`)).rows[0] as { s: number };
@@ -41,7 +45,7 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
 
   async function start(chatId: number, from: { id: number; first_name?: string; language_code?: string }) {
     const { user, lang } = await userOf(from.id, from.language_code);
-    const name = (user?.first_name || from.first_name || "").trim() || (lang === "ru" ? "друг" : "дос");
+    const name = (user?.first_name || from.first_name || "").trim() || ({ kk: "дос", ru: "друг", en: "friend" } as const)[lang];
     const packs = user ? await packsOf(user.id) : [];
     if (user && packs.length) {
       const bonus = await bonusOf(user.id);
@@ -57,7 +61,7 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     const { user, lang } = await userOf(from.id, from.language_code);
     const packs = user ? await packsOf(user.id) : [];
     if (!packs.length) return send(chatId, TXT.packsEmpty[lang], [[{ text: B.open[lang], url: app(), style: "primary" }]]);
-    const lines = packs.slice(0, 6).map((p) => TXT.packLine(lang === "ru" && p.title_ru ? p.title_ru : p.title.split(" · ")[0], p.units_left, p.units_total, tgTime(new Date(p.valid_until), dayText(new Date(p.valid_until), lang), "D"))[lang]);
+    const lines = packs.slice(0, 6).map((p) => TXT.packLine(loc(lang, p.title.split(" · ")[0], p.title_ru, p.title_en), p.units_left, p.units_total, tgTime(new Date(p.valid_until), dayText(new Date(p.valid_until), lang), "D"))[lang]);
     if (packs.length > 6) lines.push(TXT.packsMore(packs.length - 6)[lang]);
     return send(chatId, [TXT.packsHead[lang], "", ...lines].join("\n"), [[{ text: B.openPacks[lang], url: app("p_packs"), style: "primary" }]]);
   }
@@ -91,7 +95,7 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
         const { lang } = await userOf(q.from.id, q.from.language_code);
         const done = (await db.execute(sql`update app.packs p set prior_visit = ${pv[2]} from app.users u
           where p.id = ${pv[1]} and u.id = p.user_id and u.telegram_id = ${q.from.id} and p.prior_visit is null returning p.id`)).rows.length > 0;
-        void call("answerCallbackQuery", { callback_query_id: q.id, text: lang === "ru" ? "Спасибо!" : "Рақмет!" });
+        void call("answerCallbackQuery", { callback_query_id: q.id, text: ({ kk: "Рақмет!", ru: "Спасибо!", en: "Thank you!" } as const)[lang] });
         if (done && q.message?.message_id) await call("editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: TXT.priorThanks[lang] });
         return;
       }
@@ -101,7 +105,7 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
         const { lang } = await userOf(q.from.id, q.from.language_code);
         const done = (await db.execute(sql`update app.venue_feedback f set answer = ${vf[2]}, answered_at = now() from app.users u
           where f.id = ${vf[1]} and u.id = f.user_id and u.telegram_id = ${q.from.id} and f.answer is null returning f.id`)).rows.length > 0;
-        void call("answerCallbackQuery", { callback_query_id: q.id, text: lang === "ru" ? "Спасибо!" : "Рақмет!" });
+        void call("answerCallbackQuery", { callback_query_id: q.id, text: ({ kk: "Рақмет!", ru: "Спасибо!", en: "Thank you!" } as const)[lang] });
         if (done && q.message?.message_id) await call("editMessageText", { chat_id: chatId, message_id: q.message.message_id, text: TXT.priorThanks[lang] });
         return;
       }

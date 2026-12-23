@@ -308,7 +308,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const longTitle = (d: { title: string; titleRu?: string }, cur?: { title: string; titleRu: string | null }) =>
     (d.title.length > TITLE_MAX && d.title !== cur?.title.split(" · ")[0]) || ((d.titleRu?.length ?? 0) > TITLE_MAX && d.titleRu !== cur?.titleRu);
   const OfferBody = z.object({
-    title: z.string().trim().min(2).max(60), titleRu: z.string().trim().min(2).max(60).optional(), category: z.string().trim().max(30).optional(), about: z.string().max(500).default(""), aboutRu: z.string().max(500).optional(),
+    title: z.string().trim().min(2).max(60), titleRu: z.string().trim().min(2).max(60).optional(),
+    /** «Ағылшынша атауы (міндетті емес)» (42-құжат): бос жол — өшіру, жоқ — өзгеріссіз */
+    titleEn: z.string().trim().max(60).optional(), category: z.string().trim().max(30).optional(), about: z.string().max(500).default(""), aboutRu: z.string().max(500).optional(),
     sizes: z.array(Size).min(1).max(5), regularUnitPrice: z.number().int().min(50).max(1_000_000), validDays: z.number().int().min(7).max(365),
     rules: z.object({ carry: z.boolean(), extend: z.boolean(), preorder: z.boolean(), branches: z.array(z.string().uuid()).nullable(),
       /** «Тек жоспар бойынша» (Патша, 2026-11-18): клиент тек алдын ала жазылу/жоспар арқылы қолданады; QR мен «қазір» тапсырыс жабық */
@@ -387,7 +389,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (d.publish && ((d.bonus && !d.bonusRu) || (d.perk && !d.perkRu))) return c.json({ ok: false, error: "extras_ru_required" }, 400);
     if (d.rules.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
     const [v] = await db.select().from(venues).where(eq(venues.id, venueId)).limit(1);
-    const [o] = await db.insert(offers).values({ venueId, slug: slugOf(d.title), title: `${d.title} · ${sizes[0].units} дана`, titleRu: d.titleRu ?? null, kind: v.kind, unitName: "дана", units: sizes[0].units, price: sizes[0].price,
+    const [o] = await db.insert(offers).values({ venueId, slug: slugOf(d.title), title: `${d.title} · ${sizes[0].units} дана`, titleRu: d.titleRu ?? null, titleEn: d.titleEn || null, kind: v.kind, unitName: "дана", units: sizes[0].units, price: sizes[0].price,
       regularUnitPrice: d.regularUnitPrice, validDays: d.validDays, sizes: sizes.length > 1 ? sizes : null, details: { about: d.about, aboutRu: d.aboutRu ?? null, ...extraDetails(d) }, photos: d.photos, category: d.category ?? null, rules: { ...d.rules, branches: await ownBranches(venueId, d.rules.branches) },
       status: d.publish ? await statusAfterPublish() : "draft" }).returning();
     if (o.status === "review") await notify?.adminModeration(o.id);
@@ -418,7 +420,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
       if ((d.publish || !draft) && ((d.bonus && !(d.bonusRu ?? cd.bonusRu)) || (d.perk && !(d.perkRu ?? cd.perkRu)))) return c.json({ ok: false, error: "extras_ru_required" }, 400); }
     if (d.rules.saleUntil && d.rules.saleUntil !== (cur.rules as { saleUntil?: string } | null)?.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
     const next = d.publish && draft ? await statusAfterPublish() : cur.status;
-    await db.update(offers).set({ title: `${d.title} · ${(keepSizes ? cur.units : sizes[0].units)} дана`, titleRu: d.titleRu ?? cur.titleRu, validDays: d.validDays, details: { ...(cur.details as object ?? {}), about: d.about, ...(d.aboutRu !== undefined ? { aboutRu: d.aboutRu } : {}), ...extraDetails(d) },
+    await db.update(offers).set({ title: `${d.title} · ${(keepSizes ? cur.units : sizes[0].units)} дана`, titleRu: d.titleRu ?? cur.titleRu, titleEn: d.titleEn === undefined ? cur.titleEn : d.titleEn || null, validDays: d.validDays, details: { ...(cur.details as object ?? {}), about: d.about, ...(d.aboutRu !== undefined ? { aboutRu: d.aboutRu } : {}), ...extraDetails(d) },
       category: d.category ?? null, rules: { ...d.rules, branches: await ownBranches(venueId, d.rules.branches) }, photos: d.photos, regularUnitPrice: keepSizes ? cur.regularUnitPrice : d.regularUnitPrice,
       ...(keepSizes ? {} : { units: sizes[0].units, price: sizes[0].price, sizes: sizes.length > 1 ? sizes : null }),
       ...(d.publish && draft ? { status: next, reviewNote: null } : {}) }).where(eq(offers.id, cur.id)); // түзетіп қайта жіберсе — ескерту өшеді
@@ -443,7 +445,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const bySize = (await db.execute(sql`select units_total::int as units, count(*)::int as n from app.packs where offer_id = ${o.id} and status not in ('pending_payment','refunded') group by 1`)).rows as { units: number; n: number }[];
     const sizes = (o.sizes as { units: number; price: number }[] | null) ?? [{ units: o.units, price: o.price }];
     const all = sizes.some((x) => x.units === o.units) ? sizes : [{ units: o.units, price: o.price }, ...sizes];
-    return c.json({ ok: true, offer: { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.titleRu, kind: o.kind, status: o.status, reviewNote: o.reviewNote, category: o.category, about: (o.details as { about?: string } | null)?.about ?? "", aboutRu: (o.details as { aboutRu?: string } | null)?.aboutRu ?? null,
+    return c.json({ ok: true, offer: { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.titleRu, titleEn: o.titleEn ?? null, kind: o.kind, status: o.status, reviewNote: o.reviewNote, category: o.category, about: (o.details as { about?: string } | null)?.about ?? "", aboutRu: (o.details as { aboutRu?: string } | null)?.aboutRu ?? null,
       packName: (o.details as { packName?: string } | null)?.packName ?? "", packNameRu: (o.details as { packNameRu?: string } | null)?.packNameRu ?? "",
       ...Object.fromEntries((["bonus", "bonusRu", "perk", "perkRu"] as const).map((k) => [k, (o.details as Record<string, string | undefined> | null)?.[k] ?? ""])),
       keywords: (o.details as { keywords?: string[] } | null)?.keywords ?? [],

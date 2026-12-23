@@ -7,12 +7,15 @@ import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { TgCall } from "./api.js";
-import type { BotLang } from "./texts.js";
+import { botLang, type BotLang } from "./texts.js";
+import { loc } from "../i18n.js";
 
-const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"] };
+const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
 const L = {
   kk: { left: "қалды", until: "дейін", used: "Пакет толық қолданылды", expired: "Мерзімі бітті", refunded: "Қайтарылды", open: "Пакетті ашу", cap: "🎟 Пакет картасы" },
   ru: { left: "осталось", until: "до", used: "Пакет полностью использован", expired: "Срок истёк", refunded: "Возвращён", open: "Открыть пакет", cap: "🎟 Карта пакета" },
+  en: { left: "left", until: "until", used: "Pack fully used", expired: "Expired", refunded: "Refunded", open: "Open pack", cap: "🎟 Pack card" },
 };
 /** Виджеттің коды (жіберілгеннен кейін өзгермейді): күйді chatData-дан оқиды, өзгергенде қайта салады. Түстер — чаттың өз түстері. */
 export function packCardHtml(lang: BotLang, bot: string) {
@@ -38,16 +41,18 @@ $('go').onclick=function(){if(d.id&&W)W.openTelegramLink('https://t.me/${bot}?st
 if(W){W.onEvent('chatDataChanged',r)}r();if(W)W.ready()</script>`;
 }
 
-type PackRow = { id: string; tg: string; lang: string; title: string; title_ru: string | null; venue: string; units_left: number; units_total: number; valid_until: Date; status: string; widget_msg_id: number | null; widget_state: string | null };
+type PackRow = { id: string; tg: string; lang: string; title: string; title_ru: string | null; title_en?: string | null; venue: string; units_left: number; units_total: number; valid_until: Date; status: string; widget_msg_id: number | null; widget_state: string | null };
 // Қазақшада «дейін» барыс септігін қалайды: «18 желтоқсанға дейін» (дауысты үндестігіне қарай -ға/-ге/-қа/-ке)
 const MON_DAT = ["қаңтарға", "ақпанға", "наурызға", "сәуірге", "мамырға", "маусымға", "шілдеге", "тамызға", "қыркүйекке", "қазанға", "қарашаға", "желтоқсанға"];
-const untilText = (d: Date, l: BotLang) => { const x = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Almaty" })); return l === "ru" ? `до ${x.getDate()} ${MON.ru[x.getMonth()]}` : `${x.getDate()} ${MON_DAT[x.getMonth()]} дейін`; };
+const untilText = (d: Date, l: BotLang) => { const x = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Almaty" })); return l === "en" ? `until ${MON.en[x.getMonth()]} ${x.getDate()}` : l === "ru" ? `до ${x.getDate()} ${MON.ru[x.getMonth()]}` : `${x.getDate()} ${MON_DAT[x.getMonth()]} дейін`; };
+/** Карта атауы тілге қарай (en → title_en ?? title_ru ?? title) */
+const titleOf = (p: PackRow, l: BotLang) => loc(l, p.title, p.title_ru, p.title_en);
 /** Пакеттің күйі (chat_data): қысқа кілттер — 1024 байт шегіне сыяды */
 export function cardState(p: PackRow) {
-  const l: BotLang = p.lang === "ru" ? "ru" : "kk";
+  const l = botLang(p.lang);
   const expired = new Date(p.valid_until).getTime() < Date.now();
   const s = p.status === "refunded" ? "r" : p.units_left <= 0 || p.status === "used" ? "u" : expired || p.status === "expired" ? "e" : "a";
-  const title = (l === "ru" && p.title_ru ? p.title_ru : p.title).slice(0, 80);
+  const title = titleOf(p, l).slice(0, 80);
   return JSON.stringify({ id: p.id, t: title, v: p.venue.slice(0, 60), l: p.units_left, n: p.units_total, d: untilText(new Date(p.valid_until), l), s });
 }
 
@@ -55,11 +60,11 @@ const escH = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").repla
 /** Мәтіндік карта (виджет жабық болса — 2026-11-13-тен Telegram виджеттерді тек ақ тізімдегі боттарға береді): кәдімгі хабарлама, өзгергенде editMessageText */
 export function packCardText(state: string, lang: BotLang) {
   const d = JSON.parse(state) as { t: string; v: string; l: number; n: number; d: string; s: string };
-  const ru = lang === "ru";
+  const t = L[lang];
   const k = Math.min(d.n, 10), on = d.n ? Math.round((d.l * k) / d.n) : 0;
   const bar = "▰".repeat(on) + "▱".repeat(k - on);
-  const st = d.s === "a" ? d.d : d.s === "u" ? (ru ? "Пакет полностью использован" : "Пакет толық қолданылды") : d.s === "e" ? (ru ? "⏳ Срок истёк" : "⏳ Мерзімі бітті") : (ru ? "↩️ Возвращён" : "↩️ Қайтарылды");
-  return `🎟 <b>${escH(d.t)}</b>\n${escH(d.v)}\n\n<b>${d.l}</b> / ${d.n} ${ru ? "осталось" : "қалды"}   ${bar}\n${escH(st)}`;
+  const st = d.s === "a" ? d.d : d.s === "u" ? t.used : d.s === "e" ? `⏳ ${t.expired}` : `↩️ ${t.refunded}`;
+  return `🎟 <b>${escH(d.t)}</b>\n${escH(d.v)}\n\n<b>${d.l}</b> / ${d.n} ${t.left}   ${bar}\n${escH(st)}`;
 }
 /** Telegram виджетті қайтарса (NOT_ALLOWED) — 6 сағат бойы бірден мәтіндік картамен жібереміз (әр сатып алуда бос сұрау жасамау үшін).
  *  6 сағаттан кейін келесі карта виджетпен қайта байқап көреді (2026-11-27, Патша: «виджет қайта қосылса — енгіз»): Telegram ашса, өзі виджетке көшеді. */
@@ -82,7 +87,7 @@ const TEXT = "T|"; // widget_state басындағы белгі: бұл кар�
 export function packCards(cfg: Config, db: Db, call: TgCall) {
   const bot = cfg.MINIAPP_BOT_USERNAME;
   // Telegram ID-сі жоқ (нативті қосымша) клиентке карта жіберілмейді. where-де жоғарғы деңгейлі OR болмауы керек (бар болса — жақшада)
-  const q = (where: ReturnType<typeof sql>) => db.execute(sql`select p.id, u.telegram_id as tg, u.lang, o.title, o.title_ru, v.name as venue, p.units_left, p.units_total, p.valid_until, p.status, p.widget_msg_id, p.widget_state
+  const q = (where: ReturnType<typeof sql>) => db.execute(sql`select p.id, u.telegram_id as tg, u.lang, o.title, o.title_ru, o.title_en, v.name as venue, p.units_left, p.units_total, p.valid_until, p.status, p.widget_msg_id, p.widget_state
     from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where u.telegram_id is not null and ${where}`).then((r) => r.rows as PackRow[]);
 
   const markupOf = (p: PackRow, l: BotLang) => ({ inline_keyboard: [[{ text: L[l].open, url: `https://t.me/${bot}?startapp=pk_${p.id}`, style: "primary" }]] });
@@ -94,9 +99,9 @@ export function packCards(cfg: Config, db: Db, call: TgCall) {
   }
   /** Мәтіндік картаны виджетке ауыстыру (виджет қайта ашылғанда): алдымен виджет жіберіледі, сәтті болса ғана ескі мәтін өшіріледі */
   async function upgradeCard(p: PackRow): Promise<"ok" | "refused" | "skip"> {
-    const l: BotLang = p.lang === "ru" ? "ru" : "kk";
+    const l = botLang(p.lang);
     const state = cardState(p);
-    const title = (l === "ru" && p.title_ru ? p.title_ru : p.title);
+    const title = titleOf(p, l);
     const r = await sendWidget(p, l, state, title);
     if (!r.ok) return isRefusal(r.description) ? "refused" : "skip";
     const msgId = (r.result as { message_id?: number } | undefined)?.message_id;
@@ -106,9 +111,9 @@ export function packCards(cfg: Config, db: Db, call: TgCall) {
     return "ok";
   }
   async function sendCard(p: PackRow) {
-    const l: BotLang = p.lang === "ru" ? "ru" : "kk";
+    const l = botLang(p.lang);
     const state = cardState(p);
-    const title = (l === "ru" && p.title_ru ? p.title_ru : p.title);
+    const title = titleOf(p, l);
     // Бірінші болып иелік алады (екі қатар шақыру екі карта жібермесін): 0 — «жіберілуде»
     const claimed = (await db.execute(sql`update app.packs set widget_msg_id = 0 where id = ${p.id} and (widget_msg_id is null or widget_msg_id = -1) returning id`)).rows.length;
     if (!claimed) return;
@@ -130,7 +135,7 @@ export function packCards(cfg: Config, db: Db, call: TgCall) {
     const state = cardState(p);
     if (!changed(p) || !p.widget_msg_id || p.widget_msg_id <= 0) return;
     const text = (p.widget_state ?? "").startsWith(TEXT);
-    const l: BotLang = p.lang === "ru" ? "ru" : "kk";
+    const l = botLang(p.lang);
     const r = text
       ? await call("editMessageText", { chat_id: Number(p.tg), message_id: p.widget_msg_id, text: packCardText(state, l), parse_mode: "HTML",
         reply_markup: { inline_keyboard: [[{ text: L[l].open, url: `https://t.me/${bot}?startapp=pk_${p.id}`, style: "primary" }]] } }) // батырма сақталсын

@@ -14,14 +14,14 @@ import { offPeakPrice, type OffPeakT } from "./offpeak.js";
 import { startPurchase } from "./routes/purchases.js";
 
 type Due = { id: string; consent: string | number | null; user_id: string; tg: string | null; username: string | null; units_total: number; carried_in: number; price_paid: number; off_peak: OffPeakT | null; auto_renew_card: string | null;
-  card_ok: boolean; slug: string; title: string; title_ru: string | null; o_status: string; v_status: string; price: number; units: number; sizes: { units: number; price: number }[] | null; rules: { offPeak?: OffPeakT; planOnly?: boolean } | null };
+  card_ok: boolean; slug: string; title: string; title_ru: string | null; title_en: string | null; o_status: string; v_status: string; price: number; units: number; sizes: { units: number; price: number }[] | null; rules: { offPeak?: OffPeakT; planOnly?: boolean } | null };
 
 export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Promise<number> {
   const due = (await db.execute(sql`
     select p.id, p.user_id, u.telegram_id as tg, u.username, p.units_total, p.price_paid, p.off_peak, p.auto_renew_card, extract(epoch from p.auto_renew_at)::bigint as consent,
       coalesce((select sum(e.units_delta) from app.pack_events e where e.pack_id = p.id and e.type = 'carry_in'), 0)::int as carried_in,
       exists (select 1 from app.payment_cards c where c.id = p.auto_renew_card and c.user_id = p.user_id and c.removed_at is null) as card_ok,
-      o.slug, o.title, o.title_ru, o.status as o_status, v.status as v_status, o.price, o.units, o.sizes, o.rules
+      o.slug, o.title, o.title_ru, o.title_en, o.status as o_status, v.status as v_status, o.price, o.units, o.sizes, o.rules
     from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id
     where p.auto_renew and p.renewed_to is null and (p.renew_retry_at is null or p.renew_retry_at <= now()) and p.status in ('active','used','expired') and (p.units_left = 0 or p.valid_until < now())
       -- Соңғы бірлік жоспарға жазылған болса — қызмет көрсетілгенше күтеміз (ақша қызметтен бұрын алынбауы үшін)
@@ -31,7 +31,7 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
   for (const p of due) {
     const stop = async (why: "card" | "price" | "unavailable" | "payment" | "limit") => {
       await db.execute(sql`update app.packs set auto_renew = false where id = ${p.id}`);
-      await notify?.autoRenew(p.user_id, p.title, p.title_ru, { ok: false, why });
+      await notify?.autoRenew(p.user_id, p.title, p.title_ru, { ok: false, why }, p.title_en);
     };
     if (!p.card_ok) { await stop("card"); continue; }
     if (p.o_status !== "active" || p.v_status !== "active") { await stop("unavailable"); continue; }
@@ -51,7 +51,7 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
       await db.execute(sql`update app.packs set renewed_to = ${paidPack} where id = ${p.id}`);
       // Жаңа пакет те автожаңарумен жалғасады (клиент сол келісіммен)
       await db.execute(sql`update app.packs set auto_renew = true, auto_renew_card = ${p.auto_renew_card}, auto_renew_at = (select auto_renew_at from app.packs where id = ${p.id}) where id = ${paidPack}`);
-      if (r.type === "paid") { renewed++; await notify?.autoRenew(p.user_id, p.title, p.title_ru, { ok: true, amount: price, packId: paidPack }); }
+      if (r.type === "paid") { renewed++; await notify?.autoRenew(p.user_id, p.title, p.title_ru, { ok: true, amount: price, packId: paidPack }, p.title_en); }
       continue;
     }
     // Сату лимиті (айлық таусылды не бір адамға шек): ақша алынбайды, автожаңарту тоқтайды — клиент кейін қолмен ала алады
@@ -61,7 +61,7 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
       const [y, m] = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).split("-").map(Number);
       const next = new Date(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T09:00:00+05:00`);
       await db.execute(sql`update app.packs set renew_retry_at = ${next} where id = ${p.id}`);
-      await notify?.autoRenew(p.user_id, p.title, p.title_ru, { ok: false, why: "limit" });
+      await notify?.autoRenew(p.user_id, p.title, p.title_ru, { ok: false, why: "limit" }, p.title_en);
       continue;
     }
     if (r.type === "error" && r.code === "offer_unavailable") { await stop("unavailable"); continue; }

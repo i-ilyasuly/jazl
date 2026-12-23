@@ -24,7 +24,7 @@ export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS прова
 
 const Client = z.object({ platform: z.enum(["ios", "android", "web"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
 const Name = z.string().trim().max(60).optional();
-const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "telegram", "whatsapp", "sms"]).optional(), /** WhatsApp үлгісінің тілі (қосымша тілі) */ lang: z.enum(["kk", "ru"]).optional() }).strict();
+const PhoneStart = z.object({ phone: z.string().min(5).max(24), /** «sms» — Telegram-ға келмесе, SMS-пен қайта сұрау */ channel: z.enum(["auto", "telegram", "whatsapp", "sms"]).optional(), /** WhatsApp үлгісінің тілі (қосымша тілі) */ lang: z.enum(["kk", "ru", "en"]).optional() }).strict();
 const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/), client: Client,
   /** Тек бар аккаунтқа кіру (веб-жою беті): нөмірге аккаунт болмаса — жаңасын ашпай, account_not_found */ existingOnly: z.boolean().optional() }).strict();
 const PhoneLink = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/) }).strict();
@@ -78,7 +78,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)));
     const [row] = await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) }).returning({ id: otpCodes.id });
     let channel: "telegram" | "whatsapp" | "sms";
-    try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", lang: b.data.lang, text: `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
+    try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", lang: b.data.lang, text: b.data.lang === "en" ? `Medeo code: ${code}. Don't share it with anyone.` : `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
     catch (e) {
       // Код жетпеді — жазбаны өшіреміз: сәтсіз жіберу 60 с күтуге де, сағаттық/тәуліктік шекке де есептелмейді (шолу, 2026-11-30)
       await db.delete(otpCodes).where(eq(otpCodes.id, row.id));

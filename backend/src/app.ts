@@ -248,7 +248,8 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
 
   // notify — клиенттің бот хабарландыру баптаулары (Figma «Хабарландырулар»): мерзім ескертуі т.б.
   // firstName/lastName — нативті қосымша үшін (телефонмен кірген клиенттің аты Telegram-нан келмейді)
-  const Patch = z.object({ lang: z.enum(["kk", "ru"]).optional(), city: z.string().min(2).max(40).optional(),
+  // lang: «en» — ағылшын тілі (42-құжат, 2026-12-23); ескі қосымша kk/ru жіберуін жалғастырады
+  const Patch = z.object({ lang: z.enum(["kk", "ru", "en"]).optional(), city: z.string().min(2).max(40).optional(),
     firstName: z.string().trim().min(1).max(60).optional(), lastName: z.string().trim().max(60).nullable().optional(),
     notify: z.object({ expiry: z.boolean(), rating: z.boolean(), offers: z.boolean(), promo: z.boolean() }).partial().strict().optional() }).strict();
   app.patch("/v1/me", async (c) => {

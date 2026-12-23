@@ -90,7 +90,7 @@ d("Medeo боты", () => {
     expect(sent.length).toBe(k);
   });
 
-  it("баптау: басқа бот болса — ештеңе өзгертілмейді; дұрыс бот — мәзір (бұрынғы домен), екі тілде командалар мен сипаттамалар, вебхук құпиясымен", async () => {
+  it("баптау: басқа бот болса — ештеңе өзгертілмейді; дұрыс бот — мәзір (бұрынғы домен), үш тілде (kk, ru, en) командалар мен сипаттамалар, вебхук құпиясымен", async () => {
     const calls: Sent[] = []; const logs: string[] = [];
     const mk = (username: string, menuUrl?: string): TgCall => async (method, body) => {
       calls.push({ method, body: (body ?? {}) as Record<string, unknown> });
@@ -105,7 +105,7 @@ d("Medeo боты", () => {
     expect(await runSetup(cfg, mk("Mmedeo_bot", "https://miniapp-fkro.vercel.app/"), (s) => logs.push(s))).toBe(true);
     const by = (m: string) => calls.filter((c) => c.method === m).map((c) => c.body);
     expect(by("setChatMenuButton")[0]).toMatchObject({ menu_button: { type: "web_app", web_app: { url: "https://miniapp-fkro.vercel.app/" } } });
-    expect(by("setMyCommands").map((b) => b.language_code)).toEqual([undefined, "ru"]);
+    expect(by("setMyCommands").map((b) => b.language_code)).toEqual([undefined, "ru", "en"]);
     expect(by("setMyDescription").every((b) => String(b.description).length <= 512)).toBe(true);
     expect(by("setMyShortDescription").every((b) => String(b.short_description).length <= 120)).toBe(true);
     expect(by("setWebhook")[0]).toMatchObject({ url: "https://api.example.com/bot/webhook", secret_token: webhookSecret(cfg), allowed_updates: ["message", "callback_query"] });

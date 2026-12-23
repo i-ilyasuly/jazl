@@ -18,7 +18,7 @@ import type { Config } from "../config.js";
 
 export type SmsChannel = "telegram" | "whatsapp" | "sms";
 /** Кодты жіберу: phone — +77XXXXXXXXX, text — толық SMS мәтіні, code — 6 таңба; prefer — нақты арна не auto (ретімен) */
-export type CodeSender = (m: { phone: string; text: string; code: string; prefer?: "auto" | SmsChannel; /** клиент тілі: WhatsApp үлгісінің тілі */ lang?: "kk" | "ru" }) => Promise<{ channel: SmsChannel }>;
+export type CodeSender = (m: { phone: string; text: string; code: string; prefer?: "auto" | SmsChannel; /** клиент тілі: WhatsApp үлгісінің тілі */ lang?: "kk" | "ru" | "en" }) => Promise<{ channel: SmsChannel }>;
 export type Fetch = typeof fetch;
 
 export class SmsError extends Error {
@@ -78,7 +78,7 @@ export function whatsappCloud(o: { token: string; phoneNumberId: string; templat
   };
 }
 
-type Send = (phone: string, text: string, code: string, lang?: "kk" | "ru") => Promise<void>;
+type Send = (phone: string, text: string, code: string, lang?: "kk" | "ru" | "en") => Promise<void>;
 /** Қолжетімді арналар реті бойынша (OTP_CHANNELS, әдепкі: telegram,whatsapp,sms) */
 export function otpChannels(cfg: Config, opts: { fetch?: Fetch; ttl?: number } = {}): { name: SmsChannel; send: Send }[] {
   if (cfg.SMS_PROVIDER === "off" || cfg.SMS_PROVIDER === "test") return [];
@@ -92,7 +92,8 @@ export function otpChannels(cfg: Config, opts: { fetch?: Fetch; ttl?: number } =
     ? whatsappCloud({ token: cfg.WA_TOKEN, phoneNumberId: cfg.WA_PHONE_NUMBER_ID, template: cfg.WA_TEMPLATE, lang: cfg.WA_TEMPLATE_LANG, version: cfg.WA_GRAPH_VERSION }, f) : null;
   const all: Record<SmsChannel, Send | null> = {
     telegram: tg && ((p, _t, c) => tg(p, c)),
-    whatsapp: wa && ((p, _t, c, l) => wa(p, c, l)),
+    // Ағылшынша WhatsApp үлгісі Meta-да бекітілгені белгісіз (бекітілмеген тілде Meta қате береді): ағылшын тілді клиентке әдепкі тілдегі (WA_TEMPLATE_LANG) үлгі кетеді
+    whatsapp: wa && ((p, _t, c, l) => wa(p, c, l === "en" ? undefined : l)),
     sms: smsFn && ((p, t) => smsFn(p, t)),
   };
   const order = cfg.OTP_CHANNELS.split(",").map((x) => x.trim()).filter((x): x is SmsChannel => x === "telegram" || x === "whatsapp" || x === "sms");

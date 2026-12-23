@@ -68,13 +68,13 @@ export async function releaseBonus(db: Db, paymentId: string) {
 export async function creditBreakage(db: Db, now = new Date()) {
   const s = await getSettings(db);
   return db.transaction(async (tx) => {
-    const due = await rows<{ id: string; user_id: string; units_left: number; left_value: number; title: string; title_ru: string | null; venue_id: string; scope: string; venue: string }>(tx, sql`
-      select p.id, p.user_id, p.units_left, ${leftValueSql()} as left_value, o.title, o.title_ru, o.venue_id, p.bonus_scope as scope, v.name as venue
+    const due = await rows<{ id: string; user_id: string; units_left: number; left_value: number; title: string; title_ru: string | null; title_en: string | null; venue_id: string; scope: string; venue: string }>(tx, sql`
+      select p.id, p.user_id, p.units_left, ${leftValueSql()} as left_value, o.title, o.title_ru, o.title_en, o.venue_id, p.bonus_scope as scope, v.name as venue
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id
       where p.status = 'active' and p.units_left > 0 and p.value_total > 0 and p.valid_until < ${now}::timestamptz - make_interval(days => ${s.graceDays})
         and not exists (select 1 from app.bonuses b where b.pack_id = p.id)
       order by p.valid_until limit 500 for update of p skip locked`);
-    const out: { userId: string; packId: string; amount: number; units: number; title: string; titleRu: string | null; onlyAt: string | null; months: number }[] = [];
+    const out: { userId: string; packId: string; amount: number; units: number; title: string; titleRu: string | null; titleEn: string | null; onlyAt: string | null; months: number }[] = [];
     for (const p of due) {
       const amount = Number(p.left_value);
       const only = p.scope === "venue"; const months = only ? s.bonusVenueMonths : s.bonusMonths;
@@ -82,7 +82,7 @@ export async function creditBreakage(db: Db, now = new Date()) {
       await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'bonus', ${-p.units_left}, ${JSON.stringify({ amount })}::jsonb)`);
       if (amount > 0) await tx.execute(sql`insert into app.bonuses (user_id, kind, amount, "left", pack_id, units, venue_id, expires_at)
         values (${p.user_id}, 'breakage', ${amount}, ${amount}, ${p.id}, ${p.units_left}, ${only ? p.venue_id : null}, ${now}::timestamptz + make_interval(months => ${months})) on conflict (pack_id) do nothing`);
-      out.push({ userId: p.user_id, packId: p.id, amount, units: Number(p.units_left), title: p.title, titleRu: p.title_ru, onlyAt: only ? p.venue : null, months });
+      out.push({ userId: p.user_id, packId: p.id, amount, units: Number(p.units_left), title: p.title, titleRu: p.title_ru, titleEn: p.title_en, onlyAt: only ? p.venue : null, months });
     }
     return out;
   });

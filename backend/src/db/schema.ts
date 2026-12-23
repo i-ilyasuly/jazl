@@ -106,6 +106,8 @@ export const venues = app.table("venues", {
   kind: kind("kind").notNull(),
   city: text("city").notNull(),
   about: text("about"),
+  /** Сипаттаманың ағылшыншасы (0057, міндетті емес): жоқ болса — about */
+  aboutEn: text("about_en"),
   logoUrl: text("logo_url"),
   coverUrl: text("cover_url"),
   rating: doublePrecision("rating"),
@@ -203,6 +205,8 @@ export const offers = app.table("offers", {
   title: text("title").notNull(),
   /** Атаудың орысша нұсқасы (тек атауы, «· 4 дана»-сыз): мекеме ұсыныс жариялағанда екі тілде жазады (Патша, 2026-11-18) */
   titleRu: text("title_ru"),
+  /** Атаудың ағылшыншасы (0057, міндетті емес): жоқ болса — title_ru, ол да жоқ болса — title */
+  titleEn: text("title_en"),
   kind: kind("kind").notNull(),
   unitName: text("unit_name").notNull(),
   units: smallint("units").notNull(),
@@ -521,12 +525,14 @@ export const complaints = app.table("complaints", {
   createdAt: created(),
 }, (t) => [index("complaints_venue").on(t.venueId, t.status)]);
 
-/** Клиенттің хабарламалар жәшігі (0046, Figma 19-B): клиентке кеткен әр хабар екі тілде; read_at — оқылған сәт. */
+/** Клиенттің хабарламалар жәшігі (0046, Figma 19-B): клиентке кеткен әр хабар екі тілде (0057: ағылшыншасы да); read_at — оқылған сәт. */
 export const userInbox = app.table("user_inbox", {
   id: id(),
   userId: uuid("user_id").notNull().references(() => users.id),
   textKk: text("text_kk").notNull(),
   textRu: text("text_ru").notNull(),
+  /** Ағылшынша мәтін (0057): ескі жазбада бос — орысшасы көрсетіледі */
+  textEn: text("text_en"),
   start: text("start"),
   url: text("url"),
   readAt: timestamp("read_at", { withTimezone: true }),

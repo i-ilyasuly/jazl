@@ -15,6 +15,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import type { Env } from "../app.js";
+import { langOf, loc } from "../i18n.js";
 
 const KINDS = ["food", "coffee", "hair"] as const;
 type Kind = (typeof KINDS)[number];
@@ -31,16 +32,16 @@ export function meExtraRoutes(db: Db) {
     const limit = Math.min(50, Math.max(1, Number(c.req.query("limit")) || 20));
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
-    const lang = u.lang === "ru" ? "ru" : "kk";
-    const list = await rows<{ id: string; text_kk: string; text_ru: string; start: string | null; url: string | null; read_at: Date | null; created_at: Date }>(sql`
-      select id, text_kk, text_ru, start, url, read_at, created_at from app.user_inbox
+    const lang = langOf(u.lang);
+    const list = await rows<{ id: string; text_kk: string; text_ru: string; text_en: string | null; start: string | null; url: string | null; read_at: Date | null; created_at: Date }>(sql`
+      select id, text_kk, text_ru, text_en, start, url, read_at, created_at from app.user_inbox
       where user_id = ${u.id} and hidden_at is null ${before ? sql`and created_at < ${before}` : sql``}
       order by created_at desc, id desc limit ${limit + 1}`);
     const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${u.id} and read_at is null and hidden_at is null`);
     const page = list.slice(0, limit);
     return c.json({
       ok: true, unread: n,
-      items: page.map((x) => ({ id: x.id, text: lang === "ru" ? x.text_ru : x.text_kk, start: x.start, url: x.url, read: Boolean(x.read_at), createdAt: new Date(x.created_at).toISOString() })),
+      items: page.map((x) => ({ id: x.id, text: loc(lang, x.text_kk, x.text_ru, x.text_en), start: x.start, url: x.url, read: Boolean(x.read_at), createdAt: new Date(x.created_at).toISOString() })),
       next: list.length > limit ? new Date(page[page.length - 1].created_at).toISOString() : null,
     });
   });
@@ -98,7 +99,7 @@ export function meExtraRoutes(db: Db) {
     const cur = out[out.length - 1], prev = out.length > 1 ? out[out.length - 2] : null;
     const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from app.packs where user_id = ${u.id} and status = 'active' and units_left > 0`);
     // «Пакеттер бойынша» (Figma 17-B): ағымдағы айдағы үнем ұсыныс бойынша, көбі жоғарыда
-    const byOffer = await rows<{ slug: string; title: string; title_ru: string | null; venue: string; kind: Kind; photo: string | null; saving: number; units: number }>(sql`
+    const byOffer = await rows<{ slug: string; title: string; title_ru: string | null; title_en: string | null; venue: string; kind: Kind; photo: string | null; saving: number; units: number }>(sql`
       with used as (
         select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
         where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
@@ -106,10 +107,10 @@ export function meExtraRoutes(db: Db) {
         select o.done_at as at, 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
         where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
       )
-      select f.slug, f.title, f.title_ru, v.name as venue, v.kind, f.photos[1] as photo, greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
+      select f.slug, f.title, f.title_ru, f.title_en, v.name as venue, v.kind, f.photos[1] as photo, greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
       from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
       where to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') = ${keys[keys.length - 1]}
-      group by f.slug, f.title, f.title_ru, v.name, v.kind, f.photos[1] order by 7 desc limit 20`);
+      group by f.slug, f.title, f.title_ru, f.title_en, v.name, v.kind, f.photos[1] order by 8 desc limit 20`);
     // Duet 2 · 15 «Үнем» (883:14798): Medeo-мен барлық уақыттағы үнем және оны «шамамен N латте» деп көрсету үшін бір латтенің
     // әдеттегі бағасы (латте ұсыныстарының орташасы; жоқ болса — кофе санатының орташасы). Ақша ережесі емес — тек көрсету.
     const [{ alltime }] = await rows<{ alltime: number }>(sql`
@@ -128,7 +129,7 @@ export function meExtraRoutes(db: Db) {
       )::int as latte`);
     return c.json({
       ok: true, currency: "KZT", allTime: alltime, lattePrice: latte ?? null,
-      byOffer: byOffer.map((x) => ({ slug: x.slug, title: (u.lang === "ru" && x.title_ru ? x.title_ru : x.title).split(" · ")[0], venue: x.venue, kind: x.kind, photo: x.photo, saving: x.saving, units: x.units })),
+      byOffer: byOffer.map((x) => ({ slug: x.slug, title: loc(langOf(u.lang), x.title, x.title_ru, x.title_en).split(" · ")[0], venue: x.venue, kind: x.kind, photo: x.photo, saving: x.saving, units: x.units })),
       months: out.map(({ month, total, byKind }) => ({ month, total, byKind })),
       // full — пакетсіз төлер еді (бөлек баға × бірлік), paid — пакетпен төлегені (Duet 2 · 15 «Пакетсіз … төлер едіңіз, … төледіңіз»)
       current: { ...cur, activePacks: n, avgPerUnit: cur.units ? Math.round(cur.total / cur.units) : 0, deltaPrev: prev ? cur.total - prev.total : null },
@@ -138,13 +139,13 @@ export function meExtraRoutes(db: Db) {
   // ♥ Таңдаулылар (Figma 18-A «Көлденең», профильдегі «5 ұсыныс · 2 мекеме»)
   r.get("/favorites", async (c) => {
     const u = c.get("user");
-    const list = await rows<{ slug: string; title: string; title_ru: string | null; status: string; price: number; units: number; unit_name: string; regular_unit_price: number; photo: string | null; venue: string; venue_slug: string; kind: string; created_at: Date }>(sql`
-      select f.slug, f.title, f.title_ru, f.status, f.price, f.units, f.unit_name, f.regular_unit_price, f.photos[1] as photo, v.name as venue, v.slug as venue_slug, v.kind, x.created_at
+    const list = await rows<{ slug: string; title: string; title_ru: string | null; title_en: string | null; status: string; price: number; units: number; unit_name: string; regular_unit_price: number; photo: string | null; venue: string; venue_slug: string; kind: string; created_at: Date }>(sql`
+      select f.slug, f.title, f.title_ru, f.title_en, f.status, f.price, f.units, f.unit_name, f.regular_unit_price, f.photos[1] as photo, v.name as venue, v.slug as venue_slug, v.kind, x.created_at
       from app.favorites x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
       where x.user_id = ${u.id} order by x.created_at desc limit 200`);
     return c.json({
       ok: true, count: { offers: list.length, venues: new Set(list.map((x) => x.venue_slug)).size },
-      items: list.map((x) => ({ slug: x.slug, title: u.lang === "ru" && x.title_ru ? x.title_ru : x.title, status: x.status, price: x.price, units: x.units, unitName: x.unit_name,
+      items: list.map((x) => ({ slug: x.slug, title: loc(langOf(u.lang), x.title, x.title_ru, x.title_en), status: x.status, price: x.price, units: x.units, unitName: x.unit_name,
         discountPct: x.regular_unit_price * x.units > 0 ? Math.max(0, Math.round((1 - x.price / (x.regular_unit_price * x.units)) * 100)) : 0,
         photo: x.photo, venue: { name: x.venue, slug: x.venue_slug, kind: x.kind }, addedAt: new Date(x.created_at).toISOString() })),
     });
@@ -185,7 +186,7 @@ export function meExtraRoutes(db: Db) {
     const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 30));
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
-    const list = await rows<{ id: string; type: "qr" | "order"; at: Date; units: number; amount: number | null; cancelled: boolean; title: string; title_ru: string | null; regular: number;
+    const list = await rows<{ id: string; type: "qr" | "order"; at: Date; units: number; amount: number | null; cancelled: boolean; title: string; title_ru: string | null; title_en: string | null; regular: number;
       venue: string; kind: string; address: string; receipt_no: number | null }>(sql`
       with x as (
         select r.id, 'qr' as type, r.created_at as at, r.units, r.amount, r.cancelled_at is not null as cancelled, r.pack_id, r.branch_id
@@ -194,7 +195,7 @@ export function meExtraRoutes(db: Db) {
         select o.id, 'order', coalesce(o.done_at, o.created_at), 1, o.amount, false, o.pack_id, o.branch_id
         from app.orders o where o.user_id = ${u.id} and o.status = 'done'
       )
-      select x.id, x.type, x.at, x.units, x.amount, x.cancelled, f.title, f.title_ru, f.regular_unit_price as regular, v.name as venue, v.kind, b.address,
+      select x.id, x.type, x.at, x.units, x.amount, x.cancelled, f.title, f.title_ru, f.title_en, f.regular_unit_price as regular, v.name as venue, v.kind, b.address,
         (select rc.no from app.receipts rc where rc.kind = 'use' and rc.user_id = ${u.id}
            and (rc.internal->>'redemptionId' = x.id::text or rc.internal->>'orderId' = x.id::text) limit 1) as receipt_no
       from x join app.packs p on p.id = x.pack_id join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.branches b on b.id = x.branch_id
@@ -203,7 +204,7 @@ export function meExtraRoutes(db: Db) {
     const page = list.slice(0, limit);
     return c.json({
       ok: true,
-      items: page.map((x) => ({ id: x.id, type: x.type, at: new Date(x.at).toISOString(), units: x.units, title: u.lang === "ru" && x.title_ru ? x.title_ru : x.title,
+      items: page.map((x) => ({ id: x.id, type: x.type, at: new Date(x.at).toISOString(), units: x.units, title: loc(langOf(u.lang), x.title, x.title_ru, x.title_en),
         venue: x.venue, kind: x.kind, address: x.address, amount: x.amount, saved: x.amount === null || x.cancelled ? 0 : Math.max(0, x.regular * x.units - x.amount),
         cancelled: x.cancelled, receiptNo: x.receipt_no ? `MD-${x.receipt_no}` : null })),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
@@ -218,9 +219,9 @@ export function meExtraRoutes(db: Db) {
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
     const list = await rows<{ id: string; at: Date; amount: number; status: string; method: string; refunded: number; meta: Record<string, unknown> | null; pack_id: string | null;
-      title: string | null; title_ru: string | null; units: number | null; unit_name: string | null; venue: string | null; kind: string | null; photo: string | null; brand: string | null; last4: string | null }>(sql`
+      title: string | null; title_ru: string | null; title_en: string | null; units: number | null; unit_name: string | null; venue: string | null; kind: string | null; photo: string | null; brand: string | null; last4: string | null }>(sql`
       select y.id, coalesce(y.paid_at, y.created_at) as at, y.amount, y.status, y.method, y.refunded, y.meta, y.pack_id,
-        f.title, f.title_ru, f.units, f.unit_name, v.name as venue, v.kind, f.photos[1] as photo, pc.brand, pc.last4
+        f.title, f.title_ru, f.title_en, f.units, f.unit_name, v.name as venue, v.kind, f.photos[1] as photo, pc.brand, pc.last4
       from app.payments y left join app.packs p on p.id = y.pack_id left join app.offers f on f.id = p.offer_id left join app.venues v on v.id = f.venue_id
       left join app.payment_cards pc on pc.id = y.card_id
       where y.user_id = ${u.id} and y.status in ('paid', 'refunded') ${before ? sql`and coalesce(y.paid_at, y.created_at) < ${before}` : sql``}
@@ -235,7 +236,7 @@ export function meExtraRoutes(db: Db) {
         const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? "Medeo бонусы" : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
         return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + bonus, method: x.method, label, auto: Boolean(m.auto),
           status: x.status === "refunded" || (x.refunded > 0 && x.refunded >= x.amount) ? "refunded" : "paid", refunded: x.refunded, count,
-          title: x.title ? (u.lang === "ru" && x.title_ru ? x.title_ru : x.title).split(" · ")[0] : null, units: x.units, unitName: x.unit_name, venue: x.venue, kind: x.kind, photo: x.photo, packId: x.pack_id };
+          title: x.title ? loc(langOf(u.lang), x.title, x.title_ru, x.title_en).split(" · ")[0] : null, units: x.units, unitName: x.unit_name, venue: x.venue, kind: x.kind, photo: x.photo, packId: x.pack_id };
       }),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
     });
@@ -266,7 +267,7 @@ export function meExtraRoutes(db: Db) {
       favorites: await q(sql`select f.title, v.name as venue, x.created_at from app.favorites x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id where x.user_id = ${u.id}`),
       follows: await q(sql`select v.name as venue, x.created_at from app.venue_follows x join app.venues v on v.id = x.venue_id where x.user_id = ${u.id}`),
       bonuses: await q(sql`select amount, "left", created_at from app.bonuses where user_id = ${u.id} order by created_at desc`).catch(() => []),
-      notifications: await q(sql`select text_kk, text_ru, read_at, created_at from app.user_inbox where user_id = ${u.id} order by created_at desc limit 1000`),
+      notifications: await q(sql`select text_kk, text_ru, text_en, read_at, created_at from app.user_inbox where user_id = ${u.id} order by created_at desc limit 1000`),
     };
     return c.body(JSON.stringify(data, null, 2), 200, { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="medeo-data.json"`, "Cache-Control": "no-store" });
   });
