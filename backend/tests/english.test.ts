@@ -168,7 +168,7 @@ d("Ағылшын тілі: сервер", () => {
     expect(doner.details).toMatchObject({ takeRu: "в заведении или с собой", takeEn: "dine in or takeout", useEn: "Scan the QR at the counter" });
     expect(doner.details.includesEn).toEqual(["Lavash, chicken, vegetables, house sauce", { g: "Packaging included in the price" }, "Drink and extra meat not included"]);
     expect((doner.details.aboutEn as unknown[])[0]).toEqual({ g: "Hot, freshly made" });
-    expect(doner.details.packNameEn).toBeUndefined(); // пакет атауы — Патшаның шешімін күтеді
+    expect(doner.details.packNameEn).toBeUndefined(); // бар пакеттің брендтік атауы аударылмайды (Патша, 2026-12-24)
     expect(doner.title_en).toBe("Chicken doner");
     const pizza = await det("pizza");
     expect(pizza.details.take).toBe("Тек мекемеде"); expect(pizza.details.takeEn).toBeUndefined();

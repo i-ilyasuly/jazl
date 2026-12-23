@@ -1,6 +1,6 @@
 -- Бастапқы (сынақ) пакеттердің мекеме мәтіндерінің орысшасы мен ағылшыншасы (42-құжат, Патша 2026-12-24: «екеуін бірге» — код және бар пакеттердің мәтіні).
 -- Тек сынақ мекемелері, тек мәтіні бастапқы қазақша мәтінмен ДӘЛ сәйкес келетіндері және аудармасы әлі жоқтары: мекеме өзі өзгерткен мәтін, өзі жазған аударма қозғалмайды.
--- Пакет атауы (packName) бұл жерде жоқ: аудару-аудармау Патшаның шешімін күтіп тұр (0036: «брендтік пакет атауы аударылмайды»).
+-- Пакет атауы (packName) әдейі жоқ: бар пакеттердің брендтік атауы барлық тілде өзгеріссіз қалады (Патша, 2025-11-25 және 2026-12-24 қайта растады; 0036).
 -- Ұсыныс атауының ағылшыншасы (title_en) да осында (бұрынғы scripts/fill-title-en.sql), тек бос болса.
 UPDATE "app"."offers" o SET details = o.details || jsonb_build_object('takeRu', 'в заведении или с собой', 'takeEn', 'dine in or takeout') FROM "app"."venues" v WHERE v.id = o.venue_id AND v.slug IN ('damdi', 'kebab', 'bahandi', 'dodo', 'coffee-lab', 'tan', 'qala-coffee', 'qala-barber') AND o.details->>'take' = 'мекемеде немесе алып кету' AND NOT (o.details ? 'takeEn') AND NOT (o.details ? 'takeRu');
 UPDATE "app"."offers" o SET details = o.details || jsonb_build_object('takeRu', 'по предварительной записи', 'takeEn', 'by appointment') FROM "app"."venues" v WHERE v.id = o.venue_id AND v.slug IN ('damdi', 'kebab', 'bahandi', 'dodo', 'coffee-lab', 'tan', 'qala-coffee', 'qala-barber') AND o.details->>'take' = 'алдын ала жазылу арқылы' AND NOT (o.details ? 'takeEn') AND NOT (o.details ? 'takeRu');
