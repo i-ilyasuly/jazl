@@ -5,9 +5,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-type Keys = { me: string; theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string; rateHidden: string; kaspiPhone: string; bio: string; bioSet: string; inboxHidden: string; packsCache: string; /** осы телефонда бұрын кірген аккаунт болды ма (шыққанда да қалады) */ hadAccount: string };
+type Keys = { me: string; theme: string; lang: string; city: string; onboarded: string; recentSearches: string; catalog: string; locAsked: string; rateHidden: string; kaspiPhone: string; bio: string; bioSet: string; inboxHidden: string; packsCache: string; /** осы телефонда бұрын кірген аккаунт болды ма (шыққанда да қалады) */ hadAccount: string; /** Telegram-да растап жатқан сәттің бір реттік кілті (PKCE) */ tgLogin: string };
 const P = 'medeo.';
-const SECURE = new Set<keyof Keys>(['kaspiPhone', 'me']); // me — соңғы профиль (аты, нөмірі): ашылғанда серверді күтпеу үшін
+const SECURE = new Set<keyof Keys>(['kaspiPhone', 'me', 'tgLogin']); // me — соңғы профиль (аты, нөмірі): ашылғанда серверді күтпеу үшін
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
 const sk = (k: string) => `medeo.p.${k}`; // SecureStore кілтінде тек [A-Za-z0-9._-]
 const SOPT: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };

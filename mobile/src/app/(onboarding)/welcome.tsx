@@ -16,6 +16,7 @@ import { useAppConfig } from '@/auth/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppleLogo, GoogleLogo, TelegramBig } from '@/auth/brand';
 import { useGoogle } from '@/auth/google';
+import { useTelegram } from '@/auth/telegramLogin';
 import { RestingFlower } from '@/brand/Logo';
 import { OPENING_SIZE } from '@/brand/Opening';
 import { useOpening } from '@/brand/opening-store';
@@ -81,6 +82,7 @@ export default function Welcome() {
   const { status, finishOnboarding } = useAuth();
   const auth = useAppConfig().data?.auth;
   const google = useGoogle();
+  const tg = useTelegram();
   const toast = useToast();
   useEffect(() => { void prefs.get('city').then((v) => { if (!v) void prefs.set('city', CITIES.find((x) => x.open)!.key); }); }, []); // кіргенде аккаунтқа жазылады
   const gone = useRef(false);
@@ -154,7 +156,7 @@ export default function Welcome() {
 
   const apple = auth?.apple === true, telegram = auth?.telegram !== false;
   // Үлкені — Google; ол қосылмаған телефонда (iOS, Google қызметі жоқ нұсқа) — Telegram
-  const tgPill = <Pill id="telegram" big={!google.ready} label={google.ready ? 'Telegram' : t('Telegram арқылы кіру')} a11y={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} onPress={() => router.push('/telegram')} />;
+  const tgPill = <Pill id="telegram" big={!google.ready} label={google.ready ? 'Telegram' : t('Telegram арқылы кіру')} a11y={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login()} />;
 
   return (
     <TextScale.Provider value={k}>

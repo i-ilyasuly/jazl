@@ -9,10 +9,11 @@ import type { Lang } from '@/i18n';
 import type { User } from './AuthProvider';
 
 export type OtpChannel = 'telegram' | 'whatsapp' | 'sms';
+export type TgLoginConfig = { clientId: string; redirectUri: string };
 export type AppConfig = {
   updateRequired: boolean;
   storeUrls: { ios: string | null; android: string | null };
-  auth: { phone: boolean; apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; otpChannels: OtpChannel[] };
+  auth: { phone: boolean; apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; /** Telegram-ның ресми кіруі қосулы болса (src/auth/telegramLogin.ts); әйтпесе бот арқылы растау */ telegramLogin?: TgLoginConfig | null; otpChannels: OtpChannel[] };
   support: { telegram: string };
 };
 
@@ -51,6 +52,9 @@ export type GoogleToken = { idToken: string; nonce: string };
 export const googleSignIn = (g: GoogleToken) => api.post<SignedIn>('/v1/auth/google', { ...g, client: clientInfo() }, { auth: false });
 /** Google-ды кірген аккаунтқа байлау: басқа аккаунтта болса — 409 identity_in_use */
 export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/identities/google', g);
+
+export const telegramOidc = (idToken: string) => api.post<SignedIn>('/v1/auth/telegram/oidc', { idToken, client: clientInfo() }, { auth: false });
+export const linkTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken });
 
 /** Telegram Login деректері (backend TgData — 7 өріс, strict) */
 export type TgLogin = { id: number; first_name: string; last_name?: string; username?: string; photo_url?: string; auth_date: number; hash: string };

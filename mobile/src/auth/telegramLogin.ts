@@ -1,0 +1,80 @@
+// Telegram-ның ресми кіруі — «Log In With Telegram» (core.telegram.org/bots/telegram-login, 2026-12-23).
+// Telegram-ның ашық Android/iOS SDK-сы (MIT, github.com/TelegramMessenger/telegram-login-android) істейтін қадамдар, бөтен кітапханасыз:
+//   1) PKCE кілті жасалады → oauth.telegram.org/crossapp → Telegram қосымшасының өз терезесі ашылады (жоқ болса — браузердегі беті);
+//   2) адам растаған соң Telegram https://app…-login.tg.dev/tglogin?code=… сілтемесімен қосымшаны қайта ашады (+native-intent → /tglogin);
+//   3) код id_token-ге ауысады, оны сервер тексереді (POST /v1/auth/telegram/oidc). Client Secret қосымшада жоқ, керек те емес.
+// Кілт SecureStore-да: Telegram ашылып тұрғанда жүйе қосымшаны жапса да, оралғанда кіру жалғасады.
+import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback, useState } from 'react';
+import { Platform } from 'react-native';
+
+import { useAppConfig, type TgLoginConfig } from '@/auth/api';
+import { prefs } from '@/lib/prefs';
+
+const BASE = 'https://oauth.telegram.org';
+/** profile — нөмірлі ID мен аты-жөні (бұрынғы аккаунтты осы ID-мен табамыз); bot_access — боттан «Тапсырыс дайын» хабары келуі үшін */
+const SCOPE = 'openid profile telegram:bot_access';
+const TTL_MS = 15 * 60_000;
+
+export type TgGoal = { link?: boolean; next?: string };
+type Pending = TgGoal & TgLoginConfig & { verifier: string; at: number };
+export class TgLoginError extends Error { constructor(public code: 'expired' | 'failed') { super(code); } }
+
+const form = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+
+async function telegramUrl(query: string): Promise<string | null> {
+  const stop = new AbortController();
+  const id = setTimeout(() => stop.abort(), 8000);
+  try {
+    const r = await fetch(`${BASE}/crossapp?${query}`, { headers: { Accept: 'application/json' }, signal: stop.signal });
+    const j = (await r.json()) as { url?: string; result?: { url?: string } };
+    const u = j.url ?? j.result?.url;
+    return r.ok && u && /^(tg:\/\/|https:\/\/t\.me\/)/.test(u) ? u : null;
+  } catch { return null; } finally { clearTimeout(id); }
+}
+
+export async function startTelegram(cfg: TgLoginConfig, goal: TgGoal = {}): Promise<void> {
+  const verifier = Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 });
+  const pending: Pending = { ...goal, clientId: cfg.clientId, redirectUri: cfg.redirectUri, verifier, at: Date.now() };
+  await prefs.set('tgLogin', JSON.stringify(pending));
+  const q = { client_id: cfg.clientId, response_type: 'code', scope: SCOPE, redirect_uri: cfg.redirectUri,
+    code_challenge: hash.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), code_challenge_method: 'S256' };
+  const app = await telegramUrl(form({ ...q, [`${Platform.OS === 'ios' ? 'ios' : 'android'}_sdk`]: '1' }));
+  if (app && await Linking.openURL(app).then(() => true, () => false)) return;
+  await WebBrowser.openBrowserAsync(`${BASE}/auth?${form(q)}`);
+}
+
+/** Оралған сілтеме → id_token. Адам Telegram-да бас тартса — null. onGoal — не үшін басталғаны (қате болса, қайта бастау үшін) */
+export async function finishTelegram(p: { code?: string; error?: string }, onGoal?: (g: TgGoal) => void): Promise<(TgGoal & { idToken: string }) | null> {
+  const raw = await prefs.get('tgLogin');
+  await prefs.remove('tgLogin'); // бір-ақ рет
+  const s = raw ? (JSON.parse(raw) as Pending) : null;
+  if (s) onGoal?.({ link: s.link, next: s.next });
+  if (p.error) { if (/denied|cancel/i.test(p.error)) return null; throw new TgLoginError('failed'); }
+  if (!s || !p.code || Date.now() - s.at > TTL_MS) throw new TgLoginError('expired');
+  const r = await fetch(`${BASE}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: form({ grant_type: 'authorization_code', client_id: s.clientId, code: p.code, redirect_uri: s.redirectUri, code_verifier: s.verifier }) }).catch(() => null);
+  const j = r?.ok ? ((await r.json().catch(() => null)) as { id_token?: string } | null) : null;
+  if (!j?.id_token) throw new TgLoginError('failed');
+  return { link: s.link, next: s.next, idToken: j.id_token };
+}
+
+/** official — ресми жол дайын (сервер қосқан әрі осы жинақта қайту сілтемесі бар). Әйтпесе — бот арқылы растау (/telegram) */
+export function useTelegram() {
+  const cfg = useAppConfig().data?.auth.telegramLogin;
+  const host = (Constants.expoConfig?.extra as { tgLoginHost?: string | null } | undefined)?.tgLoginHost;
+  const official = cfg && host && cfg.redirectUri === `https://${host}/tglogin` ? cfg : null;
+  const [busy, setBusy] = useState(false);
+  const login = useCallback(async (next?: string) => {
+    if (!official) { router.push(next ? { pathname: '/telegram', params: { next } } : '/telegram'); return; }
+    setBusy(true);
+    try { await startTelegram(official, { next }); } finally { setBusy(false); }
+  }, [official]);
+  const link = useCallback(async () => { if (official) await startTelegram(official, { link: true }); }, [official]);
+  return { official: Boolean(official), busy, login, link };
+}

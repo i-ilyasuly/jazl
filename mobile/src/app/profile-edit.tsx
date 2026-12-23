@@ -14,6 +14,7 @@ import { AccessibilityInfo, Keyboard, Platform, StyleSheet, TextInput, View } fr
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useGoogle } from '@/auth/google';
+import { useTelegram } from '@/auth/telegramLogin';
 import { useLinkTelegram } from '@/auth/useLinkTelegram';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
@@ -51,6 +52,7 @@ export default function ProfileEdit() {
   const onLinked = useCallback(() => { void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] }); }, [updateMe, qc]);
   const tg = useLinkTelegram(onLinked);
   const google = useGoogle();
+  const official = useTelegram();
   const hasGoogle = (ids.data ?? []).some((x) => x.provider === 'google');
   useEffect(() => {
     if (tg.state === 'done') toast(t('Telegram байланды'));
@@ -127,7 +129,7 @@ export default function ProfileEdit() {
         <Sep />
         {!hasTg && ids.data ? (
           <>
-            {unlinked('Telegram', 'link-telegram', () => void tg.start(), tg.state === 'waiting')}
+            {unlinked('Telegram', 'link-telegram', () => void (official.official ? official.link() : tg.start()), tg.state === 'waiting')}
             <Sep />
           </>
         ) : null}

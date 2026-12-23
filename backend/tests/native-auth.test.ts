@@ -34,7 +34,7 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({ method:
 d("Нативті кіру", () => {
   const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test",
     APPLE_CLIENT_IDS: "medeo.app", GOOGLE_CLIENT_IDS: "google-ios.apps.googleusercontent.com,google-android.apps.googleusercontent.com",
-    AUTH_REVIEW_PHONE: "+77000000001", AUTH_REVIEW_CODE: "246810" });
+    TELEGRAM_LOGIN_CLIENT_ID: "7700112233", TELEGRAM_LOGIN_REDIRECT: "https://app77-login.tg.dev/tglogin", AUTH_REVIEW_PHONE: "+77000000001", AUTH_REVIEW_CODE: "246810" });
   let dbh: ReturnType<typeof createDb>;
   let app: ReturnType<typeof createApp>;
   const sms = testSms();
@@ -216,6 +216,33 @@ d("Нативті кіру", () => {
     expect(r.user.firstName).toBe("Ерлан");
     const cfgNo = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" });
     expect((await createApp(cfgNo, dbh.db).request("/v1/auth/apple", json({ idToken: t, client }))).status).toBe(503);
+  });
+
+  it("Telegram-ның ресми кіруі (OIDC): мини апптағы сол аккаунт ашылады; id жоқ, бөтен бот не ескі токен — кірмейді", async () => {
+    const tg = (x: Record<string, unknown> = {}) => idToken({ iss: "https://oauth.telegram.org", aud: "7700112233", sub: "1234123412341234123", iat: now(), exp: now() + 600, id: 900777, name: "Айгерім С", given_name: "Айгерім", family_name: "С", preferred_username: "aika", picture: "https://t.me/i/x.jpg", ...x });
+    const go = (t: string) => app.request("/v1/auth/telegram/oidc", json({ idToken: t, client: { platform: "android" } }));
+    // Бұрын мини апптан кірген адам
+    const tma = "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id: 900777, first_name: "Айгерім" }) }, TOKEN);
+    const mini = (await (await app.request("/v1/me", { headers: { Authorization: tma } })).json()).user;
+    const r = await (await go(tg())).json();
+    expect(r).toMatchObject({ ok: true, isNew: false, user: { id: mini.id, telegram: true } });
+    // Алғаш келген адам: аты-жөні толады, екінші рет сол аккаунт
+    const a = await (await go(tg({ id: "900778", given_name: undefined, name: "Нұрлан" }))).json(), b = await (await go(tg({ id: 900778 }))).json();
+    expect(a).toMatchObject({ isNew: true, user: { firstName: "Нұрлан", username: "aika" } }); expect(b).toMatchObject({ isNew: false, user: { id: a.user.id } });
+    for (const [bad, reason] of [[tg({ id: undefined }), "no_id"], [tg({ aud: "999" }), "audience"], [tg({ iss: "https://accounts.google.com" }), "issuer"], [tg({ exp: now() - 3600 }), "expired"]] as const) {
+      const x = await go(bad); expect(x.status).toBe(401); expect((await x.json()).reason).toBe(reason);
+    }
+    // Google-мен кірген аккаунтқа байлау: бос Telegram байланады, басқа аккаунттағысы — 409
+    const g = await (await app.request("/v1/auth/google", json({ idToken: idToken({ iss: "https://accounts.google.com", aud: "google-android.apps.googleusercontent.com", sub: "g-tg-1", iat: now(), exp: now() + 600 }), client: { platform: "android" } }))).json();
+    const link = (t: string) => app.request("/v1/me/identities/telegram/oidc", json({ idToken: t }, { Authorization: `Bearer ${g.session.accessToken}` }));
+    expect((await link(tg()))?.status).toBe(409);
+    expect(await (await link(tg({ id: 900779 }))).json()).toMatchObject({ ok: true });
+    expect(await (await go(tg({ id: 900779 }))).json()).toMatchObject({ isNew: false, user: { id: g.user.id } });
+    const off = createApp(loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" }), dbh.db);
+    expect((await off.request("/v1/auth/telegram/oidc", json({ idToken: tg(), client }))).status).toBe(503);
+    const conf = async (x: typeof app, p: string) => (await (await x.request(`/v1/app/config?platform=${p}`)).json()).auth.telegramLogin;
+    expect(await conf(app, "android")).toEqual({ clientId: "7700112233", redirectUri: "https://app77-login.tg.dev/tglogin" });
+    expect(await conf(app, "ios")).toBeNull(); expect(await conf(off, "android")).toBeNull();
   });
 
   it("Telegram арқылы кіру — бот арқылы: кілт → /start login_… → «Иә, кіремін» → poll сессия береді (бір рет); «Бұл мен емес» — жабылады", async () => {

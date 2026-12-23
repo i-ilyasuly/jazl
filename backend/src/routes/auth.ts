@@ -13,7 +13,7 @@ import { validateLoginWidget } from "../auth/telegram.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { deleteAccount, isEmptyAccount, mergeEmptyInto } from "../account.js";
 import { pinTokenOk } from "./pin.js";
-import { APPLE, GOOGLE, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
+import { APPLE, GOOGLE, TELEGRAM, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
 import {
   codeHash, createSession, linkIdentity, maskPhone, newCode, normalizePhone, publicUser, refreshSession, revokeSession, signInIdentity,
   testSms, type ClientInfo, type Profile, type Provider, type SmsSender, type User,
@@ -146,6 +146,24 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     });
   }
 
+  // ── Telegram-ның ресми кіруі (OpenID Connect): қосымша Telegram-да растатып, id_token әкеледі ──
+  const TgIdTok = z.object({ idToken: z.string().min(20).max(4096) });
+  async function tgOidc(c: Context<Env>, idToken: string): Promise<Oidc> {
+    if (!cfg.TELEGRAM_LOGIN_CLIENT_ID) return { ok: false, res: c.json({ ok: false, error: "telegram_login_disabled" }, 503) };
+    const v = await verifyIdToken(idToken, { ...TELEGRAM, audiences: [cfg.TELEGRAM_LOGIN_CLIENT_ID], keyFor });
+    if (!v.ok) return { ok: false, res: c.json({ ok: false, error: "bad_token", reason: v.reason }, v.reason === "jwks" ? 502 : 401) };
+    // Аккаунттар нөмірлі Telegram ID-мен танылады (мини апп, бот). Ол жоқ болса кіргізбейміз: sub-пен бөтен бос аккаунт ашылып кетер еді
+    const cl = v.claims, id = Number(cl.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, res: c.json({ ok: false, error: "bad_token", reason: "no_id" }, 401) };
+    return { ok: true, subject: String(id), profile: { firstName: cl.given_name ?? cl.name ?? null, lastName: cl.family_name ?? null, telegram: { id, username: cl.preferred_username, photoUrl: cl.picture } } };
+  }
+  r.post("/auth/telegram/oidc", async (c) => {
+    const b = await body(c, TgIdTok.extend({ client: Client }).strict());
+    if (!b.success) return bad(c);
+    const o = await tgOidc(c, b.data.idToken);
+    return o.ok ? signedIn(c, "telegram", o.subject, o.profile, b.data.client) : o.res;
+  });
+
   // ── Telegram Login (бұрынғы мини апп клиенттері нативті қосымшада өз аккаунтына кіреді) ──
   function tgCheck(d: z.infer<typeof TgData>) {
     let res = validateLoginWidget(d, tgTokens[0], TG_LOGIN_TTL);
@@ -263,6 +281,12 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
       return linked(c, which, o.subject, o.profile);
     });
   }
+  r.post("/me/identities/telegram/oidc", async (c) => {
+    const b = await body(c, TgIdTok.strict());
+    if (!b.success) return bad(c);
+    const o = await tgOidc(c, b.data.idToken);
+    return o.ok ? linked(c, "telegram", o.subject, o.profile) : o.res;
+  });
   r.post("/me/identities/telegram", async (c) => {
     const b = await body(c, z.object({ data: TgData }).strict());
     if (!b.success) return bad(c);

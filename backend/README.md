@@ -31,6 +31,7 @@
 | `POST /v1/auth/phone/verify {phone, code, client}` | 5 әрекет. Сәтті болса — сессия |
 | `POST /v1/auth/apple {idToken, nonce?, firstName?, lastName?, client}` | Apple ID токені (RS256, JWKS, iss/aud/exp/nonce) |
 | `POST /v1/auth/google {idToken, nonce?, client}` | Google ID токені (iOS/Android/Web клиент ID-лері) |
+| `POST /v1/auth/telegram/oidc {idToken, client}` | Telegram-ның ресми кіруі (OpenID Connect): аккаунт токендегі нөмірлі `id`-мен танылады. `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_REDIRECT` керек |
 | `POST /v1/auth/telegram {data, client}` | Telegram Login: бұрынғы мини апп клиенті сол аккаунтына кіреді (telegram_id бойынша) |
 | `POST /v1/auth/refresh {refreshToken}` | Жаңа жұп. Ескі refresh қайта келсе — сессия жабылады (ұрлықтан қорғаныс) |
 | `POST /v1/auth/logout {refreshToken}` | Сессияны жабу, құрылғының push токенін өшіру |

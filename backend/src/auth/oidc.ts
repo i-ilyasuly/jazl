@@ -10,13 +10,16 @@ export type JwksFetcher = (url: string) => Promise<{ keys: Jwk[] }>;
 export const APPLE = { jwks: "https://appleid.apple.com/auth/keys", issuers: ["https://appleid.apple.com"] } as const;
 export const GOOGLE = { jwks: "https://www.googleapis.com/oauth2/v3/certs", issuers: ["https://accounts.google.com", "accounts.google.com"] } as const;
 
+/** core.telegram.org/bots/telegram-login (OpenID Connect). Telegram-дағы нөмірлі ID — `id` өрісі (profile рұқсатымен); `sub` — басқа, бөлек сан */
+export const TELEGRAM = { jwks: "https://oauth.telegram.org/.well-known/jwks.json", issuers: ["https://oauth.telegram.org"] } as const;
+
 export const defaultFetcher: JwksFetcher = async (url) => {
   const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error(`jwks ${r.status}`);
   return (await r.json()) as { keys: Jwk[] };
 };
 
-export type IdClaims = { iss: string; aud: string | string[]; sub: string; exp: number; iat?: number; nonce?: string; email?: string; email_verified?: boolean | string; is_private_email?: boolean | string; name?: string; given_name?: string; family_name?: string };
+export type IdClaims = { iss: string; aud: string | string[]; sub: string; exp: number; iat?: number; nonce?: string; email?: string; email_verified?: boolean | string; is_private_email?: boolean | string; name?: string; given_name?: string; family_name?: string; id?: number | string; preferred_username?: string; picture?: string };
 export type VerifyResult = { ok: true; claims: IdClaims } | { ok: false; reason: "malformed" | "alg" | "kid" | "signature" | "issuer" | "audience" | "expired" | "nonce" | "jwks" };
 
 const b64 = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
@@ -53,7 +56,7 @@ export async function verifyIdToken(token: string, opts: { jwks: string; issuers
   if (!good) return { ok: false, reason: "signature" };
   if (!opts.issuers.includes(claims.iss)) return { ok: false, reason: "issuer" };
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!aud.some((a) => opts.audiences.includes(a))) return { ok: false, reason: "audience" };
+  if (!aud.some((a) => opts.audiences.includes(String(a)))) return { ok: false, reason: "audience" };
   const now = opts.now ?? Math.floor(Date.now() / 1000), skew = opts.skewSec ?? 60;
   if (!(typeof claims.exp === "number" && claims.exp + skew > now)) return { ok: false, reason: "expired" };
   if (typeof claims.iat === "number" && claims.iat - skew > now) return { ok: false, reason: "expired" };

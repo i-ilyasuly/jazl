@@ -17,6 +17,7 @@ import { useAppConfig } from '@/auth/api';
 import { AppleLogo, GoogleLogo, TelegramLogo } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
 import { useGoogle } from '@/auth/google';
+import { useTelegram } from '@/auth/telegramLogin';
 import { Wordmark } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
@@ -44,6 +45,7 @@ export default function Login() {
   const auth = cfg.data?.auth;
   const tg = auth?.telegram !== false;
   const google = useGoogle();
+  const telegram = useTelegram();
   const toPhone = () => router.push({ pathname: '/phone', params: next ? { next } : {} });
   const enter = (i: number) => FadeInDown.delay(40 * i).duration(220);
   // Келісім жолы: сөз реті тілге қарай әртүрлі — үлгідегі {0}/{1} орнына сілтемелер қойылады
@@ -75,7 +77,7 @@ export default function Login() {
             {tg ? (
               <Animated.View entering={enter(0)}>
                 <Pressable testID="login-telegram" accessibilityRole="button" accessibilityLabel={t('Telegram арқылы кіру')}
-                  onPress={() => router.push({ pathname: '/telegram', params: next ? { next } : {} })}
+                  accessibilityState={{ busy: telegram.busy }} disabled={telegram.busy} onPress={() => void telegram.login(next)}
                   style={{ height: z(52), borderRadius: 999, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(10), paddingHorizontal: z(12) }}>
                   <TelegramLogo size={z(20)} />
                   <Text type="button" color="dOnAccent">{t('Telegram арқылы кіру')}</Text>

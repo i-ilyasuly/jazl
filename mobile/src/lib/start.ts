@@ -23,3 +23,9 @@ export function startFromUrl(url: string): string | null {
   const p = /^(?:medeo:\/\/|\/)s\/([^?#/]+)/.exec(url);
   return p ? decodeURIComponent(p[1]) : null;
 }
+
+/** Telegram-ның ресми кіруінен қайту сілтемесі (auth/telegramLogin.ts) → қосымшаның беті. Басқа сілтеме болса — null */
+export function tgReturnPath(url: string): string | null {
+  const m = /^https:\/\/app[\w-]+-login\.tg\.dev\/tglogin\/?(\?[^#]*)?(?:#.*)?$/.exec(url);
+  return m ? `/tglogin${m[1] ?? ''}` : null;
+}

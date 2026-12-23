@@ -46,6 +46,13 @@ EXPO_PUBLIC_API_URL=http://<компьютер-IP>:8787 npx expo start          
 SHA-1 — Medeo-ның өз кілтінікі (`medeo-android-keystore`): `bash ops/apk-cloud.sh doctor` көрсетеді. `ops/halal-apk.sh`-тағы SHA-1 — басқа қосымшанікі (Halal Damu), шатастырмаңыз.
 Терезе «[16]» қатесімен жабылса — Android клиентінің пакеті не SHA-1-і сәйкес емес. iOS модулі әзірге жоқ: онда батырма көрінбейді.
 
+## Telegram арқылы кіру — ресми жол (2026-12-23)
+
+«Log In With Telegram» (core.telegram.org/bots/telegram-login): `src/auth/telegramLogin.ts` → Telegram терезесі → `https://app…-login.tg.dev/tglogin` → `(auth)/tglogin.tsx`
+→ `POST /v1/auth/telegram/oidc`. Қосылуы үшін: BotFather → @Mmedeo_bot → Login Widget (Android: `medeo.app` + Medeo кілтінің **SHA-256** ізі), сосын
+серверде `TELEGRAM_LOGIN_CLIENT_ID` пен `TELEGRAM_LOGIN_REDIRECT`, қосымшада `app.config.js` → `TG_LOGIN_HOST`. Үшеуі сәйкеспесе — бұрынғыдай бот арқылы растау (`/telegram`).
+Панель мен Басқару сайты бот арқылы растауда қалады.
+
 ## Нативті жинау — ескертпелер (қайталанбасын)
 
 - **2026-12-01 · Android APK ашылған бойда жабылды.** `adb logcat -b crash`: `androidx.startup.InitializationProvider` → WorkManager →

@@ -94,6 +94,11 @@ const Env = z.object({
   APPLE_CLIENT_IDS: z.string().default(""),
   /** Google арқылы кіру: OAuth клиент ID-лері, үтірмен; БІРІНШІСІ — Web клиенті (оны қосымша /v1/app/config-тен алады). Бос болса — Google кіруі өшірулі. */
   GOOGLE_CLIENT_IDS: z.string().default(""),
+  /** Telegram-ның ресми кіруі («Log In With Telegram», OpenID Connect): BotFather → бот → Login Widget. CLIENT_ID — сондағы Client ID,
+   *  REDIRECT — BotFather берген App Link (https://app…-login.tg.dev/tglogin). Екеуі де құпия емес; Client Secret керек емес (PKCE).
+   *  Біреуі жоқ болса — қосымша бот арқылы растауды қолдана береді. */
+  TELEGRAM_LOGIN_CLIENT_ID: z.string().regex(/^\d{3,20}$/).optional(),
+  TELEGRAM_LOGIN_REDIRECT: z.string().regex(/^https:\/\/app[\w-]+-login\.tg\.dev\/tglogin$/).optional(),
   /** Растау коды провайдері (src/auth/sms.ts): off — телефонмен кіру өшірулі; test — SMS жіберілмейді (код тек тест/әзірлеу ортасында
    *  жауапта қайтады); mobizon | smsc — нақты SMS (Қазақстан); telegram — SMS-сіз, тек мессенджерлер (Telegram, WhatsApp).
    *  TG_GATEWAY_TOKEN / WA_TOKEN берілсе, код алдымен мессенджерге кетеді (OTP_CHANNELS реті), жетпесе — SMS. */

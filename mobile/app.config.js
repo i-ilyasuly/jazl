@@ -16,12 +16,17 @@ const withColors = (plugins = []) => plugins.map((p) => {
   return p;
 });
 
+// Telegram-ның ресми кіруі (src/auth/telegramLogin.ts): BotFather → @Mmedeo_bot → Login Widget берген домен, мысалы app123456-login.tg.dev.
+// Растаған соң Telegram осы сілтемемен қосымшаны қайта ашады. Бос болса — бұрынғыдай бот арқылы растау. Құпия емес.
+const TG_LOGIN_HOST = '';
+const tgLinks = TG_LOGIN_HOST ? [{ action: 'VIEW', autoVerify: true, data: [{ scheme: 'https', host: TG_LOGIN_HOST, pathPrefix: '/tglogin' }], category: ['BROWSABLE', 'DEFAULT'] }] : [];
+
 module.exports = ({ config }) => {
   const key = process.env.GOOGLE_MAPS_API_KEY;
   return {
     ...config,
     plugins: withColors(withArchs(config.plugins)),
-    android: { ...config.android, adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: logo.bg }, ...(key ? { config: { ...(config.android?.config ?? {}), googleMaps: { apiKey: key } } } : {}) },
-    extra: { ...config.extra, androidMaps: Boolean(key), demo: process.env.EXPO_PUBLIC_DEMO === '1' },
+    android: { ...config.android, intentFilters: [...(config.android?.intentFilters ?? []), ...tgLinks], adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: logo.bg }, ...(key ? { config: { ...(config.android?.config ?? {}), googleMaps: { apiKey: key } } } : {}) },
+    extra: { ...config.extra, androidMaps: Boolean(key), tgLoginHost: TG_LOGIN_HOST || null, demo: process.env.EXPO_PUBLIC_DEMO === '1' },
   };
 };
