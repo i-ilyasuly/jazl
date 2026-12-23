@@ -9,6 +9,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 
+import { setFeatures } from './e2e-features.mjs';
+
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] ?? 'e2e-shots-2';
 const DB = process.env.DATABASE_URL;
@@ -24,6 +26,9 @@ const srv = createServer(async (req, res) => {
 }).listen(8090);
 await mkdir(out, { recursive: true });
 const sql = (q) => execFileSync('psql', [DB, '-Atc', q], { encoding: 'utf8' }).trim();
+
+// Алғашқы нұсқаның күйі: қосымша мүмкіндіктер өшірулі (сыйлау, бонус, ұзарту). Қосулы күйі — e2e-web-5
+const restoreFeatures = await setFeatures(sql, {});
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -155,12 +160,13 @@ async function run({ scheme, lang, full }) {
   await page.locator('[data-testid="offer-doner"]').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('offer-pay')), `[${tag}] ұсыныс беті ашылды («Төлеу» батырмасы)`);
   ok(await vis(page.getByTestId('offer-terms')), `[${tag}] «Пакет шарттары» блогы`);
+  ok(!(await page.getByTestId('offer-gift').count()), `[${tag}] «Сыйлау» батырмасы жоқ (features.gifts өшірулі)`);
   await page.getByTestId('offer-pay').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('buy-sheet')), `[${tag}] төлем парағы ашылды`);
   ok(!(await page.getByText(T('Сынақ режимі · ақша алынбайды', 'Тестовый режим · деньги не списываются')).count()), `[${tag}] сынақ/ескерту жазуы жоқ`);
-  // Duet (27-блок · 05): бонус жолы екі қатар — «Medeo бонусы» және астында «Тек осы мекемеде»
-  ok(await vis(page.getByTestId('buy-sheet').getByText(T('Medeo бонусы', 'Бонус Medeo'), { exact: true })) && await vis(page.getByText(T('Тек осы мекемеде', 'Только в этом заведении'))), `[${tag}] Medeo бонусы жолы әрқашан көрінеді`);
-  ok(await vis(page.getByTestId('pay-bonus')), `[${tag}] бонус қосқышы`);
+  // features өшірулі: бонус жолы жоқ, «Төлеу» үстінде мерзім ережесі тұр
+  ok(!(await page.getByTestId('pay-bonus').count()) && !(await page.getByTestId('buy-sheet').getByText(T('Medeo бонусы', 'Бонус Medeo'), { exact: true }).count()), `[${tag}] Medeo бонусы жолы жоқ (features.bonus өшірулі)`);
+  ok(await vis(page.getByTestId('pay-term').getByText(T('қалғаны жаңа пакетке көшеді', 'остаток перейдёт в новый пакет'), { exact: false })), `[${tag}] «Төлеу» үстінде: мерзімі, көшуі, күюі`);
   await page.waitForTimeout(500);
   await shot('08-pay-sheet');
   // Kaspi: нөмір → «Шот жіберу» → шот күтілуде (3 қадам) → «Пакет сіздікі!»
@@ -300,6 +306,7 @@ await runGeo();
 await run({ scheme: 'dark', lang: 'kk', full: false });
 await run({ scheme: 'light', lang: 'ru', full: true });
 await browser.close();
+restoreFeatures();
 srv.close();
 console.log(failures ? `\n${failures} тексеріс өтпеді` : '\nБарлығы өтті');
 process.exit(failures ? 1 : 0);

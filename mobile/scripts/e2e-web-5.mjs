@@ -7,6 +7,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 
+import { setFeatures } from './e2e-features.mjs';
+
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] ?? 'e2e-shots-5';
 const DB = process.env.DATABASE_URL;
@@ -22,6 +24,9 @@ const srv = createServer(async (req, res) => {
 }).listen(8090);
 await mkdir(out, { recursive: true });
 const sql = (q) => execFileSync('psql', [DB, '-Atc', q], { encoding: 'utf8' }).trim();
+
+// Сыйлық, бонус, ұзарту экрандары тек қосқыштары қосулы кезде ашылады: осы сценарий — «қосулы» күйі (өшірулі күйі — e2e-web-2)
+const restoreFeatures = await setFeatures(sql, { gifts: true, bonus: true, extendPaid: true, extendFree: true });
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -269,6 +274,6 @@ async function run(scheme) {
   await ctx.close();
 }
 
-try { await run('light'); await run('dark'); } finally { await browser.close(); srv.close(); }
+try { await run('light'); await run('dark'); } finally { await browser.close(); restoreFeatures(); srv.close(); }
 console.log(failures ? `\n✗ ${failures} сәтсіз` : '\n✓ барлығы өтті');
 process.exit(failures ? 1 : 0);

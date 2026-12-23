@@ -9,6 +9,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
 
+import { setFeatures } from './e2e-features.mjs';
+
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] ?? 'e2e-shots-duet2';
 const only = process.argv.slice(3);
@@ -26,6 +28,9 @@ const srv = createServer(async (req, res) => {
 await mkdir(out, { recursive: true });
 const sql = (q) => execFileSync('psql', [DB, '-Atc', q], { encoding: 'utf8' }).trim();
 const api = (p, b, tok) => fetch(`http://localhost:8787${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) }, body: JSON.stringify(b) }).then((r) => r.json());
+
+// «15-bonus» беті тек features.bonus қосулы кезде ашылады
+const restoreFeatures = await setFeatures(sql, { gifts: true, bonus: true, extendPaid: true, extendFree: true });
 
 // ── Аккаунт және деректер (бір рет)
 const phone = `705${String(Date.now()).slice(-7)}`;
@@ -78,7 +83,7 @@ if (process.env.API_ONLY) {
     const r = await fetch(`http://localhost:8787${p}`, { headers: { Authorization: `Bearer ${tok}`, 'Accept-Language': 'kk' } });
     console.log(p, r.status, JSON.stringify(await r.json(), null, 1));
   }
-  srv.close(); process.exit(0);
+  restoreFeatures(); srv.close(); process.exit(0);
 }
 const browser = await chromium.launch();
 const errs = [];
@@ -120,4 +125,5 @@ for (const width of [393, 360]) {
 }
 if (errs.length) console.log('ERRORS', errs.slice(0, 8));
 await browser.close();
+restoreFeatures();
 srv.close();
