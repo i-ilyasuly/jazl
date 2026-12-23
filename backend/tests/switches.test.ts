@@ -148,7 +148,8 @@ d("Қосымша мүмкіндіктер, күю және көшіру", () =>
     expect(msgs(B).join("\n")).not.toMatch(HIDDEN);
     // Мекеме панелі: көшкен және күйген
     const ex = await get(`/v1/venue/${venueId}/expired`, OWNER);
-    expect(ex.items.find((x: { id: string }) => x.id === b)).toMatchObject({ state: "burned", units: 1 });
+    expect(ex.burned.find((x: { id: string }) => x.id === b)).toMatchObject({ state: "burned", units: 1 });
+    expect(ex.items.map((x: { state: string }) => x.state)).not.toContain("burned"); // бұрынғы беттер танымайтын күй
     expect(ex.items.find((x: { id: string }) => x.id === a)).toMatchObject({ state: "carried" });
     expect(ex.summary.burnedUnits).toBeGreaterThanOrEqual(1); expect(ex.summary.bonusUnits).toBe(0);
     const ins = await get(`/v1/venue/${venueId}/insights?period=month`, OWNER);
@@ -164,7 +165,7 @@ d("Қосымша мүмкіндіктер, күю және көшіру", () =>
     expect((await get("/v1/bonus", id)).error).toBe("feature_off");
     expect(await view(p, id)).toMatchObject({ burned: 0, bonusScope: "venue", unitsLeft: 0, status: "expired" });
     expect(msgs(id).join("\n")).not.toMatch(HIDDEN);
-    expect((await get(`/v1/venue/${venueId}/expired`, OWNER)).items.find((x: { id: string }) => x.id === p).state).toBe("burned");
+    expect((await get(`/v1/venue/${venueId}/expired`, OWNER)).burned.find((x: { id: string }) => x.id === p).state).toBe("burned");
     // Жасырын тұрғанда мерзімі бітіп кетпейді; ескерту де бармайды
     await q("update app.bonuses set expires_at = now() + interval '2 days' where pack_id = $1", [p]);
     expect((await notify.tick(noon)).bonusSoon).toBe(0);

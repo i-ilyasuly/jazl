@@ -110,12 +110,13 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
       return { id: x.id, title: x.title.split(" · ")[0], customer: short(x.first_name, x.last_name), units: x.left, expiredAt: x.valid_until, state,
         daysLeft: Math.max(0, Math.ceil((graceEnd - now) / 86400_000)), amount: x.bonus_amount ?? x.left_value };
     });
+    // Күйгендері — бөлек тізімде (burned): бұрынғы беттер items ішінен тек waiting, bonus, carried күйлерін таниды, беймәлім күй келсе бет ашылмай қалар еді
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const waiting = items.filter((x) => x.state === "waiting");
     const since = (st: string) => items.filter((x) => x.state === st && new Date(x.expiredAt).getTime() + grace * 86400_000 >= month.getTime());
     const bonus = since("bonus"), burned = since("burned");
     return c.json({ ok: true, summary: { waitingPacks: waiting.length, waitingUnits: waiting.reduce((a, x) => a + x.units, 0), bonusMonth: bonus.reduce((a, x) => a + x.amount, 0), bonusUnits: bonus.reduce((a, x) => a + x.units, 0),
-      burnedMonth: burned.reduce((a, x) => a + x.amount, 0), burnedUnits: burned.reduce((a, x) => a + x.units, 0) }, items });
+      burnedMonth: burned.reduce((a, x) => a + x.amount, 0), burnedUnits: burned.reduce((a, x) => a + x.units, 0) }, items: items.filter((x) => x.state !== "burned"), burned: items.filter((x) => x.state === "burned") });
   });
   return r;
 }
