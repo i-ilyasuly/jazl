@@ -300,6 +300,7 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Куриный донер",
+   "titleEn": "Chicken doner",
    "category": "Дөнер",
    "rules": {
     "monthlyLimit": 300
@@ -368,6 +369,7 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Стрижка",
+   "titleEn": "Haircut",
    "category": "Ерлер шаш қию",
    "rules": {
     "installment": [
@@ -470,6 +472,7 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Латте",
+   "titleEn": "Latte",
    "category": "Кофе",
    "rules": {
     "installment": [
@@ -562,6 +565,7 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Донер + напиток",
+   "titleEn": "Doner + drink",
    "category": "Комбо",
    "rules": {
     "installment": [
@@ -636,6 +640,7 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Донер из баранины",
+   "titleEn": "Lamb doner",
    "category": "Дөнер"
   },
   {
@@ -731,6 +736,7 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Капучино",
+   "titleEn": "Cappuccino",
    "category": "Кофе",
    "rules": {
     "installment": [
@@ -835,6 +841,7 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Американо",
+   "titleEn": "Americano",
    "category": "Кофе",
    "rules": {
     "installment": [
@@ -928,6 +935,7 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Бургер комбо",
+   "titleEn": "Burger combo",
    "category": "Комбо",
    "rules": {
     "installment": [
@@ -1001,6 +1009,7 @@
    "promoted": true,
    "status": "active",
    "titleRu": "Пицца с сыром",
+   "titleEn": "Cheese pizza",
    "category": "Пицца",
    "rules": {
     "installment": [
@@ -1072,6 +1081,7 @@
    "promoted": false,
    "status": "active",
    "titleRu": "Мужская стрижка",
+   "titleEn": "Men's haircut",
    "category": "Ерлер шаш қию",
    "rules": {
     "installment": [
@@ -1151,6 +1161,7 @@
    "promoted": false,
    "status": "ended",
    "titleRu": "Бургер комбо",
+   "titleEn": "Burger combo",
    "category": "Бургер"
   }
  ]

@@ -113,6 +113,7 @@ d("Ағылшын тілі: сервер", () => {
   });
 
   it("каталог: titleEn бос бола алады (ескі ұсыныстарда null)", async () => {
+    await q("update app.offers set title_en = null"); // ескі ұсыныстар: ағылшынша атауы жоқ
     const r = await (await app.request("/v1/catalog")).json();
     expect(r.offers.length).toBeGreaterThan(0);
     expect(r.offers.every((o: { titleEn: unknown }) => o.titleEn === null)).toBe(true);
@@ -135,5 +136,21 @@ d("Ағылшын тілі: сервер", () => {
     expect(String(out[1].body.text)).toMatch(/^Hello, Kate!/);
     await send({ id: 8202, first_name: "Айгерім", language_code: "en" }); // тіркелген, users.lang = kk — Telegram тілі әсер етпейді
     expect(String(out[2].body.text)).toMatch(/^(Қайта қош келдің|Сәлем)/);
+  });
+  it("бастапқы каталогта ағылшынша атау бар", async () => {
+    const { readFileSync } = await import("node:fs");
+    const seed = JSON.parse(readFileSync(new globalThis.URL("../seed/catalog.json", import.meta.url), "utf8")) as { offers: { slug: string; titleEn?: string }[] };
+    expect(seed.offers.every((o) => typeof o.titleEn === "string" && /^[\x20-\x7e]+$/.test(o.titleEn))).toBe(true);
+  });
+  it("бар ұсыныстардың ағылшынша атауы: каталогта бар; fill-title-en.sql тек бос өрісті толтырады", async () => {
+    await seedCatalog(dbh.db); // бастапқы каталог қайта жазылады — ағылшынша атауымен
+    const cat = await (await app.request("/v1/catalog")).json() as { offers: { slug: string; titleEn: string | null }[] };
+    expect(cat.offers.find((o) => o.slug === "doner")?.titleEn).toBe("Chicken doner");
+    await q("update app.offers set title_en = null");
+    await q("update app.offers set title_en = 'Our latte' where slug = 'latte'"); // мекеме өзі жазған — өзгермеуі керек
+    const { readFileSync } = await import("node:fs");
+    await q(readFileSync(new globalThis.URL("../scripts/fill-title-en.sql", import.meta.url), "utf8"));
+    const rows = (await q("select slug, title_en from app.offers where slug in ('doner', 'latte', 'mens-cut') order by slug")).rows;
+    expect(rows).toEqual([{ slug: "doner", title_en: "Chicken doner" }, { slug: "latte", title_en: "Our latte" }, { slug: "mens-cut", title_en: "Men's haircut" }]);
   });
 });
