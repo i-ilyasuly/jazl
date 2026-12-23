@@ -43,7 +43,7 @@ export const en: Dict = {
     items: [
       { t: "Choose a pack", d: "Pick a place and a size, and pay by card once." },
       { t: "Scan at the counter", d: "Scan the QR at the counter, and one use comes off right away." },
-      { t: "Keep track of what's left", d: "What's left and the expiry date are in the app, and you can extend it if needed." },
+      { t: "Keep track of what's left", d: "What's left and the expiry date are in the app, and we'll remind you before it expires." },
     ],
   },
   popular: {
@@ -73,7 +73,7 @@ export const en: Dict = {
     rows: [
       ["Payment goes through the bank", "we don't store your card data"],
       ["We refund what's unused", "if the place can't serve you"],
-      ["You can extend the expiry date", "once for free"],
+      ["What's left moves to your new pack", "if you buy again within 3 days after it expires"],
     ],
   },
   reviews: {
@@ -85,7 +85,7 @@ export const en: Dict = {
     countTpl: "average rating from {n} reviews",
     all: "All reviews",
     items: [
-      { cat: "Haircuts", text: "Great barber, and booking is easy. I extended the expiry date once.", who: "Dana T.", venue: "Qala Barber", tone: "lilac" },
+      { cat: "Haircuts", text: "Great barber, and booking is easy.", who: "Dana T.", venue: "Qala Barber", tone: "lilac" },
       { cat: "Food", text: "I get the lunch combo three times a week. I can see on my phone how many are left.", who: "Yerlan Zh.", venue: "Dämdi Doner", tone: "peach" },
       { cat: "Coffee", text: "I grab my morning coffee without waiting in line and save about three thousand tenge a month.", who: "Aigerim S.", venue: "Qala Coffee", tone: "paper" },
     ],
@@ -109,9 +109,8 @@ export const en: Dict = {
     leadLink: "Message us in Telegram.",
     items: [
       ["What is a pack?", "Several services from one place (for example, 10 coffees), bought in advance at a discount."],
-      ["What happens when it expires?", "If you buy the pack again within 3 days after it expires, the remaining uses move to the new pack. You can also extend it in advance: once for free."],
+      ["What happens when it expires?", "If you buy the pack again within 3 days after it expires, the remaining uses move to the new pack. Otherwise they expire. We'll remind you before that."],
       ["Can I get a refund?", "Yes. If you haven't used anything, you get a full refund within 14 days of purchase. If the place can't provide the service, the value of the unused uses is refunded."],
-      ["Can I gift it to a friend?", "Yes. Tap “Gift” on the offer page or in “My packs”. If your friend doesn't accept it within 7 days, the pack comes back to you."],
       ["Where do I find the app?", "Medeo is an app inside Telegram: open the @Mmedeo_bot bot and tap “Open”. There's nothing to download."],
       ["Which cities is it in?", "Almaty for now. We'll post here when new cities open."],
     ],
@@ -139,7 +138,6 @@ export const en: Dict = {
       how: ["How it works", ""],
       buy: ["How to buy", ""],
       places: ["Places and addresses", ""],
-      gift: ["Gift to a friend", "Gift to a friend"],
       faq: ["FAQ", "FAQ"],
       terms: ["Terms and commission", "Terms"],
       apply: ["Apply", "Apply"],

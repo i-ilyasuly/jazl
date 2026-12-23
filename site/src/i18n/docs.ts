@@ -43,9 +43,9 @@ export const DOCS: Record<Lang, DocPage[]> = {
         { h: "Төлем тәсілдері", items: ["Visa және Mastercard — кез келген банктің картасы.", "Halyk QR — Homebank қосымшасы арқылы.", "Карта деректерін Medeo көрмейді және сақтамайды: оларды банктің қорғалған төлем беті қабылдайды."] },
         { h: "Баға және комиссия", items: ["Баға теңгемен көрсетіледі, барлық салықтарды қоса.", "Клиенттен қосымша комиссия алынбайды.", "Пакеттің толық бағасы төлем алдында көрсетіледі."] },
         { h: "Түбіртек", items: ["Төлем сәтті өткен соң түбіртек қосымшада және Telegram-да бірден шығады."] },
-        { h: "Қайтару шарттары", items: ["Пакеттен бірде-бір бірлік қолданылмаса — сатып алғаннан кейін 14 күн ішінде толық қайтарылады.", "Мекеме қызмет көрсете алмаса (жабылса, бас тартса) — пайдаланылмаған бірліктердің құны қайтарылады.", "Мерзімі өткен пакеттің қалған бірліктері Medeo бонусы болып оралады: сол мекемеде, 3 ай жарамды (28.11.2026-ге дейін алынған пакеттерге — кез келген мекемеде, 12 ай).", "Мерзімді ұзарту ақысы қайтарылмайды."] },
+        { h: "Қайтару шарттары", items: ["Пакеттен бірде-бір бірлік қолданылмаса — сатып алғаннан кейін 14 күн ішінде толық қайтарылады.", "Мекеме қызмет көрсете алмаса (жабылса, бас тартса) — пайдаланылмаған бірліктердің құны қайтарылады.", "Мерзімі өткен соң 3 күн ішінде пакетті қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе күйеді, олардың ақшасы қайтарылмайды.", "Бұрын сатып алынған пакеттерге сатып алу сәтіндегі ереже қолданылады."] },
         { h: "Қайтаруды қалай сұрауға болады", items: ["Medeo → Пакеттерім → пакет → «Ақшаны қайтару».", "Немесе қолдау қызметіне жазыңыз: Telegram, күн сайын 09:00–23:00."] },
-        { h: "Ақша қашан түседі", items: ["Halyk Bank картасына — сол күні.", "Қазақстанның басқа банктерінің карталарына — 3–5 жұмыс күні.", "Шетелдік банктердің карталарына — банк ережесіне байланысты ұзағырақ.", "Бонуспен төленген бөлігі бонус шотына бірден оралады."] },
+        { h: "Ақша қашан түседі", items: ["Halyk Bank картасына — сол күні.", "Қазақстанның басқа банктерінің карталарына — 3–5 жұмыс күні.", "Шетелдік банктердің карталарына — банк ережесіне байланысты ұзағырақ."] },
       ],
     },
     {
@@ -66,7 +66,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       lead: "Пакет — мекеменің бірнеше қызметін алдын ала және жеңілдікпен сатып алу.",
       sections: [
         { h: "Қызметті кім көрсетеді", items: ["Қызметті мекеме көрсетеді. Medeo мекеменің агенті ретінде пакетті сатады және оның есебін жүргізеді."] },
-        { h: "Мерзімі", items: ["Пакеттің мерзімі ұсыныс бетінде көрсетіледі (мысалы, 30 күн).", "Мерзімді бір рет 7 күнге тегін ұзартуға болады; жалпы ұзарту — 60 күнге дейін."] },
+        { h: "Мерзімі", items: ["Пакеттің мерзімі ұсыныс бетінде көрсетіледі (мысалы, 30 күн).", "Мерзімі өткен соң 3 күн ішінде пакетті қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді, әйтпесе күйеді."] },
         { h: "Қай жерде және қашан", items: ["Пакет тек көрсетілген филиалдарда жұмыс істейді.", "Кейбір пакеттер белгілі уақытқа арналған (мысалы, таңертең 08:00–11:00) — бұл ұсыныста жазылады."] },
         { h: "Қалай алуға болады", items: ["Мекемеге өзіңіз келесіз және кассадағы QR-ды сканерлейсіз.", "Мекеме рұқсат етсе — тапсырыс беріп, курьер жіберуге болады; курьер 4 таңбалы кодты айтады."] },
         { h: "Шектеулер", items: ["Пакетті басқа мекемеде қолдануға болмайды.", "Бір қолдану — бір бірлік."] },
@@ -110,9 +110,9 @@ export const DOCS: Record<Lang, DocPage[]> = {
         { h: "Способы оплаты", items: ["Visa и Mastercard — карта любого банка.", "Halyk QR — через приложение Homebank.", "Medeo не видит и не хранит данные карты: их принимает защищённая платёжная страница банка."] },
         { h: "Цена и комиссия", items: ["Цены указаны в тенге, все налоги включены.", "Дополнительная комиссия с покупателя не взимается.", "Полная стоимость пакета показывается до оплаты."] },
         { h: "Чек", items: ["После успешной оплаты чек сразу появляется в приложении и в Telegram."] },
-        { h: "Условия возврата", items: ["Если из пакета не использовано ни одной единицы — полный возврат в течение 14 дней с момента покупки.", "Если заведение не может оказать услугу (закрылось, отказало) — возвращается стоимость неиспользованных единиц.", "Оставшиеся единицы просроченного пакета возвращаются бонусом Medeo: в том же заведении, действует 3 месяца (для пакетов, купленных до 28.11.2026, — в любом заведении, 12 месяцев).", "Плата за продление срока не возвращается."] },
+        { h: "Условия возврата", items: ["Если из пакета не использовано ни одной единицы — полный возврат в течение 14 дней с момента покупки.", "Если заведение не может оказать услугу (закрылось, отказало) — возвращается стоимость неиспользованных единиц.", "Если в течение 3 дней после окончания срока купить пакет снова, оставшиеся единицы перейдут в новый пакет. Иначе они сгорят, деньги за них не возвращаются.", "К пакетам, купленным ранее, применяются правила, действовавшие на момент покупки."] },
         { h: "Как запросить возврат", items: ["Medeo → Мои пакеты → пакет → «Вернуть деньги».", "Или напишите в поддержку: Telegram, ежедневно 09:00–23:00."] },
-        { h: "Когда поступят деньги", items: ["На карту Halyk Bank — в тот же день.", "На карты других банков Казахстана — 3–5 рабочих дней.", "На карты зарубежных банков — дольше, по правилам банка.", "Часть, оплаченная бонусами, сразу возвращается на бонусный счёт."] },
+        { h: "Когда поступят деньги", items: ["На карту Halyk Bank — в тот же день.", "На карты других банков Казахстана — 3–5 рабочих дней.", "На карты зарубежных банков — дольше, по правилам банка."] },
       ],
     },
     {
@@ -133,7 +133,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       lead: "Пакет — это несколько услуг заведения, купленных заранее и со скидкой.",
       sections: [
         { h: "Кто оказывает услугу", items: ["Услугу оказывает заведение. Medeo как агент заведения продаёт пакет и ведёт его учёт."] },
-        { h: "Срок", items: ["Срок пакета указан на странице предложения (например, 30 дней).", "Срок можно один раз бесплатно продлить на 7 дней; всего — до 60 дней."] },
+        { h: "Срок", items: ["Срок пакета указан на странице предложения (например, 30 дней).", "Если в течение 3 дней после окончания срока купить пакет снова, оставшиеся единицы перейдут в новый пакет, иначе сгорят."] },
         { h: "Где и когда", items: ["Пакет действует только в указанных филиалах.", "Некоторые пакеты рассчитаны на определённое время (например, утром 08:00–11:00) — это указано в предложении."] },
         { h: "Как получить", items: ["Приходите в заведение и сканируйте QR на кассе.", "Если заведение разрешает — можно оформить заказ и отправить курьера; курьер называет 4-значный код."] },
         { h: "Ограничения", items: ["Пакет нельзя использовать в другом заведении.", "Одно использование — одна единица."] },
@@ -177,9 +177,9 @@ export const DOCS: Record<Lang, DocPage[]> = {
         { h: "Ways to pay", items: ["Visa and Mastercard: a card from any bank.", "Halyk QR: through the Homebank app.", "Medeo doesn't see or store your card data: it's taken by the bank's secure payment page."] },
         { h: "Price and fees", items: ["Prices are in tenge, all taxes included.", "Buyers pay no extra fee.", "The full price of the pack is shown before you pay."] },
         { h: "Receipt", items: ["After a successful payment, the receipt appears in the app and in Telegram right away."] },
-        { h: "Refund terms", items: ["If you haven't used anything from the pack, you get a full refund within 14 days of purchase.", "If the place can't provide the service (it closed or refused), the value of the unused uses is refunded.", "Remaining uses of an expired pack come back as a Medeo bonus: at the same place, valid for 3 months (for packs bought before Nov 28, 2026, at any place, for 12 months).", "The extension fee is not refundable."] },
+        { h: "Refund terms", items: ["If you haven't used anything from the pack, you get a full refund within 14 days of purchase.", "If the place can't provide the service (it closed or refused), the value of the unused uses is refunded.", "If you buy the pack again within 3 days after it expires, the remaining uses move to the new pack. Otherwise they expire, and the money for them isn't refunded.", "Packs bought earlier follow the rules in effect at the time of purchase."] },
         { h: "How to request a refund", items: ["Medeo → My packs → the pack → “Refund”.", "Or write to support: Telegram, every day 09:00–23:00."] },
-        { h: "When the money arrives", items: ["To a Halyk Bank card: the same day.", "To cards of other banks in Kazakhstan: 3–5 business days.", "To cards of foreign banks: longer, according to the bank's rules.", "The part paid with a bonus goes back to your bonus account right away."] },
+        { h: "When the money arrives", items: ["To a Halyk Bank card: the same day.", "To cards of other banks in Kazakhstan: 3–5 business days.", "To cards of foreign banks: longer, according to the bank's rules."] },
       ],
     },
     {
@@ -200,7 +200,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       lead: "A pack is several services from a place, bought in advance at a discount.",
       sections: [
         { h: "Who provides the service", items: ["The place provides the service. As the place's agent, Medeo sells the pack and keeps its records."] },
-        { h: "Validity period", items: ["The pack's validity period is stated on the offer page (for example, 30 days).", "You can extend it once for free by 7 days; up to 60 days in total."] },
+        { h: "Validity period", items: ["The pack's validity period is stated on the offer page (for example, 30 days).", "If you buy the pack again within 3 days after it expires, the remaining uses move to the new pack. Otherwise they expire."] },
         { h: "Where and when", items: ["The pack works only at the listed branches.", "Some packs are for a set time of day (for example, mornings 08:00–11:00), as stated in the offer."] },
         { h: "How to get it", items: ["Come to the place and scan the QR at the counter.", "If the place allows it, you can place an order and send a courier; the courier gives a 4-digit code."] },
         { h: "Restrictions", items: ["A pack can't be used at a different place.", "One visit is one use."] },

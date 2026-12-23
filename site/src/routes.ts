@@ -9,7 +9,6 @@ const PATHS = {
   about: "/about",
   buy: "/how-to-buy",
   places: "/places",
-  gift: "/#faq",
   faq: "/#faq",
   terms: "/venues#terms",
   apply: "/venues#apply",
