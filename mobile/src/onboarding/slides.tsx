@@ -1,7 +1,7 @@
 // Сәлемдесу суреттерінің үстіндегі қозғалыс (Figma «14 Сәлемдесу · үш сурет, тұрақты кіру»). Әрқайсысы on болғанда басынан ойнайды:
 //   PackCard — пакет 1/6-дан 6/6-ға толады → шеңбер → алты желекті гүл;  TillCards — QR сканерленді, 6 кофеден 5 қалды;
 //   Services — қызмет белгілері донерден жан-жаққа ұшып шығады.
-// Hello — бірінші беттің сөзі (Патша таңдады, 2026-12-23): «Сәл е м» + қол; ортадағы «е» дауыстай асты-үстіне тарайды.
+// Hello — бірінші беттің сөзі (Патша таңдады, 2026-12-23): «Сәлем» + қол; сөз тұтас, ішіндегі «е» дауыстай асты-үстіне тарайды.
 // Фото үстіндегі карточка — бұлдырсыз жартылай мөлдір бет: әлсіз Android-та да кадр түспейді. Reduce Motion — бірден соңғы көрінісі.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
@@ -168,7 +168,7 @@ export function Hello({ fit }: { fit: number }) {
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={t('Сәлем!')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
       <Text {...big}>{a}</Text>
-      <View style={{ marginLeft: z(15), marginRight: z(13) }}>
+      <View>{/* сөз тұтас: «е»-нің екі жағында бос орын жоқ (Патша, 2026-12-23) */}
         {ECHO.map((x, i) => <Echo key={i} ch={e} at={x} p={p} fit={fit} />)}
         <Text {...big}>{e}</Text>
       </View>
