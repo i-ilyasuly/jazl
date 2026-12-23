@@ -7,7 +7,6 @@ import { nativeGoogle } from '../../modules/medeo-google';
 import { ApiError, NetworkError } from '@/api';
 import { googleSignIn, linkGoogle, otpError, useAppConfig, type GoogleToken } from '@/auth/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { afterSignIn } from '@/auth/flow';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { prefs } from '@/lib/prefs';
@@ -58,11 +57,11 @@ export function useGoogle() {
     } finally { setBusy(false); }
   }, [clientId, busy, t, tt, toast]);
 
-  const login = useCallback((next?: string) => run(false, async (g) => {
+  const login = useCallback((after: () => void) => run(false, async (g) => {
     const r = await googleSignIn(g);
     const hadAccount = (await prefs.get('hadAccount')) === '1';
     await signIn(r.session, r.user);
-    afterSignIn(next);
+    after();
     // Осы телефонда бұрын басқа жолмен кірген адам Google-мен жаңа аккаунт ашып алды: пакеттері жоғалған жоқ, ескі аккаунтында тұр
     if (r.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
   }), [run, signIn, t, toast]);

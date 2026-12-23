@@ -1,58 +1,109 @@
-// Қара сахна, 1–2-бет. Гүл бір орында тұрады, айналасы ауысады:
-//   0 — «Сәлем!»: ашылу экранындағы гүл сол орнынан үлкейіп, 10 секундтық сәлемін береді (біткен соң тыныш тұрып, анда-санда қол бұлғайды);
-//   1 — «Бір пакет — алты кофе»: алты желек — алты кофе;  2 — «Бір кофе алып көру» басылды: бір желек сөніп, орнынан кофе шығады.
-// Батырма бірінші сәттен-ақ басылады: сәлемнің біткенін күту керек емес. Android «артқа» — алдыңғы қадамға.
+// Сәлемдесу (Патша таңдады, 2026-12-23; Figma «14 Сәлемдесу · үш сурет, тұрақты кіру»): бәрі бір бетте. Үстінде төрт сурет өзі ауысады,
+// астындағы кіру батырмалары орнынан қозғалмайды — клиент кез келген сәтте кіре алады, ештеңені күтпейді.
+//   0 — түймедақ: ашылу экранындағы гүл сол орнынан үлкейіп, «Сәлем!» деп 10 секундтық сәлемін береді;
+//   1 — кофе (пакет толады) · 2 — касса (сканерлеу) · 3 — донер (қызметтер). Соңғысынан кейін REST кідіріп, түймедақтан қайта басталады.
+// Фотоның сол/оң жағын түртсе — алдыңғы/келесі сурет. Reduce Motion не экран оқығыш қосулы болса — өзі ауыспайды.
+// Қала әзірге біреу (Қарағанды), сондықтан сұралмайды: cities.ts-тегі ашық қала жазылады. Келісім — батырмалар астындағы жолда.
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAppConfig } from '@/auth/api';
+import { useAuth } from '@/auth/AuthProvider';
+import { AppleLogo, GoogleLogo, TelegramBig } from '@/auth/brand';
+import { useGoogle } from '@/auth/google';
 import { RestingFlower } from '@/brand/Logo';
 import { OPENING_SIZE } from '@/brand/Opening';
 import { useOpening } from '@/brand/opening-store';
 import { useT } from '@/i18n';
-import { haptic } from '@/lib/haptics';
+import { openLegal } from '@/lib/links';
+import { prefs } from '@/lib/prefs';
 import { hideSplash } from '@/lib/splash';
-import { PackFlower } from '@/onboarding/PackFlower';
+import { CITIES } from '@/onboarding/cities';
 import { LangPill, Segments } from '@/onboarding/parts';
-import { fixed } from '@/theme/tokens';
-import { Button } from '@/ui/Button';
+import { PackCard, Services, TillCards } from '@/onboarding/slides';
+import { alpha, fixed } from '@/theme/tokens';
+import { useToast } from '@/ui/Feedback';
 import { Flower } from '@/ui/Flower';
-import { Icon } from '@/ui/Icon';
+import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 
-type Step = 0 | 1 | 2;
-const COPY: Record<Step, { title: string[]; text: string; button: string }> = {
-  0: { title: ['Сәлем!'], text: 'Сүйікті кофеңізді, донеріңізді, шаш қиюды алдын ала алыңыз. 30%-ға дейін арзан.', button: 'Бастау' },
-  1: { title: ['Бір пакет —', 'алты кофе'], text: 'Бір рет төлейсіз, әр кесесі арзанға түседі. Әр желек — бір кофе.', button: 'Бір кофе алып көру' },
-  2: { title: ['Тағы бес', 'кофе қалды'], text: 'Кассадағы QR-ды сканерлесеңіз болды. Қанша қалғаны әрдайым көз алдыңызда.', button: 'Түсінікті' },
-};
+/** Әр суретке берілген уақыт, мс: түймедақтың сәлемі (10 с) + суреттер (7 с-тан) */
+export const SHOW = [10_400, 7000, 7000, 7000] as const;
+/** Соңғы суреттен кейінгі кідіріс, сосын бәрі түймедақтан қайта басталады */
+export const REST = 3000;
+const TITLES = [['Сәлем!'], ['Бір рет төлеп,', 'алты кофе алыңыз'], ['Кассада сканерлеп,', 'кофеңізді алыңыз'], ['Сүйікті орындарыңыз', '30%-ға дейін арзан']] as const;
+/** cut — фотоның үстінен қиылатын үлесі (Figma-дағы ығысуы): аласа телефонда да адамның беті көрініп тұрады */
+const PHOTOS = [
+  { src: require('../../../assets/onboarding/coffee.webp'), cut: 0.115 },
+  { src: require('../../../assets/onboarding/scan.webp'), cut: 0.034 },
+  { src: require('../../../assets/onboarding/doner.webp'), cut: 0.024 },
+] as const;
 /** Гүлдің төменгі желегі 512 торының 448-інде бітеді */
 const FOOT = 0.875;
+const FADE = 520;
+
+function Photo({ src, cut, on, w, h }: (typeof PHOTOS)[number] & { on: boolean; w: number; h: number }) {
+  const o = useSharedValue(0);
+  useEffect(() => { o.set(withTiming(on ? 1 : 0, { duration: FADE })); }, [on, o]);
+  const a = useAnimatedStyle(() => ({ opacity: o.get() }));
+  const full = w * 1.5, spare = full - h; // фотолар 2:3
+  const top = spare > 1 ? `${Math.round(Math.min(1, (cut * full) / spare) * 100)}%` as const : '0%';
+  return <Animated.View style={[StyleSheet.absoluteFill, a]}><Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top, left: '50%' }} transition={0} /></Animated.View>;
+}
+
+function Pill({ id, label, a11y = label, logo, big = false, busy = false, onPress }: { id: string; label: string; a11y?: string; logo: ReactNode; big?: boolean; busy?: boolean; onPress: () => void }) {
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  return (
+    <Pressable testID={`welcome-${id}`} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ busy }} disabled={busy} onPress={onPress}
+      style={{ flex: big ? undefined : 1, height: z(52), borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: z(big ? 10 : 8), backgroundColor: big ? fixed.white : fixed.stagePill, opacity: busy ? 0.6 : 1 }}>
+      {logo}<Text type="button" color={big ? 'dBg' : 'ink'}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function Welcome() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { width, height, fontScale } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
-  const [step, setStep] = useState<Step>(0);
 
-  // Орналасу: гүл мен мәтіннің орны үш қадамда да бірдей, сондықтан мәтін биіктігі алдын ала алынады
+  // ── Кіру ──
+  const { status, finishOnboarding } = useAuth();
+  const auth = useAppConfig().data?.auth;
+  const google = useGoogle();
+  const toast = useToast();
+  useEffect(() => { void prefs.get('city').then((v) => { if (!v) void prefs.set('city', CITIES.find((x) => x.open)!.key); }); }, []); // кіргенде аккаунтқа жазылады
+  const gone = useRef(false);
+  const enter = useCallback(async () => {
+    if (gone.current) return;
+    gone.current = true;
+    await finishOnboarding();
+    router.replace('/'); // сәлемдесу енді жабық (Stack.Protected)
+  }, [finishOnboarding]);
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+  useEffect(() => { if (focused && status === 'signedIn') void enter(); }, [focused, status, enter]); // Telegram бетінен кіріп оралды
+
+  // ── Гүл: ашылу экранындағы орнынан (170, экранның дәл ортасы) осы беттегі орнына ──
   const fs = Math.min(1.4, Math.max(1, fontScale));
-  const top = ins.top + z(8) + z(44);
-  const bottom = Math.max(ins.bottom, z(20)) + z(8);
-  const copyH = z(150) * fs, btnH = z(52), chipH = z(38);
-  const room = height - top - copyH - z(18) - btnH - bottom - z(12);
-  const size = Math.min(width - z(14), (room - chipH - z(20)) / FOOT);
-  const y = top + Math.max(0, (room - size * FOOT - chipH - z(20)) / 2);
-
-  // Ашылу экранындағы гүл (170, экранның дәл ортасы) → осы беттегі орны
+  const bottom = Math.max(ins.bottom, z(20)) + z(12);
+  const [foot, setFoot] = useState(z(330));
+  const stage = height - bottom - foot; // тақырыптың үсті (Figma: 476)
+  const head = ins.top + z(8);
+  const room = stage - head - z(44) - z(12);
+  const size = Math.min(width - z(14), room / FOOT);
+  const y = head + z(44) + Math.max(0, (room - size * FOOT) / 2);
   const grown = useSharedValue(reduce ? 1 : 0);
-  const from = { s: OPENING_SIZE / size, dy: height / 2 - (y + size / 2) };
+  const fromS = OPENING_SIZE / size, fromY = height / 2 - (y + size / 2);
   // Ашылу қабаты (brand/Opening.tsx) осы гүлдің дәл үстінде тұр: ол кеткенше қозғалмаймыз, сәлем соған дейін басталып кетпесін
   const clear = useOpening() === 'gone';
   const [live, setLive] = useState(false);
@@ -65,66 +116,96 @@ export default function Welcome() {
     grown.set(withTiming(1, { duration: 620, easing: Easing.bezier(0.3, 0, 0.15, 1) }));
   }, [grown]);
   useEffect(() => { if (!clear) return; if (reduce) hideSplash(); const id = setTimeout(arrive, 700); return () => clearTimeout(id); }, [clear, reduce, arrive]);
-  const flowerStyle = useAnimatedStyle(() => { const p = grown.get(); return { transform: [{ translateY: from.dy * (1 - p) }, { scale: from.s + (1 - from.s) * p }] }; });
 
-  // Сәлем беріп тұрған гүл → алты желекті есепші (бір орында, бір өлшемде)
-  const counting = useSharedValue(0);
-  const [greeting, setGreeting] = useState(true);
+  // ── Суреттердің ауысуы ──
+  const [{ slide, turn }, setAt] = useState({ slide: 0, turn: 0 });
+  const go = useCallback((d: number) => setAt((a) => ({ slide: (a.slide + d + SHOW.length) % SHOW.length, turn: a.turn + 1 })), []);
+  const [reader, setReader] = useState(false);
   useEffect(() => {
-    counting.set(withTiming(step === 0 ? 0 : 1, { duration: reduce ? 0 : 240 }));
-    const id = setTimeout(() => setGreeting(step === 0), step === 0 ? 0 : 260);
+    let on = true;
+    void AccessibilityInfo.isScreenReaderEnabled().then((v) => { if (on) setReader(v); }).catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
+    return () => { on = false; sub.remove(); };
+  }, []);
+  const auto = live && focused && !reduce && !reader;
+  useEffect(() => {
+    if (!auto) return;
+    const id = setTimeout(() => go(1), SHOW[slide] + (slide === SHOW.length - 1 ? REST : 0));
     return () => clearTimeout(id);
-  }, [step, reduce, counting]);
-  const helloStyle = useAnimatedStyle(() => ({ opacity: 1 - counting.get() }));
-  const countStyle = useAnimatedStyle(() => ({ opacity: counting.get() }));
+  }, [auto, slide, turn, go]);
+  // Гүл суреттің астында еріп біткенше тұрады; қайта келгенде сәлемін басынан береді
+  const hello = slide === 0;
+  const [bloom, setBloom] = useState({ on: true, turn: 0 });
+  useEffect(() => {
+    const id = setTimeout(() => setBloom((b) => (hello ? (b.on ? b : { on: true, turn }) : { ...b, on: false })), hello ? 0 : FADE);
+    return () => clearTimeout(id);
+  }, [hello, turn]);
+  const shown = useSharedValue(1);
+  useEffect(() => { shown.set(withTiming(hello ? 1 : 0, { duration: FADE })); }, [hello, shown]);
+  const flowerStyle = useAnimatedStyle(() => { const p = grown.get(); return { opacity: shown.get(), transform: [{ translateY: fromY * (1 - p) }, { scale: fromS + (1 - fromS) * p }] }; });
+  const photoStyle = useAnimatedStyle(() => ({ opacity: 1 - shown.get() }));
 
-  useFocusEffect(useCallback(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (step === 0) return false; setStep((step - 1) as Step); return true; });
-    return () => sub.remove();
-  }, [step]));
+  const show = (delay = 0) => (reduce ? undefined : FadeIn.duration(320).delay(delay));
+  const consent = t('Жалғастыру арқылы {0} мен {1} қабылдайсыз').split(/(\{[01]\})/);
+  const link = (key: 'terms' | 'privacy', label: string) => <Text key={key} type="micro" color="ink" accessibilityRole="link" testID={`welcome-${key}`} onPress={() => void openLegal(lang, key)}>{label}</Text>;
 
-  const next = () => {
-    if (step === 2) { router.push('/setup'); return; }
-    if (step === 1) haptic.success();
-    setStep((step + 1) as Step);
-  };
-  const copy = COPY[step];
-  const show = (delay = 0) => (reduce ? undefined : FadeIn.duration(260).delay(delay));
+  const apple = auth?.apple === true, telegram = auth?.telegram !== false;
+  // Үлкені — Google; ол қосылмаған телефонда (iOS, Google қызметі жоқ нұсқа) — Telegram
+  const tgPill = <Pill id="telegram" big={!google.ready} label={google.ready ? 'Telegram' : t('Telegram арқылы кіру')} a11y={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} onPress={() => router.push('/telegram')} />;
+
   return (
     <TextScale.Provider value={k}>
-      <View style={{ flex: 1, backgroundColor: fixed.flowerBg }} testID={`welcome-${step}`}>
-        <Animated.View style={[{ position: 'absolute', left: (width - size) / 2, top: y, width: size, height: size }, flowerStyle]}>
-          <Animated.View style={[StyleSheet.absoluteFill, helloStyle]}>
-            {live ? null : <View style={StyleSheet.absoluteFill}><RestingFlower size={size} /></View>}
-            {clear && (greeting || step === 0) ? <Flower bare scene="first" size={size} hold={!live} onReady={arrive} /> : null}
-          </Animated.View>
-          <Animated.View style={[StyleSheet.absoluteFill, countStyle]}>
-            {step === 0 ? null : <PackFlower size={size} taken={step === 2} />}
-          </Animated.View>
+      <View style={{ flex: 1, backgroundColor: fixed.flowerBg }} testID={`welcome-${slide}`}>
+        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: stage + z(46) }, photoStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {PHOTOS.map((p, i) => <Photo key={i} {...p} on={slide === i + 1} w={width} h={stage + z(46)} />)}
+          <LinearGradient colors={[alpha(fixed.black, 0.62), alpha(fixed.black, 0)]} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: ins.top + z(96) }} />
+          <LinearGradient colors={[alpha(fixed.black, 0), alpha(fixed.black, 0.08), alpha(fixed.black, 0.58), fixed.black]} locations={[0, 0.4, 0.74, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: z(190) }} />
         </Animated.View>
-
-        <View style={{ position: 'absolute', top: ins.top + z(8), left: z(24), right: z(20), minHeight: z(44), justifyContent: 'center' }}>
-          {step === 0
-            ? <Animated.View key="lang" entering={show(300)} style={{ alignSelf: 'flex-end' }}><LangPill /></Animated.View>
-            : <Animated.View key="steps" entering={show()} style={{ marginRight: z(4) }}><Segments step={step} /></Animated.View>}
-        </View>
-
-        {step === 2 ? (
-          <Animated.View entering={show(420)} style={{ position: 'absolute', top: y + size * FOOT + z(20), left: 0, right: 0, alignItems: 'center' }} accessibilityLiveRegion="polite">
-            <View style={{ height: chipH, borderRadius: 999, paddingHorizontal: z(16), flexDirection: 'row', alignItems: 'center', gap: z(8), backgroundColor: fixed.flowerOk }}>
-              <Icon name="checkBold" size={z(15)} color="onAccent" />
-              <Text exact size={15} weight="semibold" tracking={0} color="onAccent">{t('1 кофе алынды')}</Text>
-            </View>
+        {bloom.on ? (
+          <Animated.View style={[{ position: 'absolute', left: (width - size) / 2, top: y, width: size, height: size }, flowerStyle]}>
+            {live ? null : <View style={StyleSheet.absoluteFill}><RestingFlower size={size} /></View>}
+            {clear ? <Flower key={bloom.turn} bare scene="first" size={size} hold={!live} onReady={arrive} /> : null}
           </Animated.View>
         ) : null}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: stage }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {/* Аласа телефонда карточкалар тақырыпқа жақындайды: адамның бетін жаппасын */}
+          <PackCard on={slide === 1} y={stage - Math.min(z(162), stage * 0.36)} width={width} />
+          <TillCards on={slide === 2} y={stage - Math.max(z(152), Math.min(z(208), stage * 0.44))} right={z(20)} />
+          <Services on={slide === 3} width={width} height={stage} />
+        </View>
+        <View style={{ position: 'absolute', left: 0, right: 0, top: head + z(44), height: Math.max(0, stage - head - z(44)), flexDirection: 'row' }}>
+          <Pressable testID="welcome-prev" accessibilityLabel={t('Алдыңғы сурет')} scaleTo={1} onPress={() => go(-1)} style={{ flex: 1 }} />
+          <Pressable testID="welcome-next" accessibilityLabel={t('Келесі сурет')} scaleTo={1} onPress={() => go(1)} style={{ flex: 2 }} />
+        </View>
 
-        <Animated.View key={step} entering={show(step === 0 ? 300 : 60)} style={{ position: 'absolute', left: z(24), right: z(24), bottom: bottom + btnH + z(18), gap: z(14) }}>
-          <Text exact size={step === 0 ? 64 : 40} lineHeight={step === 0 ? 64 : 44} weight="bold" tracking={step === 0 ? -4.2 : -3.8} accessibilityRole="header">{copy.title.map((x) => t(x)).join('\n')}</Text>
-          <Text exact size={17} lineHeight={24} tracking={-1.2} color="ink2">{t(copy.text)}</Text>
-        </Animated.View>
-        <Animated.View entering={show(200)} style={{ position: 'absolute', left: z(20), right: z(20), bottom }}>
-          <Button variant="stage" title={t(copy.button)} onPress={next} testID="onboarding-next" />
-        </Animated.View>
+        <View style={{ position: 'absolute', top: head, left: z(20), right: z(20), height: z(44), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} pointerEvents="box-none">
+          {hello ? <View /> : (
+            <Animated.View entering={show(120)} style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }} accessibilityRole="image" accessibilityLabel="Medeo"><RestingFlower size={z(34)} /><Text type="h2" color="ink">medeo</Text></Animated.View>
+          )}
+          <LangPill />
+        </View>
+
+        <View style={{ position: 'absolute', left: z(24), right: z(24), bottom }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (Math.abs(h - foot) > 1) setFoot(h); }}>
+          <Animated.View key={slide} entering={show(60)} style={{ minHeight: z(72) * fs, justifyContent: 'center', marginHorizontal: z(-12) }}>
+            <Text {...(hello ? { exact: true, size: 56, lineHeight: 64, weight: 'bold', tracking: -4.2 } : { type: 'h1' })} color="ink" align="center" accessibilityRole="header">{TITLES[slide].map((x) => t(x)).join('\n')}</Text>
+          </Animated.View>
+          <View style={{ height: z(18) }} />
+          <Segments at={slide} of={SHOW.length} ms={auto ? SHOW[slide] : 0} play={turn} />
+          <View style={{ height: z(26) }} />
+          {google.ready ? <Pill id="google" big label={t('Google арқылы кіру')} logo={<GoogleLogo size={z(20)} />} busy={google.busy} onPress={() => void google.login(() => void enter())} /> : tgPill}
+          {apple || (google.ready && telegram) ? (
+            <View style={{ flexDirection: 'row', gap: z(8), marginTop: z(10) }}>
+              {apple ? <Pill id="apple" label="Apple" a11y={t('Apple арқылы кіру')} logo={<AppleLogo size={z(20)} color={fixed.white} />} onPress={() => toast(t('Apple арқылы кіру жақында қосылады'), 'info')} /> : null}
+              {google.ready && telegram ? tgPill : null}
+            </View>
+          ) : null}
+          <Text type="micro" color="ink3" align="center" style={{ marginTop: z(10) }}>
+            {consent.map((p) => (p === '{0}' ? link('terms', t('Шарттар')) : p === '{1}' ? link('privacy', t('Құпиялылық саясатын')) : p))}
+          </Text>
+          <Pressable testID="welcome-guest" accessibilityRole="button" onPress={() => void enter()} style={{ alignSelf: 'center', height: z(44), marginTop: z(6), paddingHorizontal: z(16), justifyContent: 'center' }}>
+            <Text type="bodyStrong" color="ink" style={{ textDecorationLine: 'underline' }}>{t('Кірмей-ақ қарап шығу')}</Text>
+          </Pressable>
+        </View>
       </View>
     </TextScale.Provider>
   );

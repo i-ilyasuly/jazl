@@ -17,7 +17,6 @@ jest.mock('../../modules/medeo-google', () => ({ get nativeGoogle() { return moc
 jest.mock('expo-crypto', () => ({ randomUUID: () => '11111111-2222-4333-8444-555555555555' }));
 jest.mock('@/auth/api', () => ({ ...jest.requireActual('@/auth/api'), useAppConfig: () => ({ data: { auth: mockAuth } }), googleSignIn: (...a: unknown[]) => mockApi.signIn(...a), linkGoogle: (...a: unknown[]) => mockApi.link(...a) }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ signIn: mockSignIn }) }));
-jest.mock('@/auth/flow', () => ({ afterSignIn: (...a: unknown[]) => mockAfter(...a) }));
 jest.mock('@/i18n', () => ({ useT: () => ({ t: (s: string) => s, tt: (s: string) => s }) }));
 jest.mock('@/lib/haptics', () => ({ haptic: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/prefs', () => ({ prefs: { get: () => Promise.resolve(mockHad) } }));
@@ -41,13 +40,13 @@ describe('Google арқылы кіру', () => {
     mockAuth.google = true; mockModule.on = false; expect((await hook()).current.ready).toBe(false); // iOS, веб, ескі APK
   });
 
-  it('кіреді: терезедегі nonce серверге де сол күйі барады, соңында next-ке өтеді', async () => {
+  it('кіреді: терезедегі nonce серверге де сол күйі барады, соңында шақырған бетке хабар береді', async () => {
     const h = await hook();
-    await act(() => h.current.login('/packs'));
+    await act(() => h.current.login(mockAfter));
     expect(mockIdToken).toHaveBeenCalledWith('web.apps', TOKEN.nonce);
     expect(mockApi.signIn).toHaveBeenCalledWith(TOKEN);
     expect(mockSignIn).toHaveBeenCalledWith('S', 'U');
-    expect(mockAfter).toHaveBeenCalledWith('/packs');
+    expect(mockAfter).toHaveBeenCalledTimes(1);
     expect(mockToast).not.toHaveBeenCalled();
     expect(h.current.busy).toBe(false);
   });
@@ -55,17 +54,17 @@ describe('Google арқылы кіру', () => {
   it('терезені жауып тастаса — үнсіз, сервер шақырылмайды', async () => {
     mockIdToken.mockRejectedValue(native('ERR_GOOGLE_CANCELLED'));
     const h = await hook();
-    await act(() => h.current.login());
+    await act(() => h.current.login(mockAfter));
     expect(mockApi.signIn).not.toHaveBeenCalled(); expect(mockToast).not.toHaveBeenCalled(); expect(h.current.busy).toBe(false);
   });
 
   it('бұрын кірген телефонда жаңа аккаунт ашылса — ескертеді; алғаш кіргенге ескерту жоқ', async () => {
     mockApi.signIn.mockResolvedValue({ session: 'S', user: 'U', isNew: true });
     const h = await hook();
-    await act(() => h.current.login());
+    await act(() => h.current.login(mockAfter));
     expect(mockToast).not.toHaveBeenCalled();
     mockHad = '1';
-    await act(() => h.current.login());
+    await act(() => h.current.login(mockAfter));
     expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Бұл жаңа аккаунт'), 'info');
   });
 

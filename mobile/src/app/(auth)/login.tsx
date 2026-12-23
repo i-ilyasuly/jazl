@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppConfig } from '@/auth/api';
 import { AppleLogo, GoogleLogo, TelegramLogo } from '@/auth/brand';
+import { afterSignIn } from '@/auth/flow';
 import { useGoogle } from '@/auth/google';
 import { Wordmark } from '@/brand/Logo';
 import { useT } from '@/i18n';
@@ -84,7 +85,7 @@ export default function Login() {
             {google.ready || auth?.apple ? (
               <Animated.View entering={enter(1)} style={{ flexDirection: 'row', gap: z(8) }}>
                 {google.ready ? (
-                  <Pressable testID="login-google" accessibilityRole="button" accessibilityLabel={t('Google арқылы кіру')} accessibilityState={{ busy: google.busy }} disabled={google.busy} onPress={() => void google.login(next)} style={[social, google.busy && { opacity: 0.6 }]}>
+                  <Pressable testID="login-google" accessibilityRole="button" accessibilityLabel={t('Google арқылы кіру')} accessibilityState={{ busy: google.busy }} disabled={google.busy} onPress={() => void google.login(() => afterSignIn(next))} style={[social, google.busy && { opacity: 0.6 }]}>
                     <GoogleLogo size={z(20)} />
                     <Text type="bodyStrong">Google</Text>
                   </Pressable>

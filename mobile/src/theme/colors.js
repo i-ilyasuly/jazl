@@ -141,7 +141,7 @@ const fixed = {
   openNight: BLACK, openNightBig: '#17171A', openDay: WHITE, openDayBig: '#F1F1EE', markPetalDay: '#111111',
   flowerBg: BLACK, markPetal: '#E4E4E4', markCore: YELLOW.main, // «Гүл» сахналарының дөңгелегі (желектері ақшыл, ашық бетте көрінбей қалмауы үшін)
   brand: BRAND.main, // қара сахнадағы көк белгі (түнгі accent ашық көк, ақ жолда көрінбейді)
-  stagePetalOff: '#2B2B2E', // «Қара сахна» (сәлемдесу): алынған кофенің сөнген желегі, өтілмеген қадам жолағы
+  stageGlass: 'rgba(18,20,26,0.58)', stageLine: 'rgba(255,255,255,0.14)', stageTrack: 'rgba(255,255,255,0.28)', stagePill: '#222226', stageSoft: 'rgba(255,255,255,0.78)', // сәлемдесу: фото үстіндегі карточка, жиегі, толмаған жолақ, екінші мәтін
   flowerOk: '#0F7A3D', // «Дайын!» — кассир үшін жасыл: екі режимде де қою (түнгі ашық жасылда ақ желек көрінбейді)
 };
 

@@ -1,22 +1,14 @@
-# Сәлемдесу (сәлем → пакет деген не → бір кофе алып көру → қала мен келісім) → қонақ ретінде Басты бет → ұсыныс беті → артқа
+# Сәлемдесу (түймедақ → үш сурет, кіру батырмалары орнында) → «Кірмей-ақ қарап шығу» → Басты бет → ұсыныс беті → артқа
 appId: medeo.app
 ---
 - clearState
 - launchApp
 - assertVisible: "Сәлем!"
 - tapOn:
-    id: "onboarding-next"
-- assertVisible: "Бір кофе алып көру"
+    id: "welcome-next"
+- assertVisible: "Бір рет төлеп.*"
 - tapOn:
-    id: "onboarding-next"
-- assertVisible: "1 кофе алынды"
-- tapOn:
-    id: "onboarding-next"
-- assertVisible: "Қай қаладасыз?"
-- tapOn:
-    id: "terms-agree"
-- tapOn:
-    id: "terms-start"
+    id: "welcome-guest"
 - assertVisible:
     id: "home"
 - tapOn:

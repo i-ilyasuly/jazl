@@ -39,28 +39,20 @@ async function run({ scheme, lang, full }) {
 
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
-  // Қара сахна (2026-12-22): сәлем → пакет деген не → бір кофе алып көру → қала мен келісім
+  // Сәлемдесу (2026-12-23): бір бет — түймедақ, үш сурет, тұрақты кіру батырмалары (Reduce Motion: суреттер түрткенде ғана ауысады)
   ok(await vis(page.getByText(T('Сәлем!', 'Привет!'))), `[${tag}] бірінші ашылу → сәлем`);
   ok(await vis(page.getByTestId('welcome-lang-kk')) && await vis(page.getByTestId('welcome-lang-ru')), `[${tag}] тіл бірінші бетте`);
   await shot('09-1-hello');
-  await page.getByTestId('onboarding-next').click();
-  ok(await vis(page.getByText(T('алты кофе', 'шесть кофе'))), `[${tag}] пакет деген не`);
-  await shot('09-2-pack');
-  await page.getByTestId('onboarding-next').click();
-  ok(await vis(page.getByText(T('1 кофе алынды', 'Получен 1 кофе'))), `[${tag}] бір кофе алынды`);
-  await shot('09-3-taken');
-  await page.getByTestId('onboarding-next').click();
-  ok(await vis(page.getByText(T('Қай қаладасыз?', 'Ваш город?'))) && await vis(page.getByTestId('setup-city-karaganda')), `[${tag}] қала мен келісім`);
-  await shot('09-4-city');
+  for (const [i, kk, ru] of [[2, 'алты кофе алыңыз', 'получите шесть кофе'], [3, 'Кассада сканерлеп', 'Сканируйте на кассе'], [4, '30%-ға дейін арзан', 'до 30% дешевле']]) {
+    await page.getByTestId('welcome-next').click();
+    ok(await vis(page.getByText(T(kk, ru))) && await vis(page.getByTestId('welcome-telegram')), `[${tag}] ${i}-сурет, кіру батырмасы орнында`);
+    await shot(`09-${i}`);
+  }
   if (!full) { if (errs.length) console.log('ERRORS', errs.slice(0, 3)); await ctx.close(); return; }
 
-  await page.getByTestId('terms-start').click();
-  ok(await vis(page.getByText(T('Жалғастыру үшін шарттармен келісіңіз', 'Чтобы продолжить, примите условия'))), `[${tag}] белгісіз — қате мәтіні, алға жібермейді`);
-  await shot('09-4-city-error');
-  await page.getByTestId('terms-agree').click();
-  await page.getByTestId('terms-start').click();
+  await page.getByTestId('welcome-guest').click();
   await page.waitForTimeout(800);
-  ok(await vis(page.getByRole('tab', { name: T('Басты', 'Главная') })), `[${tag}] шарттан кейін — Басты бет (қонақ)`);
+  ok(await vis(page.getByRole('tab', { name: T('Басты', 'Главная') })), `[${tag}] кірмей қарау — Басты бет (қонақ)`);
 
   await page.getByRole('tab', { name: T('Профиль', 'Профиль') }).click();
   await page.getByTestId('profile-login').locator('visible=true').first().click();

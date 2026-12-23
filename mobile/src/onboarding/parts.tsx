@@ -1,16 +1,15 @@
 // Сәлемдесудің ортақ бөлшектері — «Қара сахна» (Патша бекітті, 2026-12-22): қара фон, ақ батырма, аз сөз. Түстер — түнгі тақырып (DarkScope).
-// • Segments: 3 қадам жолағы (биіктігі 4, аралық 6), өткені ақ.
+// • Segments: төрт сурет жолағы (биіктігі 4, аралық 6), өткені ақ, қазіргісі толып келеді.
 // • LangPill: «Қаз | Рус» (биіктігі 40, ішкі 32), бірінші бетте оң жақ жоғарыда.
-// • CityRow: 68 биік, бұрышы 22. Таңдалғаны — ақ фон, қара жазу, көк белгі; ашылмағаны — қою сұр, «Жуырда».
+import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useT, type Lang } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fixed } from '@/theme/tokens';
 import { GlassButton } from '@/ui/Glass';
-import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
@@ -21,22 +20,28 @@ export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?
   return <GlassButton icon="back" label={t('Артқа')} onPress={onPress ?? goBack} size={size} iconSize={size >= 44 ? 22 : 20} testID="auth-back" />;
 }
 
-export function Segments({ step, of = 3 }: { step: number; of?: number }) {
+/** Суреттердің барысы: өткені ақ, қазіргісі ms ішінде толады. ms = 0 — қозғалыссыз (Reduce Motion): қазіргісі бірден ақ */
+export function Segments({ at, of, ms, play }: { at: number; of: number; ms: number; play: number }) {
   const k = usePageScale();
   return (
-    <View style={{ height: sc(4, k), flexDirection: 'row', gap: sc(6, k) }} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 1, max: of, now: step }}>
-      {Array.from({ length: of }, (_, i) => <Segment key={i} on={i < step} />)}
+    <View style={{ height: sc(4, k), flexDirection: 'row', gap: sc(6, k), alignSelf: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: of }, (_, i) => <Segment key={i} state={i < at ? 'done' : i > at ? 'off' : 'now'} ms={ms} play={play} />)}
     </View>
   );
 }
 
-function Segment({ on }: { on: boolean }) {
+function Segment({ state, ms, play }: { state: 'done' | 'now' | 'off'; ms: number; play: number }) {
   const k = usePageScale();
-  const reduce = useReducedMotion();
-  const a = useAnimatedStyle(() => ({ opacity: reduce ? Number(on) : withTiming(Number(on), { duration: 260 }) }), [on, reduce]);
+  const w = sc(30, k);
+  const p = useSharedValue(state === 'done' ? 1 : 0);
+  useEffect(() => {
+    if (state !== 'now') { p.set(state === 'done' ? 1 : 0); return; }
+    p.set(0); p.set(withTiming(1, { duration: ms, easing: Easing.linear }));
+  }, [state, ms, play, p]);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateX: (p.get() - 1) * w }] }));
   return (
-    <View style={{ flex: 1, height: sc(4, k), borderRadius: 999, overflow: 'hidden', backgroundColor: fixed.stagePetalOff }}>
-      <Animated.View style={[{ flex: 1, backgroundColor: fixed.white }, a]} />
+    <View style={{ width: w, height: sc(4, k), borderRadius: 999, overflow: 'hidden', backgroundColor: fixed.stageTrack }}>
+      <Animated.View style={[{ width: w, height: sc(4, k), borderRadius: 999, backgroundColor: fixed.white }, a]} />
     </View>
   );
 }
@@ -59,36 +64,5 @@ export function LangPill() {
         );
       })}
     </View>
-  );
-}
-
-export function CityRow({ label, open, selected, onPress, testID }: { label: string; open: boolean; selected: boolean; onPress: () => void; testID?: string }) {
-  const { c } = useTheme();
-  const { t } = useT();
-  const k = usePageScale();
-  const reduce = useReducedMotion();
-  const dot = useAnimatedStyle(() => ({ transform: [{ scale: selected ? (reduce ? 1 : withSpring(1, { damping: 14, stiffness: 320 })) : 0.6 }], opacity: selected ? 1 : 0 }), [selected, reduce]);
-  const box = { height: sc(68, k), borderRadius: sc(22, k), paddingLeft: sc(20, k), paddingRight: sc(18, k), flexDirection: 'row', alignItems: 'center', gap: sc(14, k), backgroundColor: selected ? fixed.white : c.dSurface } as const;
-  // Ашылмаған қала басылмайды, бірақ бозармайды (Pressable disabled 0.45 мөлдірлік берер еді)
-  if (!open) return (
-    <View testID={testID} accessible accessibilityRole="radio" accessibilityState={{ selected: false, disabled: true }} accessibilityLabel={`${label}, ${t('Жуырда')}`} style={box}>
-      <Text exact size={19} weight="semibold" tracking={-1.6} color="ink3" style={{ flex: 1 }}>{label}</Text>
-      <View style={{ borderRadius: 999, paddingVertical: sc(6, k), paddingHorizontal: sc(11, k), backgroundColor: c.surface2 }}>
-        <Text exact size={13} weight="semibold" tracking={0} color="ink3">{t('Жуырда')}</Text>
-      </View>
-    </View>
-  );
-  return (
-    <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={`${label}, ${t('Қазір ашық|ctx:city')}`} scaleTo={0.985} onPress={onPress} style={box}>
-      <View style={{ flex: 1, gap: sc(1, k) }}>
-        <Text exact size={19} weight="bold" tracking={-1.6} color={selected ? 'dBg' : 'ink'}>{label}</Text>
-        <Text exact size={13} weight="medium" tracking={0} color={selected ? 'line' : 'ink2'}>{t('Қазір ашық|ctx:city')}</Text>
-      </View>
-      <View style={{ width: sc(26, k), height: sc(26, k), borderRadius: 999, borderWidth: selected ? 0 : 2, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 999, backgroundColor: fixed.brand, alignItems: 'center', justifyContent: 'center' }, dot]}>
-          <Icon name="checkBold" size={sc(14, k)} color="onAccent" />
-        </Animated.View>
-      </View>
-    </Pressable>
   );
 }
