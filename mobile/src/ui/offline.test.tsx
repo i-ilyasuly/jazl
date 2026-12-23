@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NetworkError } from '@/api';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { prefs } from '@/lib/prefs';
 import { usePacks } from '@/packs/api';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -16,7 +17,7 @@ jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: (...a: u
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), navigate: jest.fn(), canGoBack: () => true } }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedIn' }) }));
 
-const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
   <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 54, left: 0, right: 0, bottom: 34 } }}>
     <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
   </SafeAreaProvider>,
@@ -59,5 +60,17 @@ describe('Duet 2 · 25 Интернет жоқ', () => {
     await waitFor(() => expect(b.result.current.data).toEqual(list));
     await prefs.clearPersonal();
     expect(await prefs.get('packsCache')).toBeNull();
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы, мекенжай — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow: string[] = [];
+  it.each([
+    ['OfflineState', () => <OfflineState onRetry={jest.fn()} onPacks={jest.fn()} />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

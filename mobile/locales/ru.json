@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Medeo использует камеру, чтобы сканировать QR на кассе.",
+    "NSLocationWhenInUseUsageDescription": "Medeo использует ваше местоположение, чтобы показать заведения рядом и расстояние до них.",
+    "NSFaceIDUsageDescription": "Medeo подтверждает списание единицы через Face ID.",
+    "NSPhotoLibraryUsageDescription": "Medeo запрашивает доступ к фото, чтобы прочитать QR на картинке из галереи."
+  }
+}

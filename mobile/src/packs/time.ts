@@ -1,22 +1,26 @@
 // Уақыт мәтіні (Алматы уақыты, құрылғы белдеуі): «бүгін, 08:45», «кеше, 18:20», «ертең, 13:00», «12 қараша»; «22.12 дейін».
+// Ағылшыншада ай алдымен келеді: «Dec 12», «until Dec 22» (42-құжат §5). Тілге қарай мән — byLang (тіл жетіспесе TypeScript қате береді).
 import { useEffect, useState } from 'react';
 
-import { MON_KK, MON_RU, MONTHS_KK, MONTHS_RU, MONTH_FULL_KK, MONTH_FULL_RU, MONTH_IN_KK, MONTH_IN_RU, MONTH_SHORT_KK, MONTH_SHORT_RU } from '@/catalog/dict';
-import type { Lang } from '@/i18n';
+import { MON_EN, MON_KK, MON_RU, MONTHS_KK, MONTHS_RU, MONTH_FULL_EN, MONTH_FULL_KK, MONTH_FULL_RU, MONTH_IN_KK, MONTH_IN_RU, MONTH_SHORT_KK, MONTH_SHORT_RU } from '@/catalog/dict';
+import { byLang, type Lang } from '@/i18n';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayStart = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
 
 export const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-export const dayMonth = (d: Date, lang: Lang) => `${d.getDate()} ${(lang === 'ru' ? MON_RU : MON_KK)[d.getMonth()]}`;
-/** «25 желтоқсанға» / «25 декабря» — «… дейін» / «до …» тіркесі үшін */
-export const dayTo = (d: Date, lang: Lang) => `${d.getDate()} ${(lang === 'ru' ? MONTHS_RU : MONTHS_KK)[d.getMonth()]}`;
+/** «12 қараша» / «12 ноября» / «Nov 12» */
+export const dayMonth = (d: Date, lang: Lang) => byLang(lang, { kk: `${d.getDate()} ${MON_KK[d.getMonth()]}`, ru: `${d.getDate()} ${MON_RU[d.getMonth()]}`, en: `${MON_EN[d.getMonth()]} ${d.getDate()}` });
+/** «25 желтоқсанға» / «25 декабря» / «Dec 25» — «… дейін» / «до …» / «until …» тіркесі үшін */
+export const dayTo = (d: Date, lang: Lang) => byLang(lang, { kk: `${d.getDate()} ${MONTHS_KK[d.getMonth()]}`, ru: `${d.getDate()} ${MONTHS_RU[d.getMonth()]}`, en: `${MON_EN[d.getMonth()]} ${d.getDate()}` });
 export const ddmm = (d: Date) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
-export const monthName = (m: number, lang: Lang) => (lang === 'ru' ? MONTH_FULL_RU : MONTH_FULL_KK)[m];
-export const monthIn = (m: number, lang: Lang) => (lang === 'ru' ? MONTH_IN_RU : MONTH_IN_KK)[m];
-export const monthShort = (m: number, lang: Lang) => (lang === 'ru' ? MONTH_SHORT_RU : MONTH_SHORT_KK)[m];
+export const monthName = (m: number, lang: Lang) => byLang(lang, { kk: MONTH_FULL_KK, ru: MONTH_FULL_RU, en: MONTH_FULL_EN })[m];
+/** «Қарашада» / «В ноябре» / «in November» — «{0} үнемдедіңіз» сияқты үлгі үшін */
+export const monthIn = (m: number, lang: Lang) => byLang(lang, { kk: MONTH_IN_KK[m], ru: MONTH_IN_RU[m], en: `in ${MONTH_FULL_EN[m]}` });
+/** «ҚАР» / «НОЯ» / «NOV» */
+export const monthShort = (m: number, lang: Lang) => byLang(lang, { kk: MONTH_SHORT_KK, ru: MONTH_SHORT_RU, en: MON_EN.map((x) => x.toUpperCase()) })[m];
 
-/** Күн сөзі: бүгін / кеше / ертең, әйтпесе «12 қараша» */
+/** Күн сөзі: бүгін / кеше / ертең, әйтпесе «12 қараша» (ағылшыншада «Nov 12») */
 export function dayWord(iso: string | Date, lang: Lang, t: (s: string) => string, now = new Date()) {
   const d = new Date(iso);
   const diff = Math.round((dayStart(d) - dayStart(now)) / 86_400_000);

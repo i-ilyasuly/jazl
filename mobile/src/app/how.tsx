@@ -63,7 +63,7 @@ export default function How() {
         })}
       </View>
       <View style={{ backgroundColor: c.successSoft, borderRadius: z(24), padding: z(16), gap: z(12) }}>
-        <Text type="caption" color="success">{tt('Мысал · «{0}», {1} донер', ['Тойымды', UNITS])}</Text>
+        <Text type="caption" color="success">{tt('Мысал · «{0}», {1} донер', [t('Тойымды'), UNITS])}</Text>
         {bar(t('Жеке-жеке'), SINGLE, 'ink3')}
         {bar(t('Medeo пакетімен'), PACK, 'success')}
         <Text type="bodyStrong" color="success">{tt('{0} үнем, бір донер {1}', [money(SINGLE - PACK), money(PACK / UNITS)])}</Text>

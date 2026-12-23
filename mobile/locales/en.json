@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Medeo uses the camera to scan the QR code at the counter.",
+    "NSLocationWhenInUseUsageDescription": "Medeo uses your location to show places nearby and how far they are.",
+    "NSFaceIDUsageDescription": "Medeo uses Face ID to confirm each use of your pack.",
+    "NSPhotoLibraryUsageDescription": "Medeo accesses your photos to read a QR code from an image in your gallery."
+  }
+}

@@ -4,7 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { lastEnd, PastPacks, pastRows } from './PastPacks';
 import type { PackVM } from './view';
@@ -23,7 +24,7 @@ const all = [
   mk('c', 'morning', 'Таңғы серпін', 'Brew Point', '2026-10-01T00:00:00Z', 0, false, '2026-10-20T10:00:00Z'),
 ];
 
-const wrap = (ui: ReactElement, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactElement, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient()}>
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
@@ -53,5 +54,17 @@ describe('Duet 2 · 29 Белсенді пакет жоқ', () => {
     expect(screen.getByText('Ваш последний пакет полностью использован 12 декабря')).toBeTruthy();
     expect(screen.getByText('Вы покупали раньше')).toBeTruthy();
     expect(screen.getByText('Смотреть новые предложения')).toBeTruthy();
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы, мекенжай — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow = ['Тойымды', 'Таңғы серпін'];
+  it.each([
+    ['PastPacks', () => <PastPacks all={all} />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

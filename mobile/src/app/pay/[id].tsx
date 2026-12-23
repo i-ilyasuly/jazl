@@ -9,8 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
 import { useCatalogModel } from '@/catalog/api';
-import { MONTHS_KK, MONTHS_RU } from '@/catalog/dict';
 import { money, useT } from '@/i18n';
+import { dayTo } from '@/packs/time';
 import { askPush } from '@/lib/push';
 import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -64,7 +64,7 @@ export default function PayResultScreen() {
   }
   const units = paid.pack.unitsTotal;
   const until = new Date(paid.pack.validUntil);
-  const untilText = lang === 'ru' ? `до ${until.getDate()} ${MONTHS_RU[until.getMonth()]}` : `${until.getDate()} ${MONTHS_KK[until.getMonth()]} дейін`;
+  const untilText = tt('{0} дейін', [dayTo(until, lang)]); // «25 желтоқсанға дейін» / «до 25 декабря» / «until Dec 25»
   const name = offer ? `${offer.name} · ${units} ${offer.qty.replace(/^\d+ /, '')}` : t('Пакет');
   const saved = offer ? Math.max(0, Math.round((offer.oldPrice / offer.units) * units) - paid.pack.pricePaid) : 0;
   const receipt = async () => {

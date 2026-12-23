@@ -15,7 +15,7 @@ import { Share, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { api } from '@/api';
-import { ruOf, unitWord } from '@/catalog/model';
+import { productName, unitWord } from '@/catalog/model';
 import { money, useT } from '@/i18n';
 import { isSafeUrl } from '@/lib/safeUrl';
 import { NavCircle, Page, st } from '@/profile/ui';
@@ -54,8 +54,8 @@ export default function Receipt() {
   };
   const use = Boolean(r && (r.kind === 'use' || r.kind === 'order'));
   const [kkTitle, ...rest] = (r?.item?.title ?? r?.title ?? '').split(' · ');
-  const title = lang === 'ru' ? (ruOf(kkTitle) ?? kkTitle) : kkTitle;
-  const sub = [r?.seller?.name, lang === 'ru' ? null : rest.join(' · ')].filter(Boolean).join(' · ');
+  const title = productName(kkTitle, lang);
+  const sub = [r?.seller?.name, lang === 'kk' ? rest.join(' · ') : null].filter(Boolean).join(' · '); // «4 дана» бөлігі тек қазақшада (аудармада бірлік санмен бөлек жазылады)
   const total = r?.packInfo?.unitsTotal ?? null;
   const unit = unitWord(r?.item?.unitName || 'дана', total ?? 1, lang);
   const left = r?.left ?? null;

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_VERSION } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { money, useT, type Lang } from '@/i18n';
+import { byLang, money, useT, type Lang } from '@/i18n';
 import { CITIES } from '@/onboarding/cities';
 import { prefs } from '@/lib/prefs';
 import { useBonus, useRefetchLocalized, useSavings, useUnread } from '@/profile/api';
@@ -135,7 +135,7 @@ export default function Profile() {
 
         <ListGroup title={t('БАПТАУЛАР')}>
           {signed ? <ListRow testID="row-security" icon="gLock" title={t('Қауіпсіздік')} subtitle={secSub} onPress={() => go('/security')} /> : null}
-          <ListRow testID="row-lang" icon="gGlobe" title={t('Тіл')} value={lang === 'ru' ? 'Русский' : 'Қазақша'} onPress={() => setSheet('lang')} />
+          <ListRow testID="row-lang" icon="gGlobe" title={t('Тіл')} value={byLang(lang, { kk: 'Қазақша', ru: 'Русский', en: 'English' })} onPress={() => setSheet('lang')} />
           <ListRow testID="row-city" icon="gPin" title={t('Қала')} value={cityLabel} onPress={() => setSheet('city')} />
           <ListRow testID="row-theme" icon="gMoon" title={t('Тақырып')} value={themeLabel} onPress={() => setSheet('theme')} />
         </ListGroup>

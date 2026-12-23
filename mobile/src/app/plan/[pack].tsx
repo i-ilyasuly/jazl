@@ -13,8 +13,8 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { ApiError } from '@/api';
-import { WEEK_KK, WEEK_RU, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
-import { useT } from '@/i18n';
+import { WEEK_EN, WEEK_KK, WEEK_RU, WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
+import { byLang, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { actionError, cancelOrder, liveOrder, newKey, placeOrder, usePackBranches, usePacks, useOrders, useRefreshPacks } from '@/packs/api';
 import { slotsFor, rangeText, type BranchHours } from '@/packs/hours';
@@ -93,8 +93,8 @@ export default function PlanScreen() {
     { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => setBusy(false) });
   };
 
-  const week = lang === 'ru' ? WEEK_RU : WEEK_KK;
-  const weekday = lang === 'ru' ? WEEKDAY_RU : WEEKDAY_KK;
+  const week = byLang(lang, { kk: WEEK_KK, ru: WEEK_RU, en: WEEK_EN });
+  const weekday = byLang(lang, { kk: WEEKDAY_KK, ru: WEEKDAY_RU, en: WEEKDAY_EN });
   const dow = (d: Date) => (d.getDay() + 6) % 7;
   const cw = width - z(32); // мазмұн ені
   const cell = (cw - z(6) * 6) / 7;

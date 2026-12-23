@@ -120,6 +120,11 @@
       "eas": {
         "projectId": "63ba4635-50d9-4443-83f5-7d1aecd3ee21"
       }
+    },
+    "locales": {
+      "kk": "./locales/kk.json",
+      "ru": "./locales/ru.json",
+      "en": "./locales/en.json"
     }
   }
 }

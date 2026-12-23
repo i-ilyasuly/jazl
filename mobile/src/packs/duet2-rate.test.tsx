@@ -4,7 +4,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { RateBody, ScanDone, usedDates } from './ScanDone';
 import type { PackVM } from './view';
@@ -25,7 +26,7 @@ const vm = {
   unitWord: () => 'донер', unitPrice: 1400, price: 5600, planOnly: false, offerActive: true,
 } as unknown as PackVM;
 
-const wrap = (ui: ReactElement, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactElement, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
@@ -76,5 +77,18 @@ describe('Duet 2 · «Дайын!» және бағалау', () => {
     expect(screen.getByText('Как всё прошло?')).toBeTruthy();
     expect(screen.getByText('Выберите оценку')).toBeTruthy();
     expect(screen.getByText('Позже')).toBeTruthy();
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow = ['Тойымды', 'донер']; // тест деректері: нақты қосымшада бірлік сөзі тілге қарай (packs/view.ts)
+  it.each([
+    ['RateBody-0', () => <RateBody vm={vm} venue="Dämdi Doner" at={new Date('2026-12-17T14:05:00')} onClose={jest.fn()} onDone={jest.fn()} />],
+    ['ScanDone-1', () => <ScanDone vm={vm} out={{ repeated: false, left: 2, units: 1, receipt: { id: 'r', no: '48213' } }} venue="Dämdi Doner" />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

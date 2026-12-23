@@ -7,7 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LocationScreen from '@/app/location';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { CityBody } from '@/location/CityPick';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
@@ -23,7 +24,7 @@ jest.mock('@/location/LocationProvider', () => ({ useLocation: () => ({ perm: 'u
 jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'guest', user: null, updateMe: jest.fn() }) }));
 jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: jest.fn(() => Promise.resolve(mockCatalog)), post: jest.fn() } }));
 
-const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
   </SafeAreaProvider></QueryClientProvider>,
@@ -60,5 +61,18 @@ describe('Duet 2 · 30 Орналасу', () => {
     await wrap(<CityBody value="karaganda" onDone={jest.fn()} />, 'ru');
     expect(screen.getByText('Выберите город')).toBeTruthy();
     expect(screen.getAllByText('Скоро').length).toBe(2);
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы, мекенжай — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow: string[] = [];
+  it.each([
+    ['CityBody', () => <CityBody value="karaganda" onDone={jest.fn()} />],
+    ['LocationScreen-1', () => <LocationScreen />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

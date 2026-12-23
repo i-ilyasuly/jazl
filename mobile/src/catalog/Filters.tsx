@@ -10,7 +10,7 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { useT } from '@/i18n';
+import { currentLang, translate, useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -119,7 +119,8 @@ export type SearchFilter = { open: boolean; deal: boolean; courier: boolean; dis
 export const NO_FILTER: SearchFilter = { open: false, deal: false, courier: false, dist: 0 };
 export const DEAL_MIN = 20; // «Тек жеңілдікпен»: −20% және көп
 const DISTS: { v: number; label: string }[] = [{ v: 0.5, label: '500 м' }, { v: 1, label: '1 км' }, { v: 3, label: '3 км' }, { v: 0, label: 'Қала' }];
-export const distLabel = (v: number) => DISTS.find((d) => d.v === v)?.label ?? `${v} км`;
+/** «1 км» / «1 km» — тілге қарай (сөздіктен) */
+export const distLabel = (v: number, lang: Lang = currentLang()) => { const l = DISTS.find((d) => d.v === v)?.label; return l ? translate(lang, l) : `${v} ${translate(lang, 'км')}`; };
 
 export function SortFilterSheet({ open, onClose, keys, sort, filter, onApply, countFor, stats }: {
   open: boolean; onClose: () => void; keys: SortKey[]; sort: SortKey; filter: SearchFilter;
@@ -183,7 +184,7 @@ export function SortFilterSheet({ open, onClose, keys, sort, filter, onApply, co
             return (
               <Pressable key={d.label} testID={`dist-${d.v}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={0.97} onPress={() => setPf({ ...pf, dist: d.v })}
                 style={[s.seg, { height: z(42), borderRadius: z(12), backgroundColor: on ? c.accentSoft : c.dSurface, borderColor: on ? c.accent : 'transparent' }]}>
-                <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{d.v ? d.label : t(d.label)}</Text>
+                <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{t(d.label)}</Text>
               </Pressable>
             );
           })}

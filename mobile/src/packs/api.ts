@@ -24,7 +24,7 @@ export type PackEvent = { id: string; type: string; units: number; at: string; p
 export type Order = {
   id: string; no: number; type: 'now' | 'plan'; packId: string; branchId: string; scheduledAt: string | null; code: string; courier: boolean;
   status: 'sent' | 'accepted' | 'ready' | 'done' | 'missed' | 'cancelled' | 'failed'; createdAt: string;
-  title?: string; titleRu?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string; choice?: Record<string, string> | null;
+  title?: string; titleRu?: string | null; titleEn?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string; choice?: Record<string, string> | null;
 };
 export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null };
 export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; kind: string; until: string | null; today: string | null; hours: unknown };

@@ -60,13 +60,13 @@ export function parseInbox(text: string) {
   const cut = rest.search(/[.!?](\s|$)/);
   const title = cut > 0 && cut < 90 ? rest.slice(0, cut + 1).replace(/[.]$/, '') : rest.length <= 60 ? rest : rest.slice(0, 60).replace(/\s\S*$/, '') + '…';
   let body = cut > 0 && cut < 90 ? rest.slice(cut + 1).trim() : rest.length <= 60 ? '' : rest;
-  // «Чек MD-123.» — сілтемеге айналады («Чекті ашу»), мәтіннен алынады
-  const receipt = /(?:Чек|Чек №?)\s*(MD-\d+)\.?/u.exec(body)?.[1] ?? null;
-  if (receipt) body = body.replace(/\s*Чек\s*№?\s*MD-\d+\.?/u, '').trim();
-  return { emoji, look: LOOK[emoji] ?? (/баға|оцен/i.test(rest) ? LOOK['⭐'] : DEF), title, body, receipt };
+  // «Чек MD-123.» / «Receipt MD-123.» — сілтемеге айналады («Чекті ашу»), мәтіннен алынады (сервер мәтіні үш тілде)
+  const receipt = /(?:Чек|Receipt)\s*(?:№|#)?\s*(MD-\d+)\.?/u.exec(body)?.[1] ?? null;
+  if (receipt) body = body.replace(/\s*(?:Чек|Receipt)\s*(?:№|#)?\s*MD-\d+\.?/u, '').trim();
+  return { emoji, look: LOOK[emoji] ?? (/баға|оцен|rate/i.test(rest) ? LOOK['⭐'] : DEF), title, body, receipt };
 }
 
-const isOrder = (x: InboxItem) => /^🍽\s*(Тапсырыс|Заказ)/u.test(x.text);
+const isOrder = (x: InboxItem) => /^🍽\s*(Тапсырыс|Заказ|Order|Your order)/u.test(x.text);
 const kindOf = (x: InboxItem): Filter => (isOrder(x) ? 'orders' : x.start?.startsWith('offer_') || x.start?.startsWith('v_') || /^(🔔|🆕)/u.test(x.text) ? 'offers' : 'packs');
 const isRateAsk = (x: InboxItem) => /^⭐/u.test(x.text) && Boolean(x.start?.startsWith('pk_'));
 
@@ -75,7 +75,7 @@ function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) =
   if (p.receipt) { const no = p.receipt; return { label: t('Чекті ашу'), go: () => router.push({ pathname: '/receipt/[no]', params: { no } }) }; }
   if (s.startsWith('pk_')) {
     const id = s.slice(3);
-    const label = isOrder(x) ? t('Кодты көру') : p.emoji === '⏳' && /ұзарт|продл/i.test(x.text) ? t('Тегін ұзарту') : t('Пакетті ашу');
+    const label = isOrder(x) ? t('Кодты көру') : p.emoji === '⏳' && /ұзарт|продл|extend/i.test(x.text) ? t('Тегін ұзарту') : t('Пакетті ашу');
     return { label, go: () => router.push({ pathname: '/pack/[id]', params: { id } }) };
   }
   if (s.startsWith('offer_')) {

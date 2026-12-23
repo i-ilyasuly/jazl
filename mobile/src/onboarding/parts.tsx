@@ -46,7 +46,8 @@ function Segment({ state, ms, play }: { state: 'done' | 'now' | 'off'; ms: numbe
   );
 }
 
-const LANGS: { key: Lang; short: string; name: string }[] = [{ key: 'kk', short: 'Қаз', name: 'Қазақша' }, { key: 'ru', short: 'Рус', name: 'Русский' }];
+/** Сәлемдесудегі ауыстырғыш «Қаз | Рус | Eng» (Figma 02, EN кадр): әр тіл өз атымен */
+const LANGS: { key: Lang; short: string; name: string }[] = [{ key: 'kk', short: 'Қаз', name: 'Қазақша' }, { key: 'ru', short: 'Рус', name: 'Русский' }, { key: 'en', short: 'Eng', name: 'English' }];
 
 export function LangPill() {
   const { c } = useTheme();

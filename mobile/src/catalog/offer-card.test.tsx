@@ -5,7 +5,8 @@ import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { OfferCard } from './OfferCard';
 import type { OfferVM } from './model';
@@ -20,7 +21,7 @@ const o: OfferVM = {
   search: { name: '', title: '', cat: '', comp: '', venue: '' },
 };
 
-const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
   </SafeAreaProvider></QueryClientProvider>,
@@ -37,5 +38,17 @@ describe('Жазылым карточкасы · ескі баға жоқ', () =
         expect(screen.queryByText('8 000 ₸')).toBeNull();
       });
     }
+  }
+});
+
+describe('Жазылым карточкасы · ағылшынша', () => {
+  for (const variant of ['row', 'large'] as const) {
+    it(`${variant} · en: 6,000 ₸, бір бірлік, кириллица тек мекеме берген атауда`, async () => {
+      // Нақты қосымшада өнім мен бірлік buildOffers(lang)-тан келеді; мұнда ағылшынша карточка дерегі
+      await wrap(<OfferCard o={{ ...o, product: 'Chicken doner · 4 items', base: 'Chicken doner', qty: '4 items', unitWord: 'doner', unitsText: '4 doners' }} variant={variant} />, 'en');
+      expect(screen.getByText('6,000 ₸')).toBeTruthy();
+      expect(screen.getByText(/1,500 ₸ \/ /)).toBeTruthy();
+      expect(cyrillicLeft(screen.toJSON(), ['Тойымды'])).toEqual([]);
+    });
   }
 });

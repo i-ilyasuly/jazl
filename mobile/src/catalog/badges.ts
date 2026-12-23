@@ -6,6 +6,7 @@
 // 4) «Қалды» тек айлық лимиттің SCARCE_SHARE бөлігінен аз қалғанда; соңғы SCARCE_LAST немесе 10% — қызыл.
 // Шектер (4,7 · 10 пікір · 30%) — ұсыныс; нақты сандарды Патша бекітеді. Ақша ережелеріне (баға, жеңілдік) тиіспейді.
 import type { OfferVM } from './model';
+import { decimal } from '@/i18n';
 
 export const RATING_MIN = 4.7;
 export const RATING_MIN_REVIEWS = 10;
@@ -43,4 +44,5 @@ export function pickBadges(o: OfferVM, budget: number): { shown: BadgeKey[]; pla
 }
 
 /** «4,8» — үтірмен */
-export const fmtRating = (r: number) => (Math.round(r * 10) / 10).toFixed(1).replace('.', ',');
+/** 4,8 (ағылшыншада 4.8) */
+export const fmtRating = (r: number) => decimal((Math.round(r * 10) / 10).toFixed(1));

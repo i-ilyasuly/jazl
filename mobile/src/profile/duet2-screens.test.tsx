@@ -10,8 +10,9 @@ import Bonus from '@/app/bonus';
 import Notifications, { parseInbox } from '@/app/notifications';
 import Receipt from '@/app/receipt/[no]';
 import Savings from '@/app/savings';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 
 const mockDay = 86_400_000;
 const mockIso = (d: number) => new Date(Date.now() + d * mockDay).toISOString();
@@ -72,7 +73,7 @@ jest.mock('@/profile/api', () => ({
 jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: jest.fn(() => Promise.resolve({ receipt: mockReceipt })), post: jest.fn() } }));
 jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'signedIn', user: { notify: { expiry: true, offers: false } } }) }));
 
-const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
   </SafeAreaProvider></QueryClientProvider>,
@@ -173,5 +174,38 @@ describe('Duet 2 · 17', () => {
     await wrap(<Receipt />, 'ru');
     expect(await screen.findByText('Списано из пакета · без оплаты')).toBeTruthy();
     expect(screen.getByText('Есть проблема? Напишите нам')).toBeTruthy();
+  });
+});
+
+describe('Ағылшынша (42-құжат)', () => {
+  it('Үнем: «Saved in December», ақша 13,500 ₸', async () => {
+    await wrap(<Savings />, 'en');
+    expect(screen.getByText('Saved in December')).toBeTruthy();
+    expect(screen.getByText(/13,500 ₸/)).toBeTruthy();
+    expect(screen.getByText('Chicken doner · Dämdi Doner')).toBeTruthy();
+  });
+  it('Бонус: «1,600 ₸ expires on Dec …»', async () => {
+    await wrap(<Bonus />, 'en');
+    expect(screen.getByText(/1,600 ₸ expires on [A-Z][a-z]{2} \d+/)).toBeTruthy();
+  });
+  it('Хабарлама: ағылшынша чек нөмірі де сілтемеге айналады', () => {
+    const p = parseInbox('✅ Used: Dämdi Doner · 1 doner. 3 doners left in your pack. Receipt MD-100185.');
+    expect(p.receipt).toBe('MD-100185');
+    expect(p.body).toBe('3 doners left in your pack.');
+  });
+  it('Чек: өнім атауы ағылшынша, мекеме атауы өзгермейді', async () => {
+    await wrap(<Receipt />, 'en');
+    expect(await screen.findByText(/Chicken doner/)).toBeTruthy();
+    expect(screen.getAllByText(/Dämdi Doner/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды', () => {
+  // Деректің өзі (сервер береді): мекеме мекенжайы, күй мәтіні — серверде ағылшыншасы болады (7-кезең)
+  const allow = ['Нұркен Әбдіров, 24', 'Расталды', 'Бірлік пайдаланылды'];
+  it.each([['Үнем', <Savings key="s" />], ['Бонус', <Bonus key="b" />], ['Чек', <Receipt key="r" />]])('%s', async (_n, ui) => {
+    await wrap(ui, 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

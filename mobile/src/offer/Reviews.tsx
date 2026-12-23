@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DEMO_REVIEWS } from '@/catalog/dict';
-import { useT } from '@/i18n';
+import { decimal, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -61,7 +61,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
         <>
           <View style={[box, { flexDirection: 'row', alignItems: 'center', gap: z(16), padding: z(16), minHeight: z(100) }]} testID="reviews-summary">
             <View style={{ width: z(90), alignItems: 'center', gap: z(2) }}>
-              <Text exact size={34} weight="bold" tracking={0}>{String(data!.avg).replace('.', ',')}</Text>
+              <Text exact size={34} weight="bold" tracking={0}>{decimal(data!.avg ?? '')}</Text>
               <Text exact size={12} weight="semibold" tracking={0} color="warning">{'★'.repeat(Math.round(data!.avg ?? 0))}</Text>
               <Text exact size={12} tracking={0} color="ink2">{tt('{0} бағалау', [data!.count])}</Text>
             </View>
@@ -126,7 +126,7 @@ function ReviewsSheet({ data, now, open, onClose }: { data: ReviewsData | undefi
             <Text size={16} weight="bold" align="center">{t('Пікірлер')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
               <Stars n={Math.round(data.avg ?? 0)} size={13} />
-              <Text size={13} weight="semibold">{String(data.avg ?? '').replace('.', ',')}</Text>
+              <Text size={13} weight="semibold">{decimal(data.avg ?? '')}</Text>
               <Text size={13} color="ink3">{`· ${tt('{0} бағалау', [data.count])}`}</Text>
             </View>
           </View>

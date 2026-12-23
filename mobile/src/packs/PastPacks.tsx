@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { useContext, useMemo } from 'react';
 import { View } from 'react-native';
 
-import { money, useT } from '@/i18n';
+import { byLang, money, useT } from '@/i18n';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from '@/ui/Icon';
@@ -53,7 +53,7 @@ export function PastPacks({ all }: { all: PackVM[] }) {
   const z = (n: number) => sc(n, k);
   const rows = useMemo(() => pastRows(all), [all]);
   const end = useMemo(() => lastEnd(all), [all]);
-  const date = end ? (lang === 'ru' ? dayMonth(end.at, lang) : `${end.at.getDate()} ${MON_LOC_KK[end.at.getMonth()]}`) : '';
+  const date = end ? byLang(lang, { kk: `${end.at.getDate()} ${MON_LOC_KK[end.at.getMonth()]}`, ru: dayMonth(end.at, lang), en: dayMonth(end.at, lang) }) : '';
   const sub = !end ? null : end.used ? tt('Соңғы пакетіңіз {0} толық қолданылды', [date]) : tt('Соңғы пакетіңіздің мерзімі {0} бітті', [date]);
   return (
     <View style={{ gap: z(16), paddingTop: z(8) }} testID="packs-past">

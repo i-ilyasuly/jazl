@@ -9,15 +9,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { api, ApiError, NetworkError, onSignedOut } from '@/api';
 import type { Tokens } from '@/api/tokens';
-import { useT } from '@/i18n';
+import { useT, type Lang } from '@/i18n';
 import { prefs } from '@/lib/prefs';
 import { clearPacks } from '@/packs/cache';
 
 export type Notify = { expiry: boolean; rating: boolean; offers: boolean; promo: boolean };
 /** phone, telegram, notify — сервердің жаңа нұсқасынан (ескі серверде жоқ болуы мүмкін — сондықтан міндетті емес) */
-export type User = { id: string; firstName: string; lastName: string | null; username: string | null; photoUrl: string | null; lang: 'kk' | 'ru' | null; city: string | null; hasPin: boolean;
+export type User = { id: string; firstName: string; lastName: string | null; username: string | null; photoUrl: string | null; lang: Lang | null; city: string | null; hasPin: boolean;
   phone?: string | null; telegram?: boolean; notify?: Notify };
-export type MePatch = { firstName?: string; lastName?: string | null; lang?: 'kk' | 'ru'; city?: string; notify?: Partial<Notify> };
+export type MePatch = { firstName?: string; lastName?: string | null; lang?: Lang; city?: string; notify?: Partial<Notify> };
 type Status = 'loading' | 'guest' | 'signedIn';
 type Ctx = {
   status: Status;

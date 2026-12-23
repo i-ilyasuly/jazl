@@ -9,8 +9,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { useCatalog } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
+import { nameOf } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
-import { money, useT } from '@/i18n';
+import { money, useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { sc } from '@/ui/scale';
@@ -87,7 +88,7 @@ export function StatusPill({ status }: { status: Order['status'] }) {
   return <Pill tone={ready ? 'success' : 'accent'} text={ready ? t('Дайын') : status === 'accepted' ? t('Дайындалуда') : t('Жіберілді')} />;
 }
 
-const titleOf = (o: Order, lang: string) => (lang === 'ru' && o.titleRu ? o.titleRu : (o.title ?? '')).split(' · ')[0];
+const titleOf = (o: Order, lang: Lang) => nameOf(o, lang).split(' · ')[0];
 
 export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefined; loading: boolean; copy: (c: string) => void }) {
   const { c } = useTheme();
@@ -163,7 +164,7 @@ export function HistoryTab({ all, items, loading, onRate, bg = 'dSurface' }: { a
     if (h.cancelled) continue;
     const off = cat.data?.offers.find((o) => o.title === h.title || o.titleRu === h.title);
     const vm = all.filter((x) => x.pack.offerSlug === off?.slug).sort((a, b) => Date.parse(b.pack.createdAt) - Date.parse(a.pack.createdAt))[0];
-    rows.push({ key: h.id, rc: h.receiptNo, at: Date.parse(h.at), vm, kind: h.kind, slug: off?.slug, title: tt('{0} қолданылды', [h.title.split(' · ')[0]]),
+    rows.push({ key: h.id, rc: h.receiptNo, at: Date.parse(h.at), vm, kind: h.kind, slug: off?.slug, title: tt('{0} қолданылды', [nameOf(h, lang)]),
       sub: [vm?.name, when(h.at, lang, t)].filter(Boolean).join(' · '), right: vm ? (vm.pack.rated != null ? { stars: vm.pack.rated } : 'rate') : null });
   }
   for (const vm of all) {

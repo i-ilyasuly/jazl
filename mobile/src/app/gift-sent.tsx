@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
-import { unitWord } from '@/catalog/model';
+import { nameOf, unitWord } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { dativeKk } from '@/lib/kk';
 import { ddmm } from '@/packs/time';
@@ -47,12 +47,12 @@ export default function GiftSent() {
   const raw = g ? cat.data?.offers.find((o) => o.slug === g.offerSlug) : undefined;
 
   const who = !many && g?.toName ? g.toName.split(' ')[0] : null;
-  const dat = who ? (lang === 'ru' ? null : dativeKk(who)) : null;
+  const dat = who && lang === 'kk' ? dativeKk(who) : null; // барыс септігі тек қазақшада
   const text = many ? tt('{0} сілтеме дайын. Әрқайсысын бөлек адамға жіберіңіз.', [list.length])
     : who ? tt('{0} хабарлама алады. Сілтемені өзіңіз де жібере аласыз.', [who])
     : t('Сілтемені алушыға жіберіңіз — ол ашып, қабылдайды.');
   const top = many ? tt('{0} адамға · сізден', [list.length]) : who ? (dat ? tt('{0} · сізден', [dat]) : tt('{0} үшін · сізден', [who])) : t('Сілтеме арқылы · сізден');
-  const name = vm?.name ?? (lang === 'ru' && g?.titleRu ? g.titleRu : (g?.title ?? title).split(' · ')[0]);
+  const name = vm?.name ?? nameOf({ title: g?.title ?? title, titleRu: g?.titleRu, titleEn: g?.titleEn }, lang);
   const cardTitle = g ? `${name} · ${g.units} ${raw ? unitWord(raw.unitName, g.units, lang) : ''}`.trim() : title;
   const sub = g ? `${g.venue} · ${tt('{0} күн', [g.validDays])}` : '';
 

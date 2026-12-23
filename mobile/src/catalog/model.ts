@@ -1,14 +1,15 @@
 // Каталог → экран деректері (Figma 02 «Басты + Дүкен», 03 «Карточкалар», 14 «Іздеу», 21 «Карта»). Таза функциялар — тестіленеді.
 // Ережелер mini app-тан көшірілді (catalog.ts offerPatch, search.ts, i18n locTitle/locUnit, backend hours.ts):
-// • Карточка атауы — пакет атауы (details.packName; орысшасы packNameRu, жоқ болса қазақшасы). Пакет атауы жоқ болса — өнім атауы.
-// • Өнім жолы — «Тауық донері · 4 дана» (орысшада titleRu не өнім сөздігі + орысша бірлік: «Куриный донер · 4 шт.»).
+// • Карточка атауы — пакет атауы (details.packName; орысшасы packNameRu, ағылшыншасы packNameEn; жоқ болса i18n content() ережесімен). Пакет атауы жоқ болса — өнім атауы.
+// • Өнім жолы — «Тауық донері · 4 дана» (орысшада titleRu не өнім сөздігі + орысша бірлік: «Куриный донер · 4 шт.»; ағылшыншада titleEn не сөздік: «Chicken doner · 4 items»).
 // • Ескі баға = бір бірліктің қалыпты бағасы × бірлік саны; жеңілдік % және бір бірлік бағасы осыдан.
 // • Ақылы белгілер тек екеу: «Ыстық» (hot) және «ТОП» (top) — Патша шешімі (2026-11-29), жүйелік белгілер көрсетілмейді.
 // • Қашықтық — ең жақын белсенді филиалға дейін (гаверсинус), орналасу рұқсаты болса ғана.
 // • Іздеу — каталогтың өзінен (пакет атауы, өнім, санат+кілт сөздер, құрам, мекеме; екі тілде, қазақ әріптері бірдейленеді).
+//   Ағылшынша іздеу: «coffee», «haircut», «burger» — өнім сөздігінің ағылшынша атауы және санат сөздері (KIND_WORDS) арқылы қазақша/орысша ұсынысты да табады.
 //   Сервердегі /v1/catalog/search пакет атауы мен кілт сөздерді іздемейді — сондықтан клиентте (каталог шағын, пилотқа жеткілікті).
-import { plural, type Lang } from '@/i18n';
-import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, PRODUCTS, UNIT_RU } from './dict';
+import { byLang, content, currentLang, decimal, plural, pluralEn, translate, type Lang } from '@/i18n';
+import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, PRODUCTS, UNIT_EN, UNIT_RU, WEEKDAY_EN } from './dict';
 import type { Catalog, Day, Hours, Kind, SrvBranch, SrvOffer, SrvVenue } from './types';
 
 export type LatLng = { lat: number; lng: number };
@@ -36,21 +37,37 @@ export type VenueVM = {
 };
 
 const norm1 = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-export const ruOf = (kk: string) => PRODUCTS.find((p) => norm1(p[0]) === norm1(kk))?.[1] ?? null;
+const product = (kk: string) => PRODUCTS.find((p) => norm1(p[0]) === norm1(kk));
+export const ruOf = (kk: string) => product(kk)?.[1] ?? null;
+export const enOf = (kk: string) => product(kk)?.[3] ?? null;
+/** Өнім атауы тілге қарай: сөздікте бар болса — сөздіктен, әйтпесе content() ережесі (en → ru → kk) */
+export const productName = (kk: string, lang: Lang) => byLang(lang, { kk, ru: ruOf(kk) ?? kk, en: enOf(kk) ?? ruOf(kk) ?? kk });
 
-export function unitWord(w: string, n: number, lang: Lang) {
-  if (lang !== 'ru') return w;
-  const f = UNIT_RU[w.toLowerCase()];
-  return f ? plural(n, ...f) : w;
+/** Сервер мәтініндегі атау (сыйлық, тапсырыс, чек): «Тауық донері · 4 дана» → «Тауық донері» / titleRu / titleEn не сөздік (en → ru → kk) */
+export function nameOf(o: { title?: string | null; titleRu?: string | null; titleEn?: string | null }, lang: Lang) {
+  const base = (o.title ?? '').split(' · ')[0];
+  return byLang(lang, { kk: base, ru: o.titleRu || base, en: o.titleEn?.trim() || enOf(base) || o.titleRu || base });
 }
 
-/** «Тауық донері · 4 дана» → орысшада «Куриный донер · 4 шт.» */
-export function productLine(o: Pick<SrvOffer, 'title' | 'titleRu'>, lang: Lang) {
+/** Бірлік сөзі санға қарай: «донер» → «донера» / «doners». Ағылшыншада белгісіз кириллица сөз клиентке шықпайды: use / uses. */
+export function unitWord(w: string, n: number, lang: Lang) {
+  if (lang === 'kk') return w;
+  if (lang === 'ru') { const f = UNIT_RU[w.toLowerCase()]; return f ? plural(n, ...f) : w; }
+  const e = UNIT_EN[w.toLowerCase()];
+  return e ? pluralEn(n, ...e) : /[а-яёәғқңөұүһі]/i.test(w) ? pluralEn(n, 'use', 'uses') : w;
+}
+
+/** «Тауық донері · 4 дана» → орысшада «Куриный донер · 4 шт.», ағылшыншада «Chicken doner · 4 items» */
+export function productLine(o: Pick<SrvOffer, 'title' | 'titleRu'> & { titleEn?: string | null }, lang: Lang) {
   const m = / · (\d+) (\S+)$/.exec(o.title);
   const base = o.title.split(' · ')[0];
-  if (lang !== 'ru') return o.title;
-  const ru = o.titleRu?.trim() || ruOf(base) || base;
-  return m ? `${ru} · ${m[1]} ${unitWord(m[2], Number(m[1]), 'ru')}` : ru;
+  if (lang === 'kk') return o.title;
+  const name = byLang(lang, {
+    kk: base,
+    ru: o.titleRu?.trim() || ruOf(base) || base,
+    en: o.titleEn?.trim() || enOf(base) || o.titleRu?.trim() || ruOf(base) || base,
+  });
+  return m ? `${name} · ${m[1]} ${unitWord(m[2], Number(m[1]), lang)}` : name;
 }
 
 export const discountOf = (price: number, oldPrice: number) => (oldPrice > 0 ? Math.max(0, Math.round((1 - price / oldPrice) * 100)) : 0);
@@ -60,8 +77,8 @@ export function distanceKm(a: LatLng, b: LatLng) {
   const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
-/** 1,2 км (бір ондық, үтірмен — Figma) */
-export const fmtKm = (km: number) => `${(Math.round(km * 10) / 10).toFixed(1).replace('.', ',')} км`;
+/** 1,2 км (бір ондық, үтірмен — Figma); ағылшыншада 1.2 km */
+export const fmtKm = (km: number, lang: Lang = currentLang()) => `${decimal((Math.round(km * 10) / 10).toFixed(1), lang)} ${translate(lang, 'км')}`;
 
 function nearest(v: SrvVenue, here: LatLng | null): { branch: SrvBranch | null; km: number | null } {
   const bs = v.branches.filter((b) => b.lat !== null && b.lng !== null);
@@ -99,13 +116,13 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): Offe
   return cat.offers.filter((o) => o.status === 'active' && venues.has(o.venueSlug)).map((o, i) => {
     const vv = venues.get(o.venueSlug)!;
     const d = o.details ?? {};
-    const pkKk = d.packName?.trim() || '', pkRu = d.packNameRu?.trim() || '';
+    const pkKk = d.packName?.trim() || '', pkRu = d.packNameRu?.trim() || '', pkEn = d.packNameEn?.trim() || '';
     const product = productLine(o, lang);
     const base = o.title.split(' · ')[0];
     const oldPrice = o.regularUnitPrice * o.units;
     return {
       slug: o.slug, kind: o.kind, venueSlug: o.venueSlug, venueName: vv.v.name,
-      name: (lang === 'ru' ? pkRu || pkKk : pkKk) || product.split(' · ')[0],
+      name: content(lang, pkKk, pkRu, pkEn) || product.split(' · ')[0],
       product, base: product.split(' · ')[0], qty: product.split(' · ')[1] ?? `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
       unitWord: unitWord(o.unitName, 1, lang), units: o.units, unitsText: `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
       price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
@@ -114,9 +131,9 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): Offe
       left: o.limit?.monthly != null ? (o.limit.left ?? 0) : null, monthly: o.limit?.monthly ?? null, installment: o.rules?.installment?.length ? o.rules.installment : null,
       rating: vv.v.rating, reviews: vv.v.reviewsCount,
       search: {
-        name: [pkKk, pkRu].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base)].filter(Boolean).join(' '),
+        name: [pkKk, pkRu, pkEn].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base), o.titleEn, enOf(base)].filter(Boolean).join(' '),
         cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
-        comp: [d.composition, d.compositionRu].filter(Boolean).join(' '), venue: vv.v.name,
+        comp: [d.composition, d.compositionRu, d.compositionEn].filter(Boolean).join(' '), venue: vv.v.name,
       },
     };
   });
@@ -226,11 +243,11 @@ export function closesAt(h: Hours, now = new Date()): string | null {
 }
 // Барыс септігі жатыстан: -да → -ға, -де → -ге, -та → -қа, -те → -ке (22:00-ге, 10:00-ға, 14:40-қа)
 const DAT: Record<string, string> = { да: `ға`, де: `ге`, та: `қа`, те: `ке` };
-/** Duet 2 · 05 v2-a «Орын»: «бүгін 22:00-ге дейін» / «сегодня до 22:00» */
+/** Duet 2 · 05 v2-a «Орын»: «бүгін 22:00-ге дейін» / «сегодня до 22:00» / «today until 22:00» */
 export function untilText(h: Hours, lang: Lang, now = new Date()): string | null {
   const t = closesAt(h, now);
   if (!t) return null;
-  return lang === 'ru' ? `сегодня до ${t}` : `бүгін ${t}-${DAT[locSuffix(t)] ?? `ге`} дейін`;
+  return byLang(lang, { kk: `бүгін ${t}-${DAT[locSuffix(t)] ?? `ге`} дейін`, ru: `сегодня до ${t}`, en: `today until ${t}` });
 }
 
 /** Duet 2 · 05 v2-a «Пакетке не кіреді»: аптаның 7 күні бірдей уақытта ашық болса — [ашылу, жабылу], әйтпесе null */
@@ -243,13 +260,17 @@ export function dailyHours(h: Hours): [string, string] | null {
   return Array.isArray(h.daily) ? h.daily : null;
 }
 
-/** «Жабық» орнына: «10:00-да ашылады» / «Ертең 10:00-да ашылады» / «Откроется в 10:00» */
+/** «Жабық» орнына: «10:00-да ашылады» / «Ертең 10:00-да ашылады» / «Откроется в 10:00» / «Opens tomorrow at 10:00» */
 export function closedText(h: Hours, lang: Lang, now = new Date()): string | null {
   const n = nextOpen(h, now);
   if (!n) return null;
-  if (lang === 'ru') return n.inDays === 0 ? `Откроется в ${n.time}` : n.inDays === 1 ? `Откроется завтра в ${n.time}` : `Откроется ${DOW_RU[n.dow]} в ${n.time}`;
   const at = `${n.time}-${locSuffix(n.time)} ашылады`;
-  return n.inDays === 0 ? at : n.inDays === 1 ? `Ертең ${at}` : `${DOW_KK[n.dow]} ${at}`;
+  const pick = <T,>(today: T, tomorrow: T, other: T) => (n.inDays === 0 ? today : n.inDays === 1 ? tomorrow : other);
+  return byLang(lang, {
+    kk: pick(at, `Ертең ${at}`, `${DOW_KK[n.dow]} ${at}`),
+    ru: pick(`Откроется в ${n.time}`, `Откроется завтра в ${n.time}`, `Откроется ${DOW_RU[n.dow]} в ${n.time}`),
+    en: pick(`Opens at ${n.time}`, `Opens tomorrow at ${n.time}`, `Opens ${WEEKDAY_EN[n.dow]} at ${n.time}`),
+  });
 }
 
 /** «Ыстық» белгісі қатар тұрмасын (Патша, 2026-12-02): тізім реті сақталады, қатар келген ыстық келесі қарапайым карточкадан кейін жылжиды */

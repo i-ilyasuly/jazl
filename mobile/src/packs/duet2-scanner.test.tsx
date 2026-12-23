@@ -4,7 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { CodeBody, EmptyBody, FailBody, genKk, OtherBody, PermBody } from './ScanSheets';
 import type { PackVM } from './view';
@@ -24,7 +25,7 @@ const vm = {
   unitWord: () => 'донер', unitPrice: 1400, price: 5600, planOnly: false, offerActive: true,
 } as unknown as PackVM;
 
-const wrap = (ui: ReactElement, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactElement, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
@@ -101,5 +102,20 @@ describe('Duet 2 · 27 Сканер', () => {
     expect(screen.getByText(/Medeo бонусы 400\s₸ бірден қолданылады/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('empty-buy'));
     expect(buy).toHaveBeenCalledWith(expect.objectContaining({ units: 4, price: 5600 }), 30);
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow = ['Тойымды', 'донер']; // тест деректері: нақты қосымшада бірлік сөзі тілге қарай (packs/view.ts)
+  it.each([
+    ['CodeBody-0', () => <CodeBody pack={{ ...vm, pack: { ...vm.pack, unitsLeft: 3 } } as PackVM} onCode={jest.fn()} />],
+    ['EmptyBody-1', () => <EmptyBody vm={vm} onBuy={jest.fn()} onSkip={jest.fn()} />],
+    ['PermBody-2', () => <PermBody denied onAllow={jest.fn()} onSettings={jest.fn()} onCode={jest.fn()} />],
+    ['PermBody-3', () => <PermBody denied={false} onAllow={jest.fn()} onSettings={jest.fn()} onCode={jest.fn()} />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

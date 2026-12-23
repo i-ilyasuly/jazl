@@ -6,14 +6,15 @@ import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { closesAt, dailyHours, untilText } from '@/catalog/model';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ReviewsV2, type ReviewsData } from './Reviews';
 import { Accordion, Contents, genitive, HelpCard, Place, SaveCard, Steps } from './v2';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 
-const wrap = (ui: ReactElement, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactElement, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient()}>
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider>
@@ -110,5 +111,17 @@ describe('Duet 2 · 05 v2-a ұсыныс беті', () => {
     expect(screen.getByText('Обычная цена')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('offer-help'));
     expect(help).toHaveBeenCalled();
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow: string[] = [];
+  it.each([
+    ['Help+Save-0', () => <><HelpCard onPress={jest.fn()} /><SaveCard price={6000} old={8000} units={4} /></>],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

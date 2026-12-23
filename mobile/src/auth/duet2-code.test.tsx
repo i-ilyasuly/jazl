@@ -9,7 +9,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import CodeRoute, { maskPhone } from '@/app/(auth)/code';
 import TelegramLogin from '@/app/(auth)/telegram';
 import { ApiError } from '@/api';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 const mockVerify = jest.fn();
@@ -29,7 +30,7 @@ jest.mock('@/auth/api', () => ({
   telegramLinkPoll: jest.fn(() => Promise.resolve({ ok: false, error: 'pending' })),
 }));
 
-const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
   </SafeAreaProvider></QueryClientProvider>,
@@ -85,5 +86,18 @@ describe('Duet 2 · 31 Кіру коды', () => {
     expect(await screen.findByText('Неверный код. Можно ввести ещё 2 раза')).toBeTruthy();
     expect(screen.getByText('Не приходит код?')).toBeTruthy();
     expect(screen.getByText('Войти через Telegram')).toBeTruthy();
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы, мекенжай — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow: string[] = [];
+  it.each([
+    ['CodeRoute', () => <CodeRoute />],
+    ['TelegramLogin-1', () => <TelegramLogin />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

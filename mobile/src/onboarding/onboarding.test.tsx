@@ -95,6 +95,17 @@ describe('Сәлемдесу', () => {
     for (const d of ['terms', 'privacy']) await fireEvent.press(screen.getByTestId(`welcome-${d}`));
     expect(mockLegal.mock.calls.map((x) => x[1])).toEqual(['terms', 'privacy']);
   });
+
+  it('ауыстырғышта үш тіл: «Қаз | Рус | Eng»; ағылшынша «Hello!» және Google батырмасы', async () => {
+    await open();
+    expect(['welcome-lang-kk', 'welcome-lang-ru', 'welcome-lang-en'].map((id) => screen.getByTestId(id))).toHaveLength(3);
+    expect(screen.getByText('Eng')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('welcome-lang-en'));
+    expect(screen.getByLabelText('Hello!')).toBeTruthy(); expect(screen.getByText('Continue with Google')).toBeTruthy();
+    expect(await prefs.get('lang')).toBe('en');
+    await fireEvent.press(screen.getByTestId('welcome-lang-kk'));
+    expect(screen.getByLabelText('Сәлем!')).toBeTruthy();
+  });
 });
 
 describe('Қонақ «Кіру» басқанда', () => {

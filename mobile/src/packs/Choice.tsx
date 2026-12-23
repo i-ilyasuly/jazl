@@ -8,7 +8,7 @@ import { ScrollView, View } from 'react-native';
 
 import { useCatalog } from '@/catalog/api';
 import type { OfferChoice } from '@/catalog/types';
-import { useT } from '@/i18n';
+import { content, useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
@@ -54,11 +54,11 @@ export function ChoicePicker({ list, value, onPick }: { list: OfferChoice[]; val
     <>
       {list.map((ch) => (
         <View key={ch.key} style={{ gap: sc(10, k) }} testID={`choice-${ch.key}`}>
-          <SectionHead title={lang === 'ru' && ch.titleRu ? ch.titleRu : ch.title} hint={t('біреуін таңдаңыз')} />
+          <SectionHead title={choiceTitle(ch, lang)} hint={t('біреуін таңдаңыз')} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup"
             style={{ marginHorizontal: -sc(16, k), flexGrow: 0 }} contentContainerStyle={{ gap: sc(8, k), paddingHorizontal: sc(16, k), alignItems: 'flex-start' }}>
             {ch.items.map((it, i) => (
-              <DChip key={it} label={lang === 'ru' && ch.itemsRu?.[i] ? ch.itemsRu[i] : it} on={value?.[ch.key] === it} onPress={() => onPick(ch.key, it)} testID={`choice-${ch.key}-${i}`} />
+              <DChip key={it} label={choiceItem(ch, i, lang) ?? it} on={value?.[ch.key] === it} onPress={() => onPick(ch.key, it)} testID={`choice-${ch.key}-${i}`} />
             ))}
           </ScrollView>
         </View>
@@ -67,5 +67,10 @@ export function ChoicePicker({ list, value, onPick }: { list: OfferChoice[]; val
   );
 }
 
+/** Таңдау тобының атауы тілге қарай (ағылшыншасы жоқ болса — орысшасы, ол да жоқ болса — қазақшасы) */
+export const choiceTitle = (ch: OfferChoice, lang: Lang) => content(lang, ch.title, ch.titleRu, ch.titleEn);
+/** Таңдаудың бір нұсқасы тілге қарай; табылмаса null (шақырушы қазақшасын көрсетеді) */
+export const choiceItem = (ch: OfferChoice | undefined, i: number, lang: Lang): string | null =>
+  !ch || i < 0 ? null : content(lang, ch.items[i] ?? '', ch.itemsRu?.[i], ch.itemsEn?.[i]) || null;
 /** Шарттар жолы үшін: «Сырлы · Барбекю · …» */
-export const choiceItems = (ch: OfferChoice, lang: string) => (lang === 'ru' && ch.itemsRu?.length ? ch.itemsRu : ch.items).join(' · ');
+export const choiceItems = (ch: OfferChoice, lang: Lang) => ch.items.map((it, i) => choiceItem(ch, i, lang) ?? it).join(' · ');

@@ -26,7 +26,7 @@ import { closedText, fmtKm, isOpen, type OfferVM } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Hours, SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
-import { money, useT } from '@/i18n';
+import { decimal, money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -166,7 +166,7 @@ export default function VenueScreen() {
               </View>
             </View>
             <View style={S.meta} testID="venue-meta">
-              {v.rating ? <Text type="bodyStrong">{`★ ${String(v.rating).replace('.', ',')}`}</Text> : null}
+              {v.rating ? <Text type="bodyStrong">{`★ ${decimal(v.rating)}`}</Text> : null}
               {v.rating || meta.length ? <Text type="caption" color="ink2">{[v.rating ? `(${v.reviewsCount})` : null, ...meta].filter(Boolean).join(' · ') + (open != null ? ' ·' : '')}</Text> : null}
               {open != null ? <Text type="caption" color={open ? 'success' : 'dDanger'}>{open ? t('Ашық') : (closedText(branch!.hours, lang) ?? t('Жабық'))}</Text> : null}
               {open && ht.closes ? <Text type="caption" color="ink2">{tt('{0}-ге дейін', [ht.closes])}</Text> : null}
@@ -234,7 +234,7 @@ export default function VenueScreen() {
             <View style={{ gap: sc(12, k) }} testID="venue-reviews">
               {v.rating ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(12, k) }}>
-                  <Text type="h1">{String(v.rating).replace('.', ',')}</Text>
+                  <Text type="h1">{decimal(v.rating)}</Text>
                   <View style={{ gap: sc(2, k) }}>
                     <StarRow value={v.rating} size={sc(16, k)} />
                     <Text type="caption" color="ink2">{tt('{0} бағалау', [v.reviewsCount])}</Text>

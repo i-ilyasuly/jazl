@@ -16,6 +16,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, FadeOut, LinearTransition, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { nameOf } from '@/catalog/model';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { useFavorites as useFavSet, useToggleFavorite } from '@/catalog/favorites';
@@ -41,7 +42,7 @@ type Sort = 'new' | 'cheap' | 'near';
 
 export default function Favorites() {
   const { c } = useTheme();
-  const { t } = useT();
+  const { t, lang } = useT();
   const ins = useSafeAreaInsets();
   const k = usePageScale();
   const S = useScaled(base);
@@ -140,7 +141,7 @@ export default function Favorites() {
                   <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[S.ended, { backgroundColor: c.elevated }]}>
                     <View style={[S.pic, { backgroundColor: c[photoBg[x.venue.kind]] }]}>{x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
                     <View style={{ flex: 1, gap: z(2) }}>
-                      <Text type="bodyStrong" color="ink2" numberOfLines={1}>{x.title.split(' · ')[0]}</Text>
+                      <Text type="bodyStrong" color="ink2" numberOfLines={1}>{nameOf(x, lang)}</Text>
                       <Text type="caption" color="ink3" numberOfLines={1}>{`${x.venue.name} · ${money(x.price)}`}</Text>
                     </View>
                     <Text type="micro" color="ink3">{t('Аяқталды')}</Text>

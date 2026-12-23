@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
-import { useT, type Lang } from '@/i18n';
+import { byLang, useT, type Lang } from '@/i18n';
 import { useLocation } from '@/location/LocationProvider';
 import { CITIES, nearestCity, type City } from '@/onboarding/cities';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
@@ -44,14 +44,16 @@ function Group({ children }: { children: React.ReactNode }) {
   return <View style={{ backgroundColor: c.dSurface, borderRadius: sc(24, k), overflow: 'hidden' }} accessibilityRole="radiogroup">{children}</View>;
 }
 
-/** Тіл парағы (Figma 23 «Қосымша тілі»): жол 14/14, аралық 12 — код тақташасы 40 (бұрыш 12) + атауы + екінші тілдегі атауы + дөңгелек */
+/** Тіл парағы (Figma 23 «Қосымша тілі»): жол 14/14, аралық 12 — код тақташасы 40 (бұрыш 12) + атауы + екінші тілдегі атауы + дөңгелек.
+ *  Тіл атауы әрқашан өз тілінде (Қазақша, Русский, English); астындағы жол: қазақша/орысша бетте бұрынғыдай, ағылшынша бетте ағылшынша (42-құжат, Figma EN). */
 export function LangSheet({ open, onClose, value, onPick }: { open: boolean; onClose: () => void; value: Lang; onPick: (l: Lang) => void }) {
   const { c } = useTheme();
-  const { t } = useT();
+  const { t, lang } = useT();
   const k = usePageScale();
   const items: { key: Lang; code: string; title: string; sub: string }[] = [
-    { key: 'kk', code: 'ҚАЗ', title: 'Қазақша', sub: 'Казахский' },
-    { key: 'ru', code: 'РУС', title: 'Русский', sub: 'Орысша' },
+    { key: 'kk', code: 'ҚАЗ', title: 'Қазақша', sub: byLang(lang, { kk: 'Казахский', ru: 'Казахский', en: 'Kazakh' }) },
+    { key: 'ru', code: 'РУС', title: 'Русский', sub: byLang(lang, { kk: 'Орысша', ru: 'Орысша', en: 'Russian' }) },
+    { key: 'en', code: 'ENG', title: 'English', sub: byLang(lang, { kk: 'Ағылшынша', ru: 'Английский', en: 'English' }) },
   ];
   return (
     <Sheet open={open} onClose={onClose} padX={16}>

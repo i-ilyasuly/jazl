@@ -17,8 +17,9 @@ import { useEffect } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
+import { nameOf } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
-import { money, useT } from '@/i18n';
+import { decimal, money, useT } from '@/i18n';
 import { cap, monthIn, monthShort } from '@/packs/time';
 import { useSavings, type Savings } from '@/profile/api';
 import { BigButton, Card, Page, st } from '@/profile/ui';
@@ -43,7 +44,7 @@ const BAR_MAX = 120;
 function short(n: number, t: (s: string) => string) {
   if (n < 1000) return money(n);
   const v = Math.round(n / 100) / 10;
-  return `${String(v).replace('.', ',')} ${t('мың')}`;
+  return `${decimal(v)} ${t('мың')}`;
 }
 
 export default function SavingsScreen() {
@@ -189,7 +190,7 @@ function Body({ d }: { d: Savings }) {
                 {x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               </View>
               <View style={{ flex: 1, gap: z(2) }}>
-                <Text type="bodyStrong" numberOfLines={1}>{x.venue ? `${x.title} · ${x.venue}` : x.title}</Text>
+                <Text type="bodyStrong" numberOfLines={1}>{x.venue ? `${nameOf(x, lang)} · ${x.venue}` : nameOf(x, lang)}</Text>
                 <Text type="caption" color="ink2">{tt('{0} рет', [x.units])}</Text>
               </View>
               <Text type="bodyStrong" color="success">{`+${money(x.saving)}`}</Text>

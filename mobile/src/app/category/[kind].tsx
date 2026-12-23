@@ -186,7 +186,7 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
           <Pressable onPress={() => setX(NONE)} hitSlop={10}><Text size={15} weight="semibold" color="blue">{t('Тазалау')}</Text></Pressable>
         </View>
         <OptRow title={t('Баға')} items={PRICES} cur={x.price} set={(n) => setX({ ...x, price: n })} fmt={(n) => (n ? tt('{0} дейін', [money(n)]) : t('Кез келген'))} />
-        <OptRow title={t('Қашықтық')} items={DISTS} cur={x.dist} set={(n) => setX({ ...x, dist: n })} fmt={(n) => (n ? `${n} км` : t('Барлығы'))} />
+        <OptRow title={t('Қашықтық')} items={DISTS} cur={x.dist} set={(n) => setX({ ...x, dist: n })} fmt={(n) => (n ? `${n} ${t('км')}` : t('Барлығы'))} />
         <OptRow title={t('Үнем')} items={SAVES} cur={x.save} set={(n) => setX({ ...x, save: n })} fmt={(n) => (n ? `${n}%+` : t('Кез келген'))} />
         <Pressable testID="cat-filter-apply" onPress={() => onApply(x)} style={[s.apply, { backgroundColor: c.ink }]}>
           <Text size={17} weight="semibold" style={{ color: c.bg }}>{tt('Көрсету · {0} ұсыныс', [countFor(x)])}</Text>

@@ -10,7 +10,7 @@ import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
 /** GET /v1/gifts/:code — жіберуші көретін бөлігі */
-export type GiftInfo = { code: string; status: string; title: string; titleRu: string | null; offerSlug: string; venue: string; units: number; validDays: number; photo: string | null;
+export type GiftInfo = { code: string; status: string; title: string; titleRu: string | null; titleEn?: string | null; offerSlug: string; venue: string; units: number; validDays: number; photo: string | null;
   from: string | null; message: string | null; expiresAt: string; mine: boolean; openedAt: string | null; thanked: boolean; toName: string | null; anonymous: boolean; forMe: boolean };
 
 export function GiftCard({ top, title, sub, photo, photoBg = 'surface2', message, testID }: { top: string; title: string; sub: string; photo: string | null; photoBg?: ColorName; message: string | null; testID?: string }) {

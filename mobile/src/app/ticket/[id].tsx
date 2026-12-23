@@ -18,15 +18,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
 import { useCatalog } from '@/catalog/api';
-import { WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
-import { distanceKm, fmtKm } from '@/catalog/model';
-import { useT } from '@/i18n';
+import { WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
+import { distanceKm, fmtKm, nameOf } from '@/catalog/model';
+import { byLang, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useSensitive } from '@/lib/sensitive';
 import { useLocation } from '@/location/LocationProvider';
 import { actionError, cancelOrder, usePackBranches, useOrders, usePacks, useRefreshPacks, type Order } from '@/packs/api';
 import { Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
+import { choiceItem } from '@/packs/Choice';
 import { dayMonth, hhmm, useNow } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
 import { BigButton, NavCircle, Page } from '@/profile/ui';
@@ -75,7 +76,7 @@ export default function TicketScreen() {
     return Object.entries(o.choice).map(([key, v]) => {
       const ch = chs.find((x) => x.key === key);
       const i = ch ? ch.items.indexOf(v) : -1;
-      return lang === 'ru' && ch?.itemsRu?.[i] ? ch.itemsRu[i] : v;
+      return choiceItem(ch, i, lang) ?? v;
     }).join(' · ');
   }, [o, cat.data, lang]);
 
@@ -97,7 +98,7 @@ export default function TicketScreen() {
 
   const plan = o.type === 'plan';
   const live = LIVE.includes(o.status);
-  const title = (lang === 'ru' && o.titleRu ? o.titleRu : (o.title ?? '')).split(' · ')[0];
+  const title = nameOf(o, lang).split(' · ')[0];
   const product = [vm?.product || title, choiceText].filter(Boolean).join(' · ');
   const unit = vm ? vm.unitWord(1) : t('бірлік');
   // Бас тартылған / жетпеген / аяқталған тапсырыста «пакеттен 1 … қалады» деп жазбаймыз — тек пакеттің қазіргі қалдығы
@@ -130,7 +131,7 @@ export default function TicketScreen() {
   else if (plan && at) {
     head = { text: o.status === 'done' ? t('Орындалды') : o.kind === 'hair' ? t('Жазылдыңыз') : t('Жоспарланды'), tone: o.status === 'done' ? 'success' : 'accentInk' };
     big = hhmm(at);
-    sub = [`${(lang === 'ru' ? WEEKDAY_RU : WEEKDAY_KK)[(at.getDay() + 6) % 7]}, ${dayMonth(at, lang)}`, o.venue].filter(Boolean).join(' · ');
+    sub = [`${byLang(lang, { kk: WEEKDAY_KK, ru: WEEKDAY_RU, en: WEEKDAY_EN })[(at.getDay() + 6) % 7]}, ${dayMonth(at, lang)}`, o.venue].filter(Boolean).join(' · ');
   } else if (o.status === 'done') { head = { text: t('Тапсырыс берілді'), tone: 'success' }; big = t('Рақмет!'); sub = o.venue ?? ''; }
   else if (o.status === 'ready') { head = { text: t('Тапсырыс дайын'), tone: 'success' }; big = t('Алып кетіңіз'); sub = [o.venue, t('кассада кодты айтыңыз')].filter(Boolean).join(' · '); }
   else {

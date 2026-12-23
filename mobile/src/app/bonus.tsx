@@ -17,8 +17,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { MONTH_IN_KK, MONTHS_RU } from '@/catalog/dict';
-import { money, useT, type Lang } from '@/i18n';
+import { MON_EN, MONTH_IN_KK, MONTHS_RU } from '@/catalog/dict';
+import { byLang, money, useT, type Lang } from '@/i18n';
 import { ddmm, useNow } from '@/packs/time';
 import { useBonus, type Bonus, type BonusItem } from '@/profile/api';
 import { BigButton, Card, NavCircle, Page, st } from '@/profile/ui';
@@ -38,7 +38,8 @@ const COIN = require('../../assets/tiles/b_coins.webp');
 const DAY = 86_400_000;
 
 /** «28 ақпанда» / «28 февраля» */
-const onDay = (d: Date, lang: Lang) => `${d.getDate()} ${lang === 'ru' ? MONTHS_RU[d.getMonth()] : MONTH_IN_KK[d.getMonth()].toLowerCase()}`;
+/** «25 желтоқсанда» / «25 декабря» / «on Dec 25» — «{0} {1} күйеді» үлгісі үшін */
+const onDay = (d: Date, lang: Lang) => byLang(lang, { kk: `${d.getDate()} ${MONTH_IN_KK[d.getMonth()].toLowerCase()}`, ru: `${d.getDate()} ${MONTHS_RU[d.getMonth()]}`, en: `on ${MON_EN[d.getMonth()]} ${d.getDate()}` });
 const live = (x: BonusItem) => !x.expired && x.left > 0;
 
 export default function BonusScreen() {

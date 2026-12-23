@@ -13,7 +13,7 @@ import { api, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
-import { unitWord } from '@/catalog/model';
+import { nameOf, unitWord } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
@@ -78,7 +78,7 @@ export default function GiftOpen() {
   };
 
   const units = g ? `${g.units} ${raw ? unitWord(raw.unitName, g.units, lang) : ''}`.trim() : '';
-  const name = vm?.name ?? (g ? (lang === 'ru' && g.titleRu ? g.titleRu : g.title.split(' · ')[0]) : '');
+  const name = vm?.name ?? (g ? nameOf(g, lang) : '');
   const steps = g ? [t('Қабылдаңыз — пакет «Пакеттерім» бетіне түседі'), t('Кассада QR көрсетіңіз'), tt('{0} күн ішінде {1} рет қолданыңыз', [g.validDays, g.units])] : [];
 
   return (

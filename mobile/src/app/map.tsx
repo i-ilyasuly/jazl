@@ -18,7 +18,7 @@ import { fmtKm, norm } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
-import { money, useT } from '@/i18n';
+import { decimal, money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useCity } from '@/location/city';
 import { useLocation } from '@/location/LocationProvider';
@@ -39,7 +39,7 @@ const CHIPS: { key: Chip; label: string }[] = [
   { key: 'all', label: 'Барлығы' }, { key: 'food', label: KIND_LABEL.food }, { key: 'coffee', label: KIND_LABEL.coffee }, { key: 'hair', label: KIND_LABEL.hair }, { key: 'open', label: 'Қазір ашық' },
 ];
 const SHADOW = `0 4px 14px ${alpha(fixed.black, 0.12)}`;
-const rating = (r: number) => String(r).replace('.', ',');
+const rating = (r: number) => decimal(r);
 type Sort = 'near' | 'popular' | 'name';
 const SORT_LABEL: Record<Sort, string> = { near: 'Жақыннан', popular: 'Танымал', name: 'А–Я' };
 const SORTERS: Record<Sort, (a: Pin, b: Pin) => number> = {

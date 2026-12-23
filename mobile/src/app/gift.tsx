@@ -112,7 +112,7 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
   const ready = many || mode === 'link' || (mode === 'phone' ? phone.length === 0 || look.state === 'found' || look.state === 'none' || look.state === 'error' : user.length === 0 || userOk);
   const total = size.price * count;
   const who = !many && mode === 'phone' && look.state === 'found' && look.name ? look.name.split(' ')[0] : null;
-  const dat = who && lang !== 'ru' ? dativeKk(who) : null;
+  const dat = who && lang === 'kk' ? dativeKk(who) : null; // барыс септігі тек қазақшада
   const cta = many ? tt('{0} адамға сыйлау · {1}', [count, money(total)])
     : dat ? `${tt('{0} сыйлау', [dat])} · ${money(total)}`
     : who ? `${tt('{0} — сыйлау', [who])} · ${money(total)}`

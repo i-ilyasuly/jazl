@@ -1,7 +1,7 @@
 // Сыртқы сілтемелер. Заңды мәтіндер қосымшаға көшірілмейді — сайттағы бір нұсқасы ашылады (site/src/routes.ts).
 import * as WebBrowser from 'expo-web-browser';
 
-import type { Lang } from '@/i18n';
+import { byLang, type Lang } from '@/i18n';
 
 export const SITE = 'https://medeo-site.vercel.app';
 
@@ -17,7 +17,8 @@ export const VENUE_APPLY = '/venues#apply';
 /** Қолдау (Telegram бот): «Қолдауға жазу», «Нөмірді ауыстыру керек пе?» */
 export const SUPPORT_BOT = 'https://t.me/Mmedeo_bot';
 
-export const siteUrl = (lang: Lang, path: string) => `${SITE}${lang === 'ru' ? '/ru' : ''}${path}`;
+/** Сайт тілі: қазақша — түбір, орысша — /ru, ағылшынша — /en (заң мәтінінің ағылшыншасы анықтама үшін, site/) */
+export const siteUrl = (lang: Lang, path: string) => `${SITE}${byLang(lang, { kk: '', ru: '/ru', en: '/en' })}${path}`;
 
 /** Қосымша ішіндегі браузер (SFSafariViewController / Custom Tabs) */
 export function openLegal(lang: Lang, key: keyof typeof LEGAL) {

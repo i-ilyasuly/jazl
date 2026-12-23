@@ -10,7 +10,8 @@ import Gift from '@/app/gift';
 import GiftOpen from '@/app/gift-open/[code]';
 import GiftSent from '@/app/gift-sent';
 import Rebuy, { cells } from '@/app/rebuy/[pack]';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 const mockDay = 86_400_000;
@@ -49,7 +50,7 @@ jest.mock('@/api', () => ({
 }));
 jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'signedIn', user: { firstName: 'Әсем' }, requireAuth: jest.fn() }) }));
 
-const wrap = (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>
   </SafeAreaProvider></QueryClientProvider>,
@@ -141,5 +142,20 @@ describe('Duet 2 · 18 Сыйлық', () => {
     expect(cells(3, 10).length).toBe(10);
     expect(cells(3, 10).filter((x) => x === 'left').length).toBeGreaterThanOrEqual(1);
     expect(cells(2, 2)).toEqual(['left', 'left', 'new', 'new']);
+  });
+});
+
+describe('Ағылшынша экранда кириллица қалмайды (42-құжат)', () => {
+  // Деректің өзі (мекеме/пакет атауы, мекенжай — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
+  const allow: string[] = [];
+  it.each([
+    ['Gift', () => <Gift />],
+    ['GiftOpen-1', () => <GiftOpen />],
+    ['GiftSent-2', () => <GiftSent />],
+    ['Rebuy-3', () => <Rebuy />],
+  ])('%s', async (_n, ui) => {
+    await wrap(ui(), 'en');
+    await screen.findAllByText(/./);
+    expect(cyrillicLeft(screen.toJSON(), allow)).toEqual([]);
   });
 });

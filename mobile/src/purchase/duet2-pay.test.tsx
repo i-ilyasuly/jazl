@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
-import { LangProvider } from '@/i18n';
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { BuySheet } from './BuySheet';
 
@@ -39,7 +40,7 @@ const offer = { slug: 'toy', name: 'Тойымды', venueName: 'Dämdi Doner', 
 const size = { units: 4, price: 5600, old: 8000 };
 const paid = { status: 'paid', paymentId: 'pay1', pack: { id: 'p1', unitsTotal: 4, pricePaid: 5600, validUntil: '2027-01-17T00:00:00Z' }, receipt: { id: 'r1', no: '4417', total: 5600 } };
 
-const wrap = (lang: 'kk' | 'ru' = 'kk') => render(
+const wrap = (lang: Lang = 'kk') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <ThemeProvider><LangProvider initial={lang}><BuySheet open onClose={jest.fn()} offer={offer} size={size} /></LangProvider></ThemeProvider>
@@ -100,5 +101,14 @@ describe('Duet 2 · 26 Төлем нәтижесі', () => {
       expect(screen.getByText('Қайта төлеу · 5 600 ₸')).toBeTruthy();
       expect(screen.queryByText(/15 минут/)).toBeNull(); // бағаны ұстау серверде жоқ — уәде бермейміз
     } finally { jest.useRealTimers(); }
+  });
+});
+
+describe('Төлем парағы · ағылшынша', () => {
+  it('кириллица тек мекеме берген атауда (Тойымды) және тест дерегінде (донер)', async () => {
+    await wrap('en');
+    await screen.findAllByText(/./);
+    expect(screen.getByText(/5,600 ₸/)).toBeTruthy();
+    expect(cyrillicLeft(screen.toJSON(), ['Тойымды', 'донер'])).toEqual([]);
   });
 });

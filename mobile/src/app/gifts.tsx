@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { nameOf } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { dayWord, useNow } from '@/packs/time';
 import { cancelGift, useGifts, type Gift } from '@/profile/api';
@@ -92,7 +93,7 @@ function Row({ g, last, onPress }: { g: Gift; last: boolean; onPress?: () => voi
       <View style={[s.pic, { backgroundColor: c.violetSoft }]}><Icon name="gGift" size={22} color="violetInk" /></View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text size={15} weight="semibold" numberOfLines={1}>{who}</Text>
-        <Text size={13} color="ink2" numberOfLines={1}>{`${g.title.split(' · ')[0]} · ${dayWord(g.createdAt, lang, t)}`}</Text>
+        <Text size={13} color="ink2" numberOfLines={1}>{`${nameOf(g, lang)} · ${dayWord(g.createdAt, lang, t)}`}</Text>
         {tag}
       </View>
       {onPress ? <Icon name="chev" size={16} color="chev" /> : null}

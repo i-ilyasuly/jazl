@@ -26,7 +26,7 @@ import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
 import { closedText, dailyHours, discountOf, fmtKm, isOpen, productLine, unitWord, untilText } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
-import { money, useT } from '@/i18n';
+import { byLang, content, decimal, money, useT } from '@/i18n';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
 import { track } from '@/lib/track';
 import { HeartPop } from '@/ui/HeartPop';
@@ -36,7 +36,7 @@ import { About, ActivePack } from '@/offer/parts';
 import { Accordion, Contents, genitive, HelpCard, Place, SaveCard, Section, Steps, VenuePacks } from '@/offer/v2';
 import { activePacks, daysLeft, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsV2, type ReviewsData } from '@/offer/Reviews';
-import { choiceItems } from '@/packs/Choice';
+import { choiceItems, choiceTitle } from '@/packs/Choice';
 import { BuySheet } from '@/purchase/BuySheet';
 import { sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
@@ -159,13 +159,14 @@ export default function OfferScreen() {
   // Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі (ReviewsBlock-тағыдай); рейтинг жолы осыдан («★ 4,8 · N бағалау · M пікір»)
   const rv = reviews.data && reviews.data.count > 0 ? reviews.data : __DEV__ && reviews.data ? demoReviews(now) : reviews.data;
   const rvTexts = rv?.reviews.filter((r) => r.text?.trim()).length ?? 0;
-  const product = productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0];
+  const product = productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null, titleEn: raw.titleEn?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0];
   const meta = [product, vm.venueName, vvm?.km != null ? fmtKm(vvm.km) : null].filter(Boolean).join(' · ');
   const h1 = sc(30, k);
   const priceStyle = { fontFamily: fonts.bold, fontSize: h1, lineHeight: sc(36, k), letterSpacing: Math.round(h1 * -1.5) / 100, color: c.ink };
   const photos = raw.photos?.length ? raw.photos : [];
   const d = raw.details ?? {};
-  const about = (lang === 'ru' && d.aboutRu && (typeof d.aboutRu !== 'string' || d.aboutRu.trim()) ? d.aboutRu : d.about) ?? null;
+  const seg = (v: string | Seg[] | null | undefined) => (v && (typeof v !== 'string' || v.trim()) ? v : null); // бос сипаттама «жоқ» саналады
+  const about = byLang(lang, { kk: d.about ?? null, ru: seg(d.aboutRu) ?? d.about ?? null, en: seg(d.aboutEn) ?? seg(d.aboutRu) ?? d.about ?? null });
   const branch = vvm?.branch ?? venue?.branches[0] ?? null;
   const open = branch ? isOpen(branch.hours) : null;
   const openText = !branch ? null : open ? untilText(branch.hours, lang) : closedText(branch.hours, lang);
@@ -174,11 +175,11 @@ export default function OfferScreen() {
     ...(d.portion ? [[raw.kind === 'hair' ? t('Ұзақтығы') : t('Порция'), `${d.portion.value} ${d.portion.unit === 'g' ? t('г') : d.portion.unit === 'ml' ? t('мл') : d.portion.unit === 'min' ? t('мин') : d.portion.unit}${raw.kind === 'hair' ? '' : tt(', бір {0}', [unitWord(raw.unitName, 1, lang)])}`] as [string, string]] : []),
     ...(d.duration ? [[t('Ұзақтығы'), d.duration] as [string, string]] : []),
     ...(d.service ? [[t('Қызмет'), d.service] as [string, string]] : d.take ? [[t('Алу'), d.take] as [string, string]] : []),
-    ...(d.choices ?? []).map((ch) => [lang === 'ru' && ch.titleRu ? ch.titleRu : ch.title, `${choiceItems(ch, lang)}\n${t('Тапсырыс бергенде таңдайсыз')}`] as [string, string]),
+    ...(d.choices ?? []).map((ch) => [choiceTitle(ch, lang), `${choiceItems(ch, lang)}\n${t('Тапсырыс бергенде таңдайсыз')}`] as [string, string]),
     [t('Қолдану'), raw.rules?.planOnly ? t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз') : d.use || t('Кассада QR сканерлеп')],
     ...(inst ? [[t('Бөліп төлеу'), tt('{0} айға, бірінші жарнасыз және үстемесіз', [instList!.join(', ')])] as [string, string]] : []),
   ];
-  const comp = (lang === 'ru' ? d.compositionRu || d.composition : d.composition) ?? null;
+  const comp = content(lang, d.composition, d.compositionRu, d.compositionEn) || null;
   const includes: Seg[] = comp ? [] : d.includes ?? [];
   // «Пакетке не кіреді» (v2-a): тақырып — мекеме жазған құрамы, болмаса «4 донер · 300 г»; тізім — жұмыс уақыты және «Пакет шарттары» жолдары
   const portionRow = rows.find(([key]) => key === t('Порция'));
@@ -269,7 +270,7 @@ export default function OfferScreen() {
             <Text type="body" color="ink2" numberOfLines={1}>{meta}</Text>
             {rv && rv.count > 0 && rv.avg != null ? (
               <View style={[S.row, { gap: sc(6, k) }]} testID="offer-rating">
-                <Text type="bodyStrong" color="warning">{`★ ${String(rv.avg).replace('.', ',')}`}</Text>
+                <Text type="bodyStrong" color="warning">{`★ ${decimal(rv.avg)}`}</Text>
                 <Text type="caption" color="ink2" numberOfLines={1} style={{ flexShrink: 1 }}>{`· ${tt('{0} бағалау', [rv.count])} · ${tt('{0} пікір', [rvTexts])}`}</Text>
               </View>
             ) : null}
@@ -351,7 +352,7 @@ export default function OfferScreen() {
           <ReviewsV2 data={rv} now={now} rateFrom={(packs.data ?? []).find((p) => p.offerSlug === slug && p.usedAt && p.rated == null)?.id ?? null} />
           <Section title={t('Шарттар')}><Accordion items={terms} /></Section>
           {more.length ? (
-            <Section title={tt('{0} басқа пакеттері', [lang === 'ru' ? vm.venueName : genitive(vm.venueName)])} testID="offer-more">
+            <Section title={tt('{0} басқа пакеттері', [lang === 'kk' ? genitive(vm.venueName) : vm.venueName])} testID="offer-more">
               <VenuePacks list={more} qty={(o) => { const q = / · (\d+) (\S+)$/.exec(o.name); return q ? `${q[1]} ${q[2]}` : o.product; }} />
             </Section>
           ) : null}
