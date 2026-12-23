@@ -25,7 +25,7 @@ import { prefs } from '@/lib/prefs';
 import { hideSplash } from '@/lib/splash';
 import { CITIES } from '@/onboarding/cities';
 import { LangPill, Segments } from '@/onboarding/parts';
-import { PackCard, Services, TillCards } from '@/onboarding/slides';
+import { Hello, PackCard, Services, TillCards } from '@/onboarding/slides';
 import { alpha, fixed } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { Flower } from '@/ui/Flower';
@@ -37,15 +37,16 @@ import { Text, TextScale } from '@/ui/Text';
 export const SHOW = [10_400, 7000, 7000, 7000] as const;
 /** Соңғы суреттен кейінгі кідіріс, сосын бәрі түймедақтан қайта басталады */
 export const REST = 3000;
-const TITLES = [['Сәлем!'], ['Бір рет төлеп,', 'алты кофе алыңыз'], ['Кассада сканерлеп,', 'кофеңізді алыңыз'], ['Сүйікті орындарыңыз', '30%-ға дейін арзан']] as const;
+const TITLES = [[], ['Бір рет төлеп,', 'алты кофе алыңыз'], ['Кассада сканерлеп,', 'кофеңізді алыңыз'], ['Сүйікті орындарыңыз', '30%-ға дейін арзан']] as const;
 /** cut — фотоның үстінен қиылатын үлесі (Figma-дағы ығысуы): аласа телефонда да адамның беті көрініп тұрады */
 const PHOTOS = [
   { src: require('../../../assets/onboarding/coffee.webp'), cut: 0.115 },
   { src: require('../../../assets/onboarding/scan.webp'), cut: 0.034 },
   { src: require('../../../assets/onboarding/doner.webp'), cut: 0.024 },
 ] as const;
-/** Гүлдің төменгі желегі 512 торының 448-інде бітеді */
-const FOOT = 0.875;
+/** Гүл еңкейіп қол бұлғағанда төменгі желегі 512 торының 476-сына жетеді: сөзге тимеуі керек */
+const FOOT = 0.93;
+const LIFT = 46;
 const FADE = 520;
 
 function Photo({ src, cut, on, w, h }: (typeof PHOTOS)[number] & { on: boolean; w: number; h: number }) {
@@ -99,9 +100,11 @@ export default function Welcome() {
   const [foot, setFoot] = useState(z(330));
   const stage = height - bottom - foot; // тақырыптың үсті (Figma: 476)
   const head = ins.top + z(8);
-  const room = stage - head - z(44) - z(12);
+  // «Сәлем» сөзінің жаңғырығы гүл мен жолақтың арасында тұрады: сөз тақырып орнынан LIFT-ке жоғары, гүл содан жоғары
+  const fit = Math.min(1, Math.max(0.8, stage / z(440)));
+  const room = stage - z(112) * fit - head - z(30);
   const size = Math.min(width - z(14), room / FOOT);
-  const y = head + z(44) + Math.max(0, (room - size * FOOT) / 2);
+  const y = head + z(30) + Math.max(0, (room - size * FOOT) / 2);
   const grown = useSharedValue(reduce ? 1 : 0);
   const fromS = OPENING_SIZE / size, fromY = height / 2 - (y + size / 2);
   // Ашылу қабаты (brand/Opening.tsx) осы гүлдің дәл үстінде тұр: ол кеткенше қозғалмаймыз, сәлем соған дейін басталып кетпесін
@@ -187,7 +190,8 @@ export default function Welcome() {
 
         <View style={{ position: 'absolute', left: z(24), right: z(24), bottom }} onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (Math.abs(h - foot) > 1) setFoot(h); }}>
           <Animated.View key={slide} entering={show(60)} style={{ minHeight: z(72) * fs, justifyContent: 'center', marginHorizontal: z(-12) }}>
-            <Text {...(hello ? { exact: true, size: 56, lineHeight: 64, weight: 'bold', tracking: -4.2 } : { type: 'h1' })} color="ink" align="center" accessibilityRole="header">{TITLES[slide].map((x) => t(x)).join('\n')}</Text>
+            {hello ? <View style={{ transform: [{ translateY: -z(LIFT) * fit }] }}><Hello fit={fit} /></View>
+              : <Text type="h1" color="ink" align="center" accessibilityRole="header">{TITLES[slide].map((x) => t(x)).join('\n')}</Text>}
           </Animated.View>
           <View style={{ height: z(18) }} />
           <Segments at={slide} of={SHOW.length} ms={auto ? SHOW[slide] : 0} play={turn} />

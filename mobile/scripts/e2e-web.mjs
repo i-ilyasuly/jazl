@@ -40,7 +40,7 @@ async function run({ scheme, lang, full }) {
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
   // Сәлемдесу (2026-12-23): бір бет — түймедақ, үш сурет, тұрақты кіру батырмалары (Reduce Motion: суреттер түрткенде ғана ауысады)
-  ok(await vis(page.getByText(T('Сәлем!', 'Привет!'))), `[${tag}] бірінші ашылу → сәлем`);
+  ok(await vis(page.getByLabel(T('Сәлем!', 'Привет!'))), `[${tag}] бірінші ашылу → сәлем`);
   ok(await vis(page.getByTestId('welcome-lang-kk')) && await vis(page.getByTestId('welcome-lang-ru')), `[${tag}] тіл бірінші бетте`);
   await shot('09-1-hello');
   for (const [i, kk, ru] of [[2, 'алты кофе алыңыз', 'получите шесть кофе'], [3, 'Кассада сканерлеп', 'Сканируйте на кассе'], [4, '30%-ға дейін арзан', 'до 30% дешевле']]) {

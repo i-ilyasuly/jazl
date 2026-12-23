@@ -1,0 +1,2 @@
+- `hand.webp` — Noto Emoji «waving hand» (U+1F44B), © Google LLC, Apache License 2.0 (https://github.com/googlefonts/noto-emoji). Өзгертілді: контуры мен қимыл сызықтары алынып, бояуы жұмсақ жылтыр етіп қайта салынды.
+- `coffee.webp`, `scan.webp`, `doner.webp` — Pexels (4350178, 15776490, 5779406), Pexels License. `doner.webp`: қағаздағы бөтен белгі өшірілді.

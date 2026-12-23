@@ -1,11 +1,13 @@
 // Сәлемдесу суреттерінің үстіндегі қозғалыс (Figma «14 Сәлемдесу · үш сурет, тұрақты кіру»). Әрқайсысы on болғанда басынан ойнайды:
 //   PackCard — пакет 1/6-дан 6/6-ға толады → шеңбер → алты желекті гүл;  TillCards — QR сканерленді, 6 кофеден 5 қалды;
 //   Services — қызмет белгілері донерден жан-жаққа ұшып шығады.
+// Hello — бірінші беттің сөзі (Патша таңдады, 2026-12-23): «Сәл е м» + қол; ортадағы «е» дауыстай асты-үстіне тарайды.
 // Фото үстіндегі карточка — бұлдырсыз жартылай мөлдір бет: әлсіз Android-та да кадр түспейді. Reduce Motion — бірден соңғы көрінісі.
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { RestingFlower } from '@/brand/Logo';
 import { useT } from '@/i18n';
@@ -141,6 +143,52 @@ function Service({ icon, x, y, r, i, on, kx, ky }: (typeof SERVICES)[number] & {
   const d = sc(r, k), g = sc(Math.round(r * 0.44), k), dx = (FROM.x - x) * kx, dy = (FROM.y - y) * ky;
   const a = useAnimatedStyle(() => { const v = p.get(); return { opacity: Math.min(1, v * 1.5), transform: [{ translateX: dx * (1 - v) }, { translateY: dy * (1 - v) }, { scale: 0.4 + 0.6 * v }] }; });
   return <Animated.View style={[abs, card, s.mid, { left: x * kx - d / 2, top: y * ky - d / 2, width: d, height: d, borderRadius: d / 2 }, a]}><SvgXml xml={WHITE_ICON[icon]} width={g} height={g} /></Animated.View>;
+}
+
+/** Жаңғырық: [x, y, өлшемі, айқындығы, бұрылуы, кешігуі]. «е»-ге жақыны үлкен әрі анық, алысы кіші әрі көмескі */
+const ECHO = [
+  [-3, -45, 36, 0.8, -6, 0], [27, -59, 26, 0.56, 12, 0.035], [-30, -62, 22, 0.47, -14, 0.047], [3, -80, 16, 0.31, 6, 0.076], [33, -88, 11, 0.17, 16, 0.1],
+  [4, 44, 36, 0.8, 7, 0.015], [-28, 57, 26, 0.56, -12, 0.044], [31, 61, 22, 0.47, 13, 0.059], [-3, 78, 16, 0.31, -7, 0.088], [-35, 86, 11, 0.17, -16, 0.11],
+] as const;
+/** Бір айналымы, мс: «е» тарайды, қол бұлғайды, сосын бәрі еріп, қайта басталады */
+const HELLO_MS = 3400;
+const HAND = require('../../assets/onboarding/hand.webp');
+
+/** fit — аласа телефонда жаңғырықтың биіктігі қысылады (0,8–1) */
+export function Hello({ fit }: { fit: number }) {
+  const { t } = useT();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  const reduce = useReducedMotion();
+  const p = useSharedValue(0.5);
+  useEffect(() => { if (reduce) return; p.set(0); p.set(withRepeat(withTiming(1, { duration: HELLO_MS, easing: Easing.linear }), -1)); }, [reduce, p]);
+  const wave = useAnimatedStyle(() => ({ transform: [{ rotate: `${interpolate(p.get(), [0, 0.1, 0.17, 0.26, 0.35, 0.44, 0.53, 0.64, 1], [0, 0, -16, 20, -14, 18, -8, 0, 0])}deg` }] }));
+  const [a, e, m] = t('Сәл|е|м').split('|');
+  const big = { exact: true, size: 64, lineHeight: 72, weight: 'bold', tracking: -4.2, color: 'ink', maxFontSizeMultiplier: 1 } as const;
+  return (
+    <View accessible accessibilityRole="header" accessibilityLabel={t('Сәлем!')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+      <Text {...big}>{a}</Text>
+      <View style={{ marginLeft: z(15), marginRight: z(13) }}>
+        {ECHO.map((x, i) => <Echo key={i} ch={e} at={x} p={p} fit={fit} />)}
+        <Text {...big}>{e}</Text>
+      </View>
+      <Text {...big}>{m}</Text>
+      {/* iPhone — жүйенің өз қолы; Android — соған ұқсас суреті (Apple эмодзиін басқа жүйеде қолдануға болмайды) */}
+      <Animated.View style={[{ marginLeft: z(18), width: z(58), height: z(58), alignItems: 'center', justifyContent: 'center', transformOrigin: '66% 92%' }, wave]}>
+        {Platform.OS === 'ios' ? <Text exact size={48} lineHeight={58} tracking={0} maxFontSizeMultiplier={1}>👋</Text> : <Image source={HAND} style={{ width: z(58), height: z(58) }} contentFit="contain" transition={0} />}
+      </Animated.View>
+    </View>
+  );
+}
+
+function Echo({ ch, at: [x, y, size, seen, turn, late], p, fit }: { ch: string; at: (typeof ECHO)[number]; p: SharedValue<number>; fit: number }) {
+  const k = usePageScale();
+  const w = sc(Math.round(size * 1.3), k), dx = x * k, dy = y * k * fit;
+  const a = useAnimatedStyle(() => {
+    const v = p.get() - late, far = interpolate(v, [0, 0.09, 0.18, 0.74, 0.95], [0, 0.82, 1, 1, 1.12], 'clamp');
+    return { opacity: seen * interpolate(v, [0, 0.12, 0.74, 0.89], [0, 1, 1, 0], 'clamp'), transform: [{ translateX: dx * far }, { translateY: dy * far }, { rotate: `${turn}deg` }, { scale: interpolate(v, [0, 0.18], [0.5, 1], 'clamp') }] };
+  });
+  return <Animated.View pointerEvents="none" style={[abs, s.mid, { left: '50%', top: '50%', width: w, height: w, marginLeft: -w / 2, marginTop: -w / 2 }, a]}><Text exact size={size} lineHeight={Math.round(size * 1.3)} weight="bold" tracking={0} color="ink" maxFontSizeMultiplier={1}>{ch}</Text></Animated.View>;
 }
 
 const s = StyleSheet.create({ mid: { alignItems: 'center', justifyContent: 'center' } });

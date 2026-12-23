@@ -20,6 +20,7 @@ jest.mock('@/lib/splash', () => ({ hideSplash: () => mockHide() }));
 jest.mock('@/lib/links', () => ({ openLegal: (...a: unknown[]) => mockLegal(...a) }));
 jest.mock('@/ui/Feedback', () => ({ useToast: () => jest.fn() }));
 
+jest.setTimeout(30_000); // толық айналым (≈40 с жалған уақыт) жүктелген машинада 5 секундтан ұзаққа созылады
 const open = () => render(
   <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 393, height: 852 }, insets: { top: 54, left: 0, right: 0, bottom: 34 } }}>
     <ThemeProvider><LangProvider initial="kk"><DarkScope><Welcome /></DarkScope></LangProvider></ThemeProvider>
@@ -33,7 +34,7 @@ afterEach(() => { jest.useRealTimers(); });
 describe('Сәлемдесу', () => {
   it('түймедақ сәлем береді, үш сурет өзі ауысады, соңында кідіріп, қайта түймедақтан басталады', async () => {
     await open();
-    expect(screen.getByText('Сәлем!')).toBeTruthy();
+    expect(screen.getByLabelText('Сәлем!')).toBeTruthy();
     expect(hidden('flower-scene-first')).toBeTruthy();
     await wait(800); // гүл орнына барды
     expect(mockHide).toHaveBeenCalled();
@@ -46,7 +47,7 @@ describe('Сәлемдесу', () => {
     await wait(3000); expect(hidden('welcome-till-5')).toBeTruthy();
     await wait(SHOW[2] - 3000 + 100); expect(screen.getByText('Сүйікті орындарыңыз\n30%-ға дейін арзан')).toBeTruthy();
     await wait(SHOW[3] + REST - 500); expect(hidden('welcome-3')).toBeTruthy();
-    await wait(700); await wait(50); expect(screen.getByText('Сәлем!')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeTruthy();
+    await wait(700); await wait(50); expect(screen.getByLabelText('Сәлем!')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeTruthy();
   });
 
   it('кіру батырмалары барлық суретте тұрады: Google үлкен, Apple мен Telegram қатар', async () => {
@@ -86,7 +87,7 @@ describe('Сәлемдесу', () => {
   it('тіл осы бетте ауысады, құжаттар ашылады', async () => {
     await open();
     await fireEvent.press(screen.getByTestId('welcome-lang-ru'));
-    expect(screen.getByText('Привет!')).toBeTruthy(); expect(screen.getByText('Войти через Google')).toBeTruthy();
+    expect(screen.getByLabelText('Привет!')).toBeTruthy(); expect(screen.getByText('Войти через Google')).toBeTruthy();
     for (const d of ['terms', 'privacy']) await fireEvent.press(screen.getByTestId(`welcome-${d}`));
     expect(mockLegal.mock.calls.map((x) => x[1])).toEqual(['terms', 'privacy']);
   });
