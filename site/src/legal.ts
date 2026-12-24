@@ -1,14 +1,14 @@
-// Заңды құжаттар (оферта, пайдалану шарттары, құпиялылық, қайтару, мекеме шарты) — мини апптағы мәтіннің ӨЗІ:
-// miniapp/src/legal/texts.ts (қазақша) және miniapp/i18n/ru.json (орысша аударма, кілті — қазақша мәтін).
-// Бір мәтін екі жерде көшірілмейді: құжат мини аппта өзгерсе, сайт келесі жариялауда өзі жаңарады.
+// Заңды құжаттар (оферта, пайдалану шарттары, құпиялылық, қайтару, мекеме шарты). Мәтіннің жалғыз орны — осы сайт (2026-12-24):
+// src/i18n/legal-kk.ts (қазақша), legal-ru.json (орысша аударма, кілті — қазақша мәтін), legal-en.ts (ағылшынша).
+// Мобиль қосымша мен мекеме панелі осы беттерді (/docs/…) ашады. Қазақшасы өзгерсе, екі аударманың кілті де өзгертіледі.
 // Сайтқа шығарда: заңгерге арналған ескертпелер (note) көрсетілмейді; «жоба» белгісі сақталады; [толтырылатын орындар] белгіленеді.
-import { COMPANY, LEGAL, LEGAL_UPDATED, type LegalDoc } from "../../miniapp/src/legal/texts";
-import RU_DICT from "../../miniapp/i18n/ru.json";
+import { COMPANY, LEGAL, LEGAL_UPDATED, type LegalDoc } from "./i18n/legal-kk";
+import RU_DICT from "./i18n/legal-ru.json";
 import { LEGAL_EN } from "./i18n/legal-en";
 
 const dict = RU_DICT as Record<string, string>;
 const re = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// {0}, {1} орындары бар кілттер (мини апп `...${x}...` мәтіндерін осылай сақтайды) → үлгі
+// {0}, {1} орындары бар кілттер (қазақша мәтіндегі `...${x}...` осылай сақталады) → үлгі
 // Орынға алдымен деректеме мәндері толық сәйкестендіріледі (мекенжайдың ішіндегі үтір сөйлемді қате бөлмеуі үшін)
 const KNOWN = Object.values(COMPANY).sort((a, b) => b.length - a.length).map(re).join("|");
 const templated = Object.keys(dict).filter((k) => /\{\d+\}/.test(k)).map((k) => {
@@ -17,7 +17,7 @@ const templated = Object.keys(dict).filter((k) => /\{\d+\}/.test(k)).map((k) => 
   return { rx: new RegExp(`^${src}$`), order, ru: dict[k] };
 });
 
-// Мини апп деректемелеріндегі [толтырылатын орындар] — орыс мәтінінде орысша белгі
+// Деректемелердегі [толтырылатын орындар] — орыс мәтінінде орысша белгі
 const BLANKS_RU: Record<string, string> = {
   "[Компанияның толық атауы]": "[Полное наименование компании]", "[БСН]": "[БИН]", "[Заңды мекенжай: қала, көше, үй, кеңсе]": "[Юридический адрес: город, улица, дом, офис]",
   "[Директордың аты-жөні]": "[ФИО директора]", "[ИИК / IBAN]": "[ИИК / IBAN]", "[БИК]": "[БИК]", "[support@…]": "[support@…]",
@@ -25,7 +25,7 @@ const BLANKS_RU: Record<string, string> = {
 };
 const blanksRu = (s: string) => s.replace(/\[[^\]]{1,80}\]/g, (m) => BLANKS_RU[m] ?? m).replace(/\bЖШС\b/g, "ТОО");
 
-/** Қазақша мәтіннің орысшасы (мини апп сөздігінен). Табылмаса — қазақшасы қалады (тексерісте санап шығамыз). */
+/** Қазақша мәтіннің орысшасы (legal-ru.json). Табылмаса — қазақшасы қалады (тексерісте санап шығамыз). */
 export function toRu(kk: string): string {
   const s = kk.trim();
   if (dict[s]) return blanksRu(dict[s]);
@@ -67,7 +67,7 @@ export function untranslated(): string[] {
   return out;
 }
 
-/** Ағылшыншасы жоқ жолдар (мини аппта мәтін өзгерсе осында шығады) */
+/** Ағылшыншасы жоқ жолдар (қазақша мәтін өзгерсе осында шығады) */
 export function untranslatedEn(): string[] {
   const out: string[] = [];
   for (const d of legalDocs("en")) for (const s of [d.title, d.short, ...d.parts.flatMap((x) => [x.h, ...x.p])]) if (/[а-яёәғқңөұүһі]/i.test(s)) out.push(s.slice(0, 80));

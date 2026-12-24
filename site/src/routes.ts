@@ -17,7 +17,7 @@ const PATHS = {
   security: "/payment-security",
   personal: "/personal-data",
   service: "/service-terms",
-  // Заңды құжаттар (мәтіні мини апптағы miniapp/src/legal/texts.ts-тен алынады)
+  // Заңды құжаттар (мәтіні: src/i18n/legal-kk.ts)
   offer: "/docs/offer",
   privacy: "/docs/privacy",
   refund: "/docs/refund",
