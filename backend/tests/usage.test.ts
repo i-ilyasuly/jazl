@@ -142,6 +142,92 @@ d("B3 қолдану", () => {
     const rc = (await dbh.pool.query("select internal from app.receipts where internal->>'orderId' = $1", [o.order.id])).rows[0].internal;
     expect(rc.status.current).toBe("done");
   });
+  // ── Жоспарлаудың үш қатесі (Патша, 2026-12-25) ──
+  const inHours = (n: number) => new Date(Date.now() + n * 3600_000).toISOString();
+  const plan = async (packId: string, at: string, extra: object = {}) => { const r = await post("/v1/orders", { packId, type: "plan", scheduledAt: at, idempotencyKey: key(), ...extra }); return { status: r.status, ...(await r.json()) }; };
+  const status = (id: string, st: string) => post(`/v1/venue/orders/${id}/status`, { status: st }, 902);
+  const cashier = async () => {
+    await app.request("/v1/me", { headers: h(902) });
+    await dbh.pool.query("insert into app.venue_staff (venue_id, user_id, role) select v.id, u.id, 'cashier' from app.venues v, app.users u where v.slug='damdi' and u.telegram_id=902 on conflict do nothing");
+  };
+  it("бас тартылған жоспарды кассир «Қабылдау» ете алмайды, бірлік екінші рет қайтпайды", async () => {
+    await cashier(); const p = await buy();
+    const o = (await plan(p, inHours(50))).order;
+    expect((await post(`/v1/orders/${o.id}/cancel`, {})).status).toBe(200);
+    for (const st of ["accepted", "ready", "missed"]) {
+      const r = await status(o.id, st);
+      expect(r.status).toBe(409); expect((await r.json()).error).toBe("order_cancelled");
+    }
+    expect((await post(`/v1/orders/${o.id}/cancel`, {})).status).toBe(409);
+    expect(await left(p)).toEqual({ units_left: 4, status: "active" });
+    expect((await post("/v1/venue/orders/verify", { code: o.code }, 902)).status).toBe(404); // бас тартылған жоспар берілмейді
+  });
+  it("күй тек алға жүреді: қайта басу зиянсыз, берілген не «келмеді» болған тапсырыс қайта ашылмайды", async () => {
+    await cashier(); const p = await buy();
+    const o = (await plan(p, inHours(50))).order;
+    expect((await status(o.id, "accepted")).status).toBe(200);
+    expect((await status(o.id, "accepted")).status).toBe(200); // екі рет басылды
+    expect((await status(o.id, "ready")).status).toBe(200);
+    expect((await (await status(o.id, "accepted")).json()).error).toBe("order_ready");
+    expect((await post("/v1/venue/orders/verify", { code: o.code }, 902)).status).toBe(200);
+    expect((await (await status(o.id, "accepted")).json()).error).toBe("order_done");
+    const m = (await plan(p, inHours(50))).order;
+    expect((await status(m.id, "missed")).status).toBe(200);
+    expect((await (await status(m.id, "accepted")).json()).error).toBe("order_missed");
+    expect((await left(p)).units_left).toBe(2);
+  });
+  it("қатар: клиент бас тартып, кассир «Қабылдау» мен код енгізсе — не берілді, не бірлік қайтты, екеуі бірге емес", async () => {
+    await cashier();
+    for (let i = 0; i < 6; i++) {
+      const p = await buy(); const o = (await plan(p, inHours(50))).order;
+      await Promise.all([post(`/v1/orders/${o.id}/cancel`, {}), status(o.id, "accepted"), post("/v1/venue/orders/verify", { code: o.code }, 902)]);
+      await post(`/v1/orders/${o.id}/cancel`, {});
+      const st = (await dbh.pool.query("select status from app.orders where id = $1", [o.id])).rows[0].status as string;
+      expect(["cancelled", "done"]).toContain(st);
+      expect((await left(p)).units_left).toBe(st === "done" ? 3 : 4);
+    }
+  });
+  it("ауыстыру: соңғы бірлікпен де болады, бірлік артық жұмсалмайды, ескісі жабылады; қайталанған сұрау зиянсыз", async () => {
+    const p = await buy(); await dbh.pool.query("update app.packs set units_left = 1 where id = $1", [p]);
+    const a = (await plan(p, inHours(50))).order;
+    expect(await left(p)).toEqual({ units_left: 0, status: "used" });
+    const k = key(); const at = inHours(74);
+    const b = await plan(p, at, { moveFrom: a.id, idempotencyKey: k });
+    expect(b.status).toBe(200); expect(b.left).toBe(0);
+    expect((await plan(p, at, { moveFrom: a.id, idempotencyKey: k })).repeated).toBe(true);
+    expect(await left(p)).toEqual({ units_left: 0, status: "used" });
+    const rows = (await dbh.pool.query("select id, status from app.orders where pack_id = $1 order by created_at", [p])).rows;
+    expect(rows).toEqual([{ id: a.id, status: "cancelled" }, { id: b.order.id, status: "sent" }]);
+    const rc = (await dbh.pool.query("select internal from app.receipts where internal->>'orderId' = $1", [a.id])).rows[0].internal;
+    expect(rc.status.current).toBe("cancelled");
+  });
+  it("ауыстыру өтпесе, ескі жоспар орнында қалады", async () => {
+    const p = await buy(); const p2 = await buy();
+    const a = (await plan(p, inHours(50))).order;
+    expect((await plan(p, inHours(24 * 60), { moveFrom: a.id })).error).toBe("slot_after_expiry");
+    expect((await plan(p2, inHours(74), { moveFrom: a.id })).error).toBe("not_found"); // басқа пакеттің жоспары
+    const other = await post("/v1/orders", { packId: await buy(612), type: "plan", scheduledAt: inHours(74), idempotencyKey: key(), moveFrom: a.id }, 612);
+    expect(other.status).toBe(404); // бөтен адамның жоспары
+    const near = (await plan(p, inHours(1))).order;
+    expect((await plan(p, inHours(74), { moveFrom: near.id })).error).toBe("too_late"); // 2 сағат ережесі
+    const now = await post("/v1/orders", { packId: p, type: "now", idempotencyKey: key(), moveFrom: a.id });
+    expect(now.status).toBe(400);
+    const rows = (await dbh.pool.query("select status from app.orders where pack_id = $1", [p])).rows;
+    expect(rows).toEqual([{ status: "sent" }, { status: "sent" }]);
+    expect((await left(p)).units_left).toBe(2); expect((await left(p2)).units_left).toBe(4);
+  });
+  it("кассир тізімі: ертерек жасалған алдағы жоспар көрінеді; «қазір» тапсырысы жоғарыда; ескірген тапсырыс жоқ", async () => {
+    await cashier(); const p = await buy();
+    const old = (await plan(p, inHours(72))).order; const now = (await (await post("/v1/orders", { packId: p, type: "now", idempotencyKey: key() })).json()).order;
+    const stale = (await plan(p, inHours(50))).order; const missed = (await plan(p, inHours(50))).order;
+    await dbh.pool.query("update app.orders set created_at = now() - interval '20 days' where id = any($1)", [[old.id, stale.id, missed.id]]);
+    await dbh.pool.query("update app.orders set scheduled_at = now() - interval '8 days' where id = $1", [stale.id]);
+    await dbh.pool.query("update app.orders set scheduled_at = now() - interval '2 days' where id = $1", [missed.id]);
+    const ids = ((await (await app.request("/v1/venue/orders", { headers: h(902) })).json()).orders as { id: string }[]).map((x) => x.id);
+    expect(ids).not.toContain(stale.id);
+    expect([missed.id, now.id, old.id].map((x) => ids.indexOf(x) >= 0)).toEqual([true, true, true]);
+    expect(ids.indexOf(missed.id)).toBeLessThan(ids.indexOf(now.id)); expect(ids.indexOf(now.id)).toBeLessThan(ids.indexOf(old.id));
+  });
   it("«Тек жоспар бойынша» ұсыныс: QR мен «қазір» тапсырыс жабық (plan_only), жоспармен — болады; каталогта rules.planOnly", async () => {
     await dbh.pool.query(`update app.offers set rules = coalesce(rules, '{}'::jsonb) || '{"planOnly": true, "preorder": true}'::jsonb where slug = 'doner'`);
     const p = await buy(611);

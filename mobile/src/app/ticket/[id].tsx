@@ -148,7 +148,7 @@ export default function TicketScreen() {
     <>
       <View style={{ flexDirection: 'row', gap: z(8) }}>
         <View style={{ flex: 1 }}><BigButton testID="plan-cancel" tone="soft" title={t('Бас тарту')} onPress={() => setAsk(true)} /></View>
-        <View style={{ flex: 1 }}><BigButton testID="plan-move" title={t('Ауыстыру')} disabled={!free} onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: o.packId, branch: o.branchId, move: o.id } })} /></View>
+        <View style={{ flex: 1 }}><BigButton testID="plan-move" title={t('Ауыстыру')} disabled={!free} onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: o.packId, branch: o.branchId, move: o.id, choice: o.choice ? JSON.stringify(o.choice) : '' } })} /></View>
       </View>
       <Text type="caption" color="ink3" align="center">{t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
     </>

@@ -5,7 +5,7 @@
 // Уақыт: H3 «Сейсенбі, 15 желтоқсан» + Caption ink3 «10:00 – 22:00»; топтар Caption ink2 «Таңғы / Түскі / Кешкі», торлар 4 бағанмен
 // (аралық 8, биіктігі 40, бұрышы 12): бос — фон + 1 line, Body strong; таңдалғаны — accent; бос емес — surface 45%.
 // «Тағы 3 жоспар бар · 16 және 19 желтоқсан · Көру» — surface 16, шегініс 12/14, белгі 36 (accentSoft, бұрышы 10); «Көру» тізімді ашады.
-// Төменгі бөлік: «15 желтоқсан, 13:00 · жоспарлау» + Caption ink3. ?move=<orderId> — бұрынғы жоспарды ауыстыру (жаңасы жасалып, ескісі тегін болдырылмайды).
+// Төменгі бөлік: «15 желтоқсан, 13:00 · жоспарлау» + Caption ink3. ?move=<orderId> — бұрынғы жоспарды ауыстыру: сервер ескісін жауып, жаңасын сол бірлікпен бірге жасайды (өтпесе — ескісі қалады).
 // Ұсыныста таңдау (соус…) болса — тапсырыс бетінен келеді; осы бетте де өзгертуге болады (уақыттан кейін).
 // Figma-дағы «30 минут бұрын еске саламыз» орнына шын ереже жазылды: серверде жоспар алдындағы еске салу әлі жоқ.
 import { router, useLocalSearchParams } from 'expo-router';
@@ -16,7 +16,7 @@ import { ApiError } from '@/api';
 import { WEEK_EN, WEEK_KK, WEEK_RU, WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
 import { byLang, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
-import { actionError, cancelOrder, liveOrder, newKey, placeOrder, usePackBranches, usePacks, useOrders, useRefreshPacks } from '@/packs/api';
+import { actionError, liveOrder, newKey, placeOrder, usePackBranches, usePacks, useOrders, useRefreshPacks } from '@/packs/api';
 import { slotsFor, rangeText, type BranchHours } from '@/packs/hours';
 import { ChoicePicker, SectionHead, useOfferChoices } from '@/packs/Choice';
 import { usePinGate } from '@/packs/PinSheet';
@@ -84,8 +84,7 @@ export default function PlanScreen() {
     setBusy(true);
     const key = newKey();
     gate(async () => {
-      const r = await placeOrder({ packId: pack.id, type: 'plan', branchId: branch.id, scheduledAt: at.toISOString(), idempotencyKey: key, choice: choices.value });
-      if (move) await cancelOrder(move).catch(() => undefined); // ауыстыру: ескі жоспар тегін болдырылмайды (2 сағат ережесі)
+      const r = await placeOrder({ packId: pack.id, type: 'plan', branchId: branch.id, scheduledAt: at.toISOString(), idempotencyKey: key, choice: choices.value, ...(move ? { moveFrom: move } : {}) }); // ауыстыру: ескісін сервер өзі жабады (2 сағат ережесі)
       haptic.success();
       void refresh();
       router.replace({ pathname: '/ticket/[id]', params: { id: r.order.id, fresh: '1' } });

@@ -57,6 +57,20 @@ async function assertBranch(tx: Tx, only: string[] | null, branchId: string) {
   throw new UseError("other_branch", 409, { branches: rows.map((r) => r.address) });
 }
 
+/** Тапсырыстан не жоспардан бас тарту: бірлік пакетке бір-ақ рет қайтады (тапсырыс жолы бұғатталады).
+ *  Тегін: жоспарда — уақытқа 2 сағаттан көп қалса; тапсырыста — мекеме әлі қабылдамаса. packId берілсе — сол пакеттің жоспары болуы керек (ауыстыру). */
+async function cancelOrderTx(tx: Tx, id: string, userId: string, packId?: string) {
+  const o = (await tx.execute(sql`select * from app.orders where id = ${id} and user_id = ${userId} for update`)).rows[0] as { id: string; type: string; status: string; scheduled_at: Date | null; pack_id: string; no: number } | undefined;
+  if (!o || (packId !== undefined && (o.pack_id !== packId || o.type !== "plan"))) throw new UseError("not_found", 404);
+  if (!["sent", "accepted"].includes(o.status)) throw new UseError("order_" + o.status);
+  const free = o.type === "plan" ? o.scheduled_at !== null && new Date(o.scheduled_at).getTime() - Date.now() >= FREE_CANCEL_MS : o.status === "sent";
+  if (!free) throw new UseError("too_late");
+  await tx.update(orders).set({ status: "cancelled" }).where(eq(orders.id, o.id));
+  await tx.execute(sql`update app.packs set units_left = units_left + 1, status = case when status = 'used' then 'active' else status end where id = ${o.pack_id}`);
+  await tx.insert(packEvents).values({ packId: o.pack_id, type: "cancel", unitsDelta: 1, meta: { orderId: o.id, orderNo: o.no } });
+  await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now())) where internal->>'orderId' = ${o.id}`);
+}
+
 function meta(c: Context<Env>, user: User) {
   const ip = ipFrom(c.req.header("x-forwarded-for")) ?? "";
   return {
@@ -186,18 +200,22 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // ── Тапсырыс (қазір) және жоспар (күн/уақыт) ─────────────────────
-  const Order = z.object({ packId: z.string().uuid(), type: z.enum(["now", "plan"]), branchId: z.string().uuid().optional(), scheduledAt: z.string().datetime().optional(), courier: z.boolean().optional(), idempotencyKey: z.string().min(8).max(64),
+  const Order = z.object({ packId: z.string().uuid(), type: z.enum(["now", "plan"]), branchId: z.string().uuid().optional(), scheduledAt: z.string().datetime().optional(), moveFrom: z.string().uuid().optional(), courier: z.boolean().optional(), idempotencyKey: z.string().min(8).max(64),
     choice: z.record(z.string().min(1).max(24), z.string().min(1).max(60)).refine((x) => Object.keys(x).length <= 5).optional() }).strict();
   r.post("/orders", async (c) => {
     const b = Order.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const d = b.data; const user = c.get("user");
+    if (d.moveFrom && d.type !== "plan") return c.json({ ok: false, error: "bad_request" }, 400);
     const prev = await db.select().from(orders).where(and(eq(orders.userId, user.id), eq(orders.idempotencyKey, d.idempotencyKey))).limit(1);
     if (prev[0]) return c.json({ ok: true, repeated: true, order: orderDto(prev[0]) });
     const at = d.type === "plan" ? new Date(d.scheduledAt ?? "") : null;
     if (d.type === "plan" && (!at || isNaN(at.getTime()) || at.getTime() < Date.now() + 15 * 60_000)) return c.json({ ok: false, error: "bad_slot" }, 400);
     try {
       const out = await db.transaction(async (tx) => {
+        // Ауыстыру: ескі жоспардың бірлігі қайтып, жаңасына сол бірлік жұмсалады — бір транзакцияда. Сондықтан соңғы бірлікпен де болады,
+        // ал жаңа уақыт өтпесе (жабық, пакет мерзімінен кейін) ескі жоспар орнында қалады.
+        if (d.moveFrom) await cancelOrderTx(tx, d.moveFrom, user.id, d.packId);
         const p = await takeUnit(tx, d.packId, user.id, 1, cfg.MEDEO_FEE_PCT, (x) => {
           if (x.planOnly && d.type === "now") throw new UseError("plan_only", 409);
           // Бос сағат пакеті: келу уақыты мекеменің бос терезесінде болуы керек
@@ -243,6 +261,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         return { order: orderDto(o), left: p.left, receipt: { id: rc.id, no: "MD-" + rc.no } };
       });
       await notify?.order(out.order.id);
+      if (d.moveFrom) await iikoCancel(db, cfg, "order", d.moveFrom);
       await iikoEnqueue(db, cfg, "order", out.order.id); kickIiko(db, cfg);
       void onPackChanged(d.packId);
       return c.json({ ok: true, repeated: false, ...out });
@@ -274,21 +293,9 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.post("/orders/:id/cancel", async (c) => {
     const user = c.get("user"); const id = c.req.param("id");
     try {
-      const out = await db.transaction(async (tx) => {
-        const res = await tx.execute(sql`select * from app.orders where id = ${id} and user_id = ${user.id} for update`);
-        const o = res.rows[0] as { id: string; type: string; status: string; scheduled_at: Date | null; pack_id: string; no: number } | undefined;
-        if (!o) throw new UseError("not_found", 404);
-        if (!["sent", "accepted"].includes(o.status)) throw new UseError("order_" + o.status);
-        const free = o.type === "plan" ? o.scheduled_at !== null && new Date(o.scheduled_at).getTime() - Date.now() >= FREE_CANCEL_MS : o.status === "sent";
-        if (!free) throw new UseError("too_late");
-        await tx.update(orders).set({ status: "cancelled" }).where(eq(orders.id, o.id));
-        await tx.execute(sql`update app.packs set units_left = units_left + 1, status = case when status = 'used' then 'active' else status end where id = ${o.pack_id}`);
-        await tx.insert(packEvents).values({ packId: o.pack_id, type: "cancel", unitsDelta: 1, meta: { orderId: o.id, orderNo: o.no } });
-        await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now())) where internal->>'orderId' = ${o.id}`);
-        return { returned: 1 };
-      });
+      await db.transaction((tx) => cancelOrderTx(tx, id, user.id));
       await iikoCancel(db, cfg, "order", id); kickIiko(db, cfg);
-      return c.json({ ok: true, ...out });
+      return c.json({ ok: true, returned: 1 });
     } catch (e) { return fail(c, e); }
   });
 
@@ -309,22 +316,31 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const sc = await staffScope(c.get("user").id);
     if (!sc) return c.json({ ok: false, error: "not_staff" }, 403);
     const only = c.req.query("branch"); // иесінің сүзгісі
+    // Жоспардың уақыты жоспарланған сәтпен саналады: 12 күн бұрын жазылған, ертең келетін клиент те көрінеді. 7 күннен ескірген ашық тапсырыс — жоқ.
+    const when = sql`coalesce(${orders.scheduledAt}, ${orders.createdAt})`;
     const rows = await db.select({ o: orders, off: offers, u: users, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
       .innerJoin(users, eq(orders.userId, users.id)).innerJoin(branches, eq(orders.branchId, branches.id))
-      .where(and(sc.cond, only ? eq(branches.id, only) : undefined, inArray(orders.status, ["sent", "accepted", "ready"]), gt(orders.createdAt, new Date(Date.now() - 7 * 86400_000)))).orderBy(orders.scheduledAt, orders.createdAt);
+      .where(and(sc.cond, only ? eq(branches.id, only) : undefined, inArray(orders.status, ["sent", "accepted", "ready"]), gt(when, new Date(Date.now() - 7 * 86400_000)))).orderBy(when, orders.createdAt);
     // Figma «Тапсырыстар» (14010:8161): мекеме тапсырыс кодын көреді — клиент айтқан кодпен салыстырады
     return c.json({ ok: true, orders: rows.map((x) => ({ id: x.o.id, no: x.o.no, type: x.o.type, status: x.o.status, scheduledAt: x.o.scheduledAt, courier: x.o.courier, title: x.off.title, customer: x.u.firstName, username: x.u.username, branch: x.b.address, branchId: x.b.id, createdAt: x.o.createdAt, code: x.o.code, slug: x.off.slug, doneAt: x.o.doneAt })) });
   });
 
   const Status = z.object({ status: z.enum(["accepted", "ready", "missed"]) }).strict();
+  const FROM = { accepted: ["sent"], ready: ["sent", "accepted"], missed: ["sent", "accepted", "ready"] } as const;
   r.post("/venue/orders/:id/status", async (c) => {
     const b = Status.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const sc = await staffScope(c.get("user").id);
     const [row] = await db.select({ o: orders, b: branches }).from(orders).innerJoin(branches, eq(orders.branchId, branches.id)).where(eq(orders.id, c.req.param("id"))).limit(1);
     if (!row || !sc?.allows(row.b)) return c.json({ ok: false, error: "not_found" }, 404);
-    await db.update(orders).set({ status: b.data.status }).where(eq(orders.id, row.o.id));
-    if (b.data.status === "ready" && row.o.status !== "ready") await notify?.orderReady(row.o.id);
+    // Күй тек алға жүреді. Шарт UPDATE ішінде: клиент дәл қазір бас тартса, кассирдің ескі беті тапсырысты қайта ашпайды (бірлік екі рет қайтпайды)
+    const [up] = await db.update(orders).set({ status: b.data.status }).where(and(eq(orders.id, row.o.id), inArray(orders.status, FROM[b.data.status]))).returning({ id: orders.id });
+    if (!up) {
+      const [cur] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, row.o.id));
+      if (cur?.status === b.data.status) return c.json({ ok: true }); // екі рет басылды
+      return c.json({ ok: false, error: "order_" + cur?.status, status: cur?.status }, 409);
+    }
+    if (b.data.status === "ready") await notify?.orderReady(row.o.id);
     return c.json({ ok: true });
   });
 
@@ -340,7 +356,9 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       .innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(users, eq(orders.userId, users.id))
       .where(and(sc.cond, eq(orders.code, b.data.code), inArray(orders.status, ["sent", "accepted", "ready"]))).orderBy(desc(orders.createdAt)).limit(1);
     if (!row) return c.json({ ok: false, error: "code_not_found" }, 404);
-    await db.update(orders).set({ status: "done", doneAt: new Date(), doneBy: staff.id }).where(eq(orders.id, row.o.id));
+    // Клиент дәл осы сәтте бас тартса (бірлігі қайтып кетсе) — берілмейді
+    const [up] = await db.update(orders).set({ status: "done", doneAt: new Date(), doneBy: staff.id }).where(and(eq(orders.id, row.o.id), inArray(orders.status, ["sent", "accepted", "ready"]))).returning({ id: orders.id });
+    if (!up) return c.json({ ok: false, error: "code_not_found" }, 404);
     await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', ${staff.id}::text)) where internal->>'orderId' = ${row.o.id}`);
     return c.json({ ok: true, order: { no: row.o.no, title: row.off.title, customer: row.u.firstName, type: row.o.type } });
   });

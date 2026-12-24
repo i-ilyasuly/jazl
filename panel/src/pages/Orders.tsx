@@ -16,11 +16,11 @@ export default function Orders() {
   useEffect(() => { const t = setInterval(() => void q.reload(), 15_000); return () => clearInterval(t); }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = (o: VOrder) => !cur.branches.length || cur.branches.some((b) => b.id === o.branchId);
   const status = (s: string) => s === "sent" ? <Chip tone="blue" dot>{L("Жаңа", "Новый")}</Chip> : s === "accepted" ? <Chip tone="amber" dot>{L("Дайындалуда", "Готовится")}</Chip> : s === "ready" ? <Chip tone="green" dot>{L("Дайын", "Готов")}</Chip> : <Chip>{s}</Chip>;
-  const set = (o: VOrder, s: "accepted" | "ready" | "missed") => run(async () => { await V.setOrderStatus(o.id, s); await q.reload(); }, s === "accepted" ? L("Қабылданды", "Принят") : s === "ready" ? L("Клиентке «дайын» деп хабарладық", "Клиенту сообщили «готов»") : L("Белгіленді", "Отмечено"));
+  const set = (o: VOrder, s: "accepted" | "ready" | "missed") => run(async () => { try { await V.setOrderStatus(o.id, s); } finally { await q.reload(); } }, s === "accepted" ? L("Қабылданды", "Принят") : s === "ready" ? L("Клиентке «дайын» деп хабарладық", "Клиенту сообщили «готов»") : L("Белгіленді", "Отмечено"));
 
   return (
     <>
-      <PageHead title={L("Тапсырыстар", "Заказы")} sub={L("Соңғы 7 күндегі ашық тапсырыстар", "Открытые заказы за 7 дней")}>
+      <PageHead title={L("Тапсырыстар", "Заказы")} sub={L("Ашық тапсырыстар мен алдағы жоспарлар", "Открытые заказы и предстоящие записи")}>
         <button className="btn primary" onClick={() => setCode(true)}><KeyRound size={16} />{L("Кодпен беру", "Выдать по коду")}</button>
       </PageHead>
       <Load q={q} skeleton={<div className="card"><Skeleton rows={6} /></div>}>{(all) => {

@@ -137,7 +137,8 @@ export const qrByCode = (code: string) => api.post<{ qr: string }>('/v1/qr/code'
 export type RedeemOut = { repeated: boolean; left: number; units: number; receipt: { id: string; no: string } | null };
 export const redeem = (b: { packId: string; qr: string; units: number; idempotencyKey: string }) => api.post<RedeemOut>('/v1/redeem', b, { headers: pinHeaders() });
 export type OrderOut = { order: Order; left: number; receipt: { id: string; no: string } };
-export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; idempotencyKey: string; choice?: Record<string, string> }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
+/** moveFrom — ауыстырылатын жоспар: сервер ескісін жауып, жаңасын сол бірлікпен бір әрекетте жасайды (соңғы бірлікпен де болады) */
+export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; moveFrom?: string; idempotencyKey: string; choice?: Record<string, string> }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
 export const cancelOrder = (id: string) => api.post<{ returned: number }>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {}, { headers: pinHeaders() });
 export const ratePack = (packId: string, stars: number, tags: string[] = [], text?: string) => api.post('/v1/ratings', { packId, stars, tags, ...(text?.trim() ? { text: text.trim() } : {}) });
 export const refundPack = (id: string) => api.post<{ refunded?: number }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
@@ -168,6 +169,10 @@ export function actionError(code: string | undefined): string {
     case 'bad_slot': return 'Уақыт тым жақын. Кемінде 15 минуттан кейінгі уақытты таңдаңыз';
     case 'slot_after_expiry': return 'Уақыт пакет мерзімінен кейін';
     case 'too_late': return 'Тегін бас тарту уақыты өтті';
+    case 'order_cancelled': return 'Бұл тапсырыстан бас тартылған';
+    case 'order_done': return 'Бұл тапсырыс берілген';
+    case 'order_missed': return 'Мекеме бұл тапсырысты «келмеді» деп белгіледі';
+    case 'order_ready': return 'Тапсырыс дайын — енді өзгерту мүмкін емес';
     case 'other_branch': return 'Бұл пакет мекеменің басқа филиалында ғана жарамды';
     case 'off_peak_slot': return 'Бұл пакет тек мекеменің бос сағаттарында жарамды';
     case 'amount_mismatch': return 'Терминалдағы сома бір бірлік бағасына сай емес';
