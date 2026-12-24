@@ -16,7 +16,7 @@ export interface VOrder { id: string; no: number; type: "now" | "plan"; status: 
 export type OfferStatus = "active" | "paused" | "draft" | "review" | "ended";
 export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number }
 /** Қосымша мүмкіндіктер (сервердегі settings.features). Мән келмесе — өшірулі */
-export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree", boolean>>;
+export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree" | "installment", boolean>>;
 /** carry мен extend — серверде сақталған мән: өңдегенде өзгермей қайтады */
 export interface OfferRules { carry: boolean; extend: boolean; preorder: boolean; branches: string[] | null; planOnly?: boolean; offPeak?: unknown; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null; installment?: number[] | null; [k: string]: unknown }
 export interface OfferFull {

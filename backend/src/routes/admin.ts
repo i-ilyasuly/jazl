@@ -909,10 +909,10 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // ── 15 · Баптаулар, журнал ─────────────────────────────────────
   r.get("/admin/settings", async (c) => c.json({ ok: true, settings: await getSettings(db, true), defaults: SETTING_DEFAULTS, feePct: cfg.MEDEO_FEE_PCT, paymentsMode: cfg.PAYMENTS_MODE }));
   const SetBody = z.object({ key: z.enum(["maintenance", "maintenanceText", "moderation", "graceDays", "complaintHours", "maxDiscount", "refusedPauseAt"]), value: z.union([z.boolean(), z.number().int().min(1).max(90), z.string().trim().min(5).max(200)]), pin: z.string().optional() });
-  // Қосымша мүмкіндіктер (settings.features): төрт қосқыш. PIN-мен, журналға жазылады; қосымша жаңа APK-сыз, келесі ашылғанда көреді
-  const FEATURE_NAMES: Record<Feature, string> = { gifts: "Сыйлау", bonus: "Medeo бонусы", extendPaid: "Ақылы ұзарту", extendFree: "Тегін ұзарту" };
+  // Қосымша мүмкіндіктер (settings.features): бес қосқыш. PIN-мен, журналға жазылады; қосымша жаңа APK-сыз, келесі ашылғанда көреді
+  const FEATURE_NAMES: Record<Feature, string> = { gifts: "Сыйлау", bonus: "Medeo бонусы", extendPaid: "Ақылы ұзарту", extendFree: "Тегін ұзарту", installment: "Бөліп төлеу" };
   r.post("/admin/features", async (c) => {
-    const b = z.object({ key: z.enum(["gifts", "bonus", "extendPaid", "extendFree"]), on: z.boolean(), pin: z.string().optional() }).strict().safeParse(await c.req.json().catch(() => null));
+    const b = z.object({ key: z.enum(["gifts", "bonus", "extendPaid", "extendFree", "installment"]), on: z.boolean(), pin: z.string().optional() }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const bad = await danger(c, b.data.pin); if (bad) return bad;
     const before = (await getSettings(db, true)).features[b.data.key];

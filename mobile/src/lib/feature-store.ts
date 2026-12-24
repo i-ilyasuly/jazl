@@ -3,7 +3,7 @@
 // Экрандар осыны тікелей емес, lib/features.tsx арқылы сұрайды: useFeature('gifts').
 import { prefs } from '@/lib/prefs';
 
-export const FEATURES = ['gifts', 'bonus', 'extendPaid', 'extendFree'] as const;
+export const FEATURES = ['gifts', 'bonus', 'extendPaid', 'extendFree', 'installment'] as const;
 export type Feature = (typeof FEATURES)[number];
 export type Features = Record<Feature, boolean>;
 

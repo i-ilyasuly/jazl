@@ -48,8 +48,9 @@ export const SETTING_DEFAULTS = {
   /** Касса деңгейіндегі соңғы ақау (кіру, бұғат, ауысым) — Басқару «Пульсінде» көрінеді; чек сәтті шыққанда тазаланады */
   fiscalAlert: "",
   /** Қосымша мүмкіндіктер (Басқару → Баптаулар, PIN-мен). Алғашқы нұсқада өшірулі: код пен дерек орнында, қосылса — бұрынғыдай жұмыс істейді.
-   *  gifts — сыйлау; bonus — Medeo бонусы; extendPaid — ақылы ұзарту (14/30 күн); extendFree — бір рет тегін 7 күн. */
-  features: { gifts: false, bonus: false, extendPaid: false, extendFree: false },
+   *  gifts — сыйлау; bonus — Medeo бонусы; extendPaid — ақылы ұзарту (14/30 күн); extendFree — бір рет тегін 7 күн;
+   *  installment — бөліп төлеу (мекеме ережесі rules.installment мен HALYK_INSTALLMENT өзгермейді, тек көрінуі мен қабылдануы жабылады). */
+  features: { gifts: false, bonus: false, extendPaid: false, extendFree: false, installment: false },
 };
 export type Feature = keyof (typeof SETTING_DEFAULTS)["features"];
 export const FEATURES = Object.keys(SETTING_DEFAULTS.features) as Feature[];

@@ -8,12 +8,13 @@ import { dropCache, useData } from "../data";
 import { Card, Chip, Field, Load, PageHead, PinConfirm, Seg, Skeleton, Toggle, useAction, useToast } from "../ui";
 
 type Change = { key: string; value: boolean | number | string; title: string };
-/** Төрт қосқыштың атауы мен түсініктемесі (Figma 48.1) */
+/** Бес қосқыштың атауы мен түсініктемесі (Figma 48.1) */
 const extra = (L: (kk: string, ru: string) => string): [FeatureKey, string, string][] => [
   ["gifts", L("Сыйлау", "Подарки"), L("Клиент пакетті басқа адамға сыйлай алады", "Клиент может подарить пакет другому человеку")],
   ["bonus", L("Medeo бонусы", "Бонус Medeo"), L("Мерзімі өткен бірліктің құны бонусқа айналады. Өшірулі болса, қалдық күйеді", "Стоимость просроченных единиц становится бонусом. Если выключено, остаток сгорает")],
   ["extendPaid", L("Ақылы ұзарту", "Платное продление"), L("Клиент пакет мерзімін 14 не 30 күнге ақылы ұзартады", "Клиент платно продлевает срок пакета на 14 или 30 дней")],
   ["extendFree", L("Тегін ұзарту", "Бесплатное продление"), L("Клиент пакет мерзімін бір рет 7 күнге тегін ұзартады", "Клиент один раз бесплатно продлевает срок пакета на 7 дней")],
+  ["installment", L("Бөліп төлеу", "Рассрочка"), L("Клиент пакетті Halyk арқылы бірнеше айға бөліп төлей алады", "Клиент может оплатить пакет частями на несколько месяцев через Halyk")],
 ];
 export default function Settings() {
   const L = useL(); const toast = useToast();
@@ -52,7 +53,7 @@ export default function Settings() {
               </Card>
               {d.settings.features && (
                 <Card pad={false} title={L("Қосымша мүмкіндіктер", "Дополнительные функции")} extra={<span className="row t-cap c3" style={{ gap: 4 }}><Lock size={12} />PIN</span>}>
-                  {extra(L).map(([k, t, sub]) => (
+                  {extra(L).filter(([k]) => k in d.settings.features!).map(([k, t, sub]) => (
                     <div key={k} className="setting"><div className="grow"><div className="t-s t-strong">{t}</div><div className="t-cap c3">{sub}</div></div><Toggle on={d.settings.features![k]} onChange={(v) => setFeat({ key: k, on: v, title: v ? L(`«${t}» қосу`, `Включить «${t}»`) : L(`«${t}» өшіру`, `Выключить «${t}»`) })} label={t} /></div>
                   ))}
                 </Card>

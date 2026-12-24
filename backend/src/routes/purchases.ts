@@ -35,13 +35,15 @@ export const CardBody = z.object({ id: z.string().uuid().optional(), cryptogram:
 type CardIn = z.infer<typeof CardBody>;
 export type ResolvedCard = { provider: PaymentProvider; card: { token?: string; cryptogram?: string; save?: boolean; hosted?: boolean; qr?: boolean; installment?: boolean; id?: string; label?: string } };
 /** Төлем қай провайдер арқылы өтеді: сақталған карта — өз провайдері (сол банкте сақталған); банк беті — таңдалған hosted провайдер; әйтпесе — PAYMENTS_PROVIDER */
-export async function resolveCard(db: Db, cfg: Config, userId: string, b: CardIn): Promise<ResolvedCard | { error: string; status: 400 | 404 }> {
+export async function resolveCard(db: Db, cfg: Config, userId: string, b: CardIn): Promise<ResolvedCard | { error: string; status: 400 | 404 | 409 }> {
   const r = await resolveCardRaw(db, cfg, userId, b);
   // Нақты режимде сынақ провайдері ақша алмай «төленді» дейді — жабық (қауіпсіздік тексерісі, 2026-11-19)
   if (!("error" in r) && cfg.PAYMENTS_MODE === "live" && r.provider.name === "test") return { error: "payment_method_unavailable", status: 400 };
   return r;
 }
-async function resolveCardRaw(db: Db, cfg: Config, userId: string, b: CardIn): Promise<ResolvedCard | { error: string; status: 400 | 404 }> {
+async function resolveCardRaw(db: Db, cfg: Config, userId: string, b: CardIn): Promise<ResolvedCard | { error: string; status: 400 | 404 | 409 }> {
+  // Бөліп төлеу өшірулі болса (settings.features.installment) — бұл тәсіл сатып алуда да, ақылы ұзартуда да қабылданбайды
+  if (b.installment && !(await featureOn(db, "installment"))) return { error: FEATURE_OFF.error, status: 409 };
   if (b.id) {
     const [pc] = await db.select().from(paymentCards).where(and(eq(paymentCards.id, b.id), eq(paymentCards.userId, userId), isNull(paymentCards.removedAt))).limit(1);
     if (!pc) return { error: "card_not_found", status: 404 };
@@ -365,7 +367,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   try {
     res = await provider.charge({ paymentId: created.id, orderNo: created.no, amount: created.amount, description: `Medeo · ${o.title}${count > 1 ? ` × ${count}` : ""}`.slice(0, 60), user: { id: user.id, telegramId: user.telegramId }, ...(payerPhone ? { payerPhone } : {}),
       card: { token: card!.token, cryptogram: card!.cryptogram, save: card!.save, hosted: card!.hosted, qr: card!.qr },
-      ...(cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.native ?? null) });
+      ...(features.installment && cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.native ?? null) });
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
   if (res.status === "action_required" && opts.background) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
   if (res.status === "failed") {

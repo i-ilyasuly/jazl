@@ -2,7 +2,7 @@
 // Тік реті: фото 340 (нүктелер) + жоғарыда $elevated дөңгелектер 44: артқа · бөлісу · ♥ (♥ атау қасынан осында көшті, мөлдірлігі 60%) →
 // мазмұн парағы ($bg, үстіңгі бұрыштары 24, фотоның үстіне 24 кіреді, шегініс 24/20, аралық 12): атауы H1, «өнім · мекеме · км», «★ 4,8 · N бағалау · M пікір»
 // → баға H1 + ескі баға + «N пакет қалды» (warningSoft) → «N күн ішінде қолданасыз» → «Пакет өлшемі» + 3 тақта (таңдалғаны accentSoft) →
-// «Бөліп төлеу» жолы; пакеті бар болса — «Пакетіңіз белсенді». Сосын — Duet 2 · 05 v2-a «толық скролл» (900:4490, 15.12; offer/v2.tsx):
+// «Бөліп төлеу» жолы (features.installment қосулы болса ғана); пакеті бар болса — «Пакетіңіз белсенді». Сосын — Duet 2 · 05 v2-a «толық скролл» (900:4490, 15.12; offer/v2.tsx):
 // «Пакетке не кіреді» → «Қалай қолданылады» → үнем карточкасы → «Орын» → «Пікірлер» → «Шарттар» (аккордеон) → «<мекеме>-нің басқа пакеттері» → «Сұрағыңыз бар ма?».
 // Төменгі панель (v2-a): $elevated + жоғарғы жиегі $line; сол жақта баға 20 bold + «X ₸ үнем» 12 semibold success, «Сыйлау» (Екінші, 96) + «Төлеу» (Негізгі, қалған ен);
 // пакеті бар: «Тағы алу» + «Қолдану · QR»;
@@ -90,6 +90,7 @@ export default function OfferScreen() {
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
   const extendPaidOn = useFeature('extendPaid');
+  const instOn = useFeature('installment');
   const mineVm = usePackVM(mine);
   const { start, sheet: useSheet } = useUse();
   const favs = useFavorites();
@@ -101,7 +102,7 @@ export default function OfferScreen() {
   const padB = Math.max(ins.bottom, sc(34, k));
   const barH = 1 + sc(12 + 52, k) + padB;
   const heroTop = sc(340, k);
-  const [hero, setHero] = useState(() => Math.min(heroTop, Math.max(HERO_MIN, winH - barH - sc(408 - 24, k))));
+  const [hero, setHero] = useState(() => Math.min(heroTop, Math.max(HERO_MIN, winH - barH - sc((instOn ? 408 : 408 - 82) - 24, k))));
   const heroV = useSharedValue(hero);
   useEffect(() => { heroV.set(hero); }, [hero, heroV]);
   const onMain = (h: number) => { const v = Math.round(Math.min(heroTop, Math.max(HERO_MIN, winH - barH - h + sc(24, k)))); if (Math.abs(v - hero) > 2) setHero(v); };
@@ -133,7 +134,7 @@ export default function OfferScreen() {
   if (!raw || !vm) {
     return (
       <View style={{ flex: 1, backgroundColor: c.dBg }} testID="offer-loading">
-        {/* Қаңқа нақты беттің пішінімен (Reacticx Shimmer сабағы): фото · атау · мета · баға · мерзім · 3 өлшем · бөліп төлеу —
+        {/* Қаңқа нақты беттің пішінімен (Reacticx Shimmer сабағы): фото · атау · мета · баға · мерзім · 3 өлшем · бөліп төлеу (қосулы болса) —
             дерек келгенде бет секірмей, орнында толады */}
         <Skeleton height={hero} radius={0} />
         <View style={[S.sheet, { backgroundColor: c.dBg }]}>
@@ -144,7 +145,7 @@ export default function OfferScreen() {
           <Skeleton height={sc(30, k)} width="46%" radius={8} />
           <Skeleton height={sc(14, k)} width="40%" radius={6} />
           <View style={{ flexDirection: 'row', gap: sc(8, k) }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1 }}><Skeleton height={sc(66, k)} radius={sc(16, k)} /></View>)}</View>
-          <Skeleton height={sc(70, k)} radius={sc(16, k)} />
+          {instOn ? <Skeleton height={sc(70, k)} radius={sc(16, k)} /> : null}
         </View>
         {cat.isError ? <Text type="body" color="ink2" align="center">{t('Байланыс жоқ')}</Text> : null}
         <ParallaxBar y={px.y} from={1e6} top={ins.top} title="" onBack={goBack} idPrefix="offer" k={k} />
@@ -157,8 +158,9 @@ export default function OfferScreen() {
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended';
   const limit = raw.limit?.monthly != null ? raw.limit : ended ? null : demoLimit(raw.slug);
-  const realInst = raw.rules?.installment?.length ? raw.rules.installment : null;
-  const instList = realInst ?? DEMO_INST;
+  // Бөліп төлеу өшірулі болса — жол, қадам мәтіні, төлем тәсілі де жоқ (телефонда сақталған ескі каталогта айлар болса да, үлгісі де)
+  const realInst = instOn && raw.rules?.installment?.length ? raw.rules.installment : null;
+  const instList = instOn ? realInst ?? DEMO_INST : null;
   const soldOut = !ended && limit?.monthly != null && (limit.left ?? 0) <= 0;
   const inst = instList ? Math.max(...instList) : null;
   // Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі (ReviewsBlock-тағыдай); рейтинг жолы осыдан («★ 4,8 · N бағалау · M пікір»)

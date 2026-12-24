@@ -11,15 +11,14 @@ import { SITE_MIN_CONFIDENCE } from "../reviewAi.js";
 /** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі (қалғаны — ішкі) */
 const rulesOut = (r: unknown, installmentOn: boolean) => {
   const x = (r ?? {}) as { planOnly?: boolean; offPeak?: unknown; installment?: number[] | null };
-  // Бөліп төлеу: Патша (2026-11-24) — пилотқа дейін интерфейсте көрінеді. Пилот алдында банк қоспаса — HALYK_INSTALLMENT
-  // сияқты шартпен жасыру керек (installmentOn). Төлем бетіне жіберу бәрібір тек HALYK_INSTALLMENT=on болғанда.
-  void installmentOn;
-  const inst = x.installment?.length ? { installment: x.installment } : {};
+  // Бөліп төлеу — қосымша мүмкіндік (settings.features.installment): өшірулі кезде мекеменің сақталған айлары клиентке берілмейді.
+  // Төлем бетіне жіберу үшін оған қоса HALYK_INSTALLMENT=on керек (purchases.ts).
+  const inst = installmentOn && x.installment?.length ? { installment: x.installment } : {};
   const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : {}), ...inst };
   return Object.keys(out).length ? out : null;
 };
 
-export function catalogRoutes(db: Db, opts: { installment?: boolean; reviewAi?: boolean } = {}) {
+export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
   const r = new Hono();
   // Ұсыныс бетіндегі пікірлер (Патша, 2026-11-26): тірі — клиенттер қойған жұлдыз, белгілер, мәтін, мекеме жауабы.
   // Аты — «Аты Ж.» ғана (тегі толық көрсетілмейді). Мәтінсіз баға да тізімде («5 жұлдыз қойды» — мини апп жазады).
@@ -77,7 +76,7 @@ export function catalogRoutes(db: Db, opts: { installment?: boolean; reviewAi?: 
       venues: vs.map((v) => ({ slug: v.slug, name: v.name, kind: v.kind, city: v.city, rating: v.rating, reviewsCount: v.reviewsCount, acceptsPreorder: v.acceptsPreorder, about: v.about, aboutEn: v.aboutEn ?? null, trust: trust(v), logoUrl: v.logoUrl ?? null, coverUrl: v.coverUrl ?? null,
         branches: bs.filter((b) => b.venueId === v.id).map((b) => ({ id: b.id, address: b.address, lat: b.lat, lng: b.lng, hours: b.hours, allowsCourier: b.allowsCourier, phone: b.phone ?? null })) })),
       offers: os.map((o) => ({ slug: o.slug, venueSlug: slugOf.get(o.venueId), title: o.title, titleRu: o.titleRu, titleEn: o.titleEn ?? null, category: o.category, kind: o.kind, unitName: o.unitName, units: o.units, price: o.price,
-        regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status: o.status, rules: rulesOut(o.rules, Boolean(opts.installment)), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil: (o.rules as { saleUntil?: string | null } | null)?.saleUntil ?? null, createdAt: o.createdAt })),
+        regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status: o.status, rules: rulesOut(o.rules, st.features.installment), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil: (o.rules as { saleUntil?: string | null } | null)?.saleUntil ?? null, createdAt: o.createdAt })),
     });
   });
   return r;

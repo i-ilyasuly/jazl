@@ -24,6 +24,7 @@ import { useContextMenu } from '@/ui/ContextMenu';
 import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
 import { haptic } from '@/lib/haptics';
+import { useFeature } from '@/lib/features';
 import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { useFavorites, useToggleFavorite } from './favorites';
@@ -235,7 +236,8 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const large = variant === 'large';
   const pk = pickBadges(o, large ? BUDGET.large : BUDGET.row);
   const has = (k: BadgeKey) => pk.shown.includes(k);
-  const instMonths = o.installment?.length ? Math.max(...o.installment) : 0;
+  const instOn = useFeature('installment'); // «0·0·N» — бөліп төлеу қосулы болса ғана
+  const instMonths = instOn && o.installment?.length ? Math.max(...o.installment) : 0;
   const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} /></View> : null;
   const unit = tt('{0} / {1}', [money(o.unitPrice), o.unitWord]);
   const pressProps = {

@@ -15,17 +15,17 @@ const state = (s: typeof featureStore) => FEATURES.map((k) => s.get(k));
 beforeEach(() => AsyncStorage.clear());
 
 describe('қосқыштар қоймасы', () => {
-  it('ештеңе келмесе — төртеуі де өшірулі', () => {
+  it('ештеңе келмесе — бесеуі де өшірулі', () => {
     const s = fresh();
-    expect(state(s)).toEqual([false, false, false, false]);
+    expect(state(s)).toEqual([false, false, false, false, false]);
     expect(s.known()).toBe(false);
   });
   it('серверден тек нақты true ғана қосады, ескі сервердің жауабы (features жоқ) — өшірулі', () => {
     const s = fresh();
-    s.set({ gifts: true, bonus: 'true', extendPaid: 1, extendFree: null });
-    expect(state(s)).toEqual([true, false, false, false]);
+    s.set({ gifts: true, bonus: 'true', extendPaid: 1, extendFree: null, installment: 'on' });
+    expect(state(s)).toEqual([true, false, false, false, false]);
     s.set(undefined);
-    expect(state(s)).toEqual([false, false, false, false]);
+    expect(state(s)).toEqual([false, false, false, false, false]);
     expect(s.known()).toBe(true);
   });
   it('соңғы мән телефонда қалады: келесі ашылғанда бірден дұрыс, 24 сағаттан ескі болса — өшірулі', async () => {

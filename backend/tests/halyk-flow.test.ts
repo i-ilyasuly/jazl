@@ -7,6 +7,8 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
+import { setFeature } from "../src/settings.js";
+import LZString from "lz-string";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -57,6 +59,32 @@ d("Halyk ePay ағыны", () => {
 
   it("мини аппқа тәсіл көрінеді (сынақ режимі белгісімен)", async () => {
     expect(await (await get("/v1/payments/config")).json()).toMatchObject({ hosted: [{ id: "halyk", test: true, qr: true }] });
+  });
+
+  // Қосымша мүмкіндік settings.features.installment. HALYK_INSTALLMENT = on тұрса да, қосқыш өшірулі болса бөліп төлеу ешбір жолмен өтпейді
+  it("бөліп төлеу: өшірулі — тәсіл қабылданбайды (сатып алу мен ақылы ұзарту), жай картада банк бетіне айлар кетпейді; қосулы — бұрынғыдай", async () => {
+    const app2 = createApp({ ...cfg, HALYK_INSTALLMENT: "on" }, dbh.db);
+    const send = (p: string, body: object) => app2.request(p, { method: "POST", headers: h(1391), body: JSON.stringify(body) });
+    const buy = (card: object) => send("/v1/purchases", { offerSlug: "doner", method: "card", card: { hosted: true, provider: "halyk", ...card }, idempotencyKey: key() });
+    const params = async (r: Response) => new URLSearchParams(LZString.decompressFromEncodedURIComponent(((await r.json()) as { confirmUrl: string }).confirmUrl.split("params=")[1])!);
+    const count = async () => (await dbh.pool.query("select count(*)::int as n from app.payments where user_id = (select id from app.users where telegram_id = 1391)")).rows[0].n;
+    await dbh.pool.query(`update app.offers set rules = coalesce(rules, '{}'::jsonb) || '{"installment": [3, 6]}'::jsonb where slug = 'doner'`);
+    const plain = await buy({}); expect(plain.status).toBe(202);
+    const off = await params(plain); expect(off.get("installmentConditions")).toBeNull(); expect(off.get("defaultCredit")).toBeNull();
+    const r = await buy({ installment: true }); expect([r.status, await r.json()]).toEqual([409, { ok: false, error: "feature_off" }]);
+    expect(await count()).toBe(1); // бас тартылғанға төлем де, пакет те жасалмайды
+    // Ақылы ұзарту қосулы болса да, бөліп төлеу өшірулі күйінде қалады
+    await setFeature(dbh.db, "extendPaid", true);
+    const [p] = (await dbh.pool.query("update app.packs set status = 'active' where user_id = (select id from app.users where telegram_id = 1391) returning id")).rows;
+    const ext = await send(`/v1/packs/${p.id}/extend`, { days: 14, idempotencyKey: key(), card: { hosted: true, provider: "halyk", installment: true } });
+    expect([ext.status, await ext.json()]).toEqual([409, { ok: false, error: "feature_off" }]);
+    expect(await count()).toBe(1);
+    await setFeature(dbh.db, "extendPaid", false);
+    await setFeature(dbh.db, "installment", true);
+    const on = await params(await buy({ installment: true }));
+    expect(on.get("installmentConditions")).not.toBeNull(); expect(on.get("defaultCredit")).toBe("true");
+    const card = await params(await buy({})); expect(card.get("installmentConditions")).not.toBeNull(); expect(card.get("defaultCredit")).toBeNull();
+    await setFeature(dbh.db, "installment", false);
   });
 
   it("банк беті → клиент төлейді → күту беті банктен сұрайды → пакет белсенді, карта сақталды; сақталған картамен бір басумен; қайтару банк арқылы", async () => {

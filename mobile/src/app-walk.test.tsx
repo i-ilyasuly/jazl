@@ -1,5 +1,5 @@
-// Қосымшаның әр беті үш тілде аралап шығылады (қосқыштар өшірулі): экранда сыйлау, Medeo бонусы, мерзім ұзарту туралы бірде-бір сөз
-// болмауы тиіс. Төменгі парақтар да ашық тұрғандай салынады, сондықтан жабық парақтағы мәтін де тексеріледі.
+// Қосымшаның әр беті үш тілде аралап шығылады (қосқыштар өшірулі): экранда сыйлау, Medeo бонусы, мерзім ұзарту, бөліп төлеу туралы бірде-бір сөз
+// болмауы тиіс (ұсыныстың дерегінде бөліп төлеу айлары болса да: телефонда ескі каталог сақталып қалуы мүмкін). Төменгі парақтар да ашық тұрғандай салынады, сондықтан жабық парақтағы мәтін де тексеріледі.
 // Рұқсат етілгені (ALLOW): автожаңартудың орысшасы, бұрынғы төлемнің бонус белгісі, шағым мен қолдау ұзартқан күннің тарихы.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
@@ -41,7 +41,7 @@ import { screenTexts } from '@/i18n/cyrillic.testutil';
 import { allOff, allOn } from '@/lib/features.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
-const WORDS = /сыйл|подар|gift|бонус|bonus|ұзарт|продл|exten/i;
+const WORDS = /сыйл|подар|gift|бонус|bonus|ұзарт|продл|exten|бөліп|үстемесіз|рассроч|частями|переплат|installment|markup|0·0·/i;
 const ALLOW = [/Автопродлени/i, /^Вы никогда не платите полную цену: .* продлится сам /, /^−\d[\d ,]* ₸ (бонус|бонусы|bonus)$/, /^(Мерзімі 7 күнге ұзартылды|Срок продлён на 7 дней|Extended by 7 days)$/];
 
 const mockDay = 86_400_000;
@@ -49,7 +49,7 @@ const mockIso = (d: number) => new Date(Date.now() + d * mockDay).toISOString();
 const mockHours = { days: Array.from({ length: 7 }, () => ({ on: true, open: '00:00', close: '23:59' })) };
 const mockOffer = (slug: string, title: string, extra: object = {}) => ({ slug, venueSlug: 'damdi', title: `${title} · 4 дана`, titleRu: null, titleEn: null, category: null, kind: 'food', unitName: 'донер', units: 4, price: 6000,
   regularUnitPrice: 2000, validDays: 30, sizes: [{ units: 4, price: 6000 }, { units: 8, price: 11000 }], details: { portion: { unit: 'g', value: 300 }, bonus: 'Әр донерге тегін шай', bonusRu: 'Чай к каждому донеру', bonusEn: 'Free tea with every doner' },
-  rules: null, limit: null, photos: [], promoted: false, status: 'active', stats: { sold: 3, active: 1 }, saleUntil: null, createdAt: mockIso(-40), ...extra });
+  rules: { installment: [3, 6, 12] }, limit: null, photos: [], promoted: false, status: 'active', stats: { sold: 3, active: 1 }, saleUntil: null, createdAt: mockIso(-40), ...extra });
 const mockPack = (id: string, x: object) => ({ id, offerSlug: 'toy', unitsTotal: 4, unitsLeft: 3, pricePaid: 6000, validUntil: mockIso(20), status: 'active', source: 'purchase', createdAt: mockIso(-10), freeExtendUsed: false, extendLeft: 30,
   autoRenew: false, receipt: { id: 'r1', no: 'MD-1' }, rated: null, usedAt: null, bonusScope: 'none', burned: 0, rebuyClosed: false, ...x });
 const mockPacks = [
@@ -204,5 +204,32 @@ describe('Қосулы болса — бәрі бұрынғы орнында', (
   ] as [string, () => ReactNode, Record<string, string>, string[]][])('%s', async (_n, ui, params, ids) => {
     await open(ui(), 'kk', params);
     for (const id of ids) expect(screen.getAllByTestId(id).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Бөліп төлеу', () => {
+  const chooseWay = async () => { await fireEvent.press(screen.getByTestId('offer-pay')); await fireEvent.press(screen.getByTestId('pay-method')); };
+  it.each([['kk', 'Қосымшада бірден төлейсіз'], ['ru', 'Оплачиваете сразу в приложении'], ['en', 'You pay right in the app']] as [Lang, string][])('өшірулі: жол, белгі, төлем тәсілі жоқ, Kaspi мен карта бар (%s)', async (lang, step) => {
+    allOff();
+    await open(<OfferScreen />, lang, { slug: 'latte' });
+    expect(screen.queryByTestId('offer-installment')).toBeNull();
+    expect(screen.getByText(step)).toBeTruthy();
+    await chooseWay();
+    for (const id of ['method-kaspi', 'method-homebank', 'method-card']) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.queryByTestId('method-installment')).toBeNull();
+  });
+  it.each([['kk', 'Картамен немесе бөліп төлеп'], ['ru', 'Картой или в рассрочку'], ['en', 'By card or in installments']] as [Lang, string][])('қосулы: жолы, қадам мәтіні, белгісі және тәсілі бұрынғыдай (%s)', async (lang, step) => {
+    allOn();
+    const r = await open(<OfferScreen />, lang, { slug: 'latte' });
+    expect(screen.getByTestId('offer-installment')).toBeTruthy();
+    expect(screen.getByText(step)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('offer-installment'));
+    await fireEvent.press(screen.getByTestId('pay-method'));
+    await fireEvent.press(screen.getByTestId('method-installment'));
+    await fireEvent.press(screen.getByTestId('pay-submit'));
+    expect(mockPost).toHaveBeenCalledWith('/v1/purchases', expect.objectContaining({ offerSlug: 'latte', method: 'card', card: { hosted: true, provider: 'halyk', installment: true } }));
+    await r.unmount();
+    await open(<CategoryPage />, lang, { kind: 'food' });
+    expect(screen.getAllByText('0·0·12').length).toBeGreaterThan(0);
   });
 });

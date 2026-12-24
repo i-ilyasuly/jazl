@@ -20,11 +20,11 @@ const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
 const d = URL ? describe : describe.skip;
 /** Өшірулі күйде клиентке көрінбейтін сөздер */
-const HIDDEN = /сыйл|подар|gift|бонус|bonus|ұзарт|продл|exten/i;
+const HIDDEN = /сыйл|подар|gift|бонус|bonus|ұзарт|продл|exten|бөліп төле|рассроч|installment/i;
 
 describe("features баптауы", () => {
   it("белгісіз, жарым не бұзылған мән — өшірулі; артық кілт еленбейді", () => {
-    const off = { gifts: false, bonus: false, extendPaid: false, extendFree: false };
+    const off = { gifts: false, bonus: false, extendPaid: false, extendFree: false, installment: false };
     for (const v of [null, undefined, "x", 1, {}, { gifts: "true" }, { other: true }]) expect(featuresOf(v)).toEqual(off);
     expect(featuresOf({ bonus: true })).toEqual({ ...off, bonus: true });
   });
@@ -71,12 +71,12 @@ d("Қосымша мүмкіндіктер, күю және көшіру", () =>
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
-  it("әдепкіде төртеуі де өшірулі: /v1/app/config береді; жарым мән сақталса — қалғаны өшірулі", async () => {
-    expect((await (await app.request("/v1/app/config")).json()).features).toEqual({ gifts: false, bonus: false, extendPaid: false, extendFree: false });
+  it("әдепкіде бесеуі де өшірулі: /v1/app/config береді; жарым мән сақталса — қалғаны өшірулі", async () => {
+    expect((await (await app.request("/v1/app/config")).json()).features).toEqual({ gifts: false, bonus: false, extendPaid: false, extendFree: false, installment: false });
     await q(`insert into app.settings (key, value) values ('features', '{"gifts": true}'::jsonb) on conflict (key) do update set value = excluded.value`);
-    expect((await getSettings(dbh.db, true)).features).toEqual({ gifts: true, bonus: false, extendPaid: false, extendFree: false });
+    expect((await getSettings(dbh.db, true)).features).toEqual({ gifts: true, bonus: false, extendPaid: false, extendFree: false, installment: false });
     await Promise.all([setFeature(dbh.db, "bonus", true), setFeature(dbh.db, "extendFree", true)]); // қатар екі өзгеріс бірін-бірі өшірмейді
-    expect((await getSettings(dbh.db, true)).features).toEqual({ gifts: true, bonus: true, extendPaid: false, extendFree: true });
+    expect((await getSettings(dbh.db, true)).features).toEqual({ gifts: true, bonus: true, extendPaid: false, extendFree: true, installment: false });
     await allOff();
   });
 
@@ -92,6 +92,22 @@ d("Қосымша мүмкіндіктер, күю және көшіру", () =>
     const log = (await get("/v1/admin/log", ADMIN)).log.map((x: { action: string; target: string }) => `${x.action} | ${x.target}`);
     expect(log).toContain("Сыйлау қосылды | Қосымша мүмкіндіктер · өшірулі → қосулы");
     expect(log).toContain("Сыйлау өшірілді | Қосымша мүмкіндіктер · қосулы → өшірулі");
+  });
+
+  it("бөліп төлеу: өшірулі кезде каталог айларды бермейді, дерекқордағы мекеме баптауы қалады; Басқарудан қосылса — бұрынғыдай шығады, басқа ережелерге әсері жоқ", async () => {
+    const [was] = await q("select rules from app.offers where slug = 'doner'");
+    await q(`update app.offers set rules = coalesce(rules, '{}'::jsonb) || '{"installment": [3, 6, 12], "planOnly": true}'::jsonb where slug = 'doner'`);
+    const offers = async () => (await (await app.request("/v1/catalog")).json()).offers as { slug: string; rules: Record<string, unknown> | null }[];
+    const rules = async () => (await offers()).find((x) => x.slug === "doner")!.rules;
+    expect(await rules()).toEqual({ planOnly: true });
+    expect(JSON.stringify(await offers())).not.toContain("installment");
+    expect((await pj("/v1/admin/features", { key: "installment", on: true, pin: "582193" }, ADMIN)).features).toMatchObject({ installment: true, gifts: false, bonus: false });
+    expect(await rules()).toEqual({ planOnly: true, installment: [3, 6, 12] });
+    await pj("/v1/admin/features", { key: "installment", on: false, pin: "582193" }, ADMIN);
+    expect(await rules()).toEqual({ planOnly: true });
+    expect((await q("select rules->'installment' as i from app.offers where slug = 'doner'"))[0].i).toEqual([3, 6, 12]);
+    expect((await get("/v1/admin/log", ADMIN)).log.map((x: { action: string }) => x.action)).toEqual(expect.arrayContaining(["Бөліп төлеу қосылды", "Бөліп төлеу өшірілді"]));
+    await q("update app.offers set rules = $1 where slug = 'doner'", [was.rules]);
   });
 
   it("өшірулі кезде тікелей сұрау да өтпейді: сыйлау, бонус, ұзарту (7, 14, 30), Басқарудың бонусы — 409 feature_off", async () => {
@@ -158,7 +174,7 @@ d("Қосымша мүмкіндіктер, күю және көшіру", () =>
 
   it("бұрын бонус шартымен сатылған пакет: бонусы дерекқорға жазылады, бірақ көрінбейді, хабар бармайды; қосқыш қосылса — шығады", async () => {
     const id = 6013; const p = (await buy(id)).pack.id;
-    await q("update app.packs set bonus_scope = 'venue' where id = $1", [p]); await age(p, 2, 80);
+    await q("update app.packs set bonus_scope = 'venue' where id = $1", [p]); await age(p, 2, 100); // tick «түсте» жүреді: кешке іске қосылса да 72 сағаттан асуы керек
     await notify.tick(noon);
     const [b] = await q(`select amount, "left", expires_at from app.bonuses where pack_id = $1`, [p]);
     expect(b.amount).toBeGreaterThan(0); expect(await burns(p)).toEqual([]);

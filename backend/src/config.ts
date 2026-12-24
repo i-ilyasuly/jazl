@@ -33,7 +33,8 @@ const Env = z.object({
   /** «Halyk арқылы төлеу» (QR by API → Homebank): терминалда pay_qr_local қосылған соң ғана on (әйтпесе банк 219 қатесін береді) */
   HALYK_QR: z.enum(["on", "off"]).default("off"),
   /** Бөліп төлеу (Halyk ePay төлем беті: installmentConditions): Halyk терминалда рассрочканы қосқан соң ғана on.
-   *  Өшірулі болса мекеменің баптауы сақталады, бірақ клиентке «0-0-12» көрсетілмейді және банкке жіберілмейді. */
+   *  Өшірулі болса мекеменің баптауы сақталады, бірақ банкке жіберілмейді.
+   *  Клиентке көрсету — бөлек қосқыш: settings.features.installment (Басқару → Баптаулар). Екеуі де қосулы болғанда ғана толық жұмыс істейді. */
   HALYK_INSTALLMENT: z.enum(["on", "off"]).default("off"),
   /** Kaspi Pay — xPayment арқылы (src/payments/xpayment.ts, xpayment.kz). Кілт берілсе — Kaspi тәсілі нақты Kaspi арқылы өтеді.
    *  XPAY_API_KEY: xapi_test_… (сынақ, ақша жүрмейді; PAYMENTS_MODE=test) не xapi_… (нақты; PAYMENTS_MODE=live) — режим мен кілт сәйкес болмаса өшірулі.

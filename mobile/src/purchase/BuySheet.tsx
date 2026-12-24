@@ -75,6 +75,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
+  const instOn = useFeature('installment');
   const halyk = Boolean(cfg.data?.hosted.some((h) => h.id === 'halyk'));
   const cards = useCards();
   const [kaspiPhone, setKaspiPhone] = useState('');
@@ -88,7 +89,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     // «Halyk арқылы төлеу» (mini app-тағыдай, 2026-11-24): Homebank қосымшасы ашылады, клиент сонда растайды — карта енгізілмейді
     ...(cfg.data?.hosted.some((h) => h.id === 'halyk' && h.qr) ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
     ...(halyk ? [{ key: 'card', id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
-    ...(halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
+    ...(instOn && halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
     ...(cfg.data && !cfg.data.live && !halyk ? [{ key: 'test', id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
   ];
   const [method, setMethod] = useState<string>('kaspi');

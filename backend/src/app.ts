@@ -149,7 +149,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   });
   app.route("/dev", devQrRoutes(cfg, db)); // тек PAYMENTS_MODE=test
   app.route("/", appLinkRoutes(cfg, db)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
-  app.route("/v1/catalog", catalogRoutes(db, { installment: cfg.HALYK_INSTALLMENT === "on", reviewAi: aiEnabled(cfg) }));
+  app.route("/v1/catalog", catalogRoutes(db, { reviewAi: aiEnabled(cfg) }));
   app.route("/v1/catalog", searchRoutes(db)); // іздеу (қашықтық, сұрыптау) және карта аймағы (Figma 14, 21)
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));

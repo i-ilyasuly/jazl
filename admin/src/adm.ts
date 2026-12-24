@@ -35,8 +35,8 @@ export interface Refund { id: string; units: number; at: string; customer: strin
 export interface FailedRefund { id: string; amount: number; status: string; reason: string | null; at: string | null; customer: string }
 export interface ComplaintRow { id: string; no: number; status: string; reason: string; at: string; customer: string; offer: string; venue: string; hoursLeft: number }
 export interface ComplaintFull { id: string; no: number; status: string; reason: string; text: string | null; reply: string | null; byAdmin: boolean; at: string; decidedAt: string | null; customer: string; userId: string; clientPacks: number; firstComplaint: boolean; packId: string; offer: string; venue: string; venueId: string; usedAt: string | null; units: number; cashier: string | null; amount: number }
-/** Қосымша мүмкіндіктер (settings.features): төрт қосқыш, PIN-мен ауысады. Мән келмесе — өшірулі */
-export type FeatureKey = "gifts" | "bonus" | "extendPaid" | "extendFree";
+/** Қосымша мүмкіндіктер (settings.features): бес қосқыш, PIN-мен ауысады. Мән келмесе — өшірулі */
+export type FeatureKey = "gifts" | "bonus" | "extendPaid" | "extendFree" | "installment";
 export interface Settings { features?: Record<FeatureKey, boolean>; maintenance: boolean; maintenanceText: string; moderation: boolean; graceDays: number; complaintHours: number; maxDiscount: number; refusedPauseAt: number; [k: string]: unknown }
 export type Prefs = Record<"complaint" | "payFail" | "pos" | "priceDrop" | "application" | "moderation" | "daily" | "weekly" | "quiet", boolean>;
 export interface LogRow { id: string; action: string; target: string; at: string; author: string }

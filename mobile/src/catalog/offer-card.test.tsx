@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
+import { allOff, allOn } from '@/lib/features.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { OfferCard } from './OfferCard';
 import type { OfferVM } from './model';
@@ -38,6 +39,22 @@ describe('Жазылым карточкасы · ескі баға жоқ', () =
         expect(screen.queryByText('8 000 ₸')).toBeNull();
       });
     }
+  }
+});
+
+describe('Жазылым карточкасы · «0·0·N» белгісі', () => {
+  for (const variant of ['row', 'large'] as const) {
+    it(`${variant}: бөліп төлеу өшірулі — дерегі болса да белгі жоқ, жеңілдігі орнында; қосулы — ең ұзақ мерзімі шығады`, async () => {
+      allOff();
+      const r = await wrap(<OfferCard o={{ ...o, installment: [3, 6] }} variant={variant} />);
+      expect(screen.queryByText(/0·0·/)).toBeNull();
+      expect(screen.getByText('−25%')).toBeTruthy();
+      await r.unmount();
+      allOn();
+      await wrap(<OfferCard o={{ ...o, installment: [3, 6] }} variant={variant} />);
+      expect(screen.getByText('0·0·6')).toBeTruthy();
+      allOff();
+    });
   }
 });
 
