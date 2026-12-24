@@ -1,20 +1,22 @@
 // Medeo боты (@Mmedeo_bot): /start, командалар, кез келген мәтінге жауап. Вебхук — POST /bot/webhook (құпия тақырыпшамен).
 // Ережелер (кеңесшінің ескертуі бойынша): кәдімгі sendMessage + HTML (ескі Telegram клиенттері де көреді), атаулар экрандалады,
-// батырмалар t.me/<бот>?startapp=<кілт> (телефонда тексерілген жол), вебхук әрқашан 200 қайтарады (әйтпесе Telegram қайта жібереді).
+// батырмалар links.ts арқылы («Қосымшада ашу» беті, мекеме панелі), вебхук әрқашан 200 қайтарады (әйтпесе Telegram қайта жібереді).
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
-import { B, botLang, TXT, tgTime, type BotLang } from "./texts.js";
+import { B, botLang, LANGS, TXT, tgTime, type BotLang } from "./texts.js";
+import { supportBridge, type SupportMessage } from "./support.js";
+import { appUrl, startUrl } from "../links.js";
 import { loc } from "../i18n.js";
 import { featureOn, getSettings } from "../settings.js";
 
 type Btn = { text: string; url?: string; callback_data?: string; style?: "primary" | "success" | "danger" };
 type Update = {
   update_id: number;
-  message?: { message_id: number; chat: { id: number; type: string }; from?: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean }; text?: string };
+  message?: Omit<SupportMessage, "chat" | "from"> & { chat: { id: number; type: string }; from?: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean } };
   callback_query?: { id: string; from: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string }; message?: { message_id?: number; chat: { id: number } }; data?: string };
 };
 const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
@@ -23,7 +25,8 @@ const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "
 const dayText = (d: Date, l: BotLang) => { const x = new Date(d.toLocaleString("en-US", { timeZone: "Asia/Almaty" })); return l === "en" ? `${MON.en[x.getMonth()]} ${x.getDate()}` : `${x.getDate()} ${MON[l][x.getMonth()]}`; };
 
 export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
-  const app = (start = "") => `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp${start ? "=" + start : ""}`;
+  const app = (start = "home") => appUrl(cfg, start);
+  const desk = supportBridge(cfg, call);
   const kb = (rows: Btn[][]) => ({ inline_keyboard: rows });
   const send = (chatId: number, text: string, rows?: Btn[][]) =>
     call("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(rows ? { reply_markup: kb(rows) } : {}) });
@@ -42,7 +45,9 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     const r = (await db.execute(sql`select coalesce(sum("left"), 0)::int as s from app.bonuses where user_id = ${userId} and "left" > 0 and expires_at > now()`)).rows[0] as { s: number };
     return r.s;
   }
-  const supportRow = (l: BotLang): Btn[] => [cfg.SUPPORT_USERNAME ? { text: B.support[l], url: `https://t.me/${cfg.SUPPORT_USERNAME}` } : { text: B.report[l], url: app("p_report") }];
+  /** Қолдау: жеке чат бапталса — сілтеме, әйтпесе бот өзі қабылдайды; қабылдайтын адам жоқ болса — батырма жоқ */
+  const supportRows = (l: BotLang): Btn[][] => cfg.SUPPORT_USERNAME ? [[{ text: B.support[l], url: `https://t.me/${cfg.SUPPORT_USERNAME}` }]] : desk.on ? [[{ text: B.support[l], callback_data: "support" }]] : [];
+  const support = (chatId: number, l: BotLang) => send(chatId, (cfg.SUPPORT_USERNAME ? TXT.support : desk.on ? TXT.supportAsk : TXT.supportFail)[l], cfg.SUPPORT_USERNAME ? supportRows(l) : undefined);
 
   async function start(chatId: number, from: { id: number; first_name?: string; language_code?: string }) {
     const { user, lang } = await userOf(from.id, from.language_code);
@@ -56,8 +61,8 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     }
     return send(chatId, TXT.startNew(name)[lang], [[{ text: B.open[lang], url: app(), style: "primary" }], [{ text: B.how[lang], callback_data: "help" }, { text: B.owner[lang], callback_data: "business" }]]);
   }
-  const help = async (chatId: number, l: BotLang) => send(chatId, TXT.help((await getSettings(db)).features)[l], [[{ text: B.open[l], url: app(), style: "primary" }], [{ text: B.faq[l], url: app("p_help") }], supportRow(l)]);
-  const business = (chatId: number, l: BotLang) => send(chatId, TXT.business[l], [[{ text: B.apply[l], url: app("v_new"), style: "primary" }]]);
+  const help = async (chatId: number, l: BotLang) => send(chatId, TXT.help((await getSettings(db)).features)[l], [[{ text: B.open[l], url: app(), style: "primary" }], [{ text: B.faq[l], url: app("p_help") }], ...supportRows(l)]);
+  const business = (chatId: number, l: BotLang) => send(chatId, TXT.business[l], [[{ text: B.apply[l], url: startUrl(cfg, "v_new"), style: "primary" }]]);
   async function packsCmd(chatId: number, from: { id: number; language_code?: string }) {
     const { user, lang } = await userOf(from.id, from.language_code);
     const packs = user ? await packsOf(user.id) : [];
@@ -112,7 +117,13 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
       }
       void call("answerCallbackQuery", { callback_query_id: q.id });
       const { lang } = await userOf(q.from.id, q.from.language_code);
-      if (q.data === "help") await help(chatId, lang);
+      const lg = /^lg:(kk|ru|en)$/.exec(q.data ?? "")?.[1] as BotLang | undefined;
+      if (lg) {
+        const done = (await db.execute(sql`update app.users set lang = ${lg} where telegram_id = ${q.from.id} returning id`)).rows.length > 0;
+        await send(chatId, (done ? TXT.langDone : TXT.langGuest)[lg]);
+      }
+      else if (q.data === "support") await support(chatId, lang);
+      else if (q.data === "help") await help(chatId, lang);
       else if (q.data === "business") await business(chatId, lang);
       return;
     }
@@ -121,14 +132,24 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
     const text = (m.text ?? "").trim();
     const cmd = /^\/([a-z_]+)(?:@\w+)?(?:\s+(.*))?$/i.exec(text);
     const { lang } = await userOf(m.from.id, m.from.language_code);
+    // Басқару иесі клиенттің хабарына Reply жасады — жауап клиентке кетеді
+    if (!cmd && desk.isAdmin(m.from.id)) {
+      const to = desk.target(m as SupportMessage);
+      if (to) return void (await send(m.chat.id, (await desk.reply(m as SupportMessage, to)) ? "✅ Жауабыңыз клиентке жетті." : "⚠️ Жеткізілмеді: клиент ботты бұғаттаған болуы мүмкін."));
+    }
     switch (cmd?.[1]?.toLowerCase()) {
-      case "start": { const lg = /^login_([A-Za-z0-9_-]{20,60})$/.exec(cmd?.[2]?.trim() ?? ""); return void (lg ? await loginAsk(m.chat.id, lg[1], lang) : await start(m.chat.id, m.from)); }
+      case "start": { if (cmd?.[2]?.trim() === "support") return void (await support(m.chat.id, lang)); const lg = /^login_([A-Za-z0-9_-]{20,60})$/.exec(cmd?.[2]?.trim() ?? ""); return void (lg ? await loginAsk(m.chat.id, lg[1], lang) : await start(m.chat.id, m.from)); }
       case "packs": return void (await packsCmd(m.chat.id, m.from));
       case "help": return void (await help(m.chat.id, lang));
-      case "support": return void (await send(m.chat.id, cfg.SUPPORT_USERNAME ? TXT.support[lang] : TXT.supportForm[lang], [supportRow(lang)]));
+      case "support": return void (await support(m.chat.id, lang));
       case "business": return void (await business(m.chat.id, lang));
-      case "lang": return void (await send(m.chat.id, TXT.lang[lang], [[{ text: B.lang[lang], url: app("p_lang") }]]));
-      default: return void (await send(m.chat.id, TXT.fallback[lang], [[{ text: B.open[lang], url: app(), style: "primary" }], supportRow(lang)]));
+      case "lang": return void (await send(m.chat.id, TXT.lang[lang], [LANGS.map((l) => ({ text: { kk: "Қазақша", ru: "Русский", en: "English" }[l], callback_data: `lg:${l}` }))]));
+      default: {
+        // Командадан басқа кез келген хабар (мәтін, скриншот) — қолдауға жазылған сөз
+        if (cmd || !desk.on) return void (await support(m.chat.id, lang));
+        const done = await desk.deliver(m as SupportMessage, lang);
+        return void (await send(m.chat.id, (done === "sent" ? TXT.supportSent : done === "slow" ? TXT.supportSlow : done === "none" ? TXT.supportAsk : TXT.supportFail)[lang]));
+      }
     }
   }
   return { handle };

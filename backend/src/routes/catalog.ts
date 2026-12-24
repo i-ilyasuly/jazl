@@ -1,5 +1,5 @@
 // B1 · Каталог: мекемелер, филиалдар, ұсыныстар. Ашық (кірусіз) — сілтемемен бөліскенде де көрінуі үшін.
-// Мини апп ашылғанда бір рет алады; жауап 60 секунд кэштеледі.
+// Қосымша ашылғанда бір рет алады; жауап 60 секунд кэштеледі.
 import { Hono } from "hono";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
@@ -21,7 +21,7 @@ const rulesOut = (r: unknown, installmentOn: boolean) => {
 export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
   const r = new Hono();
   // Ұсыныс бетіндегі пікірлер (Патша, 2026-11-26): тірі — клиенттер қойған жұлдыз, белгілер, мәтін, мекеме жауабы.
-  // Аты — «Аты Ж.» ғана (тегі толық көрсетілмейді). Мәтінсіз баға да тізімде («5 жұлдыз қойды» — мини апп жазады).
+  // Аты — «Аты Ж.» ғана (тегі толық көрсетілмейді). Мәтінсіз баға да тізімде («5 жұлдыз қойды» — қосымша жазады).
   r.get("/reviews", async (c) => {
     const slug = c.req.query("offer") ?? "";
     if (!/^[a-z0-9-]{1,80}$/.test(slug)) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -33,8 +33,8 @@ export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
     return c.json({ ok: true, count: agg?.n ?? 0, avg: agg?.a ?? null, reviews: rows.map((x) => ({ name: [x.first_name?.trim() || "Клиент", x.last_name?.trim() ? x.last_name.trim()[0] + "." : ""].filter(Boolean).join(" "),
       stars: x.stars, tags: x.tags ?? [], text: x.text, reply: x.reply, at: x.created_at })) });
   });
-  // Сайттағы «Пікірді тек сатып алғандар қалдырады» блогы (28-құжат, 2026-11-27): мини апптағы нақты пікірлер.
-  // Сайтқа тек 4–5 жұлдыз және мәтіні барлары шығады (жаман пікір мини апптың ұсыныс бетінде көрінеді, сайтта — жоқ).
+  // Сайттағы «Пікірді тек сатып алғандар қалдырады» блогы (28-құжат, 2026-11-27): қосымшадағы нақты пікірлер.
+  // Сайтқа тек 4–5 жұлдыз және мәтіні барлары шығады (жаман пікір қосымшаның ұсыныс бетінде көрінеді, сайтта — жоқ).
   // Жалпы баға мен сан — БАРЛЫҚ бағаның шынайы орташасы. Gemini қосулы болса (GEMINI_API_KEY) — тек «оң әрі таза» деп тексерілгені
   // (ai_status = ok, сенімділік ≥ 0,8; src/reviewAi.ts). Тексерілмегені (pending/error) — шықпайды.
   r.get("/site-reviews", async (c) => {

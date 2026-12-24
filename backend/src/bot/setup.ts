@@ -1,8 +1,8 @@
 // Боттың баптауларын бір рет орнату (Cloud Run job: node dist/bot/setup.js). Қайта іске қосуға болады — нәтиже бірдей.
-// Ретімен: getMe (дұрыс бот па) → мәзір батырмасы (тіркелген Mini App доменімен) → командалар → сипаттамалар → вебхук.
+// Ретімен: getMe (дұрыс бот па) → мәзір батырмасы (командалар) → командалар → сипаттамалар → вебхук.
 import type { Config } from "../config.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
-import { COMMANDS, DESCRIPTION, LANGS, MENU_TEXT, SHORT } from "./texts.js";
+import { COMMANDS, DESCRIPTION, LANGS, SHORT } from "./texts.js";
 
 export async function runSetup(cfg: Config, call: TgCall = tgApi(cfg), log: (s: string) => void = console.log) {
   const step = async (name: string, method: string, body?: unknown) => {
@@ -17,12 +17,9 @@ export async function runSetup(cfg: Config, call: TgCall = tgApi(cfg), log: (s: 
     return false;
   }
   log(`✓ Бот: @${username}`);
-  // Мәзір батырмасы: Mini App тек тіркелген доменде жұмыс істейді (Bot API 10.2) — бар батырманың мекенжайын сақтаймыз
-  const cur = await call("getChatMenuButton");
-  const curUrl = (cur.result as { type?: string; web_app?: { url?: string } } | undefined)?.web_app?.url;
-  const url = curUrl || cfg.ADMIN_WEB_URL;
-  log(`  Mini App мекенжайы: ${url}${curUrl ? " (бұрынғы)" : " (жаңа)"}`);
-  await step("Мәзір батырмасы «Medeo»", "setChatMenuButton", { menu_button: { type: "web_app", text: MENU_TEXT.kk, web_app: { url } } });
+  // Мини апп жойылды (2026-12-24): чаттағы «Medeo» мини апп батырмасының орнына командалар мәзірі. Батырманы жай ғана қоймау жеткіліксіз —
+  // бұрынғысы Telegram-да сақтаулы тұр, сондықтан анық ауыстырамыз. Негізгі мини апп (бот профиліндегі «Ашу») BotFather-де қолмен өшіріледі.
+  await step("Мәзір батырмасы: командалар", "setChatMenuButton", { menu_button: { type: "commands" } });
   for (const l of LANGS) {
     const lc = l === "kk" ? undefined : l; // қазақша — әдепкі (тілі бөлек көрсетілмеген барлық адамға), орысша — ru
     await step(`Командалар (${l})`, "setMyCommands", { commands: COMMANDS[l], ...(lc ? { language_code: lc } : {}) });

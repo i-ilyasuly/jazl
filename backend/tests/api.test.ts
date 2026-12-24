@@ -13,7 +13,7 @@ const TOKEN = "123456:TEST-token-not-real";
 const d = URL ? describe : describe.skip;
 
 d("API", () => {
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", ALLOWED_ORIGINS: "https://miniapp.example", NODE_ENV: "test" });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", ALLOWED_ORIGINS: "https://panel.example", NODE_ENV: "test" });
   let dbh: ReturnType<typeof createDb>;
   const auth = (id = 42, name = "Айгерім") => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: name }) }, TOKEN) });
 
@@ -42,20 +42,16 @@ d("API", () => {
     const res = await createApp(cfg, dbh.db).request("/v1/me", { headers: { Authorization: "tma " + raw } });
     expect(res.status).toBe(401);
   });
-  it("мини апп басқа ботта ашылса: MINIAPP_BOT_TOKEN-мен қол қойылғаны да өтеді", async () => {
-    const cfg2 = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, MINIAPP_BOT_TOKEN: "777:MINIAPP", DB_SSL: "disable", NODE_ENV: "test" });
-    const raw = signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 77, first_name: "Мини" }) }, "777:MINIAPP");
-    const res = await createApp(cfg2, dbh.db).request("/v1/me", { headers: { Authorization: "tma " + raw } });
-    expect(res.status).toBe(200);
+  it("мини апптың «tma» кіруі жұмыс серверінде жабық: дұрыс қол қойылғаны да 401, аккаунт ашылмайды", async () => {
+    const prod = createApp(loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "production" }), dbh.db);
+    const raw = signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 787878, first_name: "Ескі" }) }, TOKEN);
+    const r = await prod.request("/v1/me", { headers: { Authorization: "tma " + raw } });
+    expect(r.status).toBe(401); expect((await r.json()).reason).toBe("miniapp_closed");
+    expect((await prod.request("/v1/admin/me", { headers: { Authorization: "tma " + raw } })).status).toBe(401);
+    expect((await dbh.pool.query("select count(*)::int as n from app.users where telegram_id = 787878")).rows[0].n).toBe(0);
   });
-  it("ескі бот өшірілді: тек Medeo ботымен қол қойылған мини апп өтеді, ескі бот токені өтпейді; JAZL_FEE_PCT ескі айнымалысы оқылады", async () => {
-    const cfg3 = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, MINIAPP_BOT_TOKEN: "888:NEW", DB_SSL: "disable", NODE_ENV: "test", JAZL_FEE_PCT: "8" });
-    expect(cfg3.MEDEO_FEE_PCT).toBe(8);
-    const app3 = createApp(cfg3, dbh.db);
-    const ok = signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 78, first_name: "Бот" }) }, "888:NEW");
-    expect((await app3.request("/v1/me", { headers: { Authorization: "tma " + ok } })).status).toBe(200);
-    const bad = signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 78, first_name: "Бот" }) }, "777:OLD");
-    expect((await app3.request("/v1/me", { headers: { Authorization: "tma " + bad } })).status).toBe(401);
+  it("ескі JAZL_FEE_PCT айнымалысы оқылады", () => {
+    expect(loadConfig({ DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test", JAZL_FEE_PCT: "8" }).MEDEO_FEE_PCT).toBe(8);
   });
   it("кіру: пайдаланушы бір рет жазылады, аты жаңарады", async () => {
     const appx = createApp(cfg, dbh.db);
@@ -75,9 +71,9 @@ d("API", () => {
   });
   it("CORS: тек рұқсат етілген мекенжай", async () => {
     const appx = createApp(cfg, dbh.db);
-    const good = await appx.request("/v1/me", { method: "OPTIONS", headers: { Origin: "https://miniapp.example", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type,x-tg-platform,x-tg-version,x-app-version" } });
-    expect(good.headers.get("access-control-allow-origin")).toBe("https://miniapp.example");
-    expect(good.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("x-tg-platform"); // мини апп жіберетін тақырыптар рұқсат етілген
+    const good = await appx.request("/v1/me", { method: "OPTIONS", headers: { Origin: "https://panel.example", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type,x-tg-platform,x-tg-version,x-app-version" } });
+    expect(good.headers.get("access-control-allow-origin")).toBe("https://panel.example");
+    expect(good.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("x-app-platform"); // қосымша жіберетін тақырыптар рұқсат етілген
     const evil = await appx.request("/v1/me", { method: "OPTIONS", headers: { Origin: "https://evil.example", "Access-Control-Request-Method": "GET" } });
     expect(evil.headers.get("access-control-allow-origin")).toBeNull();
   });
@@ -98,7 +94,7 @@ d("API", () => {
     expect(r.rows).toEqual([{ first_name: "bot" }]);
   });
   it("CORS: браузер PUT сұрауын жібере алады (ұсыныс, филиал, профиль, өтінім)", async () => {
-    const r = await createApp(cfg, dbh.db).request("/v1/venue/application", { method: "OPTIONS", headers: { Origin: "https://miniapp.example", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,content-type" } });
+    const r = await createApp(cfg, dbh.db).request("/v1/venue/application", { method: "OPTIONS", headers: { Origin: "https://panel.example", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization,content-type" } });
     expect(r.headers.get("access-control-allow-methods")).toContain("PUT");
     expect(r.headers.get("access-control-allow-headers")).toContain("X-File-Name");
   });

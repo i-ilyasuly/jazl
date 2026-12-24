@@ -25,10 +25,10 @@ d("Пилот өлшеуі", () => {
   const sent: Msg[] = [];
   const calls: { method: string; body: Record<string, unknown> }[] = [];
   const call: TgCall = async (method, body) => { calls.push({ method, body: body as Record<string, unknown> }); return { ok: true, result: true }; };
-  const h = (id: number, extra: Record<string, string> = {}, sp?: string) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" + id }), ...(sp ? { start_param: sp } : {}) }, TOKEN), "Content-Type": "application/json", ...extra });
+  const h = (id: number, extra: Record<string, string> = {}) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" + id }) }, TOKEN), "Content-Type": "application/json", ...extra });
   let n = 0; const key = () => "pl-" + Date.now() + "-" + n++;
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p).then((r) => r.rows);
-  const buy = async (id: number, slug = "doner", sp?: string) => (await (await app.request("/v1/purchases", { method: "POST", headers: h(id, {}, sp), body: JSON.stringify({ offerSlug: slug, method: "test", idempotencyKey: key() }) })).json()).pack.id as string;
+  const buy = async (id: number, slug = "doner") => (await (await app.request("/v1/purchases", { method: "POST", headers: h(id), body: JSON.stringify({ offerSlug: slug, method: "test", idempotencyKey: key() }) })).json()).pack.id as string;
   const A = () => h(ADMIN, { "X-Admin-Token": tok });
   const noon = new Date("2026-12-02T07:00:00Z"); // Алматы 12:00 — күндізгі хабар терезесі
   const bot = () => { const a = new Hono(); a.route("/bot", botRoutes(cfg, dbh.db, call)); return a; };
@@ -46,12 +46,13 @@ d("Пилот өлшеуі", () => {
 
   it("бір мекемедегі бірінші пакеттен кейін — бір сұрақ (3 батырма, екі тілде), екінші пакетке — жоқ; жауап тек иесінен, бір рет", async () => {
     const notify = makeNotifier(dbh.db, async (m) => { sent.push(m); });
-    const p1 = await buy(7711, "doner", "ad_sticker-bc1");
+    const p1 = await buy(7711);
+    await q("update app.users set source = 'ad', source_ref = 'sticker-bc1' where telegram_id = 7711"); // мини апп заманындағы ad_sticker-bc1 сілтемесі
     await q("update app.packs set created_at = now() - interval '20 minutes' where id = $1", [p1]);
     const r = await notify.tick(noon);
     expect(r.priorAsked).toBe(1);
     const m = sent.filter((x) => x.chatId === 7711 && x.choices).at(-1)!;
-    expect(m.text).toContain("Medeo-ға дейін барып па едің");
+    expect(m.text).toContain("Medeo-ға дейін барып па едіңіз");
     expect(m.choices!.map((c) => c.data)).toEqual([`pv:${p1}:n`, `pv:${p1}:s`, `pv:${p1}:r`]);
     // Сол мекемеде екінші пакет — сұрақ қайталанбайды
     const p2 = await buy(7711, "doner");

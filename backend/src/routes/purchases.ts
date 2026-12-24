@@ -2,6 +2,7 @@
 // Ереже: баға тек серверде есептеледі (клиент жіберген бағаға сенбейміз); бір сатып алу кілті — бір төлем (идемпотенттік);
 // бәрі бір транзакцияда: төлем → пакет → тарих → чек. Қазір төлем сынақ режимінде (ақша жүрмейді).
 import { payReturnUrl } from "../applinks.js";
+import { appUrl, DEFAULT_BASE, giftUrl } from "../links.js";
 import { fiscalForReceipt, kickFiscal } from "../fiscal/index.js";
 import { ipFrom } from "../rateLimit.js";
 import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
@@ -117,8 +118,8 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const user = c.get("user");
     const ip = ipFrom(c.req.header("x-forwarded-for")) ?? "";
     const client = { platform: c.req.header("x-tg-platform") ?? null, tgVersion: c.req.header("x-tg-version") ?? null, appVersion: c.req.header("x-app-version") ?? null, userAgent: c.req.header("user-agent") ?? null,
-      ipHash: ip ? createHash("sha256").update(ip).digest("hex").slice(0, 16) : null, authDate: c.get("auth").authDate, startParam: c.get("auth").startParam ?? null };
-    const r = await startPurchase(db, cfg, user, parsed.data, client, { native: c.get("sessionId") ? { base: new URL(c.req.url).origin } : null });
+      ipHash: ip ? createHash("sha256").update(ip).digest("hex").slice(0, 16) : null, authDate: c.get("auth").authDate };
+    const r = await startPurchase(db, cfg, user, parsed.data, client, { base: new URL(c.req.url).origin });
     if (r.type === "repeated") return c.json(...(await paymentReply(db, user.id, r.pay, true)));
     if (r.type === "error") return c.json({ ok: false, error: r.code, ...(r.extra ?? {}) }, r.status);
     if (r.type === "failed") return c.json({ ok: false, error: "payment_failed", reason: r.reason, paymentId: r.paymentId }, 402);
@@ -160,7 +161,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
       .where(and(eq(packs.userId, user.id), inArray(packs.status, ["active", "used", "expired"]))).orderBy(desc(packs.createdAt));
     const ids = rows.map((x) => x.p.id);
     const rcs = ids.length ? await db.select({ id: receipts.id, no: receipts.no, packId: receipts.packId }).from(receipts).where(and(inArray(receipts.packId, ids), eq(receipts.kind, "purchase"))) : [];
-    // Ұзарту шегінен қалған күн (мини апп ұзарту парағында тек осыған сыятын нұсқаларды ұсынады)
+    // Ұзарту шегінен қалған күн (қосымша ұзарту парағында тек осыған сыятын нұсқаларды ұсынады)
     const ext = ids.length ? (await db.execute(sql`select pack_id, coalesce(sum((meta->>'days')::int), 0)::int as d from app.pack_events where type = 'extend' and meta->>'via' is null and pack_id in ${ids} group by pack_id`)).rows as { pack_id: string; d: number }[] : [];
     const s = await getSettings(db); const maxDays = s.extendMaxDays;
     // Күйген бірлік саны (пакет бетінде «Пакет жабылды. Пайдаланылмаған … күйді»)
@@ -225,7 +226,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
 type ReceiptRow = typeof receipts.$inferSelect;
 export function publicReceipt(rc: ReceiptRow, cfg: Config) {
   return { id: rc.id, no: receiptNo(rc.no), kind: rc.kind, total: rc.total, currency: rc.currency, createdAt: rc.createdAt, ...(rc.public as object),
-    verifyUrl: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=rc_${rc.no}` };
+    verifyUrl: appUrl(cfg, `rc_${rc.no}`) };
 }
 /** Duet 2 · 17 чек: ұсыныс суреті және пакеттің жалпы бірлігі (қалдық жолағы «3 / 4 донер» үшін). Чектің өзінде жоқ — пакеттен оқылады. */
 export async function receiptPack(db: Db, rc: ReceiptRow): Promise<{ photo: string | null; unitsTotal: number } | null> {
@@ -263,9 +264,9 @@ export type StartResult =
 
 /** Сатып алу екі кезеңмен: (1) төлем мен пакет(тер) «күтуде» жасалады, провайдерден төлем сұралады;
  *  (2) төлем расталғанда (бірден, 3-D Secure-ден кейін не вебхукпен) finalizePurchase пакетті белсендіріп, чек жазады.
- *  Мини апп пен автожаңарту (autoRenew.ts) осы бір жолды пайдаланады. background — автожаңарту: банк растауы (3-D Secure)
+ *  Қосымша мен автожаңарту (autoRenew.ts) осы бір жолды пайдаланады. background — автожаңарту: банк растауы (3-D Secure)
  *  сұралса, клиент жоқ — төлем тоқтатылады (ақша алынбайды), клиентке хабар барады. */
-export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: BuyBody, client: Record<string, unknown>, opts: { background?: boolean; native?: { base: string } | null } = {}): Promise<StartResult> {
+export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: BuyBody, client: Record<string, unknown>, opts: { background?: boolean; base?: string } = {}): Promise<StartResult> {
   // Қайталанған сұрау: бұрын сол кілтпен жасалған төлемнің күйі (екінші рет ақша алынбайды)
   const [prev] = await db.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, body.idempotencyKey))).limit(1);
   if (prev) return { type: "repeated", pay: prev };
@@ -367,7 +368,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   try {
     res = await provider.charge({ paymentId: created.id, orderNo: created.no, amount: created.amount, description: `Medeo · ${o.title}${count > 1 ? ` × ${count}` : ""}`.slice(0, 60), user: { id: user.id, telegramId: user.telegramId }, ...(payerPhone ? { payerPhone } : {}),
       card: { token: card!.token, cryptogram: card!.cryptogram, save: card!.save, hosted: card!.hosted, qr: card!.qr },
-      ...(features.installment && cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.native ?? null) });
+      ...(features.installment && cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.base ?? DEFAULT_BASE) });
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
   if (res.status === "action_required" && opts.background) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
   if (res.status === "failed") {
@@ -497,7 +498,7 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
         const toUsername = body.gift.toUsername?.replace(/^@/, "").toLowerCase() ?? null;
         const toPhone = body.gift.toPhone ? normalizePhone(body.gift.toPhone) : null;
         await tx.insert(gifts).values({ packId: pack.id, fromUserId: user.id, toUsername, toPhone, code, message: body.gift.message ?? null, anonymous: body.gift.anonymous, status: "sent", expiresAt });
-        gifts_.push({ code, link: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=gift_${code}`, expiresAt });
+        gifts_.push({ code, link: giftUrl(cfg, code), expiresAt });
       }
       const share = bulk ? Math.round(pay.amount / ids.length) : pay.amount; // бұл пакетке картадан келген үлес
       const pub = {
@@ -508,7 +509,7 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
         item: { title: o.title, units, carried, unitName: o.unitName, pricePerUnit: Math.round(size.price / units), regularPricePerUnit: o.regularUnitPrice, regularTotal, saving, discountPct: regularTotal ? Math.round((saving / regularTotal) * 100) : 0, ...(m.offPeak ? { offPeak: m.offPeak } : {}) },
         total: size.price, currency: "KZT",
         payment: { method: pay.method, label: methodLabel, ref: pay.externalId, mode: cfg.PAYMENTS_MODE, bonus: Math.max(0, size.price - share), charged: share, ...(bulk ? { order: { count: ids.length, total: size.price * ids.length } } : {}) },
-        pack: { id: pack.id, validFrom: almaty(now), validUntil: almaty(validUntil), validDays: o.validDays, howToUse: m.offPeak ? "Тек мекеменің бос уақытында: келу уақытын алдын ала таңда" : "Мекемеде «Medeo бойынша» деп айтып, кассадағы QR-ды сканерле немесе алдын ала тапсырыс бер" },
+        pack: { id: pack.id, validFrom: almaty(now), validUntil: almaty(validUntil), validDays: o.validDays, howToUse: m.offPeak ? "Тек мекеменің бос уақытында: келу уақытын алдын ала таңдаңыз" : "Мекемеде «Medeo бойынша» деп айтып, кассадағы QR-ды сканерлеңіз немесе алдын ала тапсырыс беріңіз" },
         support: { bot: "@" + cfg.MINIAPP_BOT_USERNAME },
       };
       const internal = {

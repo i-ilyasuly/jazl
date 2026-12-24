@@ -16,7 +16,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Q = Db | Tx;
 const rows = async <T>(db: Q, q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
 
-/** Жарамды бонус қалдығы және тарихы (мини апптағы «Medeo бонусы» беті) */
+/** Жарамды бонус қалдығы және тарихы (қосымшадағы «Medeo бонусы» беті) */
 export async function bonusOf(db: Q, userId: string, offerSlug?: string) {
   const items = await rows<{ id: string; kind: string; amount: number; left: number; units: number; expires_at: Date; created_at: Date; title: string | null; venue: string | null; venue_id: string | null; only: string | null; slug: string | null; photo: string | null }>(db, sql`
     select b.id, b.kind, b.amount, b."left", b.units, b.expires_at, b.created_at, o.title, v.name as venue, b.venue_id, vo.name as only,

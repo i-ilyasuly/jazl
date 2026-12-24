@@ -19,7 +19,10 @@ describe("telegramSender", () => {
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return new Response("{}", { status: 200 }); }));
     await telegramSender(cfg)({ chatId: 1, text: "<сәлем>", button: { text: "Ашу", start: "v_home" } });
     expect(body.parse_mode).toBeUndefined();
-    expect((body.reply_markup as { inline_keyboard: { style: string }[][] }).inline_keyboard[0][0].style).toBe("primary");
+    const btn = (body.reply_markup as { inline_keyboard: { style: string; url: string }[][] }).inline_keyboard[0][0];
+    expect(btn).toMatchObject({ style: "primary", url: "https://medeo-panel.vercel.app/" }); // мекеме кілті — панель
+    await telegramSender(cfg)({ chatId: 1, text: "x", button: { text: "Ашу", start: "p_packs" } });
+    expect((body.reply_markup as { inline_keyboard: { url: string }[][] }).inline_keyboard[0][0].url).toBe("https://medeo-api-595435045772.europe-west3.run.app/app/p_packs"); // клиент кілті — «Қосымшада ашу»
   });
   it("бот бұғатталса (403) — басқа ботқа ауыспайды", async () => { expect(await run([[403, "Forbidden: bot was blocked"]])).toEqual(["2:NEW"]); });
   it("MINIAPP_BOT_TOKEN жоқ болса — BOT_TOKEN", async () => {

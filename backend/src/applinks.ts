@@ -1,6 +1,6 @@
 // Нативті қосымшаның сілтемелері мен нұсқа бақылауы (N3, Патша 2026-11-29).
 // 1) Төлемнен кейін қайту: банк беті (Halyk) backLink-ке тек https қабылдайды — сондықтан біздің /r/pay/<id> бетіне қайтады, ол
-//    қосымшаның схемасына (medeo://pay/<id>) бұрады. Мини апп бұрынғыдай t.me/<бот>?startapp=pay_<id> алады.
+//    қосымшаның схемасына (medeo://pay/<id>) бұрады.
 // 2) Universal Links / App Links: /.well-known/apple-app-site-association және assetlinks.json (баптау берілгенде ғана).
 // 3) Нұсқа: GET /v1/app/config (ашық) және ескі нұсқаға 426 «update_required» (тек нативті қосымша, X-App-Platform + X-App-Version).
 import { Hono, type MiddlewareHandler } from "hono";
@@ -8,13 +8,12 @@ import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { featuresOf, getSettings } from "./settings.js";
 import { makeCodeSender, otpChannels } from "./auth/sms.js";
+import { botUrl } from "./links.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Төлемнен кейін қайтатын мекенжай: нативті қосымша — біздің бұру беті, мини апп — Telegram сілтемесі */
-export function payReturnUrl(cfg: Config, paymentId: string, native: { base: string } | null) {
-  return native ? `${(cfg.PUBLIC_URL ?? native.base).replace(/\/$/, "")}/r/pay/${paymentId}` : `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=pay_${paymentId}`;
-}
+/** Төлемнен кейін қайтатын мекенжай: біздің бұру беті */
+export const payReturnUrl = (cfg: Config, paymentId: string, base: string) => `${(cfg.PUBLIC_URL ?? base).replace(/\/$/, "")}/r/pay/${paymentId}`;
 
 /** Семантикалық нұсқаны салыстыру: a < b → -1 */
 export function cmpVersion(a: string, b: string) {
@@ -24,7 +23,7 @@ export function cmpVersion(a: string, b: string) {
 }
 const minOf = (cfg: Config, p: string) => (p === "ios" ? cfg.APP_MIN_VERSION_IOS : p === "android" ? cfg.APP_MIN_VERSION_ANDROID : undefined);
 
-/** Ескі нұсқа: 426. Тек X-App-Platform (ios|android) жіберетін нативті қосымшаға; мини апп бұл тақырыпты жібермейді. */
+/** Ескі нұсқа: 426. Тек X-App-Platform (ios|android) жіберетін мобиль қосымшаға; панель мен Басқару бұл тақырыпты жібермейді. */
 export const versionGate = (cfg: Config): MiddlewareHandler => async (c, next) => {
   const p = c.req.header("x-app-platform"), v = c.req.header("x-app-version");
   const min = p ? minOf(cfg, p) : undefined;
@@ -80,7 +79,7 @@ export function appLinkRoutes(cfg: Config, db: Db) {
         telegramLogin: p === "android" && cfg.TELEGRAM_LOGIN_CLIENT_ID && cfg.TELEGRAM_LOGIN_REDIRECT ? { clientId: cfg.TELEGRAM_LOGIN_CLIENT_ID, redirectUri: cfg.TELEGRAM_LOGIN_REDIRECT } : null,
         /** Растау коды қай арналармен келе алады (ретімен): қосымша «басқа жолмен алу» мәзірін осыдан құрады */
         otpChannels: cfg.SMS_PROVIDER === "test" ? ["sms"] : otpChannels(cfg).map((x) => x.name) },
-      support: { telegram: cfg.SUPPORT_USERNAME ? `https://t.me/${cfg.SUPPORT_USERNAME}` : `https://t.me/${cfg.MINIAPP_BOT_USERNAME}` },
+      support: { telegram: cfg.SUPPORT_USERNAME ? `https://t.me/${cfg.SUPPORT_USERNAME}` : botUrl(cfg) },
     }, 200, { "Cache-Control": "public, max-age=300" });
   });
   return r;

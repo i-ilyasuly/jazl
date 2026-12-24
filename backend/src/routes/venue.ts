@@ -25,6 +25,7 @@ import { branchStatus } from "../hours.js";
 import { markClosedPlans } from "../orders.js";
 import { MAX_BYTES, MediaError, mediaStore, type MediaKind } from "../media.js";
 import { photoMessage } from "../photoMessages.js";
+import { inviteUrl } from "../links.js";
 
 type Role = "owner" | "manager" | "cashier";
 const INVITE_MS = 24 * 3600_000;
@@ -120,7 +121,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const venueId = c.req.param("venueId");
     if (!(await guard(c, venueId, ["owner"]))) return deny(c);
     const [i] = await db.select().from(staffInvites).where(and(eq(staffInvites.venueId, venueId), gt(staffInvites.expiresAt, new Date()))).orderBy(desc(staffInvites.createdAt)).limit(1);
-    return c.json({ ok: true, invite: i ? { code: i.code, expiresAt: i.expiresAt, link: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=staff_${i.code}` } : null });
+    return c.json({ ok: true, invite: i ? { code: i.code, expiresAt: i.expiresAt, link: inviteUrl(cfg, i.code) } : null });
   });
   r.post("/venue/:venueId/invites", async (c) => {
     const venueId = c.req.param("venueId");
@@ -136,7 +137,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     }
     const expiresAt = new Date(Date.now() + INVITE_MS);
     await db.insert(staffInvites).values({ code, venueId, role: b.data.role, branchId: b.data.branchId ?? null, createdBy: c.get("user").id, expiresAt });
-    return c.json({ ok: true, code, expiresAt, link: `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=staff_${code}` });
+    return c.json({ ok: true, code, expiresAt, link: inviteUrl(cfg, code) });
   });
 
   r.get("/venue/:venueId/staff", async (c) => {
@@ -536,7 +537,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     holidays: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), closed: z.boolean(), open: Hm.optional(), close: Hm.optional() })).max(30),
     // Картадағы орны (Патша, 2026-11-21): мекеме түйреуішпен өзі белгілейді — сыртқы карта қызметіне тәуелді емес. Қазақстан шекарасы шамамен.
     lat: z.number().min(40).max(56).optional(), lng: z.number().min(46).max(88).optional(),
-    /** Бір уақытқа неше клиент (0060). null — әдепкі (шаштаразда 1, қалғанында шектеусіз); кілт келмесе — өзгермейді (мини апп жібермейді) */
+    /** Бір уақытқа неше клиент (0060). null — әдепкі (шаштаразда 1, қалғанында шектеусіз); кілт келмесе — өзгермейді */
     slotCapacity: z.number().int().min(1).max(50).nullable().optional(),
   }).strict();
   const branchOf = async (venueId: string, id: string) => (await db.select().from(branches).where(and(eq(branches.id, id), eq(branches.venueId, venueId), eq(branches.active, true))).limit(1))[0];

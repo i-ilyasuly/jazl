@@ -1,8 +1,10 @@
-// Бөлісу беттері және аккаунтты жою беті (Патша, 2026-11-30: «Apple әзірлеуші аккаунты керек болмайтын тұстар»).
+// Бөлісу беттері, «Қосымшада ашу» беті және аккаунтты жою беті (Патша, 2026-11-30: «Apple әзірлеуші аккаунты керек болмайтын тұстар»).
 //
 // 1) /o/<ұсыныс>, /v/<мекеме>, /gift/<код> — қосымша орнатылса Universal Links / App Links арқылы бірден қосымшада ашылады (applinks.ts APP_PATHS),
-//    орнатылмаса — осы веб-бет: WhatsApp/Telegram алдын ала көрінісі (og:title, og:description, og:image) + «Medeo-да ашу» (Telegram мини апп)
+//    орнатылмаса — осы веб-бет: WhatsApp/Telegram алдын ала көрінісі (og:title, og:description, og:image) + «Қосымшада ашу» (medeo://)
 //    және дүкен батырмалары (APP_STORE_URL / PLAY_STORE_URL берілсе). Сыйлық бетінде хабарламасы мен алушысы көрсетілмейді.
+//    /app/<кілт> — боттың, чектің, жапсырманың барлық сілтемесі осында келеді (links.ts): қызметкердің кілті панельге, ұсыныс, мекеме, сыйлық өз бетіне,
+//    қалғаны (пакет, тапсырыс, чек, жапсырма) — «Қосымшада ашу» батырмасы бар бетке. Android-та қосымша басусыз ашылып көреді.
 // 2) /account/delete — Google Play «Data safety» талабы: аккаунтты қосымшасыз, веб арқылы жою. Телефон + растау коды → (PIN болса — PIN) → жою.
 //    Логика — бар API: /v1/auth/phone/start|verify (platform: web), /v1/me/pin/verify, DELETE /v1/me. Telegram арқылы ғана кірген клиентке — бот нұсқауы.
 import { Hono, type Context } from "hono";
@@ -10,11 +12,22 @@ import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { featureOn } from "../settings.js";
+import { botUrl, panelPath, panelUrl } from "../links.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const money = (n: number) => n.toLocaleString("ru-RU").replace(/[\s,]/g, " ") + " ₸";
 const SLUG = /^[a-z0-9-]{1,80}$/;
 const CODE = /^[A-Za-z0-9]{6,32}$/;
+const START = /^[A-Za-z0-9_-]{1,80}$/;
+/** /app/<кілт> бетінің тақырыбы мен түсіндірмесі: [қазақша, орысша] */
+const HEAD: Record<string, { t: [string, string]; m: [string, string] }> = {
+  pk: { t: ["Пакетіңіз", "Ваш пакет"], m: ["Пакетіңіз Medeo қосымшасында ашылады.", "Пакет откроется в приложении Medeo."] },
+  or: { t: ["Тапсырысыңыз", "Ваш заказ"], m: ["Уақыты мен коды Medeo қосымшасында.", "Время и код — в приложении Medeo."] },
+  rc: { t: ["Medeo чегі", "Чек Medeo"], m: ["Чекті иесі Medeo қосымшасынан ашады.", "Владелец чека открывает его в приложении Medeo."] },
+  pay: { t: ["Төлеміңіз", "Ваш платёж"], m: ["Төлемнің күйі Medeo қосымшасында көрінеді.", "Статус платежа — в приложении Medeo."] },
+  b: { t: ["Пакетпен төлеу", "Оплата пакетом"], m: ["Medeo қосымшасы ашылып, осы мекемедегі пакетіңіз шығады. Қосымшаның ішіндегі сканермен де сканерлей аласыз.", "Откроется приложение Medeo с вашим пакетом в этом заведении. Можно отсканировать и сканером внутри приложения."] },
+  "": { t: ["Medeo қосымшасы", "Приложение Medeo"], m: ["Сүйікті кафе мен шаштаразға пакетпен төлеу.", "Оплата пакетами в любимых кафе и барбершопах."] },
+};
 
 function page(o: { title: string; desc: string; image?: string | null; url: string; body: string; noindex?: boolean }) {
   return `<!doctype html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -37,11 +50,31 @@ export function shareRoutes(cfg: Config, db: Db) {
   const r = new Hono();
   const base = (u: string) => (cfg.PUBLIC_URL ?? new URL(u).origin).replace(/\/$/, "");
   const abs = (b: string, p: string | null | undefined) => (!p ? null : /^https?:\/\//.test(p) ? p : `${b}${p.startsWith("/") ? "" : "/"}${p}`);
-  const tg = (start: string) => `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=${encodeURIComponent(start)}`;
-  const stores = () => [cfg.APP_STORE_URL ? `<a class="btn sec" href="${esc(cfg.APP_STORE_URL)}">App Store</a>` : "", cfg.PLAY_STORE_URL ? `<a class="btn sec" href="${esc(cfg.PLAY_STORE_URL)}">Google Play</a>` : ""].join("");
+  const deep = (start: string) => `${cfg.APP_SCHEME}://open${start ? `?start=${encodeURIComponent(start)}` : ""}`;
+  const stores = () => [cfg.APP_STORE_URL ? `<a class="btn sec" href="${esc(cfg.APP_STORE_URL)}">App Store</a>` : "", cfg.PLAY_STORE_URL ? `<a class="btn sec" href="${esc(cfg.PLAY_STORE_URL)}">Google Play</a>` : ""].join("")
+    || `<p class="m" style="margin-top:12px">Қосымша App Store мен Google Play дүкендерінде жақында шығады · Приложение скоро появится в App Store и Google Play</p><a class="btn sec" href="${esc(cfg.SITE_URL)}">Medeo туралы · О Medeo</a>`;
+  /** «Қосымшада ашу» батырмасы және дүкендер */
+  const open = (start: string, label = "Қосымшада ашу · Открыть в приложении") => `<a class="btn pri" id="open" href="${esc(deep(start))}">${label}</a>${stores()}`;
   const html = (c: Context, h: string, status: 200 | 404 = 200) => { c.header("Cache-Control", status === 200 ? "public, max-age=300" : "no-store"); return c.html(h, status); };
   const notFound = (url: string) => page({ title: "Medeo", desc: "Бет табылмады · Страница не найдена", url, noindex: true,
-    body: `<div class="card"><div class="in"><h1>Бет табылмады</h1><p class="m">Страница не найдена</p><a class="btn pri" href="${tg("home")}">Medeo-ны ашу</a></div></div>` });
+    body: `<div class="card"><div class="in"><h1>Бет табылмады</h1><p class="m">Страница не найдена</p>${open("")}</div></div>` });
+
+  r.get("/app", (c) => c.redirect("/app/home", 302));
+  r.get("/app/:start", (c) => {
+    const raw = c.req.param("start"); const start = START.test(raw) ? raw : "home";
+    const panel = panelPath(start);
+    if (panel) return c.redirect(panelUrl(cfg, panel), 302);
+    const [, kind = "", rest = ""] = /^(offer|venue|gift|pk|or|rc|pay|b)_(.+)$/.exec(start) ?? [];
+    if (kind === "offer") return c.redirect(`/o/${rest.toLowerCase()}`, 302);
+    if (kind === "venue") return c.redirect(`/v/${rest.toLowerCase()}`, 302);
+    if (kind === "gift") return c.redirect(`/gift/${rest}`, 302);
+    const x = HEAD[kind], to = start === "home" ? "" : start;
+    c.header("Cache-Control", "no-store"); c.header("X-Robots-Tag", "noindex");
+    // Android: қосымша орнатулы болса — басусыз ашылады, болмаса бет орнында қалады. iPhone-да схеманы өздігінен ашу қате терезесін шығарады — тек батырма
+    return c.html(page({ title: `${x.t[0]} · ${x.t[1]}`, desc: `${x.m[0]} · ${x.m[1]}`, url: c.req.url, noindex: true, body: `<div class="card"><div class="in">
+      <h1>${x.t[0]}</h1><p class="m">${x.t[1]}</p><p style="margin:14px 0 0">${x.m[0]}</p><p class="m">${x.m[1]}</p>${open(to)}</div></div>
+<script>if(/Android/i.test(navigator.userAgent))location.href=document.getElementById("open").href</script>` }));
+  });
 
   r.get("/o/:slug", async (c) => {
     const slug = c.req.param("slug"); const url = c.req.url;
@@ -55,7 +88,7 @@ export function shareRoutes(cfg: Config, db: Db) {
     return html(c, page({ title: `${o.title} — ${o.venue}`, desc, image: img, url, body: `<div class="card">${img ? `<img class="ph" src="${esc(img)}" alt="">` : ""}<div class="in">
       <h1>${esc(o.title)}</h1><p class="m">${esc(o.venue)}${o.title_ru ? ` · ${esc(o.title_ru)}` : ""}</p>
       <div class="p">${esc(money(o.price))}</div><p class="m">${pct ? `−${pct}% · ` : ""}${o.units} ${esc(o.unit_name)} · ${o.status === "ended" ? "Сатылым аяқталды · Продажи завершены" : "Medeo-да алдын ала сатылады"}</p>
-      <a class="btn pri" href="${tg(`offer_${o.slug}`)}">Medeo-да ашу · Открыть в Medeo</a>${stores()}</div></div>` }));
+      ${open(`offer_${o.slug}`)}</div></div>` }));
   });
 
   r.get("/v/:slug", async (c) => {
@@ -70,7 +103,7 @@ export function shareRoutes(cfg: Config, db: Db) {
     const desc = `${star}${v.offers} ұсыныс${v.from_price ? ` · ${money(v.from_price)}-ден` : ""}${v.city ? ` · ${v.city}` : ""}`;
     const img = abs(base(url), v.cover_url);
     return html(c, page({ title: `${v.name} — Medeo`, desc, image: img, url, body: `<div class="card">${img ? `<img class="ph" src="${esc(img)}" alt="">` : ""}<div class="in">
-      <h1>${esc(v.name)}</h1><p class="m">${esc(desc)}</p><a class="btn pri" href="${tg(`venue_${v.slug}`)}">Medeo-да ашу · Открыть в Medeo</a>${stores()}</div></div>` }));
+      <h1>${esc(v.name)}</h1><p class="m">${esc(desc)}</p>${open(`venue_${v.slug}`)}</div></div>` }));
   });
 
   r.get("/gift/:code", async (c) => {
@@ -79,18 +112,18 @@ export function shareRoutes(cfg: Config, db: Db) {
     if (!(await featureOn(db, "gifts"))) {
       c.header("X-Robots-Tag", "noindex");
       return html(c, page({ title: "Medeo", desc: "Бұл сілтеме жұмыс істемейді · Эта ссылка не работает", url: base(url), noindex: true,
-        body: `<div class="card"><div class="in"><h1>Бұл сілтеме жұмыс істемейді</h1><p class="m">Эта ссылка не работает</p><a class="btn pri" href="${tg("home")}">Medeo-ны ашу · Открыть Medeo</a>${stores()}</div></div>` }), 404);
+        body: `<div class="card"><div class="in"><h1>Бұл сілтеме жұмыс істемейді</h1><p class="m">Эта ссылка не работает</p>${open("")}</div></div>` }), 404);
     }
     if (!CODE.test(code)) return html(c, notFound(url), 404);
     const [g] = (await db.execute(sql`select g.status, g.expires_at, f.title, f.photos[1] as photo, v.name as venue from app.gifts g join app.packs p on p.id = g.pack_id
       join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id where g.code = ${code} limit 1`)).rows as { status: string; expires_at: Date; title: string; photo: string | null; venue: string }[];
     if (!g) return html(c, notFound(url), 404);
-    const open = g.status === "sent" && new Date(g.expires_at).getTime() > Date.now();
+    const live = g.status === "sent" && new Date(g.expires_at).getTime() > Date.now();
     const img = abs(base(url), g.photo);
     c.header("X-Robots-Tag", "noindex");
     return html(c, page({ title: "🎁 Сізге сыйлық · Вам подарок", desc: `${g.title} — ${g.venue}`, image: img, url, noindex: true, body: `<div class="card">${img ? `<img class="ph" src="${esc(img)}" alt="">` : ""}<div class="in">
       <h1>🎁 Сізге сыйлық</h1><p class="m">Вам подарок · ${esc(g.title)} — ${esc(g.venue)}</p>
-      ${open ? `<a class="btn pri" href="${tg(`gift_${code}`)}">Сыйлықты ашу · Открыть подарок</a>${stores()}` : `<p class="m" style="margin-top:12px">Сыйлық бұрын қабылданған не мерзімі өткен · Подарок уже принят или истёк</p>`}</div></div>` }));
+      ${live ? open(`gift_${code}`, "Сыйлықты ашу · Открыть подарок") : `<p class="m" style="margin-top:12px">Сыйлық бұрын қабылданған не мерзімі өткен · Подарок уже принят или истёк</p>`}</div></div>` }));
   });
 
   // Аккаунтты жою (Google Play). Бет статикалық; барлық тексеріс — серверде (API арқылы). Кілттер/токендер бетте сақталмайды (тек жадта).
@@ -102,7 +135,7 @@ export function shareRoutes(cfg: Config, db: Db) {
 <h1>Аккаунтты жою</h1><p class="m">Удаление аккаунта Medeo</p>
 <p class="m" style="margin-top:12px">Жойылғанда: пакеттер,${bonus ? " бонустар," : ""} таңдаулылар, кіру жолдары өшеді, ақша қайтарылмайды. Чек жазбалары заң бойынша аты-жөнсіз сақталады.<br>
 При удалении: пакеты,${bonus ? " бонусы," : ""} избранное и способы входа удаляются, деньги не возвращаются. Чеки по закону хранятся обезличенно.</p>
-<p class="m" style="margin-top:8px">Тек Telegram арқылы кірген болсаңыз — @${esc(cfg.MINIAPP_BOT_USERNAME)} ботындағы Профиль → «Аккаунтты жою».<br>Если вы входили только через Telegram — Профиль → «Удалить аккаунт» в боте @${esc(cfg.MINIAPP_BOT_USERNAME)}.</p>
+<p class="m" style="margin-top:8px">Тек Telegram, Google не Apple арқылы кірген болсаңыз — Medeo қосымшасында: Профиль → Қауіпсіздік → «Аккаунтты жою». Қосымшаңыз жоқ болса, <a href="${botUrl(cfg)}?start=support">қолдауға жазыңыз</a>.<br>Если вы входили только через Telegram, Google или Apple — в приложении Medeo: Профиль → Безопасность → «Удалить аккаунт». Нет приложения — <a href="${botUrl(cfg)}?start=support">напишите в поддержку</a>.</p>
 <div id="s1"><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><button class="btn pri" id="b1">Код алу · Получить код</button></div>
 <div id="s2" class="hide"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"><button class="btn pri" id="b2">Растау · Подтвердить</button></div>
 <div id="s3" class="hide"><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn pri" id="b3">PIN растау · Подтвердить PIN</button></div>
@@ -114,7 +147,7 @@ export function shareRoutes(cfg: Config, db: Db) {
 function show(i){["s1","s2","s3","s4","ok"].forEach(function(x){$(x).classList.toggle("hide",x!==i)});$("err").textContent=""}
 var M={bad_phone:"Нөмір қате · Неверный номер",too_soon:"Сәл күтіңіз · Подождите немного",too_many:"Тым көп әрекет · Слишком много попыток",bad_code:"Код қате · Неверный код",
 code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеме иесі/менеджері алдымен рөлін береді · Сначала передайте роль владельца/менеджера",
-admin:"Басқару аккаунты · Аккаунт администратора",account_not_found:"Бұл нөмірге Medeo аккаунты табылмады. Telegram арқылы кірген болсаңыз — боттағы Профиль арқылы жойыңыз · Аккаунт с этим номером не найден. Если входили через Telegram — удалите через Профиль в боте",pin_bad:"PIN қате · Неверный PIN"};
+admin:"Басқару аккаунты · Аккаунт администратора",account_not_found:"Бұл нөмірге Medeo аккаунты табылмады. Басқа жолмен кірген болсаңыз — қосымшадан жойыңыз · Аккаунт с этим номером не найден. Если входили другим способом — удалите в приложении",pin_bad:"PIN қате · Неверный PIN"};
 function err(e){$("err").textContent=M[e]||("Қате · Ошибка: "+e)}
 function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}})})}
 $("b1").onclick=function(){ph=$("phone").value;api("/v1/auth/phone/start",{phone:ph,channel:"auto"}).then(function(j){j.ok?show("s2"):err(j.error)})};

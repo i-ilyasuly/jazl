@@ -5,7 +5,7 @@ const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(8080),
   DATABASE_URL: z.string().min(1),
-  /** Telegram бот токені — тек initData қолтаңбасын тексеруге */
+  /** Telegram бот токені */
   BOT_TOKEN: z.string().min(1),
   /** Қолтаңба кілті (src/secret.ts): Secret Manager medeo-app-secret, ұзындығы ≥ 32. Бот токенінен бөлек. */
   APP_SECRET: z.string().min(32).optional(),
@@ -13,12 +13,12 @@ const Env = z.object({
   LEGACY_SIG_UNTIL: z.string().optional(),
   /** APP_SECRET ауыстырылғанда — ескісі (Secret Manager). Тек сақталған iiko кілттерін ашу үшін: олар ашылғанда жаңа кілтпен қайта шифрланады. */
   APP_SECRET_PREV: z.string().min(32).optional(),
-  /** Мини апп басқа ботта ашылса (мысалы @Mmedeo_bot) — сол боттың токені. initData екеуінің кез келгенімен тексеріледі. */
+  /** Medeo ботының (@Mmedeo_bot) токені; жоқ болса — BOT_TOKEN. Айнымалының аты тарихи: мини апп 2026-12-24 жойылды, серверде сол атпен сақтаулы тұр. */
   MINIAPP_BOT_TOKEN: z.string().optional(),
-  /** Мини апп мекенжайлары (CORS), үтірмен: https://a.vercel.app,https://b.vercel.app */
+  /** API-ді браузерден шақыратын сайттар (CORS), үтірмен: панель, Басқару, сайт */
   ALLOWED_ORIGINS: z.string().default(""),
-  /** initData қанша уақыт жарамды (секунд). Telegram ұсынысы: қысқа ұстау. */
-  INIT_DATA_TTL: z.coerce.number().default(6 * 3600), // аудит 2026-11-21: 24 сағ → 6 сағ (тарап кеткен initData бір тәулік емес, 6 сағ жарамды)
+  /** Тек автосынақтардың кіруі (app.ts, NODE_ENV=test): қолтаңба қанша секунд жарамды */
+  INIT_DATA_TTL: z.coerce.number().default(6 * 3600),
   /** Төлем режимі: test — ақша жүрмейді (Kaspi келісімі біткенше) */
   /** test — сынақ: Kaspi/сынақ әдісі ақшасыз «төленді», сынақ QR, сынақ құралдары (тек басқару иелеріне); live — нақты: тек банк арқылы (не толық бонуспен) */
   PAYMENTS_MODE: z.enum(["test", "live"]).default("test"),
@@ -54,15 +54,15 @@ const Env = z.object({
   GEMINI_API_KEY: z.string().min(20).optional(),
   /** Medeo комиссиясы, % (ішкі есеп: мекемеге төленетін соманы есептеу) */
   MEDEO_FEE_PCT: z.coerce.number().default(10),
-  /** Мини апп ашылатын бот (чектегі тексеру QR-ы: t.me/<бот>?startapp=rc_<нөмір>) */
   /** API-дің ашық мекенжайы (жүктеу сілтемелері үшін); жоқ болса — сұраудың host-ы */
   PUBLIC_URL: z.string().url().optional(),
   /** Мекеме жапсырмасы QR-ының негізі (Патша, 2026-11-22): домен сатып алынғанда осы өзгереді; ескі жапсырмалар (Cloud Run мекенжайы) жұмыс істей береді */
   STICKER_BASE_URL: z.string().url().optional(),
+  /** Medeo ботының аты (@-сыз). Айнымалының аты тарихи */
   MINIAPP_BOT_USERNAME: z.string().default("Mmedeo_bot"),
-  /** /support батырмасы апаратын жеке чат (Telegram username, @-сыз). Жоқ болса — мини апптағы «Мәселе туралы жазу» беті */
   /** Пакет картасы (Bot API 10.4 HTML widget) клиенттің жеке чатында: 1 — қосулы, 0 — өшірулі */
   PACK_CARDS: z.enum(["0", "1"]).default("1"),
+  /** Қолдаудың жеке чаты (Telegram username, @-сыз). Жоқ болса — клиент ботқа жазады, бот басқару иесіне жеткізеді (bot/support.ts) */
   SUPPORT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{4,32}$/).optional(),
   DB_SSL: z.enum(["require", "disable"]).default("require"),
   /** Суреттер бакеті (Google Cloud Storage, жария оқу). Жоқ болса — MEDIA_DIR (жергілікті) не сурет жүктеу өшірулі */
@@ -73,8 +73,12 @@ const Env = z.object({
   CRON_KEY: z.string().min(16).optional(),
   /** Medeo Басқару: рұқсат етілген Telegram ID-лер, үтірмен (мысалы 123456789,987654321). Бос болса — Басқару ешкімге ашылмайды. */
   ADMIN_IDS: z.string().default(""),
-  /** Басқарудың веб-мекенжайы (бот хабарламасындағы батырмалар осында апарады) */
-  ADMIN_WEB_URL: z.string().url().default("https://miniapp-fkro.vercel.app"),
+  /** Басқару сайты (admin/): бот хабарламасындағы батырмалар осында апарады. Бұрынғы ADMIN_WEB_URL (мини апп мекенжайы) енді оқылмайды */
+  ADMIN_URL: z.string().url().default("https://medeo-admin-rho.vercel.app"),
+  /** Мекеме панелі (panel/): қызметкер хабарларының батырмалары, шақыру сілтемесі, өтінім */
+  PANEL_URL: z.string().url().default("https://medeo-panel.vercel.app"),
+  /** Сайт (site/): «Қосымшада ашу» бетіндегі «Medeo туралы» */
+  SITE_URL: z.string().url().default("https://medeo-site.vercel.app"),
   MAINTENANCE: z.enum(["0", "1"]).default("0").transform((v) => v === "1"),
   /** Фискалдық чек (онлайн-касса) провайдері. off — чек шығарылмайды (әдепкі). rekassa — re:Kassa Partner API (src/fiscal). */
   FISCAL: z.enum(["off", "rekassa"]).default("off"),
@@ -86,7 +90,7 @@ const Env = z.object({
   REKASSA_NUMBER: z.string().min(3).optional(),
   /** Кассаның интеграция паролі (Secret Manager: medeo-rekassa-test-password) */
   REKASSA_PASSWORD: z.string().min(3).optional(),
-  // ── Нативті қосымша (iOS/Android, Expo) кіруі (0044, src/auth/native.ts). Мини апптың «tma» кіруіне әсер етпейді. ──
+  // ── Нативті қосымша (iOS/Android, Expo) кіруі (0044, src/auth/native.ts). ──
   /** Access токенінің мерзімі (секунд). Қысқа: ұрланса да тез жарамсыз болады. */
   AUTH_ACCESS_TTL: z.coerce.number().int().min(60).max(86400).default(3600),
   /** Refresh токенінің мерзімі (күн): әр жаңартуда ұзарады, 60 күн қолданбаса — қайта кіру */

@@ -1,4 +1,4 @@
-// «Кассаға нұсқау» (Figma 14012:9387) — кассаның жанына басып қоятын A6 парақ: 4 қадам және мини апптың QR-ы.
+// «Кассаға нұсқау» (Figma 14012:9387) — кассаның жанына басып қоятын A6 парақ: 4 қадам және қосымшаның QR-ы.
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ export async function guidePdf(venue: string, appUrl: string): Promise<Buffer> {
   });
   const qr = QRCode.create(appUrl, { errorCorrectionLevel: "M" }); const n = qr.modules.size, cell = 96 / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (qr.modules.get(i, j)) doc.rect(P + j * cell, y + 8 + i * cell, cell + 0.15, cell + 0.15).fill("#111A26");
-  doc.font("R").fontSize(10).fillColor("#5F6B7A").text("Клиент қолданбаны осы QR-мен жүктей алады", P + 112, y + 40, { width: W - 2 * P - 112 });
+  doc.font("R").fontSize(10).fillColor("#5F6B7A").text("Клиент Medeo қосымшасын осы QR арқылы ашады", P + 112, y + 40, { width: W - 2 * P - 112 });
   doc.end();
   return done;
 }
@@ -42,8 +42,8 @@ export async function tentPdf(venue: string, maxPct: number, url: string, bonus 
   const head = maxPct > 0 ? `Пакетпен ${maxPct}%-ға дейін арзан` : "Пакетпен арзанырақ";
   doc.font("B").fontSize(34).fillColor("#111A26").text(head, P, P + 30, { width: W - 2 * P, lineGap: 2 });
   let y = doc.y + 10;
-  doc.font("R").fontSize(15).fillColor("#5F6B7A").text("Әр келгенде төлемейсің — пакетті бір рет ал, кассада QR-ды көрсет.", P, y, { width: W - 2 * P }); y = doc.y + 22;
-  ["QR-ды телефонмен сканерле", "Пакетті таңда, төле", "Келесі жолы кассада «Medeo» деп айт"].forEach((t, i) => {
+  doc.font("R").fontSize(15).fillColor("#5F6B7A").text("Әр келгенде төлемейсіз — пакетті бір рет аласыз, кассада QR-ды сканерлейсіз.", P, y, { width: W - 2 * P }); y = doc.y + 22;
+  ["QR-ды телефонмен сканерлеңіз", "Пакетті таңдап, төлеңіз", "Келесі жолы кассада «Medeo» деп айтыңыз"].forEach((t, i) => {
     doc.circle(P + 13, y + 10, 13).fill("#229AF0");
     doc.font("B").fontSize(13).fillColor("#FFFFFF").text(String(i + 1), P, y + 3, { width: 26, align: "center" });
     doc.font("R").fontSize(15).fillColor("#111A26").text(t, P + 38, y + 2, { width: W - 2 * P - 38 }); y += 36;
@@ -51,8 +51,8 @@ export async function tentPdf(venue: string, maxPct: number, url: string, bonus 
   const size = 170; const qr = QRCode.create(url, { errorCorrectionLevel: "M" }); const n = qr.modules.size, cell = size / n;
   const qx = (W - size) / 2, qy = y + 14;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (qr.modules.get(i, j)) doc.rect(qx + j * cell, qy + i * cell, cell + 0.15, cell + 0.15).fill("#111A26");
-  if (bonus) doc.font("R").fontSize(11).fillColor("#5F6B7A").text("Ақшаң күймейді: қолданылмаған бірлік Medeo бонусына айналады", P, qy + size + 16, { width: W - 2 * P, align: "center" });
-  doc.font("B").fontSize(11).fillColor("#229AF0").text("Пакеттің ақысын Telegram ішінде төлейсің", P, H - P - 14, { width: W - 2 * P, align: "center" });
+  if (bonus) doc.font("R").fontSize(11).fillColor("#5F6B7A").text("Ақшаңыз күймейді: қолданылмаған бірлік Medeo бонусына айналады", P, qy + size + 16, { width: W - 2 * P, align: "center" });
+  doc.font("B").fontSize(11).fillColor("#229AF0").text("Пакеттің ақысын Medeo қосымшасында төлейсіз", P, H - P - 14, { width: W - 2 * P, align: "center" });
   doc.end();
   return done;
 }

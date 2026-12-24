@@ -190,7 +190,7 @@ d("Kaspi Pay · сатып алу (xPayment)", () => {
     const j = await (await buy({ kaspiPhone: "+77771234567" })).json();
     expect((await post(`/v1/payments/${j.paymentId}/kaspi-simulate`, { outcome: "paid" })).status).toBe(200);
     expect((await (await get(`/v1/payments/${j.paymentId}`)).json()).status).toBe("paid");
-    const live = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "production", PAYMENTS_MODE: "live", XPAY_API_KEY: KEY });
+    const live = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", PAYMENTS_MODE: "live", XPAY_API_KEY: KEY });
     const app3 = createApp(live, dbh.db);
     expect((await app3.request(`/v1/payments/${j.paymentId}/kaspi-simulate`, { method: "POST", headers: h(), body: JSON.stringify({ outcome: "paid" }) })).status).toBe(404);
   });

@@ -112,7 +112,7 @@ d("Medeo бонусы", () => {
     const notify = makeNotifier(dbh.db, async (m) => { sent.push(m); });
     const noon = new Date("2026-12-02T07:00:00Z");
     expect((await notify.tick(noon)).bonusSoon).toBeGreaterThanOrEqual(1);
-    expect(sent.some((m) => m.text.includes("бонусыңның мерзіміне 7 күн қалды") && m.text.includes("кез келген мекемеде"))).toBe(true);
+    expect(sent.some((m) => m.text.includes("бонусыңыздың мерзіміне 7 күн қалды") && m.text.includes("кез келген мекемеде"))).toBe(true);
     expect((await notify.tick(noon)).bonusSoon).toBe(0);
   });
 

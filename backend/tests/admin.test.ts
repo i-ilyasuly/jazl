@@ -6,7 +6,7 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
-import { signInitData, signLoginWidget } from "../src/auth/telegram.js";
+import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import type { Msg } from "../src/notify.js";
 
@@ -215,25 +215,6 @@ d("Medeo Басқару", () => {
     expect(log).toEqual(expect.arrayContaining(["Комиссия өзгерді", "Өтінім бекітілді", "Ұсыныс бекітілді", "Мекеме тоқтатылды", "Шағым шешілді", "Мерзім ұзартылды", "Қолдану қайтарылды", "Техникалық жұмыстар қосылды", "Техникалық жұмыстар өшірілді"]));
   });
 
-  it("веб-кіру (Telegram Login Widget): қолтаңба, рұқсат тізімі, PIN → веб-токенмен Басқару API", async () => {
-    const now = Math.floor(Date.now() / 1000);
-    const w = (id: number, at = now) => signLoginWidget({ id, first_name: "Адам" + id, auth_date: at }, TOKEN);
-    const login = (body: object) => app.request("/admin-web/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    expect((await login({ auth: { ...w(ADMIN), hash: "00".repeat(32) } })).status).toBe(401);
-    expect((await json(login({ auth: w(ADMIN, now - 2 * 86400) }))).reason).toBe("expired");
-    expect(await json(login({ auth: w(OTHER) }))).toMatchObject({ error: "forbidden", telegramId: OTHER });
-    expect(await json(login({ auth: w(ADMIN) }))).toMatchObject({ ok: true, hasPin: true });
-    expect((await json(login({ auth: w(ADMIN), pin: "000000" }))).error).toBe("bad_pin");
-    const ok = await json(login({ auth: w(ADMIN), pin: "582193" }));
-    expect(ok.token).toMatch(/^[0-9a-f-]{36}\.\d+\.[0-9a-f]{32}$/);
-    const [, e, sg] = ok.token.split(".");
-    const web = { Authorization: "adm " + ok.token, "X-Admin-Token": `${e}.${sg}` };
-    expect((await app.request("/v1/admin/pulse", { headers: web })).status).toBe(200);
-    expect((await app.request("/v1/me", { headers: web })).status).toBe(401); // веб-токен тек Басқаруға
-    expect((await app.request("/v1/admin/pulse", { headers: { ...web, Authorization: "adm " + ok.token.slice(0, -1) + (ok.token.endsWith("0") ? "1" : "0") } })).status).toBe(401);
-    await dbh.pool.query("update app.admins set failed = 0, locked_until = null");
-  });
-
   it("веб-кіру бот арқылы (/admin-web/link): күту, рұқсат тізімі, PIN, бір реттік кілт", async () => {
     const link = (body: object) => app.request("/admin-web/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const fresh = async () => (await json(app.request("/v1/auth/telegram/link", { method: "POST" }))).token as string;
@@ -264,7 +245,7 @@ d("Medeo Басқару", () => {
     await post("/v1/redeem", { packId: pk, qr: "MDB1:" + branchId, idempotencyKey: key() }, CLIENT);
     await post("/v1/complaints", { packId: pk, reason: "Қос қолдану", text: "Тағы да екі рет" }, CLIENT);
     const m = sent.slice(before).find((x) => x.chatId === ADMIN && x.text.startsWith("💬 Жаңа шағым"));
-    expect(m?.button?.url).toMatch(/#\/a\/complaints\/[0-9a-f-]{36}$/);
+    expect(m?.button?.url).toMatch(/^https:\/\/medeo-admin-rho\.vercel\.app\/complaints\/[0-9a-f-]{36}$/);
     const prefs = (await json(get("/v1/admin/prefs"))).prefs;
     expect(prefs).toMatchObject({ complaint: true, weekly: false, quiet: true });
     await app.request("/v1/admin/prefs", { method: "PUT", headers: A(), body: JSON.stringify({ ...prefs, moderation: false }) });

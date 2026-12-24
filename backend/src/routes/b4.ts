@@ -98,7 +98,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
       let res: Awaited<ReturnType<typeof provider.charge>>;
       try {
         res = await provider.charge({ paymentId: pay.id, orderNo: pay.no, amount: opt.price, description: `Medeo · мерзімді ұзарту +${opt.days} күн`, user: { id: user.id, telegramId: user.telegramId },
-          card: { token: card.token, cryptogram: card.cryptogram, save: card.save, hosted: card.hosted, qr: card.qr }, returnUrl: payReturnUrl(cfg, pay.id, c.get("sessionId") ? { base: new URL(c.req.url).origin } : null) });
+          card: { token: card.token, cryptogram: card.cryptogram, save: card.save, hosted: card.hosted, qr: card.qr }, returnUrl: payReturnUrl(cfg, pay.id, new URL(c.req.url).origin) });
       } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
       if (res.status === "failed") {
         await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null }).where(eq(payments.id, pay.id));

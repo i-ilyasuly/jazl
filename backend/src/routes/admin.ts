@@ -14,7 +14,6 @@ import { adminLog, admins, branches, financeEntries, users, venueApplications, v
 import { accrued, almatyDayStart, balance, balances, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
 import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
-import { validateLoginWidget } from "../auth/telegram.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
 import { FEATURE_OFF, featureOn, getSettings, refreshFees, setFeature, setSetting, SETTING_DEFAULTS, type Feature, type Settings } from "../settings.js";
 import { leftValueSql } from "../value.js";
@@ -53,7 +52,7 @@ function pinOk(pin: string, stored: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Басқару токенінің қолтаңбасы (Mini App-та X-Admin-Token, вебте «Authorization: adm <userId>.<exp>.<sig>») */
+/** Басқару токенінің қолтаңбасы («Authorization: adm <userId>.<exp>.<sig>», PIN растауы — X-Admin-Token) */
 export const adminSig = (cfg: Config, userId: string, exp: number) => hmac(signKey(cfg), `adm:${userId}:${exp}`);
 /** Админ қолтаңбасын тексеру: уақыт бойынша салыстырусыз, өтпелі кезеңде ескі кілт те */
 export const adminSigOk = (cfg: Config, userId: string, exp: number, sig: string) => sigOk(cfg, `adm:${userId}:${exp}`, sig);
@@ -194,7 +193,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     }, attention: await attention() });
   });
   // Пилот воронкасы (Патша, 2026-11-21): ашты → ұсынысты көрді → сатып алуды бастады → сатып алды → қолданды → қайта алды.
-  // Алғашқы үшеуі — мини апп оқиғаларынан (client_events), қалғаны — дерекқордың өзінен. Әр қадам — бірегей адам саны.
+  // Алғашқы үшеуі — қосымша оқиғаларынан (client_events), қалғаны — дерекқордың өзінен. Әр қадам — бірегей адам саны.
   r.get("/admin/funnel", async (c) => {
     const days = [7, 30, 90].includes(Number(c.req.query("days"))) ? Number(c.req.query("days")) : 30;
     const from = sql`now() - make_interval(days => ${days})`;
@@ -219,7 +218,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const days = [7, 14, 30, 60, 90].includes(Number(c.req.query("days"))) ? Number(c.req.query("days")) : 30;
     return c.json({ ok: true, pilot: await pilotReport(db, days) });
   });
-  // Мини апп қателері (соңғы 7 күн): бірдей хабарламалар топталады — неше рет, неше адамда, соңғысы қашан, қай бетте
+  // Қосымша қателері (соңғы 7 күн): бірдей хабарламалар топталады — неше рет, неше адамда, соңғысы қашан, қай бетте
   r.get("/admin/errors", async (c) => {
     const list = await rows<{ msg: string; n: number; users: number; last_at: Date; route: string | null; ver: string | null; platform: string | null; stack: string | null }>(sql`
       select coalesce(meta->>'msg', '?') as msg, count(*)::int as n, count(distinct user_id)::int as users, max(created_at) as last_at,
@@ -608,7 +607,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       { t: "Сипаттама толық", sub: about.length >= 40 ? "Құрамы мен шектеулері жазылған" : "Тым қысқа", s: about.length >= 40 ? "ok" : "check" },
       { t: "Мерзімі ережеге сай", sub: `${o.validDays} күн`, s: Number(o.validDays) >= 7 && Number(o.validDays) <= 90 ? "ok" : "fail" },
     ];
-    // «Клиент көретін көрініс» (Патша, 2026-11-25): клиент каталогындағы пішінмен — мини апп сол карточка мен бетті салады
+    // «Клиент көретін көрініс» (Патша, 2026-11-25): клиент каталогындағы пішінмен — қосымша сол карточка мен бетті салады
     const lim = limitsOf(x.rules);
     const client = { slug: x.slug, title: x.title, titleRu: x.title_ru ?? null, kind: x.kind, unitName: x.unit_name, units: Number(x.units), price: Number(x.price), regularUnitPrice: Number(x.regular_unit_price),
       validDays: Number(x.valid_days), photos: x.photos ?? [], status: "active", details: x.details ?? null, category: x.category ?? null, rules: x.rules ?? null, sizes: x.sizes ?? null,
@@ -970,8 +969,7 @@ export function adminFileRoutes(cfg: Config, db: Db) {
 }
 
 /** Веб-кіру: Басқару тек веб арқылы ашылады. Жауаптағы token — «<userId>.<exp>.<sig>».
- *  Екі жол: (1) Telegram Login Widget (бот доменінде ғана жұмыс істейді); (2) бот арқылы растау (кез келген доменде):
- *  POST /v1/auth/telegram/link → ботта «Иә, кіремін» → POST /admin-web/link {token} (2026-12-05, Medeo Басқару сайты). Екеуінде де PIN міндетті. */
+ *  Жолы — бот арқылы растау: POST /v1/auth/telegram/link → ботта «Иә, кіремін» → POST /admin-web/link {token} (admin/ сайты). PIN міндетті. */
 export function adminWebRoutes(cfg: Config, db: Db) {
   const r = new Hono();
   const ids = adminIds(cfg);
@@ -1002,17 +1000,6 @@ export function adminWebRoutes(cfg: Config, db: Db) {
     await db.insert(adminLog).values({ adminId: row.id, action: "Вебке кірді", target: `${row.firstName} · ${via}` });
     return c.json({ ok: true, token: `${row.id}.${exp}.${adminSig(cfg, row.id, exp)}`, name: row.firstName, upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4 && setup !== true });
   }
-
-  const Body = z.object({ auth: z.record(z.string(), z.union([z.string(), z.number()])), pin: PinS.optional(), setup: z.boolean().optional() });
-  r.post("/login", async (c) => {
-    const b = Body.safeParse(await c.req.json().catch(() => null));
-    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
-    const tokens = [cfg.MINIAPP_BOT_TOKEN, cfg.BOT_TOKEN].filter((t): t is string => Boolean(t));
-    let v = validateLoginWidget(b.data.auth, tokens[0], 24 * 3600);
-    for (const t of tokens.slice(1)) { if (v.ok || v.reason !== "bad_hash") break; v = validateLoginWidget(b.data.auth, t, 24 * 3600); }
-    if (!v.ok) return c.json({ ok: false, error: "unauthorized", reason: v.reason }, 401);
-    return finish(c, v.user, b.data.pin, b.data.setup, "виджет");
-  });
 
   // Бот арқылы: кілт ботта расталған соң 5 минут жарамды; PIN дұрыс болғанша қайта қолдануға болады, сосын жұмсалады
   const Link = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,60}$/), pin: PinS.optional(), setup: z.boolean().optional() }).strict();

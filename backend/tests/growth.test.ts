@@ -62,12 +62,12 @@ d("Клиентті ұстау хабарлары және сатылым соң
     const br = (await q("select b.id from app.branches b join app.venues v on v.id = b.venue_id where v.slug = 'damdi' limit 1")).rows[0].id;
     await q("insert into app.redemptions (pack_id, branch_id, units, amount) values ($1, $2, 2, 3000)", [j.pack.id, br]);
     const next = new Date(new Date(`${today.slice(0, 7)}-15T12:00:00+05:00`).getTime() + 20 * 86400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 7) + "-01";
-    expect((await tick(noon(today === `${today.slice(0, 7)}-01` ? `${today.slice(0, 7)}-02` : today))).filter((m) => m.chatId === 904 && m.text.includes("үнемдедің"))).toHaveLength(0);
-    const s = (await tick(noon(next))).filter((m) => m.chatId === 904 && m.text.includes("үнемдедің"));
+    expect((await tick(noon(today === `${today.slice(0, 7)}-01` ? `${today.slice(0, 7)}-02` : today))).filter((m) => m.chatId === 904 && m.text.includes("үнемдедіңіз"))).toHaveLength(0);
+    const s = (await tick(noon(next))).filter((m) => m.chatId === 904 && m.text.includes("үнемдедіңіз"));
     expect(s).toHaveLength(1);
     expect(s[0].text).toContain("1 000 ₸");
     expect(s[0].button?.start).toBe("p_savings");
-    expect((await tick(noon(next))).filter((m) => m.chatId === 904 && m.text.includes("үнемдедің"))).toHaveLength(0);
+    expect((await tick(noon(next))).filter((m) => m.chatId === 904 && m.text.includes("үнемдедіңіз"))).toHaveLength(0);
   });
   it("сатылым соңы өтсе: сатып алу жабық, tick ұсынысты аяқтайды; каталогта saleUntil көрінеді", async () => {
     await q(`update app.offers set rules = coalesce(rules, '{}'::jsonb) || '{"saleUntil":"2099-12-31"}'::jsonb where slug = 'latte'`);

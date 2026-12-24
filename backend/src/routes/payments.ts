@@ -1,4 +1,4 @@
-// Карта төлемі (src/payments): сақталған карталар, төлем күйі, 3-D Secure (сынақта — мини апптағы банк растауының үлгісі), провайдер вебхугы.
+// Карта төлемі (src/payments): сақталған карталар, төлем күйі, 3-D Secure (сынақта — қосымшадағы банк растауының үлгісі), провайдер вебхугы.
 import { releaseBonus } from "../bonus.js";
 import { Hono } from "hono";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -17,7 +17,7 @@ import { kickFiscal, settleFiscal } from "../fiscal/index.js";
 const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferSelect) =>
   (pay.meta as { kind?: string } | null)?.kind === "extend" ? finalizeExtend(db, cfg, pay.id) : finalizePurchase(db, cfg, pay.id);
 
-// Мерзімі белгісіз карта (банк беті айтпайды, мысалы Halyk) — expMonth = 0: мини апп мерзімді көрсетпейді
+// Мерзімі белгісіз карта (банк беті айтпайды, мысалы Halyk) — expMonth = 0: қосымша мерзімді көрсетпейді
 const cardDto = (x: typeof paymentCards.$inferSelect) => ({ id: x.id, brand: x.brand, last4: x.last4, exp: x.expMonth ? `${String(x.expMonth).padStart(2, "0")}/${String(x.expYear % 100).padStart(2, "0")}` : "", holder: x.holder });
 
 /** Провайдер оқиғасын төлемге қолдану (вебхук та, күту бетіндегі тексеру де осы арқылы): сома тексеріледі, карта сақталады, пакет беріледі. */
@@ -72,11 +72,11 @@ export function paymentRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true });
   });
 
-  // Банк бетіндегі төлем тәсілдері (кілттері бапталған провайдерлер): мини апп «Банк картасы · Halyk» тәсілін осыдан біледі
+  // Банк бетіндегі төлем тәсілдері (кілттері бапталған провайдерлер): қосымша «Банк картасы · Halyk» тәсілін осыдан біледі
   r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr) })) }));
 
-  // «Halyk арқылы төлеу»: компьютерде көрсетілген QR-ды клиент телефондағы мини апп сканерімен оқыса — сол клиенттің
-  // күтудегі төлемін QR мәтіні бойынша табамыз, мини апп Homebank-ті ашады (2026-11-24, Патша). Тек өз төлемі, 25 минут ішінде.
+  // «Halyk арқылы төлеу»: компьютерде көрсетілген QR-ды клиент телефондағы қосымша сканерімен оқыса — сол клиенттің
+  // күтудегі төлемін QR мәтіні бойынша табамыз, қосымша Homebank-ті ашады (2026-11-24, Патша). Тек өз төлемі, 25 минут ішінде.
   r.post("/payments/qr-lookup", async (c) => {
     const b = z.object({ qr: z.string().min(10).max(1000) }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -86,7 +86,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true, paymentId: row.id, confirmUrl: row.url });
   });
 
-  // Төлем күйі: 3-D Secure-ден / банк бетінен оралғанда мини апп осыны сұрайды.
+  // Төлем күйі: 3-D Secure-ден / банк бетінен оралғанда қосымша осыны сұрайды.
   // Төлем әлі «күтуде» болса және провайдер күйін айта алса — банктен өзіміз сұраймыз (хабарлама келмей қалса да төлем жоғалмайды)
   r.get("/payments/:id", async (c) => {
     let [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id))).limit(1);
@@ -101,7 +101,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
     return c.json(...(await paymentReply(db, c.get("user").id, pay)));
   });
 
-  // Сынақ провайдері ғана: мини апптағы «банк растауы» беті (нақты провайдерде — банктің беті, нәтижесі вебхукпен)
+  // Сынақ провайдері ғана: қосымшадағы «банк растауы» беті (нақты провайдерде — банктің беті, нәтижесі вебхукпен)
   r.post("/payments/:id/test-3ds", async (c) => {
     // Аудит 2026-11-25: тек сынақ провайдерінің төлемі және тек сынақ режимінде. Бұрын Halyk төлемін де осы жерден
     // ақшасыз «төленді» етуге болатын (провайдер тексерілмейтін, нақты режимде де ашық еді).

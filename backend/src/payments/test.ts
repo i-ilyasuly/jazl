@@ -15,7 +15,7 @@ export function parseTestCryptogram(c: string): Omit<CardInfo, "token"> {
   if (mm < 1 || mm > 12) throw new PaymentError("bad_card");
   return { brand: (j.brand || "Карта").slice(0, 20), last4: j.last4!, expMonth: mm, expYear: 2000 + yy, holder: j.holder?.slice(0, 60) ?? null };
 }
-/** Тесттерге және мини апптың сынақ режиміне: криптограмма жасау (карта нөмірінсіз) */
+/** Тесттерге және қосымшаның сынақ режиміне: криптограмма жасау (карта нөмірінсіз) */
 export const makeTestCryptogram = (last4: string, exp = "08/28", brand = "Visa", holder = "TEST USER") => "test:" + Buffer.from(JSON.stringify({ last4, brand, exp, holder })).toString("base64");
 
 export function testProvider(secret: string, keys: string[] = [secret]): PaymentProvider & { sign(body: string): string } {

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Medeo API: мини апп пен мекеме бөлімінің бэкенді (Cloud Run). Түбірдегі бот кодынан бөлек.",
+  "description": "Medeo API: мобиль қосымшаның, мекеме панелінің, Басқару мен сайттың бэкенді (Cloud Run).",
   "engines": {
     "node": ">=22"
   },
@@ -15,8 +15,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts",
-    "seed:build": "tsx scripts/build-seed.ts"
+    "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
     "@google-cloud/storage": "^9.0.0",

@@ -61,7 +61,7 @@ d("Пакет картасы", () => {
     expect(sent[0].body.chat_id).toBe(9101);
     expect(state(sent[0])).toMatchObject({ id: pack, l: 4, n: 4, s: "a" });
     expect(String(sent[0].body.caption)).toContain("Пакет картасы");
-    expect(JSON.stringify(sent[0].body.reply_markup)).toContain(`startapp=pk_${pack}`);
+    expect(JSON.stringify(sent[0].body.reply_markup)).toContain(`/app/pk_${pack}`);
     expect((await pj("/v1/redeem", { packId: pack, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() })).ok).toBe(true);
     await tick();
     const ed = of("editMessageWidgetData");

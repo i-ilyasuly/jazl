@@ -122,7 +122,7 @@ export async function receiptPdf(r: PublicReceipt): Promise<Buffer> {
     doc.font("M").fontSize(9).fillColor(C.blueDark).text(tail, qx + 98, qy + 68);
     y += 98;
   };
-  qrBlock(r.verifyUrl, "Чекті тексеру", "QR-ды Telegram камерасымен сканерлесеңіз, чектің түпнұсқасы Medeo ботында ашылады.", r.no);
+  qrBlock(r.verifyUrl, "Чекті тексеру", "QR-ды телефон камерасымен сканерлесеңіз, чектің түпнұсқасы Medeo қосымшасында ашылады.", r.no);
   if (fq?.qrUrl) qrBlock(fq.qrUrl, "Фискалдық чек", "QR-ды телефон камерасымен сканерлесеңіз, чек фискалдық деректер операторының сайтында ашылады.", fq.number ? `№ ${fq.number}` : "");
 
   if (r.payment?.mode === "test") {

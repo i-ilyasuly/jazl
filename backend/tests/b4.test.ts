@@ -105,7 +105,7 @@ d("B4", () => {
   });
   it("сыйлық: алушы қабылдайды — пакет соныкі, мерзім 30 күн қабылдаған сәттен; өзі қабылдай алмайды; екінші рет — 409", async () => {
     const g = await buy({ gift: { message: "Туған күніңмен!", anonymous: false } });
-    expect(g.gift.link).toContain("startapp=gift_");
+    expect(g.gift.link).toContain("/gift/");
     expect((await q("select status from app.packs where id=$1", [g.pack.id]))[0].status).toBe("gifted");
     expect((await post(`/v1/gifts/${g.gift.code}/accept`, {})).status).toBe(409); // өз сыйлығы
     const info = await get(`/v1/gifts/${g.gift.code}`, 702);

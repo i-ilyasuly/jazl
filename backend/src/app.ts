@@ -15,11 +15,11 @@ import { validateInitData } from "./auth/telegram.js";
 import { z } from "zod";
 import { catalogRoutes } from "./routes/catalog.js";
 import { siteRoutes } from "./routes/site.js";
-import { emojiRoutes } from "./routes/emoji.js";
 import { eventRoutes } from "./routes/events.js";
 import { fiscalTick } from "./fiscal/index.js";
 import { moderatePending } from "./reviewAi.js";
 import { aiEnabled } from "./ai.js";
+import { apiBase, appUrl } from "./links.js";
 import { stickerRoutes } from "./routes/sticker.js";
 import { purchaseRoutes, receiptFileRoutes } from "./routes/purchases.js";
 import { devQrRoutes, usageRoutes } from "./routes/usage.js";
@@ -52,7 +52,7 @@ import { authenticate, publicUser } from "./auth/native.js";
 
 type User = typeof users.$inferSelect;
 /** sessionId — тек нативті қосымша сессиясымен (Bearer) кіргенде */
-export type Env = { Variables: { user: User; auth: { authDate: number; startParam?: string }; sessionId?: string } };
+export type Env = { Variables: { user: User; auth: { authDate: number }; sessionId?: string } };
 
 export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: TgCall; auth?: AuthDeps; push?: Push } = {}) {
   const app = new Hono<Env>();
@@ -60,11 +60,11 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const cards = opts.botCall ? packCards(cfg, db, opts.botCall) : cfg.NODE_ENV === "test" ? null : packCards(cfg, db, tgApi(cfg));
   setPackCards(cards);
   // Бот хабарламалары: тестте — ештеңе жібермейді (не тест өз жинағышын береді)
-  const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_WEB_URL, feePct: cfg.MEDEO_FEE_PCT,
+  const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_URL, feePct: cfg.MEDEO_FEE_PCT,
     // Push: тестте — тек тест өз жинағышын берсе
     push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg), expoReceipts(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-Tg-Platform", "X-Tg-Version", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
+  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
 
   // Жылдамдық (H11, 2026-12-04): JSON жауаптар gzip-пен сығылады (каталог 26 КБ → ~5 КБ; ұялы желіде сезіледі),
   // каталогқа ETag — өзгермесе 304, дене қайта жүктелмейді. Cloud Run өзі сықпайды.
@@ -76,7 +76,6 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const rl = cfg.NODE_ENV !== "test" || process.env.RATE_LIMIT === "1";
   const lim = (rules: LimitRule[]) => rateLimit(rules, rl);
   // IP шектері жоғары: ұялы байланыста көп адам бір IP-мен шығады (CGNAT)
-  app.use("/admin-web/login", lim([{ name: "adminweb", max: 10, windowSec: 60, by: "ip" }]));
   // Бот арқылы кіруде сайт 3 секунд сайын сұрайды (5 минутқа дейін); PIN-ді 3 қате → 15 мин құлып қорғайды
   app.use("/admin-web/link", lim([{ name: "adminlink", max: 40, windowSec: 60, by: "ip" }]));
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
@@ -106,13 +105,13 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/iiko", iikoWebhookRoutes(cfg, db, notify)); // iiko кассасының вебхугы (мекеменің токенімен) // төлем провайдерінің вебхугы (қолтаңбамен) // Басқаруға веб арқылы кіру (Telegram Login Widget + PIN)
   void refreshFees(db).catch(() => null); // мекеме комиссиялары (Medeo Басқару «Комиссия»)
   app.route("/media", localMediaRoutes(cfg)); // тек MEDIA_DIR болғанда (жергілікті)
-  // «Кассаға нұсқау» PDF (ашық: ішінде тек мекеме атауы мен мини апп сілтемесі бар)
+  // «Кассаға нұсқау» PDF (ашық: ішінде тек мекеме атауы мен қосымша сілтемесі бар)
   app.get("/files/guide/:file", async (c) => {
     const id = c.req.param("file").replace(/\.pdf$/, "");
     if (!/^[0-9a-f-]{36}$/.test(id)) return c.notFound();
     const [v] = await db.select({ name: venues.name }).from(venues).where(sql`${venues.id} = ${id}`).limit(1);
     if (!v) return c.notFound();
-    const pdf = await guidePdf(v.name, `https://t.me/${cfg.MINIAPP_BOT_USERNAME}`);
+    const pdf = await guidePdf(v.name, appUrl(cfg));
     return c.body(new Uint8Array(pdf), 200, { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="Medeo-kassa.pdf"` });
   });
   // Клиентке тақтайша (A5): мекеменің ең үлкен нақты жеңілдігі және мекеме бетіне QR (ашық — ішінде тек мекеме атауы)
@@ -124,7 +123,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     const [m] = (await db.execute(sql`select coalesce(max(floor(100 - 100.0 * x.price / (x.units * o.regular_unit_price))), 0)::int as pct
       from app.offers o cross join lateral jsonb_to_recordset(coalesce(o.sizes, jsonb_build_array(jsonb_build_object('units', o.units, 'price', o.price)))) as x(units int, price int)
       where o.venue_id = ${id} and o.status = 'active'`)).rows as { pct: number }[];
-    const pdf = await tentPdf(v.name, m?.pct ?? 0, `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=venue_${v.slug}`, await featureOn(db, "bonus"));
+    const pdf = await tentPdf(v.name, m?.pct ?? 0, `${apiBase(cfg)}/v/${v.slug}`, await featureOn(db, "bonus"));
     return c.body(new Uint8Array(pdf), 200, { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="Medeo-taqtaisha.pdf"` });
   });
   // Жоспарлы жұмыс: Cloud Scheduler 15 минут сайын шақырады (өтінім нәтижелері, 22:00 қорытынды, мерзім ескертуі)
@@ -156,18 +155,10 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));
   app.route("/v1/site", siteRoutes(db, notify));
-  app.route("/", stickerRoutes(cfg, db)); // мекеме жапсырмасы: /b/<код> → Mini App (кейін қосымша)
+  app.route("/", stickerRoutes(cfg, db)); // мекеме жапсырмасы: /b/<код> → «Қосымшада ашу»
   app.route("/", shareRoutes(cfg, db)); // бөлісу беттері /o, /v, /gift (Universal Links fallback + OG) және /account/delete (Google Play)
-  app.route("/v1/emoji", emojiRoutes(cfg)); // Telegram анимациялық эмодзилері (ашық, кіру талап етілмейді)
 
-  // Клиент қайдан келді (0030, метрикалар): тек БІРІНШІ кіргенде жазылады. ad_<код> — жарнама сілтемесі, ref_<код> — шақыру.
-  const sourceOf = (sp?: string) => {
-    if (!sp) return { source: "direct" };
-    const m = sp.match(/^([a-z]{1,10})_([\w-]{1,60})/);
-    return m ? { source: m[1], sourceRef: m[2] } : { source: "other", sourceRef: sp.slice(0, 60) };
-  };
-  // Аутентификация: Authorization: tma <initData>. Пайдаланушы бірінші рет кірсе — жазылады, әйтпесе деректері жаңарады.
-  // Техникалық жұмыстар (Figma 13 «Техникалық жұмыстар»): MAINTENANCE=1 болса, API 503 қайтарады — мини апп арнайы бетті көрсетеді
+  // Техникалық жұмыстар (Figma 13 «Техникалық жұмыстар»): MAINTENANCE=1 болса, API 503 қайтарады — қосымша арнайы бетті көрсетеді
   app.use("/v1/*", async (c, next) => {
     // Medeo Басқару «Техникалық жұмыстар» (дерекқор баптауы) не MAINTENANCE=1. Басқарудың өзі жұмыс істей береді — әйтпесе өшіре алмайды.
     if (c.req.method !== "OPTIONS" && !c.req.path.startsWith("/v1/admin")) {
@@ -176,9 +167,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     }
     await next();
   });
-  app.use("/v1/*", versionGate(cfg)); // нативті қосымшаның ескі нұсқасы — 426 (мини апп X-App-Platform жібермейді)
+  app.use("/v1/*", versionGate(cfg)); // нативті қосымшаның ескі нұсқасы — 426 (панель мен Басқару X-App-Platform жібермейді)
   app.use("/v1/*", async (c, next) => {
-    if (c.req.method === "OPTIONS" || c.req.path.startsWith("/v1/app/") || c.req.path.startsWith("/v1/catalog") || c.req.path.startsWith("/v1/emoji/") || c.req.path.startsWith("/v1/auth/")) return next();
+    if (c.req.method === "OPTIONS" || c.req.path.startsWith("/v1/app/") || c.req.path.startsWith("/v1/catalog") || c.req.path.startsWith("/v1/auth/")) return next();
     const h = c.req.header("Authorization") ?? "";
     // Нативті қосымша (iOS/Android): «Bearer m1.<сессия>.<мерзім>.<қолтаңба>» (src/auth/native.ts). Басқару (/v1/admin) — тек Telegram арқылы.
     if (h.startsWith("Bearer ")) {
@@ -198,23 +189,21 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
       c.set("user", row); c.set("auth", { authDate: Math.floor(Date.now() / 1000) });
       return next();
     }
-    const raw = h.startsWith("tma ") ? h.slice(4) : "";
-    // Мини апп ашылған ботың токенімен қол қойылады: негізгі бот пен мини апп боты әртүрлі болуы мүмкін
-    const tokens = [cfg.MINIAPP_BOT_TOKEN, cfg.BOT_TOKEN].filter((t): t is string => Boolean(t));
-    let r = validateInitData(raw, tokens[0], cfg.INIT_DATA_TTL);
-    for (const t of tokens.slice(1)) { if (r.ok || r.reason !== "bad_hash") break; r = validateInitData(raw, t, cfg.INIT_DATA_TTL); }
+    // Telegram мини аппының «tma <initData>» кіруі жабылды (2026-12-24, мини апп жойылды). Жол тек автосынақтарға қалды: олар
+    // пайдаланушыны бот токенімен қол қойып кіргізеді (tests/, signInitData). Жұмыс серверінде (NODE_ENV=production) ешқашан ашылмайды.
+    if (cfg.NODE_ENV !== "test") return c.json({ ok: false, error: "unauthorized", reason: h.startsWith("tma ") ? "miniapp_closed" : "session" }, 401);
+    const r = validateInitData(h.startsWith("tma ") ? h.slice(4) : "", cfg.BOT_TOKEN, cfg.INIT_DATA_TTL);
     if (!r.ok) return c.json({ ok: false, error: "unauthorized", reason: r.reason }, 401);
     const u = r.user;
     const [row] = await db.insert(users).values({
       telegramId: u.id, firstName: u.first_name, lastName: u.last_name, username: u.username, photoUrl: u.photo_url,
-      lang: u.language_code === "ru" ? "ru" : "kk",
-      ...sourceOf(r.startParam),
+      lang: u.language_code === "ru" ? "ru" : "kk", source: "direct",
     }).onConflictDoUpdate({
       target: users.telegramId,
       set: { firstName: u.first_name, lastName: u.last_name ?? null, username: u.username ?? null, photoUrl: u.photo_url ?? null, lastSeenAt: sql`now()` },
     }).returning();
     c.set("user", row);
-    c.set("auth", { authDate: r.authDate, startParam: r.startParam });
+    c.set("auth", { authDate: r.authDate });
     await next();
   });
 

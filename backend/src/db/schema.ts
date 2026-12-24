@@ -162,7 +162,7 @@ export const branches = app.table("branches", {
   closedUntil: timestamp("closed_until", { withTimezone: true }),
   closedReason: text("closed_reason"),
   holidays: jsonb("holidays"),
-  /** Мекеме жапсырмасының тұрақты қысқа коды (0029): QR = <API>/b/<код> → қазір Mini App, кейін қосымша */
+  /** Мекеме жапсырмасының тұрақты қысқа коды (0029): QR = <API>/b/<код> → «Қосымшада ашу» беті (/app/b_<код>) */
   stickerCode: text("sticker_code").default(sql`upper(substr(md5(random()::text || clock_timestamp()::text), 1, 6))`),
   /** Ақша алушы (0034): франшиза филиалы — өз заңды тұлғасы. Бос — мекеменің негізгі алушысы */
   payeeId: uuid("payee_id"),
@@ -218,7 +218,7 @@ export const offers = app.table("offers", {
   validDays: smallint("valid_days").notNull().default(30),
   /** Басқа көлемдер: [{units, price}] */
   sizes: jsonb("sizes"),
-  /** Сипаттама блоктары: includes, about, take, use (мини апптағы OfferDetails) */
+  /** Сипаттама блоктары: includes, about, take, use (қосымшадағы ұсыныс беті) */
   details: jsonb("details"),
   photos: text("photos").array().notNull().default(sql`'{}'::text[]`),
   /** Мекеме ішіндегі санат (Figma «Ұсыныс құру: негізгі»: Донер, Бургер, Шаурма, Кофе, Басқа) */
@@ -275,7 +275,7 @@ export const packs = app.table("packs", {
   createdAt: created(),
 }, (t) => [index("packs_user").on(t.userId)]);
 
-/** Пакет тарихы: сатып алу, пайдалану, көшу, ұзарту, қайтару — бәрі осында (мини апптағы «Пайдалану тарихы»). */
+/** Пакет тарихы: сатып алу, пайдалану, көшу, ұзарту, қайтару — бәрі осында (қосымшадағы «Пайдалану тарихы»). */
 export const packEvents = app.table("pack_events", {
   id: id(),
   packId: uuid("pack_id").notNull().references(() => packs.id),
@@ -608,7 +608,7 @@ export const feedback = app.table("feedback", {
   createdAt: created(),
 }, (t) => [index("feedback_kind").on(t.kind, t.createdAt)]);
 
-/** Мини апп оқиғалары (0028): open | view | buy_start | error. Пилот воронкасы мен қате бақылау үшін; 180 күн сақталады. */
+/** Қосымша оқиғалары (0028): open | view | buy_start | error. Пилот воронкасы мен қате бақылау үшін; 180 күн сақталады. */
 export const clientEvents = app.table("client_events", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   userId: uuid("user_id").references(() => users.id),

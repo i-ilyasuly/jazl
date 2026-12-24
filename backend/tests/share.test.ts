@@ -31,14 +31,14 @@ d("Бөлісу беттері және аккаунтты жою беті", () 
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
-  it("ұсыныс беті: OG тегтері, баға, Telegram және Google Play батырмасы; кірусіз ашылады; жоқ — 404", async () => {
+  it("ұсыныс беті: OG тегтері, баға, қосымшаны ашатын және Google Play батырмасы; кірусіз ашылады; жоқ — 404", async () => {
     const o = (await q("select f.slug, f.title, v.name from app.offers f join app.venues v on v.id = f.venue_id where f.status = 'active' limit 1")).rows[0];
     const r = await app.request(`/o/${o.slug}`);
     expect(r.status).toBe(200);
     const h = await r.text();
     expect(h).toContain(`<meta property="og:title" content="${o.title.replace(/&/g, "&amp;")} — ${o.name.replace(/&/g, "&amp;")}"`);
     expect(h).toContain("og:description");
-    expect(h).toContain(`startapp=offer_${o.slug}`);
+    expect(h).toContain(`medeo://open?start=offer_${o.slug}`);
     expect(h).toContain("play.google.com");
     expect(r.headers.get("cache-control")).toContain("max-age=300");
     expect((await app.request("/o/none-such")).status).toBe(404);
@@ -48,16 +48,37 @@ d("Бөлісу беттері және аккаунтты жою беті", () 
   it("мекеме беті және сыйлық беті (хабарламасыз, noindex)", async () => {
     const v = (await q("select slug, name from app.venues where status = 'active' limit 1")).rows[0];
     const vh = await (await app.request(`/v/${v.slug}`)).text();
-    expect(vh).toContain(`startapp=venue_${v.slug}`);
+    expect(vh).toContain(`medeo://open?start=venue_${v.slug}`);
     const from = tma(9301);
     const b = await (await app.request("/v1/purchases", json({ offerSlug: "doner", idempotencyKey: "share-gift-0001", gift: { message: "ҚҰПИЯ ХАБАР" } }, from))).json();
     const g = await app.request(`/gift/${b.gift.code}`);
     const gh = await g.text();
     expect(g.status).toBe(200);
     expect(gh).toContain("Сізге сыйлық");
-    expect(gh).toContain(`startapp=gift_${b.gift.code}`);
+    expect(gh).toContain(`medeo://open?start=gift_${b.gift.code}`);
     expect(gh).not.toContain("ҚҰПИЯ ХАБАР");
     expect(gh).toContain('name="robots" content="noindex"');
+  });
+
+  it("/app/<кілт>: қызметкер — панельге, ұсыныс/мекеме/сыйлық — өз бетіне, пакет/чек/жапсырма — «Қосымшада ашу»; Telegram мини аппына сілтеме жоқ", async () => {
+    const id = "0b9c1d7e-1111-4222-8333-944455556666";
+    const to = async (k: string) => (await app.request(`/app/${k}`)).headers.get("location");
+    const P = "https://medeo-panel.vercel.app";
+    expect(await to("staff_482913")).toBe(`${P}/join/482913`);
+    expect(await to(`vo_${id}`)).toBe(`${P}/orders?o=${id}`);
+    expect(await to(`vc_${id}`)).toBe(`${P}/complaints?c=${id}`);
+    for (const [k, path] of [["v_home", "/"], ["v_report", "/money"], ["v_team", "/staff"], ["v_reviews", "/reviews"], ["v_offers", "/offers"], ["v_new", "/apply"], ["v_apply", "/apply"]]) expect(await to(k)).toBe(P + path);
+    expect(await to("offer_doner")).toBe("/o/doner"); expect(await to("venue_damdi")).toBe("/v/damdi"); expect(await to("gift_ab12cd34")).toBe("/gift/ab12cd34");
+    expect((await app.request("/app")).headers.get("location")).toBe("/app/home");
+    for (const [k, title] of [[`pk_${id}`, "Пакетіңіз"], [`or_${id}`, "Тапсырысыңыз"], ["rc_100001", "Medeo чегі"], ["b_A1B2C3", "Пакетпен төлеу"], ["p_bonus", "Medeo қосымшасы"], [`pay_${id}`, "Төлеміңіз"]]) {
+      const r = await app.request(`/app/${k}`); const h = await r.text();
+      expect(r.status).toBe(200); expect(h).toContain(`<h1>${title}</h1>`); expect(h).toContain(`href="medeo://open?start=${k}"`); expect(h).toContain("play.google.com"); expect(h).not.toContain("t.me/");
+    }
+    const bad = await (await app.request(`/app/${encodeURIComponent('"><script>x')}`)).text();
+    expect(bad).toContain('href="medeo://open"'); expect(bad).not.toContain("<script>x");
+    // Дүкен сілтемелері әлі жоқ болса — «жақында шығады» және сайт
+    const none = await (await createApp(loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" }), dbh.db).request("/app/home")).text();
+    expect(none).toContain("жақында шығады"); expect(none).toContain("medeo-site.vercel.app");
   });
 
   it("жою беті ашылады; веб-платформамен телефон арқылы кіріп, аккаунт жойылады", async () => {

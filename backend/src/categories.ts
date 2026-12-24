@@ -1,5 +1,5 @@
 // Ұсыныс санаттары (Патша, 2026-11-25, іздеу 2-кезең): тізімнен таңдалады — іздеу мен сүзгі дұрыс жұмыс істеуі үшін.
-// offers.category ішіне қазақша атауы (kk) жазылады; мини апп (miniapp/src/categories.ts) дәл осы тізімді қолданады — екеуін бірге өзгерт.
+// offers.category ішіне қазақша атауы (kk) жазылады; қосымша (mobile/src/catalog/dict.ts) мен панель осы атауларды көрсетеді — бірге өзгерт.
 // hint — Gemini Decision 1 моделіне түсінік (тауар мысалдары), клиентке көрінбейді.
 export type Kind = "food" | "coffee" | "hair";
 export interface Category { id: string; kk: string; ru: string; hint: string }

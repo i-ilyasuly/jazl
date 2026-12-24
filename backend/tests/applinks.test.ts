@@ -19,12 +19,11 @@ describe("applinks: таза функциялар", () => {
     expect(cmpVersion("2.0", "1.9.9")).toBe(1);
     expect(cmpVersion("1.0.0", "1.0")).toBe(0);
   });
-  it("төлемнен қайту: нативті — біздің бұру беті, мини апп — Telegram", () => {
+  it("төлемнен қайту: біздің бұру беті", () => {
     const cfg = loadConfig({ DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test" });
-    expect(payReturnUrl(cfg, ID, null)).toBe(`https://t.me/Mmedeo_bot?startapp=pay_${ID}`);
-    expect(payReturnUrl(cfg, ID, { base: "https://api.example" })).toBe(`https://api.example/r/pay/${ID}`);
+    expect(payReturnUrl(cfg, ID, "https://api.example")).toBe(`https://api.example/r/pay/${ID}`);
     const cfg2 = loadConfig({ DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test", PUBLIC_URL: "https://api.medeo.kz/" });
-    expect(payReturnUrl(cfg2, ID, { base: "https://other" })).toBe(`https://api.medeo.kz/r/pay/${ID}`);
+    expect(payReturnUrl(cfg2, ID, "https://other")).toBe(`https://api.medeo.kz/r/pay/${ID}`);
   });
 });
 
@@ -63,7 +62,7 @@ d("applinks: маршруттар", () => {
     expect(al[0].target).toMatchObject({ namespace: "android_app", package_name: "medeo.app", sha256_cert_fingerprints: ["AA:BB:CC"] });
   });
 
-  it("GET /v1/app/config — кірусіз; ескі нұсқа: updateRequired және API 426; мини апп тексерілмейді", async () => {
+  it("GET /v1/app/config — кірусіз; ескі нұсқа: updateRequired және API 426; веб тексерілмейді", async () => {
     const cfg = loadConfig({ ...base, APP_MIN_VERSION_IOS: "1.2.0", APP_STORE_URL: "https://apps.apple.com/app/id1" });
     const app = createApp(cfg, dbh.db);
     const conf = await (await app.request("/v1/app/config?platform=ios&version=1.1.9")).json();
@@ -78,7 +77,7 @@ d("applinks: маршруттар", () => {
     expect((await (await g.request("/v1/app/config")).json()).auth).toMatchObject({ google: true, googleClientId: "web.apps.googleusercontent.com" });
     // Жаңа нұсқа әрі қарай өтеді (бұл жерде — жарамсыз сессия, 401)
     expect((await app.request("/v1/me", { headers: { "X-App-Platform": "ios", "X-App-Version": "1.3.0", Authorization: "Bearer x" } })).status).toBe(401);
-    // Мини апп: X-App-Platform жоқ — нұсқа тексерілмейді
+    // Панель, Басқару: X-App-Platform жоқ — нұсқа тексерілмейді
     const tma = "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: 8801, first_name: "Мини" }) }, TOKEN);
     expect((await app.request("/v1/me", { headers: { Authorization: tma, "X-App-Version": "0.0.1" } })).status).toBe(200);
   });

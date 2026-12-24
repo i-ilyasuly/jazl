@@ -62,7 +62,7 @@ d("B2 сатып алу", () => {
     const list = await (await app.request("/v1/packs", { headers: h() })).json();
     const { id, no } = list.packs[0].receipt;
     const byNo = await (await app.request("/v1/receipts/no/" + no, { headers: h() })).json();
-    expect(byNo.receipt.verifyUrl).toBe(`https://t.me/Mmedeo_bot?startapp=rc_${no.slice(3)}`);
+    expect(byNo.receipt.verifyUrl).toBe(`https://medeo-api-595435045772.europe-west3.run.app/app/rc_${no.slice(3)}`);
     const link = await (await app.request(`/v1/receipts/${id}/link`, { method: "POST", headers: { ...h(), Host: "api.example" } })).json();
     expect(link.fileName).toBe(`Medeo-chek-${no}.pdf`);
     const path = link.url.replace("https://api.example", "");

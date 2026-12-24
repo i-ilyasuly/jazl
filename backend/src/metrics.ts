@@ -58,7 +58,7 @@ export async function metricsReport(db: Db, defaultFee: number, days: number) {
   // North Star: аптасына қолданылған бірлік (клиент нақты алған құндылық)
   const [ns, nsp] = await Promise.all([earned(sql`now() - interval '7 days'`, now), earned(sql`now() - interval '14 days'`, sql`now() - interval '7 days'`)]);
 
-  // ── Белсенділік: DAU / WAU / MAU (мини апп ашылымы бойынша) ──
+  // ── Белсенділік: DAU / WAU / MAU (қосымша ашылымы бойынша) ──
   const act = await one<{ dau: number; wau: number; mau: number }>(sql`select
     count(distinct user_id) filter (where created_at > now() - interval '1 day')::int as dau,
     count(distinct user_id) filter (where created_at > now() - interval '7 days')::int as wau,

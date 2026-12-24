@@ -26,7 +26,8 @@ type User = typeof users.$inferSelect;
 const almaty = (d: Date) => d.toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const FREE_CANCEL_MS = 2 * 3600_000;
 
-export const branchQr = (cfg: Config, branchId: string) => `https://t.me/${cfg.MINIAPP_BOT_USERNAME}?startapp=br_${branchId}`;
+/** Сынақ QR-ы (qr.ts «static»/«amount»): қосымшаның сканері ғана оқиды */
+export const branchQr = (branchId: string, amount?: number) => `MDB1:${branchId}${amount ? `?amount=${amount}` : ""}`;
 
 class UseError extends Error { constructor(public code: string, public status: 400 | 404 | 409 = 409, public extra: Record<string, unknown> = {}) { super(code); } }
 
@@ -419,7 +420,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!br || !vs.includes(br.venueId)) return c.json({ ok: false, error: "not_found" }, 404);
     // Жапсырма (Патша, 2026-11-22): тұрақты қысқа сілтеме — мекеме режимі қосулы болса ғана басып шығаруға береміз
     const [v] = await db.select({ en: venues.stickerEnabled }).from(venues).where(eq(venues.id, br.venueId)).limit(1);
-    return c.json({ ok: true, qr: branchQr(cfg, br.id), address: br.address, sticker: v?.en && br.stickerCode ? stickerUrl(cfg, br.stickerCode) : null });
+    return c.json({ ok: true, qr: branchQr(br.id), address: br.address, sticker: v?.en && br.stickerCode ? stickerUrl(cfg, br.stickerCode) : null });
   });
 
   return r;
@@ -437,7 +438,7 @@ export function devQrRoutes(cfg: Config, db: Db) {
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const [br] = await db.select({ id: branches.id }).from(branches).where(eq(branches.id, b.data.branchId)).limit(1);
     if (!br) return c.json({ ok: false, error: "not_found" }, 404);
-    if (b.data.amount) return c.json({ ok: true, payload: `${branchQr(cfg, br.id)}&amount=${b.data.amount}`, exp: null, ttl: null });
+    if (b.data.amount) return c.json({ ok: true, payload: branchQr(br.id, b.data.amount), exp: null, ttl: null });
     return c.json({ ok: true, ...makeDynamicQr(signKey(cfg), br.id, b.data.units) });
   });
   return r;

@@ -80,7 +80,7 @@ export function pinRoutes(cfg: Config, db: Db) {
     const ok = await check(c, b.data.pin!); if (!ok.ok) return ok.res;
     return c.json({ ok: true, pinToken: pinToken(cfg, u.id) });
   });
-  // Биометрия құпиясы (жарамды PIN токенімен ғана): мини апп оны BiometricManager-ге жазады
+  // Биометрия құпиясы (жарамды PIN токенімен ғана): қосымша оны құрылғының қорғалған жадына жазады
   r.post("/me/pin/bio", async (c) => {
     const u = c.get("user");
     if (!u.pinHash || !pinTokenOk(cfg, u.id, c.req.header("X-Pin-Token"))) return c.json({ ok: false, error: "pin_required" }, 403);

@@ -25,7 +25,7 @@ function fakeBank(state: { status: string; amount: number; cardID?: string; qrOf
   return { f, calls };
 }
 const cfg = (f: typeof fetch, env: "test" | "prod" = "prod", qr = false) => ({ env, qr, clientId: "cid", clientSecret: "csecret", terminalId: "term-1", publicUrl: "https://api.example.com", hashKey: "k", fetch: f });
-const input = { paymentId: "p1", orderNo: 100000123, amount: 6000, description: "Medeo · Донер", user: { id: "u-uuid", telegramId: 5 }, returnUrl: "https://t.me/bot?startapp=pay_p1" };
+const input = { paymentId: "p1", orderNo: 100000123, amount: 6000, description: "Medeo · Донер", user: { id: "u-uuid", telegramId: 5 }, returnUrl: "https://api.example/r/pay/p1" };
 
 describe("Halyk ePay", () => {
   it("encodeParams — payment-api.js-пен бірдей (кірістірілген объект те)", () => {

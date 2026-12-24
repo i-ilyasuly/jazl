@@ -14,7 +14,7 @@ const TOKEN = "123456:TEST-token-not-real";
 const d = URL ? describe : describe.skip;
 
 describe("жапсырма QR-ын тану", () => {
-  it("сервер сілтемесі де, Telegram сілтемесі де танылады", () => {
+  it("сервер сілтемесі де, бұрын басылған Telegram сілтемесі де танылады", () => {
     expect(parseQr("https://medeo-api-1.europe-west3.run.app/b/7kq2ab", "k")).toEqual({ kind: "sticker", code: "7KQ2AB" });
     expect(parseQr("https://sqrl.kz/b/7KQ2?x=1", "k")).toEqual({ kind: "sticker", code: "7KQ2" });
     expect(parseQr("https://t.me/Mmedeo_bot?startapp=b_A1B2C3", "k")).toEqual({ kind: "sticker", code: "A1B2C3" });
@@ -43,13 +43,13 @@ d("Мекеме жапсырмасы", () => {
 
   it("жаңа филиалдың өзінен-өзі коды болады", () => { expect(code).toMatch(/^[0-9A-F]{6}$/); });
 
-  it("/b/<код> → Telegram Mini App, сканерлеу саналады", async () => {
+  it("/b/<код> → «Қосымшада ашу» беті, сканерлеу саналады", async () => {
     const res = await app.request(`/b/${code.toLowerCase()}`);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`https://t.me/Mmedeo_bot?startapp=b_${code}`);
+    expect(res.headers.get("location")).toBe(`https://medeo-api-595435045772.europe-west3.run.app/app/b_${code}`);
     await new Promise((r) => setTimeout(r, 50));
     expect(Number((await dbh.pool.query("select count(*) from app.sticker_scans")).rows[0].count)).toBe(1);
-    expect((await app.request("/b/ZZZZZZ")).headers.get("location")).toBe("https://t.me/Mmedeo_bot");
+    expect((await app.request("/b/ZZZZZZ")).headers.get("location")).toBe("https://medeo-api-595435045772.europe-west3.run.app/app");
   });
 
   it("нақты режимде жапсырма режимі өшік болса — қабылданбайды, қосылса — қабылданады", async () => {

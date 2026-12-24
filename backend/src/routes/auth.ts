@@ -1,5 +1,4 @@
 // Нативті қосымшаның кіру маршруттары (0044). Ашық (кірусіз): /v1/auth/*. Кіргеннен кейін: /v1/me/identities, /v1/me/sessions, /v1/me/push-token.
-// Мини апп бұларды қолданбайды — оның кіруі бұрынғыдай «tma <initData>».
 import { Hono, type Context } from "hono";
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -9,7 +8,6 @@ import { authSessions, otpCodes, pushTokens, userIdentities, users } from "../db
 import type { Env } from "../app.js";
 import { clientIp } from "../rateLimit.js";
 import { safeEqual, signKey } from "../secret.js";
-import { validateLoginWidget } from "../auth/telegram.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { deleteAccount, isEmptyAccount, mergeEmptyInto } from "../account.js";
 import { pinTokenOk } from "./pin.js";
@@ -29,14 +27,10 @@ const PhoneVerify = z.object({ phone: z.string().min(5).max(24), code: z.string(
   /** Тек бар аккаунтқа кіру (веб-жою беті): нөмірге аккаунт болмаса — жаңасын ашпай, account_not_found */ existingOnly: z.boolean().optional() }).strict();
 const PhoneLink = z.object({ phone: z.string().min(5).max(24), code: z.string().regex(/^\d{6}$/) }).strict();
 const IdTok = z.object({ idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional(), firstName: Name, lastName: Name });
-const TgData = z.object({ id: z.coerce.number().int().positive(), first_name: z.string().max(128), last_name: z.string().max(128).optional(), username: z.string().max(64).optional(),
-  photo_url: z.string().url().max(512).optional(), auth_date: z.coerce.number().int(), hash: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 const Refresh = z.object({ refreshToken: z.string().min(40).max(200) }).strict();
 const Push = z.object({ token: z.string().min(10).max(300), platform: z.enum(["ios", "android"]), kind: z.enum(["expo", "apns", "fcm"]).default("expo") }).strict();
 
 const OTP_TTL_SEC = 300, OTP_RESEND_SEC = 60, OTP_MAX_ATTEMPTS = 5, OTP_PER_HOUR = 5, OTP_PER_DAY = 10;
-// Telegram Login деректері жаңа болуы керек: ұсталған деректі кейін қайта қолдануға жол бермейміз
-const TG_LOGIN_TTL = 600;
 
 export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   const r = new Hono<Env>();
@@ -46,7 +40,6 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   const sms: CodeSender | null = legacy ? async ({ phone, text }) => { await legacy(phone, text); return { channel: "sms" as const }; } : makeCodeSender(cfg, { fetch: deps.fetch });
   const appleIds = cfg.APPLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
   const googleIds = cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
-  const tgTokens = [cfg.MINIAPP_BOT_TOKEN, cfg.BOT_TOKEN].filter((t): t is string => Boolean(t));
   const isReview = (phone: string) => Boolean(cfg.AUTH_REVIEW_PHONE && cfg.AUTH_REVIEW_CODE && phone === cfg.AUTH_REVIEW_PHONE);
   const body = async <T extends z.ZodTypeAny>(c: Context<Env>, s: T) => s.safeParse(await c.req.json().catch(() => null));
   const bad = (c: Context<Env>, error = "bad_request") => c.json({ ok: false, error }, 400);
@@ -152,7 +145,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!cfg.TELEGRAM_LOGIN_CLIENT_ID) return { ok: false, res: c.json({ ok: false, error: "telegram_login_disabled" }, 503) };
     const v = await verifyIdToken(idToken, { ...TELEGRAM, audiences: [cfg.TELEGRAM_LOGIN_CLIENT_ID], keyFor });
     if (!v.ok) return { ok: false, res: c.json({ ok: false, error: "bad_token", reason: v.reason }, v.reason === "jwks" ? 502 : 401) };
-    // Аккаунттар нөмірлі Telegram ID-мен танылады (мини апп, бот). Ол жоқ болса кіргізбейміз: sub-пен бөтен бос аккаунт ашылып кетер еді
+    // Аккаунттар нөмірлі Telegram ID-мен танылады (бот, бұрынғы аккаунттар). Ол жоқ болса кіргізбейміз: sub-пен бөтен бос аккаунт ашылып кетер еді
     const cl = v.claims, id = Number(cl.id);
     if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, res: c.json({ ok: false, error: "bad_token", reason: "no_id" }, 401) };
     return { ok: true, subject: String(id), profile: { firstName: cl.given_name ?? cl.name ?? null, lastName: cl.family_name ?? null, telegram: { id, username: cl.preferred_username, photoUrl: cl.picture } } };
@@ -164,22 +157,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     return o.ok ? signedIn(c, "telegram", o.subject, o.profile, b.data.client) : o.res;
   });
 
-  // ── Telegram Login (бұрынғы мини апп клиенттері нативті қосымшада өз аккаунтына кіреді) ──
-  function tgCheck(d: z.infer<typeof TgData>) {
-    let res = validateLoginWidget(d, tgTokens[0], TG_LOGIN_TTL);
-    for (const t of tgTokens.slice(1)) { if (res.ok || res.reason !== "bad_hash") break; res = validateLoginWidget(d, t, TG_LOGIN_TTL); }
-    return res;
-  }
-  r.post("/auth/telegram", async (c) => {
-    const b = await body(c, z.object({ data: TgData, client: Client }).strict());
-    if (!b.success) return bad(c);
-    const v = tgCheck(b.data.data);
-    if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
-    const u = v.user;
-    return signedIn(c, "telegram", String(u.id), { firstName: u.first_name, lastName: u.last_name ?? null, telegram: { id: u.id, username: u.username, photoUrl: u.photo_url } }, b.data.client);
-  });
-
-  // ── Telegram арқылы кіру — бот арқылы (Login Widget құрылғыда «Telegram-да растаңыз» бетінде тұрып қалатын):
+  // ── Telegram арқылы кіру — бот арқылы (бұрынғы мини апп клиенттері де осылай өз аккаунтына, пакеттеріне кіреді — telegram_id бойынша):
   // 1) POST /auth/telegram/link → кілт + t.me/<бот>?start=login_<кілт>  2) клиент ботта «Иә, кіремін» басады (bot/handler.ts)
   // 3) қосымша POST /auth/telegram/link/poll {token} → расталса — сессия (бір рет). Кілт базада тек sha256 түрінде, 5 минут.
   const tlHash = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -230,7 +208,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     const u = me(c);
     const rows = await db.select().from(userIdentities).where(eq(userIdentities.userId, u.id)).orderBy(userIdentities.createdAt);
     const list = rows.map((x) => ({ provider: x.provider, label: x.provider === "phone" ? maskPhone(x.subject) : x.provider === "telegram" ? (u.username ? "@" + u.username : "Telegram") : (x.email ?? null), createdAt: x.createdAt }));
-    // Мини апп арқылы ғана кірген (Telegram ID бар, бірақ жол жазылмаған) — Telegram да кіру жолы
+    // Бұрынғы мини апп арқылы ғана кірген (Telegram ID бар, бірақ жол жазылмаған) — Telegram да кіру жолы
     if (u.telegramId && !rows.some((x) => x.provider === "telegram")) list.unshift({ provider: "telegram", label: u.username ? "@" + u.username : "Telegram", createdAt: u.createdAt });
     return c.json({ ok: true, identities: list });
   });
@@ -287,13 +265,6 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     const o = await tgOidc(c, b.data.idToken);
     return o.ok ? linked(c, "telegram", o.subject, o.profile) : o.res;
   });
-  r.post("/me/identities/telegram", async (c) => {
-    const b = await body(c, z.object({ data: TgData }).strict());
-    if (!b.success) return bad(c);
-    const v = tgCheck(b.data.data);
-    if (!v.ok) return c.json({ ok: false, error: "bad_token", reason: v.reason }, 401);
-    return linked(c, "telegram", String(v.user.id), { telegram: { id: v.user.id, username: v.user.username, photoUrl: v.user.photo_url } });
-  });
   /** Telegram-ды бот арқылы байлау (H4, 2026-12-04): кілт — POST /auth/telegram/link (кірумен бірдей), ботта «Растау»,
    *  содан кейін кірген қосымша осы жерде сұрайды. Telegram басқа аккаунтта болса — 409 identity_in_use (біріктіру жоқ). */
   r.post("/me/identities/telegram/poll", async (c) => {
@@ -318,7 +289,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if ((await ownerOf(t.provider, t.subject)) !== t.to) return c.json({ ok: false, error: "bad_ticket" }, 400);
     if (!(await isEmptyAccount(db, u.id))) return c.json({ ok: false, error: "not_empty" }, 409);
     await mergeEmptyInto(db, u.id, t.to);
-    // Мини апп арқылы ғана кірген (жол жазылмаған) Telegram аккаунты: енді жолы жазылады
+    // Бұрынғы мини апп арқылы ғана кірген (жол жазылмаған) Telegram аккаунты: енді жолы жазылады
     if (t.provider === "telegram") await db.insert(userIdentities).values({ userId: t.to, provider: "telegram", subject: t.subject }).onConflictDoNothing();
     if (t.provider === "phone") await db.insert(userIdentities).values({ userId: t.to, provider: "phone", subject: t.subject }).onConflictDoNothing();
     const [target] = await db.select().from(users).where(eq(users.id, t.to)).limit(1);
@@ -337,7 +308,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     return c.json({ ok: true, forfeited: res.forfeited });
   });
 
-  /** Кіру жолын алып тастау: телефон, Apple, Google. Соңғы жол алынбайды; Telegram алынбайды (мини апп аккаунты соған байланған). */
+  /** Кіру жолын алып тастау: телефон, Apple, Google. Соңғы жол алынбайды; Telegram алынбайды (бұрынғы аккаунттар соған байланған). */
   r.delete("/me/identities/:provider", async (c) => {
     const p = c.req.param("provider");
     if (!["phone", "apple", "google"].includes(p)) return bad(c, p === "telegram" ? "telegram_fixed" : "bad_request");

@@ -1,10 +1,10 @@
 # Medeo API (backend/)
 
-Мини апп пен мекеме бөлімінің жаңа бэкенді. **Түбірдегі бот кодынан бөлек** — оған тимейді, бір дерекқорда
+Мобиль қосымшаның (`mobile/`), мекеме панелінің (`panel/`), Басқарудың (`admin/`) және сайттың (`site/`) бэкенді. Telegram мини аппы 2026-12-24 жойылды (коды git тарихында). **Түбірдегі бот кодынан бөлек** — оған тимейді, бір дерекқорда
 `app` схемасында қатар тұра алады (ескі боттың `public` кестелері өзгермейді, тестпен тексерілген).
 
 - Стек: TypeScript · Hono · Drizzle ORM · PostgreSQL · Cloud Run (контейнер)
-- Кіру: әр сұрау `Authorization: tma <Telegram initData>` — қолтаңбасы бот токенімен тексеріледі
+- Кіру: `Authorization: Bearer <accessToken>` (қосымша, панель), Басқару — `adm <токен>`. `tma` — тек автосынақтарда (`NODE_ENV=test`), жұмыс серверінде жабық
 - Ақша — теңгемен бүтін сан; уақыт — UTC (timestamptz)
 - Логика мен кезеңдер: Drive «14 Бэкенд логикасы» → «ПЛАТФОРМА ҰСЫНЫСЫ»
 
@@ -12,7 +12,7 @@
 | Кезең | Мазмұны | Күйі |
 |---|---|---|
 | B0 | Негіз: құрылым (14 кесте), миграциялар, initData тексеру, `/health`, `/v1/me` | дайын |
-| B1 | Каталог: `GET /v1/catalog` (кірусіз), seed (10 мекеме, 11 ұсыныс), мини апп фонда алады; Профиль → «Жүйе күйі» | дайын |
+| B1 | Каталог: `GET /v1/catalog` (кірусіз), seed (10 мекеме, 11 ұсыныс), қосымша фонда алады; Профиль → «Жүйе күйі» | дайын |
 | B2 | `POST /v1/purchases` (сынақ төлемі, баға серверде, идемпотенттік), `GET /v1/packs`, `GET /v1/receipts/:id`; чек: public + internal | дайын |
 | B3 | `POST /v1/redeem` (касса QR), `POST /v1/orders` (now/plan, 4 таңбалы код), бас тарту, `GET /v1/venue/orders`, `POST /v1/venue/orders/verify`; бірлік бұғатпен шегеріледі | дайын (бот хабарламалары — кейін) |
 | B4 | `POST /v1/ratings`, `POST /v1/packs/:id/extend` (7 тегін бір рет / 14 / 30), `POST /v1/purchases {fromPackId}` (көшіру, 3 күн), `{gift}` + `/v1/gifts/:code` (accept, cancel, 7 күнде қайту), `POST /v1/packs/:id/refund` | дайын |
@@ -23,7 +23,7 @@
 | N3 | Төлемнен қосымшаға қайту, нұсқа бақылауы (426), Universal/App Links | дайын |
 
 ## Нативті қосымша (iOS/Android) кіруі — 0044
-Мини апптың `tma <initData>` кіруі **өзгермейді**. Нативті қосымша `Authorization: Bearer <accessToken>` жібереді (`src/auth/native.ts`, `src/routes/auth.ts`).
+Нативті қосымша мен мекеме панелі `Authorization: Bearer <accessToken>` жібереді (`src/auth/native.ts`, `src/routes/auth.ts`).
 
 | Маршрут | Не істейді |
 |---|---|
@@ -32,7 +32,7 @@
 | `POST /v1/auth/apple {idToken, nonce?, firstName?, lastName?, client}` | Apple ID токені (RS256, JWKS, iss/aud/exp/nonce) |
 | `POST /v1/auth/google {idToken, nonce?, client}` | Google ID токені (iOS/Android/Web клиент ID-лері) |
 | `POST /v1/auth/telegram/oidc {idToken, client}` | Telegram-ның ресми кіруі (OpenID Connect): аккаунт токендегі нөмірлі `id`-мен танылады. `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_REDIRECT` керек |
-| `POST /v1/auth/telegram {data, client}` | Telegram Login: бұрынғы мини апп клиенті сол аккаунтына кіреді (telegram_id бойынша) |
+| `POST /v1/auth/telegram/link` → `POST /v1/auth/telegram/link/poll {token, client}` | Бот арқылы: ботта «Иә, кіремін» басылады. Бұрынғы мини апп клиенті осы жолмен сол аккаунтына, пакеттеріне кіреді (telegram_id бойынша) |
 | `POST /v1/auth/refresh {refreshToken}` | Жаңа жұп. Ескі refresh қайта келсе — сессия жабылады (ұрлықтан қорғаныс) |
 | `POST /v1/auth/logout {refreshToken}` | Сессияны жабу, құрылғының push токенін өшіру |
 | `GET/POST/DELETE /v1/me/identities[/phone|apple|google|telegram]` | Кіру жолдарын байлау. Басқа аккаунтқа тиесілі болса — 409 `identity_in_use` (біріктіру — бөлек кезең). Соңғы жол мен Telegram алынбайды |
@@ -56,9 +56,10 @@ Access — 1 сағат (`AUTH_ACCESS_TTL`), refresh — 60 күн (`AUTH_REFRES
 (салық заңы) аты-жөнсіз сақталады. Мекеме иесі/менеджері мен Басқару иесі алдымен рөлін береді (409).
 
 **Сілтемелер мен нұсқа (N3, `src/applinks.ts`):**
-- Төлемнен қайту: нативті сессиямен төленсе, банктің `backLink`-і — `/r/pay/<id>` → `medeo://pay/<id>` (`APP_SCHEME`). Мини апп — бұрынғыдай `t.me/…?startapp=pay_<id>`.
+- Төлемнен қайту: банктің `backLink`-і — `/r/pay/<id>` → `medeo://pay/<id>` (`APP_SCHEME`).
+- Бот батырмасы, чек, жапсырма, сыйлық, шақыру сілтемелері — `src/links.ts`: клиенттің кілті `/app/<кілт>` бетіне («Қосымшада ашу», `medeo://open?start=<кілт>`, `routes/share.ts`), мекеменің кілті (`vo_`, `vc_`, `v_…`, `staff_`) — панельге (`PANEL_URL`), басқару хабары — `ADMIN_URL`.
 - `GET /v1/app/config?platform=&version=` (кірусіз): `updateRequired`, дүкен сілтемелері, қосулы кіру жолдары. Ескі нұсқа (`X-App-Platform` + `X-App-Version` <
-  `APP_MIN_VERSION_IOS|ANDROID`) — кез келген `/v1/*` сұрауға 426 `update_required`. Мини апп бұл тақырыпты жібермейді — тексерілмейді.
+  `APP_MIN_VERSION_IOS|ANDROID`) — кез келген `/v1/*` сұрауға 426 `update_required`. Панель мен Басқару бұл тақырыпты жібермейді — тексерілмейді.
 - Universal Links / App Links: `/.well-known/apple-app-site-association` (`APPLE_TEAM_ID`, `APPLE_BUNDLE_ID`), `/.well-known/assetlinks.json`
   (`ANDROID_PACKAGE`, `ANDROID_CERT_SHA256`) — баптау берілгенде ғана. Жолдар: `/b/*`, `/r/pay/*`, `/app/*`, `/gift/*`, `/o/*`, `/v/*`.
 
@@ -93,14 +94,14 @@ gcloud run jobs execute medeo-migrate --region $REGION --wait
 
 gcloud run deploy medeo-api --source backend --region $REGION --allow-unauthenticated \
   --set-secrets DATABASE_URL=medeo-database-url:latest,BOT_TOKEN=medeo-bot-token:latest \
-  --set-env-vars ALLOWED_ORIGINS=https://<мини апп домені>,NODE_ENV=production \
+  --set-env-vars ALLOWED_ORIGINS=https://<панель>,https://<Басқару>,https://<сайт>,NODE_ENV=production \
   --min-instances 0 --max-instances 3
 # Cloud SQL болса: екеуіне де --add-cloudsql-instances $PROJECT:$REGION:<инстанс> және DATABASE_URL ішінде host=/cloudsql/...
 ```
-`--allow-unauthenticated` — API-ді мини апп шақырады; қорғаныс — initData тексеруі.
+`--allow-unauthenticated` — API-ді қосымша мен сайттар шақырады; қорғаныс — сессия токені.
 
 ## Каталогты толтыру (seed)
-`seed/catalog.json` — мини апптағы үлгі деректерден жасалған (`npm run seed:build`). Дерекқорға жазу:
+`seed/catalog.json` — үлгі каталог (10 мекеме, 11 ұсыныс). Дерекқорға жазу:
 ```bash
 gcloud run jobs deploy medeo-seed --source backend --region europe-west3 --command node --args dist/db/seed.js \
   --set-secrets DATABASE_URL=medeo-database-url:latest,BOT_TOKEN=medeo-bot-token:latest --max-retries 0
@@ -109,7 +110,9 @@ gcloud run jobs execute medeo-seed --region europe-west3 --wait
 Қайта іске қосуға болады — slug бойынша жаңартады, екі еселемейді.
 
 ## Бот хабарламалары (src/notify.ts)
-Хабар мини апп ботынан (`MINIAPP_BOT_TOKEN`, жоқ болса `BOT_TOKEN`) жіберіледі; батырма — `t.me/<бот>?startapp=<кілт>` (vo_ тапсырыс, vc_ шағым, pk_ пакет, v_<бет>).
+Хабар Medeo ботынан (`MINIAPP_BOT_TOKEN`, жоқ болса `BOT_TOKEN`; атауы тарихи) жіберіледі; батырманың мекенжайы — `src/links.ts`.
+- Қолдау (`src/bot/support.ts`): клиент ботқа жазады → хабар `ADMIN_IDS` иелеріне барады → иесі сол хабарға Reply жасап жазса, жауап клиентке кетеді. `SUPPORT_USERNAME` берілсе — орнына сол чат.
+- Мәзір батырмасы, командалар, сипаттама: `node dist/bot/setup.js` (Cloud Run job) — мини апптың ескі «Medeo» батырмасын командалар мәзіріне ауыстырады.
 - Бірден: жаңа тапсырыс/жазылу (филиал кассирлері + иесі, «Жаңа тапсырыс» баптауы), тапсырыс дайын (клиентке), QR қолданылды (клиентке),
   жаңа шағым (иесі + басқарушы, әрқашан), шағым шешімі (клиентке), кассир қосылуды сұрады / қабылданды, жаңа пікір («Жаңа пікір»).
 - Жоспар мен тапсырыс (`src/orders.ts`): бір уақытқа неше клиент (`branches.slot_capacity`; бос — шаштаразда 1), бос емес уақыт қызмет ұзақтығымен саналады, код мекеме ішінде қайталанбайды;
@@ -124,7 +127,7 @@ gcloud scheduler jobs create http medeo-tick --location europe-west3 --schedule 
   --headers "X-Cron-Key=$(gcloud secrets versions access latest --secret medeo-cron-key)"
 ```
 
-## Medeo Басқару (src/routes/admin.ts, мини апп /a)
+## Medeo Басқару (src/routes/admin.ts, сайты — admin/)
 Кіру: `ADMIN_IDS` (Telegram ID, үтірмен) + жеке PIN (scrypt, 3 қате → 15 мин бұғат) → `X-Admin-Token` (12 сағ). Қауіпті әрекеттер (комиссия, тоқтату,
 қолмен қайтару, ұзарту, баптаулар) денесіндегі `pin` арқылы қайта расталады; әр өзгеріс `app.admin_log`-қа жазылады.
 Баптаулар `app.settings` (maintenance, moderation, graceDays, complaintHours); `maintenance` қосулы болса `/v1/*` 503 (Басқарудан басқасы).
@@ -133,8 +136,8 @@ gcloud run services update medeo-api --region europe-west3 --update-env-vars ADM
 ```
 
 ### Веб-кіру (Басқару тек веб арқылы)
-Браузерде `/#/a` → Telegram Login Widget (@Mmedeo_bot, BotFather-де `/setdomain` → мини апп домені) → PIN → «Authorization: adm <userId>.<exp>.<sig>» (12 сағ).
-`ADMIN_WEB_URL` — бот хабарламасындағы батырмалар апаратын мекенжай. Нативті қосымша сборкасы: `VITE_NO_ADMIN=1 npm run build` (Басқару бандлға кірмейді).
+Сайт ботқа апарады → «Иә, кіремін» → PIN → «Authorization: adm <userId>.<exp>.<sig>» (12 сағ).
+`ADMIN_URL` — бот хабарламасындағы батырмалар апаратын мекенжай (бұрынғы `ADMIN_WEB_URL` енді оқылмайды).
 
 ### Қауіпсіздік (аудит, 2026-11-21)
 Қолтаңба кілті бот токенінен бөлек (`APP_SECRET`, src/secret.ts). Бірінші рет қосқанда 48 сағат ескі қолтаңбалар да қабылданады:

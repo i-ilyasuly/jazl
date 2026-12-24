@@ -4,6 +4,7 @@
 // Бір пакетке бір карта: packs.widget_msg_id (-1 — жіберу мүмкін болмады, қайталамаймыз). Жаңа карталар тек соңғы 3 күнде белсенді болған пакеттерге
 // (енгізілген күні ескі пакеттер үшін ешкімге көп хабар кетпейді).
 import { sql } from "drizzle-orm";
+import { appUrl } from "../links.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { TgCall } from "./api.js";
@@ -17,18 +18,18 @@ const L = {
   ru: { left: "осталось", until: "до", used: "Пакет полностью использован", expired: "Срок истёк", refunded: "Возвращён", open: "Открыть пакет", cap: "🎟 Карта пакета" },
   en: { left: "left", until: "until", used: "Pack fully used", expired: "Expired", refunded: "Refunded", open: "Open pack", cap: "🎟 Pack card" },
 };
-/** Виджеттің коды (жіберілгеннен кейін өзгермейді): күйді chatData-дан оқиды, өзгергенде қайта салады. Түстер — чаттың өз түстері. */
-export function packCardHtml(lang: BotLang, bot: string) {
+/** Виджеттің коды (жіберілгеннен кейін өзгермейді): күйді chatData-дан оқиды, өзгергенде қайта салады. Түстер — чаттың өз түстері.
+ *  «Пакетті ашу» — хабардың өз батырмасы (markupOf): виджеттің ішінде батырма жоқ. */
+export function packCardHtml(lang: BotLang) {
   const t = L[lang];
   return `<style>body{margin:0;padding:12px 12px max(12px,env(safe-area-inset-bottom))}
 .h{display:flex;justify-content:space-between;gap:8px}.t{font-weight:600;font-size:1.05em;line-height:1.25}.b{font-weight:800;letter-spacing:-.02em;white-space:nowrap}.b i{font-style:normal;color:var(--tg-theme-button-color)}
 .v{color:var(--tg-theme-hint-color);font-size:.9em;margin-top:2px}.r{display:flex;align-items:baseline;gap:6px;margin-top:12px}
 .n{font-size:2em;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}.o{color:var(--tg-theme-hint-color)}
 .bar{display:flex;gap:4px;margin-top:10px}.bar i{flex:1;height:6px;border-radius:3px;background:var(--tg-theme-secondary-bg-color)}.bar i.on{background:var(--tg-theme-button-color)}
-.u{margin-top:8px;color:var(--tg-theme-hint-color);font-size:.9em}.u.x{color:var(--tg-theme-destructive-text-color)}button{margin-top:12px;width:100%}</style>
+.u{margin-top:8px;color:var(--tg-theme-hint-color);font-size:.9em}.u.x{color:var(--tg-theme-destructive-text-color)}</style>
 <div class="h"><div class="t" id="t"></div><div class="b">Medeo<i>.</i></div></div><div class="v" id="v"></div>
 <div class="r"><span class="n" id="l"></span><span class="o" id="o"></span></div><div class="bar" id="bar"></div><div class="u" id="u"></div>
-<button id="go">${t.open}</button>
 <script>
 var W=window.TelegramWidget,d={},T=${JSON.stringify({ left: t.left, used: t.used, expired: t.expired, refunded: t.refunded })};
 function $(i){return document.getElementById(i)}
@@ -36,8 +37,7 @@ function r(){try{d=JSON.parse(W&&W.chatData)||{}}catch(e){d={}}
 $('t').textContent=d.t||'';$('v').textContent=d.v||'';$('l').textContent=d.l==null?'':d.l;$('o').textContent=d.n?'/ '+d.n+' '+T.left:'';
 var b=$('bar');b.innerHTML='';var n=Math.min(d.n||0,20),on=d.n?Math.round((d.l||0)*n/d.n):0;for(var k=0;k<n;k++){var e=document.createElement('i');if(k<on)e.className='on';b.appendChild(e)}
 var u=$('u'),s=d.s||'a';u.className='u'+(s==='a'?'':' x');u.textContent=s==='a'?(d.d||''):s==='u'?T.used:s==='e'?T.expired:T.refunded;
-$('go').style.display=d.id?'':'none'}
-$('go').onclick=function(){if(d.id&&W)W.openTelegramLink('https://t.me/${bot}?startapp=pk_'+d.id)};
+}
 if(W){W.onEvent('chatDataChanged',r)}r();if(W)W.ready()</script>`;
 }
 
@@ -85,14 +85,13 @@ const noteWidget = (r: { ok: boolean; description?: string }) => {
 const TEXT = "T|"; // widget_state басындағы белгі: бұл карта — мәтіндік хабарлама
 
 export function packCards(cfg: Config, db: Db, call: TgCall) {
-  const bot = cfg.MINIAPP_BOT_USERNAME;
   // Telegram ID-сі жоқ (нативті қосымша) клиентке карта жіберілмейді. where-де жоғарғы деңгейлі OR болмауы керек (бар болса — жақшада)
   const q = (where: ReturnType<typeof sql>) => db.execute(sql`select p.id, u.telegram_id as tg, u.lang, o.title, o.title_ru, o.title_en, v.name as venue, p.units_left, p.units_total, p.valid_until, p.status, p.widget_msg_id, p.widget_state
     from app.packs p join app.users u on u.id = p.user_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where u.telegram_id is not null and ${where}`).then((r) => r.rows as PackRow[]);
 
-  const markupOf = (p: PackRow, l: BotLang) => ({ inline_keyboard: [[{ text: L[l].open, url: `https://t.me/${bot}?startapp=pk_${p.id}`, style: "primary" }]] });
+  const markupOf = (p: PackRow, l: BotLang) => ({ inline_keyboard: [[{ text: L[l].open, url: appUrl(cfg, `pk_${p.id}`), style: "primary" }]] });
   async function sendWidget(p: PackRow, l: BotLang, state: string, title: string) {
-    const r = await call("sendWidget", { chat_id: Number(p.tg), html: packCardHtml(l, bot), chat_data: state, height: 0,
+    const r = await call("sendWidget", { chat_id: Number(p.tg), html: packCardHtml(l), chat_data: state, height: 0,
       caption: `${L[l].cap}: ${title} — ${p.venue}`, reply_markup: markupOf(p, l), disable_notification: true });
     if (r.ok || isRefusal(r.description)) noteWidget(r); // бот бұғатталуы т.б. виджеттің ашық-жабықтығы туралы ештеңе айтпайды
     return r;
@@ -138,7 +137,7 @@ export function packCards(cfg: Config, db: Db, call: TgCall) {
     const l = botLang(p.lang);
     const r = text
       ? await call("editMessageText", { chat_id: Number(p.tg), message_id: p.widget_msg_id, text: packCardText(state, l), parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [[{ text: L[l].open, url: `https://t.me/${bot}?startapp=pk_${p.id}`, style: "primary" }]] } }) // батырма сақталсын
+        reply_markup: { inline_keyboard: [[{ text: L[l].open, url: appUrl(cfg, `pk_${p.id}`), style: "primary" }]] } }) // батырма сақталсын
       : await call("editMessageWidgetData", { chat_id: Number(p.tg), message_id: p.widget_msg_id, chat_data: state });
     if (r.ok || /not modified/i.test(r.description ?? "")) await db.execute(sql`update app.packs set widget_state = ${(text ? TEXT : "") + state} where id = ${p.id}`);
     else console.warn("packCard edit:", r.description);

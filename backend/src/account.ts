@@ -100,7 +100,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeleteResul
         case when internal ? 'customer' then jsonb_set(internal, '{customer}', '{"firstName": null, "lastName": null, "fullName": "Жойылған клиент", "username": null, "phone": null}'::jsonb) else internal end,
         '{user,telegramId}', 'null'::jsonb, false)
       where user_id = ${userId}`);
-    // Аккаунт жолы: тек салық/есеп үшін қалады, жеке дерек жоқ. telegram_id бос — сол Telegram-мен мини аппқа кірсе, жаңа аккаунт ашылады.
+    // Аккаунт жолы: тек салық/есеп үшін қалады, жеке дерек жоқ. telegram_id бос — сол Telegram-мен қайта кірсе, жаңа аккаунт ашылады.
     await tx.execute(sql`update app.users set first_name = 'Жойылған клиент', last_name = null, username = null, photo_url = null, phone = null,
         telegram_id = null, pin_hash = null, bio_hash = null, pin_failed = 0, pin_locked_until = null, notify = null, deleted_at = now()
       where id = ${userId}`);

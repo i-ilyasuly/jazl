@@ -1,7 +1,7 @@
 // Провайдерді таңдау: PAYMENTS_PROVIDER (әзірге тек test). Нақты провайдер қосу:
 //   1) src/payments/<name>.ts — PaymentProvider-ды жүзеге асыру (charge, tokenize, webhook — қолтаңбаны міндетті тексеру);
 //   2) config.ts: PAYMENTS_PROVIDER енумына қосу, кілттер — Secret Manager арқылы;
-//   3) мини апп: src/pay/tokenize.ts — провайдердің JS-кітапханасымен криптограмма жасау (карта нөмірі серверге келмейді).
+//   3) клиентте: провайдердің кітапханасымен криптограмма жасау (карта нөмірі серверге келмейді); қазір қосымша тек банктің өз бетін ашады.
 import type { Config } from "../config.js";
 import { signKey, verifyKeys } from "../secret.js";
 import type { PaymentProvider } from "./types.js";
@@ -36,7 +36,7 @@ function xpayProvider(cfg: Config) {
 }
 /** Нақты Kaspi төлемі қосулы ма */
 export const kaspiProvider = (cfg: Config) => providerByName(cfg, "xpayment");
-/** Банк бетіндегі (hosted) қосымша провайдерлер: кілттері берілгені мини аппта «Банк картасы · …» болып шығады */
+/** Банк бетіндегі (hosted) қосымша провайдерлер: кілттері берілгені қосымшада «Банк картасы · …» болып шығады */
 export const hostedProviders = (cfg: Config) => ["halyk"].map((n) => providerByName(cfg, n)).filter((p): p is PaymentProvider => Boolean(p?.hosted));
 /** Жаңа төлемдерге қолданылатын провайдер (PAYMENTS_PROVIDER) */
 export function paymentProvider(cfg: Config): PaymentProvider {

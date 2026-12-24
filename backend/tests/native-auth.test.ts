@@ -6,7 +6,8 @@ import { createSign, generateKeyPairSync } from "node:crypto";
 import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
-import { signInitData, signLoginWidget } from "../src/auth/telegram.js";
+import { signInitData } from "../src/auth/telegram.js";
+import { tgAttach, tgSignIn } from "./tg.js";
 import { loadConfig } from "../src/config.js";
 import { normalizePhone, testSms } from "../src/auth/native.js";
 import type { Jwk } from "../src/auth/oidc.js";
@@ -276,18 +277,17 @@ d("Нативті кіру", () => {
     expect((await app.request("/v1/auth/telegram/link/poll", json({ token: "x", client }))).status).toBe(400);
   });
 
-  it("Telegram Login: бұрынғы мини апп клиенті нативті қосымшада сол аккаунтына кіреді", async () => {
-    const tma = { Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id: 5550001, first_name: "Дана" }) }, TOKEN) };
-    const mini = await (await app.request("/v1/me", { headers: tma })).json();
-    const data = signLoginWidget({ id: 5550001, first_name: "Дана", auth_date: now() }, TOKEN);
-    const r = await (await app.request("/v1/auth/telegram", json({ data, client }))).json();
-    expect(r.ok).toBe(true);
-    expect(r.isNew).toBe(false);
-    expect(r.user.id).toBe(mini.user.id);
-    // Мини апп бұрынғыдай жұмыс істейді
-    expect((await app.request("/v1/me", { headers: tma })).status).toBe(200);
-    const bad = { ...data, first_name: "Басқа" };
-    expect((await app.request("/v1/auth/telegram", json({ data: bad, client }))).status).toBe(401);
+  it("бұрынғы мини апп клиенті (Telegram ID бар, телефоны жоқ) қосымшаға Telegram арқылы кірсе — сол аккаунты, пакеттері орнында", async () => {
+    // Мини апп заманында ашылған аккаунт: users жолы ғана бар, кіру жолы (user_identities) жазылмаған
+    const old = (await q("insert into app.users (telegram_id, first_name, lang) values (5550001, 'Дана', 'kk') returning id")).rows[0].id as string;
+    const venue = (await q("insert into app.venues (slug, name, kind, city, status) values ('mini-old', 'Ескі', 'coffee', 'almaty', 'active') returning id")).rows[0].id;
+    const offer = (await q("insert into app.offers (venue_id, slug, title, unit_name, kind, units, price, regular_unit_price, valid_days, status) values ($1, 'mini-old-latte', 'Латте', 'латте', 'coffee', 4, 4000, 1300, 30, 'active') returning id", [venue])).rows[0].id;
+    await q("insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, value_total, valid_until, status, source) values ($1, $2, 4, 3, 4000, 4000, now() + interval '10 days', 'active', 'purchase')", [old, offer]);
+    const r = await (await tgSignIn(app, dbh.pool, { id: 5550001, first_name: "Дана" }, client)).json();
+    expect(r).toMatchObject({ ok: true, isNew: false, user: { id: old } });
+    const packs = (await (await app.request("/v1/packs", { headers: bearer(r.session.accessToken) })).json()).packs;
+    expect(packs).toHaveLength(1);
+    expect(packs[0]).toMatchObject({ unitsLeft: 3, unitsTotal: 4 });
   });
 
   it("кіру жолдарын байлау: Apple қосу, бөтен Telegram — 409, тізім, соңғы жол алынбайды", async () => {
@@ -297,14 +297,12 @@ d("Нативті кіру", () => {
     expect((await app.request("/v1/me/identities/apple", json({ idToken: t }, h))).status).toBe(200);
     // Сол Apple-мен кіру → сол аккаунт
     expect((await (await app.request("/v1/auth/apple", json({ idToken: t, client }))).json()).user.id).toBe(l.user.id);
-    // Басқа адамның (мини апп) Telegram-ы — 409
-    const data = signLoginWidget({ id: 5550001, first_name: "Дана", auth_date: now() }, TOKEN);
-    const busy = await app.request("/v1/me/identities/telegram", json({ data }, h));
+    // Басқа адамның Telegram-ы — 409
+    const busy = await tgAttach(app, dbh.pool, { id: 5550001, first_name: "Дана" }, h);
     expect(busy.status).toBe(409);
     expect((await busy.json()).error).toBe("identity_in_use");
-    // Өз Telegram-ын байлау — telegram_id жазылады, мини апп арқылы кірсе де сол аккаунт
-    const mine = signLoginWidget({ id: 5550002, first_name: "Әсем", username: "asem_t", auth_date: now() }, TOKEN);
-    expect((await app.request("/v1/me/identities/telegram", json({ data: mine }, h))).status).toBe(200);
+    // Өз Telegram-ын байлау — telegram_id жазылады, Telegram арқылы кірсе де сол аккаунт
+    expect((await tgAttach(app, dbh.pool, { id: 5550002, first_name: "Әсем", username: "asem_t" }, h)).status).toBe(200);
     const tma = { Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id: 5550002, first_name: "Әсем" }) }, TOKEN) };
     expect((await (await app.request("/v1/me", { headers: tma })).json()).user.id).toBe(l.user.id);
     const list = (await (await app.request("/v1/me/identities", { headers: h })).json()).identities.map((x: { provider: string }) => x.provider);

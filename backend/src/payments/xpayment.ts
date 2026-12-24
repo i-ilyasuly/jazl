@@ -6,7 +6,7 @@
 //      «Төлеу» басады. Нөмір көрсетілмесе — төлем сілтемесі: POST /v2/payments/link (qr_token — Kaspi ашатын сілтеме/QR).
 //   2) Нәтиже: вебхук (payment.completed т.б.) — бірақ вебхук денесінде СОМА МЕН КҮЙ ЖОҚ, тек payment_id. Сондықтан вебхук келгенде
 //      қолтаңбаны (X-xPayment-Signature = hex HMAC-SHA256(secret, сұраудың шикі денесі)) тексеріп, күйді GET /v2/payments/{id} арқылы өзіміз аламыз.
-//      Вебхук кешіксе — мини апп күту бетінде check() шақырады (GET /payments/:id).
+//      Вебхук кешіксе — қосымша күту бетінде check() шақырады (GET /payments/:id).
 //   3) Қайтару: POST /v2/payments/{id}/refund — асинхронды (202); қысқа күтіп, нәтижесін көреміз. Біткен жоқ болса — «күтуде»,
 //      соңғы нәтиже вебхукпен (payment.refunded / payment.refund_failed) payments.refund_status-қа жазылады.
 //   Сілтеме (POST /payments/link) X-Idempotency-Key қабылдамайды (OpenAPI v2): қайталаудан біздің жақ қорғайды — бір төлем жолына

@@ -16,7 +16,7 @@ d("Метрикалар", () => {
   const ADMIN = 951;
   const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", ADMIN_IDS: `${ADMIN}` });
   let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>; let tok = "";
-  const h = (id: number, extra: Record<string, string> = {}, sp?: string) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" + id }), ...(sp ? { start_param: sp } : {}) }, TOKEN), "Content-Type": "application/json", ...extra });
+  const h = (id: number, extra: Record<string, string> = {}) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" + id }) }, TOKEN), "Content-Type": "application/json", ...extra });
   let n = 0; const key = () => "m-" + Date.now() + "-" + n++;
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p).then((r) => r.rows);
   const A = () => h(ADMIN, { "X-Admin-Token": tok });
@@ -30,12 +30,12 @@ d("Метрикалар", () => {
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
-  it("клиенттің көзі тек бірінші кіргенде жазылады", async () => {
-    await app.request("/v1/packs", { headers: h(961, {}, "ad_insta1") });
-    await app.request("/v1/packs", { headers: h(961, {}, "offer_latte") }); // екінші рет — өзгермейді
+  it("бұрын жазылған жарнама көзі сақталады, алғашқы платформа жазылады", async () => {
+    await app.request("/v1/packs", { headers: h(961) });
     await app.request("/v1/packs", { headers: h(962) });
-    const [a] = await q("select source, source_ref from app.users where telegram_id = 961");
-    expect(a).toEqual({ source: "ad", source_ref: "insta1" });
+    await q("update app.users set source = 'ad', source_ref = 'insta1' where telegram_id = 961"); // мини апп заманындағы ad_insta1 сілтемесі
+    await app.request("/v1/packs", { headers: h(961) }); // қайта кірсе — өзгермейді
+    expect((await q("select source, source_ref from app.users where telegram_id = 961"))[0]).toEqual({ source: "ad", source_ref: "insta1" });
     expect((await q("select source from app.users where telegram_id = 962"))[0].source).toBe("direct");
     await app.request("/v1/events", { method: "POST", headers: h(961), body: JSON.stringify({ events: [{ k: "open", m: { platform: "ios", sp: "ad" } }, { k: "search", ref: "кофе", m: { n: 0 } }] }) });
     expect((await q("select first_platform from app.users where telegram_id = 961"))[0].first_platform).toBe("ios");
