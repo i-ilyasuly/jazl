@@ -8,21 +8,19 @@
 // Төменгі бөлік: «Тапсырыс беру» + Caption ink3 «Кассада нөмір мен кодты айтсаңыз жеткілікті» (аралық 8).
 // E1: мекеме қазір жабық не «қазір» тапсырысын қабылдамайды — «Қазір» таңдалмайды, астында себебі; батырма сөнік, «Басқа уақыт» ашық.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ApiError } from '@/api';
 import { useCatalog } from '@/catalog/api';
-import { distanceKm, fmtKm } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
-import { useLocation } from '@/location/LocationProvider';
-import { actionError, newKey, placeOrder, usePackBranches, usePacks, useRefreshPacks, type Branch } from '@/packs/api';
+import { actionError, newKey, placeOrder, usePackBranches, usePacks, useRefreshPacks } from '@/packs/api';
+import { BranchPick, useBranchList } from '@/packs/BranchPick';
 import { ChoicePicker, SectionHead, useOfferChoices } from '@/packs/Choice';
 import { Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { usePackVM } from '@/packs/view';
-import { Radio } from '@/profile/sheets';
 import { BigButton, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Skeleton, useToast } from '@/ui/Feedback';
@@ -30,7 +28,6 @@ import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 export default function OrderScreen() {
@@ -40,7 +37,6 @@ export default function OrderScreen() {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const toast = useToast();
-  const { coords } = useLocation();
   const packsQ = usePacks();
   const pack = packsQ.data?.find((p) => p.id === packId);
   const vm = usePackVM(pack);
@@ -48,13 +44,8 @@ export default function OrderScreen() {
   const refresh = useRefreshPacks();
   const { gate, sheet: pinSheet } = usePinGate();
   const choices = useOfferChoices(pack?.offerSlug);
-  const branches = useMemo(() => {
-    const list = (brQ.data ?? []).map((b) => ({ b, km: coords && b.lat != null && b.lng != null ? distanceKm(coords, { lat: b.lat, lng: b.lng }) : null }));
-    // Әдепкі: ең жақын ашығы, сосын ең жақыны
-    return list.sort((a, b) => Number(b.b.open) - Number(a.b.open) || (a.km ?? 1e9) - (b.km ?? 1e9));
-  }, [brQ.data, coords]);
+  const branches = useBranchList(brQ.data, true); // әдепкі: ең жақын ашығы
   const [branchId, setBranchId] = useState<string | null>(null);
-  const [pick, setPick] = useState(false);
   const [busy, setBusy] = useState(false);
   const cur = branches.find((x) => x.b.id === branchId) ?? branches[0];
   // Мекеме «қазір» тапсырысын қабылдамаса (acceptsPreorder=false) — тек жоспарлау (сервер no_preorder қайтарар еді)
@@ -98,17 +89,7 @@ export default function OrderScreen() {
       <View style={{ gap: z(10) }}>
         <SectionHead title={t('Қайдан аласыз')} />
         {cur ? (
-          <Pressable testID="order-branch" onPress={branches.length > 1 ? () => setPick(true) : undefined} scaleTo={branches.length > 1 ? 0.99 : 1} accessibilityRole={branches.length > 1 ? 'button' : undefined}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), padding: z(12), borderRadius: z(16), backgroundColor: c.dSurface }}>
-            <View style={{ width: z(40), height: z(40), borderRadius: z(12), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="gPin20" size={z(20)} color="accentInk" strokePx={1.67 * k} />
-            </View>
-            <View style={{ flex: 1, gap: z(2) }}>
-              <Text type="bodyStrong" numberOfLines={1}>{cur.b.address}</Text>
-              <BranchMeta b={cur.b} km={cur.km} />
-            </View>
-            {branches.length > 1 ? <Text type="caption" color="accentInk">{t('Ауыстыру|ctx:branch')}</Text> : null}
-          </Pressable>
+          <BranchPick testID="order-branch" list={branches} cur={cur} onPick={setBranchId} />
         ) : <Skeleton height={z(66)} radius={z(16)} />}
       </View>
 
@@ -129,18 +110,6 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
-      <Sheet open={pick} onClose={() => setPick(false)} padX={16}>
-        <Text type="h2" accessibilityRole="header">{t('Филиалды таңдаңыз')}</Text>
-        <View style={{ borderRadius: z(24), backgroundColor: c.dSurface, overflow: 'hidden' }} accessibilityRole="radiogroup">
-          {branches.map((x, i) => (
-            <Pressable key={x.b.id} accessibilityRole="radio" accessibilityState={{ selected: x.b.id === cur?.b.id }} onPress={() => { setBranchId(x.b.id); setPick(false); }} scaleTo={0.99}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), paddingVertical: z(14), paddingHorizontal: z(16), borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
-              <View style={{ flex: 1, gap: z(2) }}><Text type="bodyStrong" numberOfLines={1}>{x.b.address}</Text><BranchMeta b={x.b} km={x.km} /></View>
-              <Radio on={x.b.id === cur?.b.id} />
-            </Pressable>
-          ))}
-        </View>
-      </Sheet>
       {pinSheet}
     </Page>
   );
@@ -172,17 +141,5 @@ function SumRow({ label, v, tone }: { label: string; v: string; tone?: 'success'
       <Text type="body" color="ink2">{label}</Text>
       <Text type="bodyStrong" color={tone ?? 'ink'} numberOfLines={1} style={{ flexShrink: 1 }}>{v}</Text>
     </View>
-  );
-}
-
-/** Филиал жолы (Figma: Caption — «Ашық» success / «Жабық» dDanger, қалғаны ink2): «Ашық · 22:00-ге дейін · 1,2 км» */
-function BranchMeta({ b, km }: { b: Branch; km: number | null }) {
-  const { t, tt } = useT();
-  const rest = [b.until ? (b.open ? tt('{0}-ге дейін', [b.until]) : tt('{0}-де ашылады', [b.until])) : null, km != null ? fmtKm(km) : null].filter(Boolean).join(' · ');
-  return (
-    <Text type="caption" color="ink2" numberOfLines={1}>
-      <Text type="caption" color={b.open ? 'success' : 'dDanger'}>{b.open ? t('Ашық') : t('Жабық')}</Text>
-      {rest ? ` · ${rest}` : ''}
-    </Text>
   );
 }

@@ -22,6 +22,7 @@ import { makeSessionQr } from "../qr.js";
 import { accrued, almatyDayStart, balance, balances, dayPaid, payoutsOf } from "../venueMoney.js";
 import { leftValueSql } from "../value.js";
 import { branchStatus } from "../hours.js";
+import { markClosedPlans } from "../orders.js";
 import { MAX_BYTES, MediaError, mediaStore, type MediaKind } from "../media.js";
 import { photoMessage } from "../photoMessages.js";
 
@@ -535,6 +536,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     holidays: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), closed: z.boolean(), open: Hm.optional(), close: Hm.optional() })).max(30),
     // Картадағы орны (Патша, 2026-11-21): мекеме түйреуішпен өзі белгілейді — сыртқы карта қызметіне тәуелді емес. Қазақстан шекарасы шамамен.
     lat: z.number().min(40).max(56).optional(), lng: z.number().min(46).max(88).optional(),
+    /** Бір уақытқа неше клиент (0060). null — әдепкі (шаштаразда 1, қалғанында шектеусіз); кілт келмесе — өзгермейді (мини апп жібермейді) */
+    slotCapacity: z.number().int().min(1).max(50).nullable().optional(),
   }).strict();
   const branchOf = async (venueId: string, id: string) => (await db.select().from(branches).where(and(eq(branches.id, id), eq(branches.venueId, venueId), eq(branches.active, true))).limit(1))[0];
 
@@ -546,7 +549,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const staffN = (await db.execute(sql`select branch_id, count(*)::int as n from app.venue_staff where venue_id = ${venueId} and role = 'cashier' and status = 'active' group by 1`)).rows as { branch_id: string | null; n: number }[];
     const allCashiers = staffN.filter((x) => !x.branch_id).reduce((a, x) => a + x.n, 0);
     return c.json({ ok: true, today: today.filter((u) => !u.cancelled_at).length, branches: list.map((b) => ({
-      id: b.id, address: b.address, lat: b.lat, lng: b.lng, is247: b.is247, hours: b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil, closedReason: b.closedReason, status: branchStatus(b),
+      id: b.id, address: b.address, lat: b.lat, lng: b.lng, is247: b.is247, hours: b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil, closedReason: b.closedReason, slotCapacity: b.slotCapacity, status: branchStatus(b),
       today: today.filter((u) => u.branch_id === b.id && !u.cancelled_at).length, cashiers: (staffN.find((x) => x.branch_id === b.id)?.n ?? 0) + allCashiers })) });
   });
   r.post("/venue/:venueId/branches", async (c) => {
@@ -563,8 +566,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const b = BranchBody.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const br = await branchOf(venueId, c.req.param("id")); if (!br) return c.json({ ok: false, error: "not_found" }, 404);
-    await db.update(branches).set({ address: b.data.address, is247: b.data.is247, hours: { days: b.data.days }, holidays: b.data.holidays, ...(b.data.lat != null && b.data.lng != null ? { lat: b.data.lat, lng: b.data.lng } : {}) }).where(eq(branches.id, br.id));
-    return c.json({ ok: true });
+    await db.update(branches).set({ address: b.data.address, is247: b.data.is247, hours: { days: b.data.days }, holidays: b.data.holidays, ...(b.data.lat != null && b.data.lng != null ? { lat: b.data.lat, lng: b.data.lng } : {}),
+      ...(b.data.slotCapacity !== undefined ? { slotCapacity: b.data.slotCapacity } : {}) }).where(eq(branches.id, br.id));
+    // Жаңа кестеде не мерекеде жабық уақытқа түскен жоспарлардың иелеріне хабар барады (orders.ts)
+    return c.json({ ok: true, plans: await markClosedPlans(db, br.id, notify) });
   });
   // Уақытша жабу (Figma «Уақытша жабу»): 1 сағат, 3 сағат, бүгін, ертеңге дейін; себебі
   r.post("/venue/:venueId/branches/:id/close", async (c) => {
@@ -575,7 +580,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const br = await branchOf(venueId, c.req.param("id")); if (!br) return c.json({ ok: false, error: "not_found" }, 404);
     const until = b.data.for === "1h" ? sql`now() + interval '1 hour'` : b.data.for === "3h" ? sql`now() + interval '3 hours'` : b.data.for === "today" ? sql`${DAY} + interval '1 day'` : sql`${DAY} + interval '2 days'`;
     await db.execute(sql`update app.branches set closed_until = ${until}, closed_reason = ${b.data.reason} where id = ${br.id}`);
-    return c.json({ ok: true });
+    return c.json({ ok: true, plans: await markClosedPlans(db, br.id, notify) });
   });
   r.post("/venue/:venueId/branches/:id/open", async (c) => {
     const venueId = c.req.param("venueId");
@@ -591,7 +596,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const n = (await db.execute(sql`select count(*)::int as n from app.branches where venue_id = ${venueId} and active`)).rows[0] as { n: number };
     if (n.n <= 1) return c.json({ ok: false, error: "last_branch" }, 409);
     await db.update(branches).set({ active: false }).where(eq(branches.id, br.id)); // тарих сақталады — тек белсенді емес
-    return c.json({ ok: true });
+    return c.json({ ok: true, plans: await markClosedPlans(db, br.id, notify) });
   });
 
   // ── 10 · Пікірлер (Figma 14011:9042, 9146, 9272) ──

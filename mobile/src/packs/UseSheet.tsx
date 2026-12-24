@@ -25,7 +25,7 @@ type Way = 'scan' | 'plan' | 'order';
 
 export function waysOf(vm: PackVM): Way[] {
   if (vm.planOnly) return ['plan'];
-  if (vm.kind === 'coffee') return ['scan'];
+  if (vm.kind === 'coffee' || !vm.preorder) return ['scan'];
   if (vm.kind === 'hair') return ['plan', 'scan'];
   return ['scan', 'plan', 'order'];
 }

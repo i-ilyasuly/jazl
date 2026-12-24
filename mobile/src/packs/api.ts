@@ -14,6 +14,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useFeature } from '@/lib/features';
 
 import { lastPacks, readPacks, savePacks } from './cache';
+import type { Holiday, OffPeak } from './hours';
 
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
@@ -22,15 +23,18 @@ export type Pack = {
   receipt?: { id: string; no: string } | null; rated?: number | null; usedAt?: string | null;
   /** Мерзімі өткен бірлік не болады: none — күйеді, venue / any — Medeo бонусына айналады (сатып алғандағы шарт) */
   bonusScope?: 'none' | 'venue' | 'any'; /** күйген бірлік саны */ burned?: number; /** қайта алу дәл қазір жабық (ұсыныс жабылған, шегі толған) */ rebuyClosed?: boolean;
+  /** Бос сағатпен алынған пакет: тек осы терезеде, тек жоспармен (сатып алғандағы шарт) */ offPeak?: OffPeak | null;
 };
 export type PackEvent = { id: string; type: string; units: number; at: string; price: number | null; days: number | null; orderNo: number | null; scheduledAt: string | null; via: string | null };
 export type Order = {
   id: string; no: number; type: 'now' | 'plan'; packId: string; branchId: string; scheduledAt: string | null; code: string; courier: boolean;
   status: 'sent' | 'accepted' | 'ready' | 'done' | 'missed' | 'cancelled' | 'failed'; createdAt: string;
   title?: string; titleRu?: string | null; titleEn?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string; choice?: Record<string, string> | null;
+  /** Мекеме жоспарланған уақытты жауып тастады: 2 сағат ережесінсіз тегін ауыстыруға не бас тартуға болады */ closed?: boolean;
 };
 export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null };
-export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; kind: string; until: string | null; today: string | null; hours: unknown };
+export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; kind: string; until: string | null; today: string | null; hours: unknown;
+  /** Жоспарлауға: мереке күндері, уақытша жабық болса — қашанға дейін, орын қалмаған уақыттар (ISO) */ holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null };
 
 export const SOON_DAYS = 3;
 export const daysLeft = (validUntil: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(validUntil) - now) / 86_400_000));
@@ -117,9 +121,10 @@ export function useBonusBalance() {
   return useQuery({ queryKey: ['bonus', 'balance', has], queryFn: () => api.get<{ balance: number }>('/v1/bonus').then((r) => r.balance), enabled: status === 'signedIn' && has, staleTime: 60_000 });
 }
 
-export function usePackBranches(id: string | undefined) {
+/** move — ауыстырылып жатқан жоспар: оның өз орны «бос емес» болып көрінбейді */
+export function usePackBranches(id: string | undefined, move?: string) {
   const { status } = useAuth();
-  return useQuery({ queryKey: ['pack-branches', id], queryFn: () => api.get<{ branches: Branch[] }>(`/v1/packs/${encodeURIComponent(id!)}/branches`).then((r) => r.branches), enabled: status === 'signedIn' && Boolean(id), staleTime: 60_000 });
+  return useQuery({ queryKey: ['pack-branches', id, move ?? ''], queryFn: () => api.get<{ branches: Branch[] }>(`/v1/packs/${encodeURIComponent(id!)}/branches${move ? `?move=${encodeURIComponent(move)}` : ''}`).then((r) => r.branches), enabled: status === 'signedIn' && Boolean(id), staleTime: 60_000 });
 }
 
 // ── PIN токені (мини апп-та PIN қойылған болса) ──
@@ -147,7 +152,7 @@ export const extendPack = (id: string, days: 7 | 14 | 30) => api.post(`/v1/packs
 /** Жұмсау не тапсырыстан кейін: пакеттер, тапсырыстар, тарих, басты бет сақиналары бірге жаңарады */
 export function useRefreshPacks() {
   const qc = useQueryClient();
-  return () => Promise.all(['packs', 'orders', 'history', 'pack-events', 'bonus'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(['packs', 'orders', 'history', 'pack-events', 'bonus', 'pack-branches'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 /** Қолдану / тапсырыс қателерінің мәтіні (сервер кодтары) */
@@ -165,8 +170,9 @@ export function actionError(code: string | undefined): string {
     case 'units_mismatch': return 'Пакетте бірлік жеткіліксіз';
     case 'no_units': case 'pack_empty': return 'Пакетте бірлік қалмады';
     case 'pack_expired': return 'Пакеттің мерзімі өтті';
-    case 'no_preorder': return 'Мекеме алдын ала тапсырыс қабылдамайды';
+    case 'no_preorder': return 'Мекеме алдын ала тапсырыс қабылдамайды. Кассада QR-ды сканерлеңіз';
     case 'bad_slot': return 'Уақыт тым жақын. Кемінде 15 минуттан кейінгі уақытты таңдаңыз';
+    case 'slot_full': return 'Бұл уақытқа орын қалмады. Басқа уақытты таңдаңыз';
     case 'slot_after_expiry': return 'Уақыт пакет мерзімінен кейін';
     case 'too_late': return 'Тегін бас тарту уақыты өтті';
     case 'order_cancelled': return 'Бұл тапсырыстан бас тартылған';

@@ -47,7 +47,7 @@ const OK: Look = { icon: 'gCheck', bg: 'successSoft', fg: 'success' };
 const ORDER: Look = { icon: 'gBag20', bg: 'accentSoft', fg: 'accentInk' };
 const TIME: Look = { icon: 'gClock', bg: 'warningSoft', fg: 'warning' };
 const LOOK: Record<string, Look> = {
-  '✅': OK, '🍽': ORDER, '⏰': TIME, '⏳': TIME,
+  '✅': OK, '🍽': ORDER, '🗓': { ...ORDER, icon: 'gCal20' }, '🚪': TIME, '⏰': TIME, '⏳': TIME,
   '⭐': { icon: 'gStar', bg: 'surface2', fg: 'ink2' }, '🔔': { icon: 'gTag', bg: 'surface2', fg: 'ink2' }, '🆕': { icon: 'gTag', bg: 'surface2', fg: 'ink2' },
   '🎁': { icon: 'gGift', bg: 'surface2', fg: 'ink2' }, '💰': { icon: 'gSpark', bg: 'surface2', fg: 'ink2' }, '🔁': { icon: 'gRenew', bg: 'surface2', fg: 'ink2' },
 };
@@ -68,7 +68,7 @@ export function parseInbox(text: string) {
 }
 
 const isOrder = (x: InboxItem) => /^🍽\s*(Тапсырыс|Заказ|Order|Your order)/u.test(x.text);
-const kindOf = (x: InboxItem): Filter => (isOrder(x) ? 'orders' : x.start?.startsWith('offer_') || x.start?.startsWith('v_') || /^(🔔|🆕)/u.test(x.text) ? 'offers' : 'packs');
+const kindOf = (x: InboxItem): Filter => (isOrder(x) || x.start?.startsWith('or_') ? 'orders' : x.start?.startsWith('offer_') || x.start?.startsWith('v_') || /^(🔔|🆕)/u.test(x.text) ? 'offers' : 'packs');
 const isRateAsk = (x: InboxItem) => /^⭐/u.test(x.text) && Boolean(x.start?.startsWith('pk_'));
 
 function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) => string, canExtend: boolean): { label: string; go: () => void } | null {
@@ -79,6 +79,7 @@ function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) =
     const label = isOrder(x) ? t('Кодты көру') : canExtend && p.emoji === '⏳' && /ұзарт|продл|extend/i.test(x.text) ? t('Тегін ұзарту') : t('Пакетті ашу');
     return { label, go: () => router.push({ pathname: '/pack/[id]', params: { id } }) };
   }
+  if (s.startsWith('or_')) return { label: isOrder(x) ? t('Кодты көру') : p.emoji === '🚪' ? t('Уақытын ауыстыру') : t('Жоспарды ашу'), go: () => router.push({ pathname: '/ticket/[id]', params: { id: s.slice(3) } }) };
   if (s.startsWith('offer_')) {
     const slug = s.slice(6);
     return { label: p.emoji === '🍽' ? t('Қайта алу') : t('Ұсынысты көру'), go: () => router.push({ pathname: '/offer/[slug]', params: { slug } }) };

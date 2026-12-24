@@ -10,7 +10,7 @@ import type { Pack } from './api';
 
 export type PackVM = {
   pack: Pack; name: string; product: string; venueName: string; venueSlug: string | null; kind: Kind; photo: string | null;
-  unitWord: (n: number) => string; unitPrice: number; price: number; planOnly: boolean; offerActive: boolean;
+  unitWord: (n: number) => string; unitPrice: number; price: number; planOnly: boolean; /** жоспар мен «қазір» тапсырысы ашық па */ preorder: boolean; offerActive: boolean;
 };
 
 export function usePackVMs(list: Pack[] | undefined): PackVM[] {
@@ -33,7 +33,8 @@ export function usePackVMs(list: Pack[] | undefined): PackVM[] {
       unitWord: (n: number) => unitWordOf(w, n, lang),
       unitPrice: p.unitsTotal ? Math.round(p.pricePaid / p.unitsTotal) : 0,
       price: raw?.price ?? p.pricePaid,
-      planOnly: Boolean(raw?.rules?.planOnly),
+      planOnly: Boolean(raw?.rules?.planOnly || p.offPeak), // бос сағатпен алынған пакет — әрқашан тек жоспармен (сервер де солай)
+      preorder: raw?.rules?.preorder !== false,
       offerActive: raw?.status !== 'ended' && Boolean(raw),
     };
   }), [list, cat.data, model, lang, t]);

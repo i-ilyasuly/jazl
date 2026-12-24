@@ -89,7 +89,9 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
   /** Алушының тілі (users.lang): мини апп тіл таңдағанда PATCH /v1/me арқылы жаңартады */
   const langOf = async (chatId: number, userId?: string): Promise<Lang> => langOfValue((await rows<{ lang: string }>(userId ? sql`select lang from app.users where id = ${userId}` : sql`select lang from app.users where telegram_id = ${chatId}`))[0]?.lang);
   /** userId — клиенттің аккаунты: нативті қосымшасы болса, хабар push арқылы барады (push.ts) */
-  type LMsg = { chatId: number; userId?: string; text: Txt; button?: { text: Txt; start?: string; url?: string }; choices?: { text: Txt; data: string }[] };
+  type LMsg = { chatId: number; userId?: string; text: Txt; button?: { text: Txt; start?: string; url?: string;
+    /** Telegram-дағы мини апп түсінбейтін кілт болса (or_ — тапсырыс беті тек нативті қосымшада) — оған берілетін кілт */
+    tgStart?: string }; choices?: { text: Txt; data: string }[] };
   const send = async (m: LMsg) => {
     // Клиенттің хабарламалар жәшігі (0046): userId берілген әр хабар (сұрақ-батырмаларсыз) сақталады — арна жоқ болса да
     if (m.userId && !m.choices?.length) {
@@ -108,7 +110,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     // Telegram ID жоқ (тек нативті қосымша) және push токені де жоқ — жіберетін арна жоқ
     if (!m.chatId) return;
     const l = plain ? "kk" : await langOf(m.chatId, m.userId);
-    await rawSend({ chatId: m.chatId, text: pick(m.text, l), ...(m.button ? { button: { ...m.button, text: pick(m.button.text, l) } } : {}),
+    await rawSend({ chatId: m.chatId, text: pick(m.text, l), ...(m.button ? { button: { text: pick(m.button.text, l), start: m.button.tgStart ?? m.button.start, url: m.button.url } } : {}),
       ...(m.choices ? { choices: m.choices.map((c) => ({ text: pick(c.text, l), data: c.data })) } : {}) });
   };
   const safe = async (what: string, f: () => Promise<void>) => { try { await f(); } catch (e) { console.warn(`notify ${what}: ${(e as Error).message}`); } };
@@ -125,6 +127,12 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       && (!opt.pref || ({ ...venuePrefDefaults, ...(x.prefs ?? {}) })[opt.pref])).map((x) => Number(x.tg));
   };
 
+  /** Хабарға керек тапсырыс мәліметі: ұсыныс, мекеме, клиент */
+  const orderOf = async (id: string) => (await rows<{ id: string; no: string; type: string; scheduled_at: Date | null; courier: boolean; choice: Record<string, string> | null; title: string; title_ru: string | null; title_en: string | null; kind: string; venue: string; venue_id: string;
+    branch_id: string; address: string; pack_id: string; tg: string | null; uid: string; first_name: string; last_name: string | null }>(sql`
+    select o.id, o.no, o.type, o.scheduled_at, o.courier, o.choice, f.title, f.title_ru, f.title_en, v.kind, v.name as venue, v.id as venue_id, o.branch_id, b.address, o.pack_id, u.telegram_id as tg, u.id as uid, u.first_name, u.last_name
+    from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.branches b on b.id = o.branch_id join app.users u on u.id = o.user_id where o.id = ${id}`))[0];
+
   /** Басқару иесіне (иелеріне): баптау және тыныш уақыт (23:00–08:00, шұғылдан басқасы жіберілмейді — таңғы қорытындыға кіреді) */
   const toAdmins = async (kind: AdminPref, text: string, button?: { text: string; path: string }, now = new Date()) => {
     if (!adminTg.length) return;
@@ -134,28 +142,55 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     await sendAll(to, { text, ...(button ? { button: { text: button.text, url: adminUrl(button.path) } } : {}) });
   };
   const n = {
-    /** 🛒 Жаңа тапсырыс / 🗓 Жаңа жазылу → филиал кассирлері, басқарушы, иесі */
-    order: (orderId: string) => safe("order", async () => {
-      const [o] = await rows<{ no: string; type: string; scheduled_at: Date | null; courier: boolean; title: string; kind: string; venue_id: string; branch_id: string; first_name: string; last_name: string | null; choice: Record<string, string> | null }>(sql`
-        select o.no, o.type, o.scheduled_at, o.courier, o.choice, f.title, v.kind, v.id as venue_id, o.branch_id, u.first_name, u.last_name
-        from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.users u on u.id = o.user_id where o.id = ${orderId}`);
+    /** 🛒 Жаңа тапсырыс / 🗓 Жаңа жазылу → филиал кассирлері, басқарушы, иесі. movedFrom — клиент жоспарын осы уақыттан ауыстырды */
+    order: (orderId: string, movedFrom?: Date) => safe("order", async () => {
+      const o = await orderOf(orderId);
       if (!o) return;
-      const to = await staff(o.venue_id, ["owner", "manager", "cashier"], { branchId: o.branch_id, pref: "newOrder" });
       const at = o.scheduled_at ? whenL(new Date(o.scheduled_at)) : { kk: "қазір (~15 мин)", ru: "сейчас (~15 мин)" };
+      const was = movedFrom ? whenL(movedFrom) : null;
       const who = short(o.first_name, o.last_name);
       const ch = o.choice && Object.keys(o.choice).length ? ` (${Object.values(o.choice).join(", ")})` : "";
-      const text = o.kind === "hair" && o.type === "plan"
+      const text = was
+        ? o.kind === "hair" ? L(`🔁 Жазылу ауыстырылды: ${head(o.title)}, ${at.kk} (бұрын: ${was.kk}) • ${who}`, `🔁 Запись перенесена: ${head(o.title)}, ${at.ru} (было: ${was.ru}) • ${who}`)
+          : L(`🔁 Жоспар ауыстырылды, тапсырыс № ${o.no}: ${head(o.title)} ×1${ch}, алу ${at.kk} (бұрын: ${was.kk}) • ${who}`, `🔁 План перенесён, заказ № ${o.no}: ${head(o.title)} ×1${ch}, получение ${at.ru} (было: ${was.ru}) • ${who}`)
+        : o.kind === "hair" && o.type === "plan"
         ? L(`🗓 Жаңа жазылу: ${head(o.title)}, ${at.kk} • ${who}`, `🗓 Новая запись: ${head(o.title)}, ${at.ru} • ${who}`)
         : L(`🛒 Жаңа тапсырыс № ${o.no}: ${head(o.title)} ×1${ch}, ${o.type === "plan" ? "алу " + at.kk : "қазір алады (~15 мин)"}${o.courier ? ", курьер" : ""} • ${who}`,
           `🛒 Новый заказ № ${o.no}: ${head(o.title)} ×1${ch}, ${o.type === "plan" ? "получение " + at.ru : "заберёт сейчас (~15 мин)"}${o.courier ? ", курьер" : ""} • ${who}`);
-      await sendAll(to, { text, button: { text: L("Ашу", "Открыть"), start: `vo_${orderId}` } });
+      await sendAll(await staff(o.venue_id, ["owner", "manager", "cashier"], { branchId: o.branch_id, pref: "newOrder" }), { text, button: { text: L("Ашу", "Открыть"), start: `vo_${orderId}` } });
+    }),
+    /** ↩️ Клиент бас тартты → сол филиалдың қызметкерлеріне: уақыт босады, дайындаудың қажеті жоқ */
+    orderCancelled: (orderId: string) => safe("orderCancelled", async () => {
+      const o = await orderOf(orderId);
+      if (!o) return;
+      const at = o.scheduled_at ? whenL(new Date(o.scheduled_at)) : null; const who = short(o.first_name, o.last_name);
+      const text = o.kind === "hair" && at
+        ? L(`↩️ Клиент жазылудан бас тартты: ${head(o.title)}, ${at.kk} • ${who}. Бұл уақыт босады.`, `↩️ Клиент отменил запись: ${head(o.title)}, ${at.ru} • ${who}. Это время свободно.`)
+        : L(`↩️ Клиент № ${o.no} тапсырыстан бас тартты: ${head(o.title)} ×1${at ? ", " + at.kk : ""} • ${who}. Дайындаудың қажеті жоқ.`, `↩️ Клиент отменил заказ № ${o.no}: ${head(o.title)} ×1${at ? ", " + at.ru : ""} • ${who}. Готовить не нужно.`);
+      await sendAll(await staff(o.venue_id, ["owner", "manager", "cashier"], { branchId: o.branch_id, pref: "newOrder" }), { text, button: { text: L("Ашу", "Открыть"), start: `vo_${orderId}` } });
+    }),
+    /** Клиентке: мекеме жоспарланған уақытты жауып тастады (orders.ts markClosedPlans) */
+    planClosed: (orderId: string) => safe("planClosed", async () => {
+      const o = await orderOf(orderId);
+      if (!o?.scheduled_at) return;
+      const at = whenL(new Date(o.scheduled_at));
+      await send({ chatId: Number(o.tg ?? 0), userId: o.uid, text: L(`🚪 ${o.venue} ${at.kk} жабық болады. Жоспарыңызды басқа уақытқа тегін ауыстырыңыз не бас тартыңыз. Ештеңе істемесеңіз де, бірлігіңіз пакетке қайтады.`,
+        `🚪 ${o.venue}: ${at.ru} будет закрыто. Бесплатно перенесите план на другое время или отмените его. Даже если ничего не делать, единица вернётся в пакет.`,
+        `🚪 ${o.venue} will be closed ${at.en}. Move your plan to another time for free or cancel it. Even if you do nothing, the unit goes back to your pack.`), button: { text: L("Ашу", "Открыть", "Open"), start: `or_${orderId}`, tgStart: `pk_${o.pack_id}` } });
+    }),
+    /** Клиентке: мекеме тапсырысты орындамады, бірлік қайтты (orders.ts closeStaleOrders) */
+    orderFailed: (orderId: string) => safe("orderFailed", async () => {
+      const o = await orderOf(orderId);
+      if (!o) return;
+      await send({ chatId: Number(o.tg ?? 0), userId: o.uid, text: L(`↩️ ${o.venue} № ${o.no} тапсырысыңызды орындамады. 1 бірлік пакетіңізге қайтты.`, `↩️ ${o.venue} не выполнило заказ № ${o.no}. 1 единица вернулась в ваш пакет.`, `↩️ ${o.venue} didn’t fulfil order #${o.no}. 1 unit is back in your pack.`),
+        button: { text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `pk_${o.pack_id}` } });
     }),
 
     /** Клиентке: тапсырыс дайын */
     orderReady: (orderId: string) => safe("orderReady", async () => {
       const [o] = await rows<{ tg: string; uid?: string; no: string; code: string; name: string; pack_id: string }>(sql`
         select u.telegram_id as tg, u.id as uid, o.no, o.code, v.name, o.pack_id from app.orders o join app.users u on u.id = o.user_id join app.branches b on b.id = o.branch_id join app.venues v on v.id = b.venue_id where o.id = ${orderId}`);
-      if (o) await send({ chatId: Number(o.tg), userId: o.uid, text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`, `🍽 Order #${o.no} is ready at ${o.name}. Tell the cashier your code: ${o.code}.`), button: { text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `pk_${o.pack_id}` } });
+      if (o) await send({ chatId: Number(o.tg), userId: o.uid, text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`, `🍽 Order #${o.no} is ready at ${o.name}. Tell the cashier your code: ${o.code}.`), button: { text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `or_${orderId}`, tgStart: `pk_${o.pack_id}` } });
     }),
 
     /** Жіберушіге: алушы сыйлыққа «Рақмет» айтты (Duet 2 · 18, алушы беті) */
@@ -313,7 +348,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
 
     /** Жоспарлы жұмыс (Cloud Scheduler, 15 минут сайын): өтінім нәтижелері, 22:00 күндік қорытынды, 10:00 мерзім ескертуі */
     tick: async (now = new Date()) => {
-      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, expiry1: 0, expired: 0, burned: 0, offerClosed: 0, giftPhone: 0, follow: 0, pushDead: 0 };
+      const out = { applications: 0, daily: 0, expiry: 0, expiry5: 0, priorAsked: 0, bonus: 0, bonusSoon: 0, venueAsked: 0, soldOut: 0, restock: 0, lastUnit: 0, idle: 0, savings: 0, saleEnded: 0, expiry1: 0, expired: 0, burned: 0, offerClosed: 0, giftPhone: 0, follow: 0, pushDead: 0, planRemind: 0 };
       const settings = await getSettings(db); const feat = settings.features;
       // 🎁 Күйген бірлік → клиентке Medeo бонусы (мекемеге үлес жоқ — Патша, 2026-11-17). Бонус өшірулі болса — дерекқорға жазылады, хабар бармайды
       for (const b of await creditBreakage(db, now, Number(opts.feePct ?? 10)).catch((e) => { console.error("creditBreakage", e); return []; })) {
@@ -360,6 +395,32 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       for (const a of await rows<{ id: string }>(sql`select a.id from app.venue_applications a where a.status in ('approved','need_info','rejected')
           and coalesce(a.decided_at, a.submitted_at, a.created_at) > now() - interval '14 days'
           and not exists (select 1 from app.notify_log l where l.key = 'app:' || a.id || ':' || a.status)`)) { await n.application(a.id); out.applications++; }
+
+      // 🗓 Жоспар туралы еске салу (клиентке). Біріншісі — уақытына 3 сағат қалғанда: әлі тегін ауыстыруға болады (2 сағат ережесі);
+      // ол сәт 09:00-ге дейінгі ерте уақытқа түссе — алдыңғы күні 20:00-де. Екіншісі — шығар алдында (30–45 минут). Жаңа ғана жоспарлағанға бірден жазбаймыз.
+      await safe("planRemind", async () => {
+        const list = await rows<{ id: string; at: Date; made: Date }>(sql`select o.id, o.scheduled_at as at, o.created_at as made from app.orders o where o.type = 'plan' and o.status in ('sent','accepted','ready')
+          and o.scheduled_at > ${now}::timestamptz and o.scheduled_at < ${now}::timestamptz + interval '27 hours' and not exists (select 1 from app.notify_log l where l.key = 'pclosed:' || o.id) order by o.scheduled_at limit 500`);
+        for (const p of list) {
+          const at = new Date(p.at).getTime(), made = new Date(p.made).getTime(), t = now.getTime();
+          let early = at - 3 * 3600_000;
+          if (hourAt(new Date(early)) < 9) early = new Date(`${ymd(new Date(early))}T00:00:00+05:00`).getTime() - 4 * 3600_000;
+          const near = at - t <= 45 * 60_000 && at - made >= 90 * 60_000;
+          const soon = !near && t >= early && at - t > 125 * 60_000 && early - made >= 2 * 3600_000;
+          if (!near && !soon) continue;
+          if (!(await once(`${near ? "plan1" : "plan3"}:${p.id}`))) continue;
+          const o = await orderOf(p.id); if (!o) continue;
+          const w = { kk: when(new Date(at), now, "kk"), ru: when(new Date(at), now, "ru"), en: when(new Date(at), now, "en") };
+          const name = { kk: head(o.title), ru: o.title_ru ?? head(o.title), en: titleEn(o.title, o.title_ru, o.title_en) };
+          const tail = near ? { kk: ` Мекенжайы: ${o.address}.`, ru: ` Адрес: ${o.address}.`, en: ` Address: ${o.address}.` }
+            : { kk: " Келе алмасаңыз, уақытына 2 сағат қалғанша тегін ауыстыра аласыз.", ru: " Если не успеваете, перенести можно бесплатно, пока до начала больше 2 часов.", en: " Can’t make it? You can move it for free until 2 hours before." };
+          await send({ chatId: Number(o.tg ?? 0), userId: o.uid, text: o.kind === "hair"
+            ? L(`🗓 Жазылуыңыз ${w.kk}: ${o.venue}, ${name.kk}.${tail.kk}`, `🗓 Ваша запись ${w.ru}: ${o.venue}, ${name.ru}.${tail.ru}`, `🗓 Your booking is ${w.en}: ${o.venue}, ${name.en}.${tail.en}`)
+            : L(`🗓 Жоспарыңыз ${w.kk}: ${o.venue}, ${name.kk}.${tail.kk}`, `🗓 Ваш план ${w.ru}: ${o.venue}, ${name.ru}.${tail.ru}`, `🗓 Your plan is ${w.en}: ${o.venue}, ${name.en}.${tail.en}`),
+            button: { text: L("Ашу", "Открыть", "Open"), start: `or_${o.id}`, tgStart: `pk_${o.pack_id}` } }).catch(() => null);
+          out.planRemind++;
+        }
+      });
 
       const h = hourAt(now); const day = ymd(now);
       if (h >= 22) {

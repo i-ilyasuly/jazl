@@ -5,6 +5,13 @@ import { useEffect, useState } from 'react';
 import { MON_EN, MON_KK, MON_RU, MONTHS_KK, MONTHS_RU, MONTH_FULL_EN, MONTH_FULL_KK, MONTH_FULL_RU, MONTH_IN_KK, MONTH_IN_RU, MONTH_SHORT_KK, MONTH_SHORT_RU } from '@/catalog/dict';
 import { byLang, type Lang } from '@/i18n';
 
+/** Қазақстан уақыты — UTC+5 (2024-03-01-ден бүкіл ел). Ескі Android-та белдеу UTC+6 болып қалады, шетелде — бөлек: ондай телефонда «13:00» басқа сәт
+ *  болып кетер еді. Жоспардың уақыты мекеменің сағатымен саналады.
+ *  wall — сәтті «Алматыдағы қабырға сағатына» айналдырады: getHours/getDate/… сонда Алматы мәнін береді. unwall — кері (сәтке). */
+const KZ = 300;
+export const wall = (x: Date | string | number) => { const d = new Date(x); return new Date(d.getTime() + (KZ + d.getTimezoneOffset()) * 60_000); };
+export const unwall = (w: Date) => new Date(w.getTime() - (KZ + w.getTimezoneOffset()) * 60_000);
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayStart = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
 

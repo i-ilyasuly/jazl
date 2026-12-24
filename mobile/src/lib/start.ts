@@ -1,5 +1,5 @@
 // Бот / push / сілтеме кілттері (backend notify.ts `start`, mini app startapp) → қосымша беті.
-// pk_<id> — пакет, offer_<slug> — ұсыныс, gift_<код> — сыйлық, rc_<№> — чек, p_bonus / p_savings / p_packs — профиль беттері.
+// pk_<id> — пакет, or_<id> — тапсырыс не жоспар, offer_<slug> — ұсыныс, gift_<код> — сыйлық, rc_<№> — чек, p_bonus / p_savings / p_packs — профиль беттері.
 // Мекеме панелінің кілттері (v_…, vo_…, vc_…) клиент қосымшасында жоқ — Басты бет. Өшірулі мүмкіндіктің кілті де — Басты бет
 // (қосқыш әлі белгісіз болса, беттің өзі шешеді: lib/features.tsx withFeature).
 import { featureStore, type Feature } from './feature-store';
@@ -11,6 +11,7 @@ export function pathForStart(start: string | null | undefined): string | null {
   if (!s) return null;
   const tail = (p: string) => encodeURIComponent(s.slice(p.length));
   if (/^pk_[0-9a-f-]{36}$/i.test(s)) return `/pack/${tail('pk_')}`;
+  if (/^or_[0-9a-f-]{36}$/i.test(s)) return `/ticket/${tail('or_')}`;
   if (/^offer_[\w-]{1,80}$/.test(s)) return `/offer/${tail('offer_')}`;
   if (/^gift_[\w-]{4,40}$/.test(s)) return off('gifts') ? '/' : `/gift-open/${tail('gift_')}`;
   if (/^rc_[\w-]{1,20}$/.test(s)) return `/receipt/${tail('rc_')}`;

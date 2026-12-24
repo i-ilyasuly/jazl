@@ -3,6 +3,7 @@ import { pathForStart, startFromUrl } from './start';
 describe('бот/push кілттері → бет', () => {
   it('кілттер', () => {
     expect(pathForStart('pk_0f8c3e8a-1111-4a2b-9c3d-123456789abc')).toBe('/pack/0f8c3e8a-1111-4a2b-9c3d-123456789abc');
+    expect(pathForStart('or_0f8c3e8a-1111-4a2b-9c3d-123456789abc')).toBe('/ticket/0f8c3e8a-1111-4a2b-9c3d-123456789abc');
     expect(pathForStart('offer_doner')).toBe('/offer/doner');
     expect(pathForStart('gift_ab12cd34ef')).toBe('/gift-open/ab12cd34ef');
     expect(pathForStart('rc_100185')).toBe('/receipt/100185');

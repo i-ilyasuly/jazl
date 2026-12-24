@@ -1022,7 +1022,7 @@ export function adminWebRoutes(cfg: Config, db: Db) {
     const h = createHash("sha256").update(b.data.token).digest("hex");
     const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as
       { id: string; tg_user: Tg | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
-    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() < Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() <= Date.now())) return c.json({ ok: false, error: "expired" }, 410);
     if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
     if (new Date(row.confirmed_at).getTime() < Date.now() - 5 * 60_000) return c.json({ ok: false, error: "expired" }, 410);
     const consume = async () => (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null returning id`)).rows.length > 0;

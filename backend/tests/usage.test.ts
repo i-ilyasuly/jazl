@@ -172,6 +172,8 @@ d("B3 қолдану", () => {
     expect((await post("/v1/venue/orders/verify", { code: o.code }, 902)).status).toBe(200);
     expect((await (await status(o.id, "accepted")).json()).error).toBe("order_done");
     const m = (await plan(p, inHours(50))).order;
+    expect((await (await status(m.id, "missed")).json()).error).toBe("too_early"); // уақыты келмей тұрып «Келмеді» басылмайды
+    await dbh.pool.query("update app.orders set scheduled_at = now() - interval '1 minute' where id = $1", [m.id]);
     expect((await status(m.id, "missed")).status).toBe(200);
     expect((await (await status(m.id, "accepted")).json()).error).toBe("order_missed");
     expect((await left(p)).units_left).toBe(2);

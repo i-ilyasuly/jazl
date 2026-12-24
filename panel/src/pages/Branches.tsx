@@ -2,8 +2,11 @@
 import { useState } from "react";
 import { MapPin, Plus, Store } from "lucide-react";
 import { useL } from "../i18n";
-import { Card, Chip, Empty, Field, Load, Modal, PageHead, Skeleton, Toggle, useAction } from "../ui";
+import { Card, Chip, Empty, Field, Load, Modal, PageHead, Skeleton, Toggle, useAction, useToast } from "../ui";
 import { hm, isToday, dayMonth, num, useCurrent, useData, V, loadStaff, type Branch } from "../venue";
+
+/** Уақыты жабылған жоспарлар болса, сақтаған соң айтамыз: клиенттеріне хабар барды, бірлігі сақталады */
+const plansNote = (L: (kk: string, ru: string) => string, n: number | undefined, base: string) => (n ? `${base}. ${L(`Осы уақытқа жазылған ${n} клиентке хабарладық`, `Уведомили клиентов, записанных на это время: ${n}`)}` : base);
 
 export default function Branches() {
   const L = useL();
@@ -13,7 +16,7 @@ export default function Branches() {
   const [edit, setEdit] = useState<Branch | null>(null);
   const [close, setClose] = useState<Branch | null>(null);
   const [add, setAdd] = useState(false);
-  const { busy, run } = useAction();
+  const { busy, run } = useAction(); const toast = useToast();
   const owner = cur.role === "owner";
   const refresh = async () => { await q.reload(); await loadStaff().catch(() => null); };
   return (
@@ -36,14 +39,14 @@ export default function Branches() {
                 <button className="btn secondary s" onClick={() => setEdit(b)}>{L("Өңдеу", "Изменить")}</button>
                 {closed ? <button className="btn secondary s" disabled={busy} onClick={() => run(async () => { await V.openBranch(vid, b.id); await q.reload(); }, L("Филиал ашылды", "Филиал открыт"))}>{L("Ашу", "Открыть")}</button>
                   : <button className="btn ghost s" onClick={() => setClose(b)}>{L("Уақытша жабу", "Временно закрыть")}</button>}
-                {owner && d.branches.length > 1 && <button className="btn danger s" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => { if (confirm(L("Филиалды өшіру? Тарихы сақталады.", "Удалить филиал? История сохранится."))) void run(async () => { await V.removeBranch(vid, b.id); await refresh(); }, L("Өшірілді", "Удалено")); }}>{L("Өшіру", "Удалить")}</button>}
+                {owner && d.branches.length > 1 && <button className="btn danger s" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => { if (confirm(L("Филиалды өшіру? Тарихы сақталады. Алдағы жоспары бар клиенттерге хабар барады.", "Удалить филиал? История сохранится. Клиентам с будущими записями придёт уведомление."))) void run(async () => { const r = await V.removeBranch(vid, b.id); await refresh(); toast(plansNote(L, r.plans, L("Өшірілді", "Удалено"))); }); }}>{L("Өшіру", "Удалить")}</button>}
               </div>
             </Card>
           );
         })}</div>
       ) : <div className="card"><Empty icon={<Store size={20} />} title={L("Филиал жоқ", "Филиалов нет")} /></div>}</Load>
       {add && <AddModal vid={vid} onClose={() => setAdd(false)} onDone={async () => { setAdd(false); await refresh(); }} />}
-      {edit && <EditModal vid={vid} b={edit} onClose={() => setEdit(null)} onDone={async () => { setEdit(null); await refresh(); }} />}
+      {edit && <EditModal vid={vid} hair={cur.venue.kind === "hair"} b={edit} onClose={() => setEdit(null)} onDone={async () => { setEdit(null); await refresh(); }} />}
       {close && <CloseModal vid={vid} b={close} onClose={() => setClose(null)} onDone={async () => { setClose(null); await q.reload(); }} />}
     </>
   );
@@ -70,14 +73,16 @@ function AddModal({ vid, onClose, onDone }: { vid: string; onClose: () => void; 
   );
 }
 
-function EditModal({ vid, b, onClose, onDone }: { vid: string; b: Branch; onClose: () => void; onDone: () => void }) {
-  const L = useL(); const { busy, run } = useAction();
+function EditModal({ vid, hair, b, onClose, onDone }: { vid: string; hair: boolean; b: Branch; onClose: () => void; onDone: () => void }) {
+  const L = useL(); const { busy, run } = useAction(); const toast = useToast();
+  const hasCap = b.slotCapacity !== undefined; // ескі сервер бұл өрісті білмейді: ондайда көрсетпейміз де, жібермейміз де
+  const [cap, setCap] = useState(b.slotCapacity ? String(b.slotCapacity) : "");
   const [address, setAddress] = useState(b.address);
   const [is247, set247] = useState(b.is247);
   const [days, setDays] = useState(b.hours?.days?.length === 7 ? b.hours.days : Array.from({ length: 7 }, () => ({ on: true, open: "09:00", close: "22:00" })));
   const save = async () => {
-    const r = await run(() => V.saveBranch(vid, b.id, { address: address.trim(), is247, days, holidays: b.holidays ?? [], ...(b.lat != null && b.lng != null ? { lat: b.lat, lng: b.lng } : {}) }), L("Сақталды", "Сохранено"));
-    if (r) onDone();
+    const r = await run(() => V.saveBranch(vid, b.id, { address: address.trim(), is247, days, holidays: b.holidays ?? [], ...(hasCap ? { slotCapacity: Number(cap) || null } : {}), ...(b.lat != null && b.lng != null ? { lat: b.lat, lng: b.lng } : {}) }));
+    if (r) { toast(plansNote(L, r.plans, L("Сақталды", "Сохранено"))); onDone(); }
   };
   return (
     <Modal wide title={L("Филиалды өңдеу", "Изменить филиал")} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || address.trim().length < 3} onClick={save}>{L("Сақтау", "Сохранить")}</button></>}>
@@ -93,18 +98,22 @@ function EditModal({ vid, b, onClose, onDone }: { vid: string; b: Branch; onClos
           </> : <span className="c3">{L("Демалыс", "Выходной")}</span>}
         </div>
       ))}</div>}
+      {hasCap && <Field label={L("Бір уақытқа неше клиент жазыла алады", "Сколько клиентов можно записать на одно время")}
+        hint={hair ? L("Мысалы, екі шебер болса — 2. Бос қалса — 1 клиент.", "Например, если два мастера — 2. Пусто — 1 клиент.") : L("Бос қалса — шектеусіз.", "Пусто — без ограничений.")}>
+        <input inputMode="numeric" maxLength={2} value={cap} placeholder={hair ? "1" : L("Шектеусіз", "Без ограничений")} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); setCap(n ? String(Math.min(50, n)) : ""); }} />
+      </Field>}
     </Modal>
   );
 }
 
 function CloseModal({ vid, b, onClose, onDone }: { vid: string; b: Branch; onClose: () => void; onDone: () => void }) {
-  const L = useL(); const { busy, run } = useAction();
+  const L = useL(); const { busy, run } = useAction(); const toast = useToast();
   const [f, setF] = useState<"1h" | "3h" | "today" | "tomorrow">("1h");
   const [reason, setReason] = useState("");
   const opts: [typeof f, string, string][] = [["1h", "1 сағат", "1 час"], ["3h", "3 сағат", "3 часа"], ["today", "Бүгін күні бойы", "До конца дня"], ["tomorrow", "Ертеңге дейін", "До завтра"]];
   return (
-    <Modal title={L("Уақытша жабу", "Временно закрыть")} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn danger" disabled={busy} onClick={async () => { const r = await run(() => V.closeBranch(vid, b.id, f, reason.trim()), L("Филиал жабылды", "Филиал закрыт")); if (r) onDone(); }}>{L("Жабу", "Закрыть")}</button></>}>
-      <div className="t-s c2">{b.address}. {L("Клиенттер бұл уақытта тапсырыс бере алмайды.", "В это время клиенты не смогут оформить заказ.")}</div>
+    <Modal title={L("Уақытша жабу", "Временно закрыть")} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn danger" disabled={busy} onClick={async () => { const r = await run(() => V.closeBranch(vid, b.id, f, reason.trim())); if (r) { toast(plansNote(L, r.plans, L("Филиал жабылды", "Филиал закрыт"))); onDone(); } }}>{L("Жабу", "Закрыть")}</button></>}>
+      <div className="t-s c2">{b.address}. {L("Клиенттер бұл уақытта тапсырыс бере алмайды.", "В это время клиенты не смогут оформить заказ.")} {L("Осы уақытқа жазылғандарға өзіміз хабарлаймыз.", "Тех, кто записан на это время, мы уведомим сами.")}</div>
       <div className="col" style={{ gap: 6 }}>{opts.map(([k, kk, ru]) => <label key={k} className="row t-s"><input type="radio" name="for" checked={f === k} onChange={() => setF(k)} />{L(kk, ru)}</label>)}</div>
       <Field label={L("Себебі (міндетті емес)", "Причина (необязательно)")}><input maxLength={40} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={L("Санитарлық күн", "Санитарный день")} /></Field>
     </Modal>

@@ -28,7 +28,7 @@ import { actionError, cancelOrder, usePackBranches, useOrders, usePacks, useRefr
 import { Thumb } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { choiceItem } from '@/packs/Choice';
-import { dayMonth, hhmm, useNow } from '@/packs/time';
+import { dayMonth, hhmm, useNow, wall } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
 import { BigButton, NavCircle, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -126,12 +126,14 @@ export default function TicketScreen() {
   let big: string | null;
   let sub: string;
   if (o.status === 'cancelled') { head = { text: t('Бас тартылды'), tone: 'dDanger' }; big = null; sub = t('Бірлік пакетке қайтарылды — ештеңе жоғалтпадыңыз.'); }
-  else if (o.status === 'failed') { head = { text: t('Тапсырыс мекемеге жетпеді'), tone: 'dDanger' }; big = null; sub = t('Бірлік пакетке бірден қайтарылды — ештеңе жоғалтпадыңыз. Жоспарлап көріңіз не мекемеге барып, QR-ды сканерлеңіз.'); }
+  else if (o.status === 'failed') { head = { text: t('Мекеме тапсырысты орындамады'), tone: 'dDanger' }; big = null; sub = t('Бірлік пакетке қайтарылды — ештеңе жоғалтпадыңыз. Жоспарлап көріңіз не мекемеге барып, QR-ды сканерлеңіз.'); }
+  else if (o.status === 'missed' && plan) { head = { text: t('Жоспар уақыты өтіп кетті'), tone: 'dDanger' }; big = null; sub = t('Кассада код айтылмады — бірлік пакеттен жұмсалды. Бұл қате болса, көмекке жазыңыз.'); }
   else if (o.status === 'missed') { head = { text: t('Тапсырыс алынбады'), tone: 'dDanger' }; big = null; sub = t('Мекеме дайындады, бірақ тапсырыс алынбады — бірлік пакеттен жұмсалды.'); }
   else if (plan && at) {
     head = { text: o.status === 'done' ? t('Орындалды') : o.kind === 'hair' ? t('Жазылдыңыз') : t('Жоспарланды'), tone: o.status === 'done' ? 'success' : 'accentInk' };
-    big = hhmm(at);
-    sub = [`${byLang(lang, { kk: WEEKDAY_KK, ru: WEEKDAY_RU, en: WEEKDAY_EN })[(at.getDay() + 6) % 7]}, ${dayMonth(at, lang)}`, o.venue].filter(Boolean).join(' · ');
+    const w = wall(at); // мекеменің (Алматы) уақыты
+    big = hhmm(w);
+    sub = [`${byLang(lang, { kk: WEEKDAY_KK, ru: WEEKDAY_RU, en: WEEKDAY_EN })[(w.getDay() + 6) % 7]}, ${dayMonth(w, lang)}`, o.venue].filter(Boolean).join(' · ');
   } else if (o.status === 'done') { head = { text: t('Тапсырыс берілді'), tone: 'success' }; big = t('Рақмет!'); sub = o.venue ?? ''; }
   else if (o.status === 'ready') { head = { text: t('Тапсырыс дайын'), tone: 'success' }; big = t('Алып кетіңіз'); sub = [o.venue, t('кассада кодты айтыңыз')].filter(Boolean).join(' · '); }
   else {
@@ -142,7 +144,8 @@ export default function TicketScreen() {
   const progress = Math.min(0.9, Math.max(0.15, elapsed / PREP_MS));
   const stages = [t('Қабылданды'), t('Дайындалуда'), t('Дайын')];
   const showCode = live;
-  const free = plan && at ? at.getTime() - now >= FREE_MS : o.status === 'sent';
+  const shut = plan && live && Boolean(o.closed); // мекеме бұл уақытты жауып тастады
+  const free = plan && at ? shut || at.getTime() - now >= FREE_MS : o.status === 'sent';
 
   const bottom = !live ? undefined : plan ? (
     <>
@@ -150,7 +153,7 @@ export default function TicketScreen() {
         <View style={{ flex: 1 }}><BigButton testID="plan-cancel" tone="soft" title={t('Бас тарту')} onPress={() => setAsk(true)} /></View>
         <View style={{ flex: 1 }}><BigButton testID="plan-move" title={t('Ауыстыру')} disabled={!free} onPress={() => router.push({ pathname: '/plan/[pack]', params: { pack: o.packId, branch: o.branchId, move: o.id, choice: o.choice ? JSON.stringify(o.choice) : '' } })} /></View>
       </View>
-      <Text type="caption" color="ink3" align="center">{t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
+      <Text type="caption" color="ink3" align="center">{shut ? t('Мекеме жабық болатындықтан, ауыстыру мен бас тарту тегін') : t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
     </>
   ) : o.status === 'ready' ? undefined : (
     <>
@@ -166,6 +169,13 @@ export default function TicketScreen() {
         {big ? <Text type="display" align="center" numberOfLines={1} adjustsFontSizeToFit>{big}</Text> : null}
         {sub ? <Text type="caption" color="ink2" align="center">{sub}</Text> : null}
       </View>
+
+      {shut ? (
+        <View testID="ticket-closed" accessibilityRole="alert" style={{ gap: z(4), padding: z(16), borderRadius: z(16), backgroundColor: c.warningSoft }}>
+          <Text type="bodyStrong" color="warning">{t('Мекеме бұл уақытта жабық болады')}</Text>
+          <Text type="caption" color="ink">{t('Жоспарды басқа уақытқа тегін ауыстырыңыз не бас тартыңыз. Ештеңе істемесеңіз де, бірлік пакетке қайтады.')}</Text>
+        </View>
+      ) : null}
 
       {!plan && (live || o.status === 'done') ? (
         <View style={{ gap: z(8) }} accessibilityLabel={stages[Math.min(step, 2)]}>
@@ -229,7 +239,7 @@ export default function TicketScreen() {
             <Text type="body" color="ink2" align="center">{plan ? t('Жоспарға 2 сағат қалғанға дейін тегін бас тарта аласыз. Кейін немесе келмесеңіз, пакеттен бір бірлік жұмсалады.') : tt('Мекеме тапсырысты қабылдағанша бас тарта аласыз — {0} пакетке бірден қайтады.', [unit])}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), borderRadius: z(12), paddingVertical: z(8), paddingHorizontal: z(12), backgroundColor: free ? c.successSoft : c.warningSoft }}>
               <Icon name={free ? 'check' : 'warn'} size={z(16)} color={free ? 'success' : 'warning'} />
-              <Text type="caption" color={free ? 'success' : 'warning'} style={{ flexShrink: 1 }}>{plan ? (free ? t('Қазір тегін: жоспарға 2 сағаттан артық бар') : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')) : free ? t('Мекеме әлі қабылдамаған — бас тартуға болады') : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
+              <Text type="caption" color={free ? 'success' : 'warning'} style={{ flexShrink: 1 }}>{plan ? (free ? (shut ? t('Мекеме жабық болатындықтан, ауыстыру мен бас тарту тегін') : t('Қазір тегін: жоспарға 2 сағаттан артық бар')) : t('2 сағаттан аз қалды — тегін бас тарту мүмкін емес')) : free ? t('Мекеме әлі қабылдамаған — бас тартуға болады') : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
             </View>
             <HoldButton testID="cancel-yes" title={t('Ұстап тұрып бас тарту')} confirmedTitle={t('Бас тартылуда…')} disabled={!free} busy={busy} onConfirm={doCancel} style={{ alignSelf: 'stretch' }} />
             <View style={{ alignSelf: 'stretch' }}><BigButton tone="soft" title={t('Жоқ')} onPress={() => setAsk(false)} /></View>

@@ -30,6 +30,7 @@ import { complaintRoutes } from "./routes/complaints.js";
 import { paymentRoutes, paymentWebhookRoutes } from "./routes/payments.js";
 import { iikoRoutes, iikoWebhookRoutes } from "./iiko/routes.js";
 import { iikoTick } from "./iiko/index.js";
+import { closeStaleOrders } from "./orders.js";
 import { adminFileRoutes, adminRoutes, adminSigOk, adminWebRoutes } from "./routes/admin.js";
 import { safeEqual } from "./secret.js";
 import { clientIp, rateLimit, type LimitRule } from "./rateLimit.js";
@@ -131,6 +132,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     if (!cfg.CRON_KEY || !safeEqual(c.req.header("X-Cron-Key") ?? "", cfg.CRON_KEY)) return c.json({ ok: false, error: "not_found" }, 404);
     await returnPendingGifts(db).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
     await keepHiddenBonus(db).catch((e) => { console.error("keepHiddenBonus", e); return 0; }); // бонус өшірулі болса — жазылған бонус мерзімі бітіп кетпейді
+    const stale = await closeStaleOrders(db, cfg, notify).catch((e) => { console.error("closeStaleOrders", e); return null; }); // бір тәулік жабылмаған тапсырыс, жоспар
     const sent = await notify.tick();
     await refreshVenueScores(db, cfg, notify).catch((e) => console.error("venueScore", e)); // сенімділік, комиссия деңгейі
     const renewed = await autoRenewTick(db, cfg, notify).catch((e) => { console.error("autoRenew", e); return 0; }); // автожаңарту
@@ -140,7 +142,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     const iiko = await iikoTick(db, cfg).catch((e) => { console.error("iiko", e); return null; }); // iiko кассасына тапсырыстар
     const reviewAi = await moderatePending(db, cfg).catch((e) => { console.error("review ai", e); return null; }); // пікірлердің Gemini тексерісі
     await setSetting(db, "lastTick", new Date().toISOString()).catch(() => null);
-    return c.json({ ok: true, sent, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
+    return c.json({ ok: true, sent, stale, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
   });
   // IP тақырыбын тексеру (аудит 2026-11-25): Cloud Run X-Forwarded-For-ды қалай құратынын көру үшін. Тек CRON_KEY-мен.
   app.get("/cron/ip", (c) => {

@@ -14,6 +14,9 @@ export default function Orders() {
   const [code, setCode] = useState(false);
   const { busy, run } = useAction();
   useEffect(() => { const t = setInterval(() => void q.reload(), 15_000); return () => clearInterval(t); }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  // «Келмеді» — тек уақыты өткен соң (сервердің ережесі: жоспар уақыты, «қазір» тапсырысы — 15 минут); «Дайын» — тек жоспар күні: әйтпесе клиентке «дайын» деген хабар ерте барады
+  const late = (o: VOrder) => Date.now() >= (o.scheduledAt ? Date.parse(o.scheduledAt) : Date.parse(o.createdAt) + 15 * 60_000);
+  const due = (o: VOrder) => !o.scheduledAt || isToday(o.scheduledAt) || late(o);
   const mine = (o: VOrder) => !cur.branches.length || cur.branches.some((b) => b.id === o.branchId);
   const status = (s: string) => s === "sent" ? <Chip tone="blue" dot>{L("Жаңа", "Новый")}</Chip> : s === "accepted" ? <Chip tone="amber" dot>{L("Дайындалуда", "Готовится")}</Chip> : s === "ready" ? <Chip tone="green" dot>{L("Дайын", "Готов")}</Chip> : <Chip>{s}</Chip>;
   const set = (o: VOrder, s: "accepted" | "ready" | "missed") => run(async () => { try { await V.setOrderStatus(o.id, s); } finally { await q.reload(); } }, s === "accepted" ? L("Қабылданды", "Принят") : s === "ready" ? L("Клиентке «дайын» деп хабарладық", "Клиенту сообщили «готов»") : L("Белгіленді", "Отмечено"));
@@ -45,9 +48,9 @@ export default function Orders() {
                   {status(o.status)}
                   <div className="row">
                     {o.status === "sent" && <button className="btn primary s" disabled={busy} onClick={() => set(o, "accepted")}><Check size={14} />{L("Қабылдау", "Принять")}</button>}
-                    {o.status === "accepted" && <button className="btn primary s" disabled={busy} onClick={() => set(o, "ready")}><PackageCheck size={14} />{L("Дайын", "Готово")}</button>}
+                    {o.status === "accepted" && due(o) && <button className="btn primary s" disabled={busy} onClick={() => set(o, "ready")}><PackageCheck size={14} />{L("Дайын", "Готово")}</button>}
                     {o.status === "ready" && <button className="btn secondary s" onClick={() => setCode(true)}><KeyRound size={14} />{L("Беру", "Выдать")}</button>}
-                    {o.status !== "sent" && <button className="btn ghost s" disabled={busy} onClick={() => set(o, "missed")} title={L("Клиент келмеді", "Клиент не пришёл")}><X size={14} /></button>}
+                    {late(o) && <button className="btn ghost s" disabled={busy} onClick={() => { if (confirm(L(`№${o.no} ${o.customer}: клиент келмеді ме? Бірлігі жұмсалады, кері қайтаруға болмайды.`, `№${o.no} ${o.customer}: клиент не пришёл? Единица спишется, отменить это нельзя.`))) void set(o, "missed"); }} title={L("Клиент келмеді", "Клиент не пришёл")}><X size={14} />{L("Келмеді", "Не пришёл")}</button>}
                   </div>
                 </div>
               )) : <Empty title={L("Ашық тапсырыс жоқ", "Открытых заказов нет")} text={L("Клиент қосымшадан тапсырыс бергенде осында бірден шығады.", "Как только клиент оформит заказ в приложении, он появится здесь.")} />}

@@ -194,7 +194,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!b.success) return bad(c);
     const h = tlHash(b.data.token);
     const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as { id: string; tg_user: { id: number; first_name: string; last_name: string | null; username: string | null } | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
-    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() < Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() <= Date.now())) return c.json({ ok: false, error: "expired" }, 410);
     if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
     // Расталған соң 5 минут ішінде ғана алынады, бір рет
     const took = (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null and confirmed_at > now() - interval '5 minutes' returning id`)).rows.length > 0;
@@ -301,7 +301,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (!b.success) return bad(c);
     const h = tlHash(b.data.token);
     const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as { id: string; tg_user: { id: number; username: string | null } | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
-    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() < Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() <= Date.now())) return c.json({ ok: false, error: "expired" }, 410);
     if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
     const took = (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null and confirmed_at > now() - interval '5 minutes' returning id`)).rows.length > 0;
     if (!took) return c.json({ ok: false, error: "expired" }, 410);

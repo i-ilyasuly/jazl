@@ -4,7 +4,7 @@
 import { ipFrom } from "../rateLimit.js";
 import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
 import { onPackChanged } from "../bot/packCard.js";
-import { createHash, randomInt } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { and, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { branchStatus, todayHours } from "../hours.js";
 import { inOffPeak, type OffPeakT } from "../offpeak.js";
 import { takeValue, unitPrice as unitPriceOf } from "../value.js";
 import { iikoCancel, iikoEnqueue, kickIiko } from "../iiko/index.js";
+import { bookingsOf, busySlots, capacityOf, closedKey, fits, isClosedPlan, LIVE, lockVenue, newCode, returnUnit, serviceMs, settlePlans, type OrderRow as DbOrder } from "../orders.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type User = typeof users.$inferSelect;
@@ -31,17 +32,17 @@ class UseError extends Error { constructor(public code: string, public status: 4
 
 /** Пакеттен n бірлік алады (жолды бұғаттап). Қате болса UseError. check — бұғаттан кейінгі қосымша тексеру (мекеме, сома).
  *  amount — осы бірліктердің құны (value.ts: көшірілген құн ескеріледі, қалдық тиын соңғы бірлікке), feePct — сол сәттегі Medeo комиссиясы. */
-async function takeUnit(tx: Tx, packId: string, userId: string, n: number, defFee: number, check?: (p: { venueId: string; offerId: string; unitPrice: number; units_left: number; planOnly: boolean; offPeak: OffPeakT | null }) => void) {
-  const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.unit_name as "unitName", o.slug, coalesce((o.rules->>'planOnly')::boolean, false) as "planOnly", o.rules->'branches' as "onlyBranches",
+async function takeUnit(tx: Tx, packId: string, userId: string, n: number, defFee: number, check?: (p: { venueId: string; offerId: string; unitPrice: number; units_left: number; planOnly: boolean; preorder: boolean; offPeak: OffPeakT | null }) => void) {
+  const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.unit_name as "unitName", o.slug, coalesce((o.rules->>'planOnly')::boolean, false) as "planOnly", coalesce((o.rules->>'preorder')::boolean, true) as "preorder", o.details, o.rules->'branches' as "onlyBranches",
       coalesce(v.fee_pct, v.auto_fee_pct, ${defFee})::int as "feePct"
     from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${packId} and p.user_id = ${userId} for update of p`);
-  const p = res.rows[0] as { id: string; offer_id: string; units_left: number; units_total: number; price_paid: number; value_total: number; off_peak: OffPeakT | null; valid_until: Date; status: string; venueId: string; title: string; unitName: string; slug: string; planOnly: boolean; feePct: number; onlyBranches: string[] | null } | undefined;
+  const p = res.rows[0] as { id: string; offer_id: string; units_left: number; units_total: number; price_paid: number; value_total: number; off_peak: OffPeakT | null; valid_until: Date; status: string; venueId: string; title: string; unitName: string; slug: string; planOnly: boolean; preorder: boolean; details: unknown; feePct: number; onlyBranches: string[] | null } | undefined;
   if (!p) throw new UseError("pack_not_found", 404);
   if (p.status !== "active") throw new UseError("pack_" + p.status);
   if (new Date(p.valid_until).getTime() < Date.now()) throw new UseError("pack_expired");
   const unitPrice = unitPriceOf(p.value_total, p.units_total);
   // Бос сағатпен алынған пакет әрқашан «тек жоспар бойынша» (мекеме кейін ережені өзгертсе де)
-  check?.({ venueId: p.venueId, offerId: p.offer_id, unitPrice, units_left: p.units_left, planOnly: p.planOnly || Boolean(p.off_peak), offPeak: p.off_peak });
+  check?.({ venueId: p.venueId, offerId: p.offer_id, unitPrice, units_left: p.units_left, planOnly: p.planOnly || Boolean(p.off_peak), preorder: p.preorder, offPeak: p.off_peak });
   if (p.units_left < n) throw new UseError("no_units", 409, { left: p.units_left });
   const left = p.units_left - n;
   const amount = takeValue(p.value_total, p.units_total, p.units_left, n);
@@ -58,17 +59,16 @@ async function assertBranch(tx: Tx, only: string[] | null, branchId: string) {
 }
 
 /** Тапсырыстан не жоспардан бас тарту: бірлік пакетке бір-ақ рет қайтады (тапсырыс жолы бұғатталады).
- *  Тегін: жоспарда — уақытқа 2 сағаттан көп қалса; тапсырыста — мекеме әлі қабылдамаса. packId берілсе — сол пакеттің жоспары болуы керек (ауыстыру). */
+ *  Тегін: жоспарда — уақытқа 2 сағаттан көп қалса не мекеме сол уақытты жауып тастаса; тапсырыста — мекеме әлі қабылдамаса.
+ *  packId берілсе — сол пакеттің жоспары болуы керек (ауыстыру). */
 async function cancelOrderTx(tx: Tx, id: string, userId: string, packId?: string) {
-  const o = (await tx.execute(sql`select * from app.orders where id = ${id} and user_id = ${userId} for update`)).rows[0] as { id: string; type: string; status: string; scheduled_at: Date | null; pack_id: string; no: number } | undefined;
+  const o = (await tx.execute(sql`select * from app.orders where id = ${id} and user_id = ${userId} for update`)).rows[0] as unknown as DbOrder | undefined;
   if (!o || (packId !== undefined && (o.pack_id !== packId || o.type !== "plan"))) throw new UseError("not_found", 404);
   if (!["sent", "accepted"].includes(o.status)) throw new UseError("order_" + o.status);
-  const free = o.type === "plan" ? o.scheduled_at !== null && new Date(o.scheduled_at).getTime() - Date.now() >= FREE_CANCEL_MS : o.status === "sent";
+  const free = o.type !== "plan" ? o.status === "sent" : (o.scheduled_at !== null && new Date(o.scheduled_at).getTime() - Date.now() >= FREE_CANCEL_MS) || await isClosedPlan(tx, id);
   if (!free) throw new UseError("too_late");
-  await tx.update(orders).set({ status: "cancelled" }).where(eq(orders.id, o.id));
-  await tx.execute(sql`update app.packs set units_left = units_left + 1, status = case when status = 'used' then 'active' else status end where id = ${o.pack_id}`);
-  await tx.insert(packEvents).values({ packId: o.pack_id, type: "cancel", unitsDelta: 1, meta: { orderId: o.id, orderNo: o.no } });
-  await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now())) where internal->>'orderId' = ${o.id}`);
+  await returnUnit(tx, o, "cancelled");
+  return o;
 }
 
 function meta(c: Context<Env>, user: User) {
@@ -166,6 +166,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
           if (lk.cancelled_at) throw new UseError("qr_cancelled");
           if (new Date(lk.expires_at).getTime() < Date.now()) throw new UseError("qr_expired");
         }
+        const settled = await settlePlans(tx, b.data.packId, br.v.id, units); // жоспармен келіп, QR сканерледі — екі бірлік кетпейді
         const p = await takeUnit(tx, b.data.packId, user.id, units, cfg.MEDEO_FEE_PCT, (x) => {
           if (x.venueId !== br.v.id) throw new UseError("other_venue", 409, { venue: br.v.name });
           // «Тек жоспар бойынша» ұсыныс: кассада QR-мен қолданылмайды — алдын ала жазылу/жоспар арқылы ғана
@@ -189,10 +190,11 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
           internal: { version: 1, redemptionId: rd.id, ...meta(c, user), item: { title: p.title, units, unitName: p.unitName, packSlug: p.slug },
             fulfillment: { type: "scan", slot: null, code: null, branchId, qr: q.kind, qrAmount: q.kind === "amount" ? q.amount : null, sessionId: ss?.s.id ?? null, cashierId: ss?.s.createdBy ?? null, extra: ss?.s.extra ?? 0 }, status: { current: "done", history: [{ status: "done", at: now }] }, unitsLeftAfter: p.left, rating: null } }).returning();
         // Жапсырмамен қолданғанда клиент кассирге «тірі растау» экранын көрсетеді: уақыты мен мерзімі (5 мин) серверден
-        return { left: p.left, units, receipt: { id: rc.id, no: "MD-" + rc.no }, rid: rd.id, ...(q.kind === "sticker" ? { confirm: { at: now.toISOString(), until: new Date(now.getTime() + 5 * 60_000).toISOString(), venue: br.v.name, address: br.b.address } } : {}) };
+        return { left: p.left, units, receipt: { id: rc.id, no: "MD-" + rc.no }, rid: rd.id, settled, ...(q.kind === "sticker" ? { confirm: { at: now.toISOString(), until: new Date(now.getTime() + 5 * 60_000).toISOString(), venue: br.v.name, address: br.b.address } } : {}) };
       });
-      const { rid, ...res } = out;
+      const { rid, settled, ...res } = out;
       await notify?.used(rid, res.receipt.no);
+      for (const id of settled) await iikoCancel(db, cfg, "order", id);
       await iikoEnqueue(db, cfg, "redemption", rid); kickIiko(db, cfg); // мекемеде iiko қосулы болса — кассаға тапсырыс
       void onPackChanged(b.data.packId); // пакет картасындағы санақ жаңарады
       return c.json({ ok: true, repeated: false, ...res });
@@ -215,9 +217,11 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       const out = await db.transaction(async (tx) => {
         // Ауыстыру: ескі жоспардың бірлігі қайтып, жаңасына сол бірлік жұмсалады — бір транзакцияда. Сондықтан соңғы бірлікпен де болады,
         // ал жаңа уақыт өтпесе (жабық, пакет мерзімінен кейін) ескі жоспар орнында қалады.
-        if (d.moveFrom) await cancelOrderTx(tx, d.moveFrom, user.id, d.packId);
+        const from = d.moveFrom ? await cancelOrderTx(tx, d.moveFrom, user.id, d.packId) : null;
         const p = await takeUnit(tx, d.packId, user.id, 1, cfg.MEDEO_FEE_PCT, (x) => {
           if (x.planOnly && d.type === "now") throw new UseError("plan_only", 409);
+          // Мекеме ұсыныста «Алдын ала тапсырысты» өшірсе — тек кассадағы QR. Бұрын жасалған жоспарды ауыстыруға бола береді
+          if (!x.preorder && !x.planOnly && !from) throw new UseError("no_preorder");
           // Бос сағат пакеті: келу уақыты мекеменің бос терезесінде болуы керек
           if (x.offPeak && at && !inOffPeak(x.offPeak, at)) throw new UseError("off_peak_slot", 400, { window: x.offPeak });
         });
@@ -246,7 +250,13 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         await assertBranch(tx, only, br.id);
         // Филиал сол уақытта жабық болса (қазір не жоспарланған слотта) — тапсырыс жіберілмейді, бірлік қайтады
         if (!branchStatus(br, at ?? new Date()).open) throw new UseError("branch_closed", 409, { address: br.address });
-        const code = String(randomInt(1000, 10000));
+        await lockVenue(tx, v.id);
+        if (at) {
+          // Сол уақытта орын бар ма (филиал қойған сан; шаштараздың әдепкісі — 1)
+          const cap = capacityOf(br, v.kind);
+          if (cap !== null && !fits(await bookingsOf(tx, br.id), cap, at.getTime(), serviceMs(p.details))) throw new UseError("slot_full", 409);
+        }
+        const code = await newCode(tx, v.id);
         const [o] = await tx.insert(orders).values({ type: d.type, packId: p.id, userId: user.id, branchId: br.id, scheduledAt: at, code, courier: d.courier ?? false, idempotencyKey: d.idempotencyKey, amount: p.amount, feePct: p.feePct, choice }).returning();
         await tx.insert(packEvents).values({ packId: p.id, type: d.type === "plan" ? "plan" : "order", unitsDelta: -1, meta: { orderId: o.id, orderNo: o.no, scheduledAt: at } });
         const now = new Date();
@@ -258,25 +268,29 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
           internal: { version: 1, orderId: o.id, ...meta(c, user), item: { title: p.title, units: 1, unitName: p.unitName, packSlug: p.slug },
             fulfillment: { type: d.type === "plan" ? "plan" : "order", slot: at ?? "now", code, courier: o.courier, branchId: br.id },
             status: { current: "sent", history: [{ status: "sent", at: now }] }, unitsLeftAfter: p.left, rating: null } }).returning();
-        return { order: orderDto(o), left: p.left, receipt: { id: rc.id, no: "MD-" + rc.no } };
+        return { order: orderDto(o), left: p.left, receipt: { id: rc.id, no: "MD-" + rc.no }, from: from?.scheduled_at ?? null };
       });
-      await notify?.order(out.order.id);
+      const { from, ...res } = out;
+      await notify?.order(out.order.id, from ? new Date(from) : undefined);
       if (d.moveFrom) await iikoCancel(db, cfg, "order", d.moveFrom);
       await iikoEnqueue(db, cfg, "order", out.order.id); kickIiko(db, cfg);
       void onPackChanged(d.packId);
-      return c.json({ ok: true, repeated: false, ...out });
+      return c.json({ ok: true, repeated: false, ...res });
     } catch (e) { return fail(c, e); }
   });
 
   // Тапсырыс/жоспар бетіне: пакет жарамды филиалдар (ұсыныс ережесі «тек кейбір филиалдар» ескеріледі), бүгінгі күйі мен жұмыс уақыты.
   // Қашықтықты клиент өзі есептейді (орналасу телефоннан шықпайды).
+  // busy — орын қалмаған уақыттар (ISO), closedUntil — уақытша жабық болса. ?move=<тапсырыс> — ауыстырылып жатқан жоспар өз орнын «бос емес» қылмайды.
   r.get("/packs/:id/branches", async (c) => {
-    const [row] = (await db.execute(sql`select o.venue_id, o.rules->'branches' as only from app.packs p join app.offers o on o.id = p.offer_id where p.id = ${c.req.param("id")} and p.user_id = ${c.get("user").id}`)).rows as { venue_id: string; only: string[] | null }[];
+    const [row] = (await db.execute(sql`select o.venue_id, o.details, v.kind, o.rules->'branches' as only from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${c.req.param("id")} and p.user_id = ${c.get("user").id}`)).rows as { venue_id: string; details: unknown; kind: string; only: string[] | null }[];
     if (!row) return c.json({ ok: false, error: "pack_not_found" }, 404);
     const only = Array.isArray(row.only) && row.only.length ? row.only : null;
     const bs = await db.select().from(branches).where(and(eq(branches.venueId, row.venue_id), eq(branches.active, true), only ? inArray(branches.id, only) : undefined)).orderBy(branches.createdAt);
-    return c.json({ ok: true, branches: bs.map((b) => { const st = branchStatus(b);
-      return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [] }; }) });
+    const mv = c.req.query("move"); const move = mv && /^[0-9a-f-]{36}$/i.test(mv) ? mv : undefined;
+    const busy = await Promise.all(bs.map(async (b) => { const cap = capacityOf(b, row.kind); return cap === null ? [] : busySlots(await bookingsOf(db, b.id, move), cap, serviceMs(row.details)); }));
+    return c.json({ ok: true, branches: bs.map((b, i) => { const st = branchStatus(b);
+      return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil && b.closedUntil.getTime() > Date.now() ? b.closedUntil : null, busy: busy[i] }; }) });
   });
 
   // ?from=&to= (ISO) — жоспарланған уақыт аралығы (Figma 16 P1-A күнтізбесінің түсті нүктелері: kind бойынша түс)
@@ -284,16 +298,17 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const d = (k: string) => { const v = c.req.query(k); return v && !Number.isNaN(Date.parse(v)) ? new Date(v) : null; };
     const from = d("from"), to = d("to");
     const where = and(eq(orders.userId, c.get("user").id), ...(from ? [gte(orders.scheduledAt, from)] : []), ...(to ? [lt(orders.scheduledAt, to)] : []));
-    const rows = await db.select({ o: orders, off: offers, v: venues, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
+    const rows = await db.select({ o: orders, off: offers, v: venues, b: branches, closed: sql<boolean>`exists (select 1 from app.notify_log l where l.key = ${closedKey("")} || ${orders.id}::text)` }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
       .innerJoin(venues, eq(offers.venueId, venues.id)).innerJoin(branches, eq(orders.branchId, branches.id)).where(where).orderBy(desc(orders.createdAt)).limit(from || to ? 200 : 50);
-    return c.json({ ok: true, orders: rows.map((x) => ({ ...orderDto(x.o), title: x.off.title, titleRu: x.off.titleRu, offerSlug: x.off.slug, venue: x.v.name, venueSlug: x.v.slug, kind: x.v.kind, address: x.b.address })) });
+    return c.json({ ok: true, orders: rows.map((x) => ({ ...orderDto(x.o), closed: x.closed, title: x.off.title, titleRu: x.off.titleRu, offerSlug: x.off.slug, venue: x.v.name, venueSlug: x.v.slug, kind: x.v.kind, address: x.b.address })) });
   });
 
-  // Бас тарту: жоспарда — уақытқа 2 сағаттан көп қалса бірлік қайтады; тапсырыста — мекеме әлі қабылдамаса
+  // Бас тарту (ережесі — cancelOrderTx): бірлік қайтады, мекемеге хабар барады
   r.post("/orders/:id/cancel", async (c) => {
     const user = c.get("user"); const id = c.req.param("id");
     try {
       await db.transaction((tx) => cancelOrderTx(tx, id, user.id));
+      await notify?.orderCancelled(id);
       await iikoCancel(db, cfg, "order", id); kickIiko(db, cfg);
       return c.json({ ok: true, returned: 1 });
     } catch (e) { return fail(c, e); }
@@ -320,9 +335,9 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const when = sql`coalesce(${orders.scheduledAt}, ${orders.createdAt})`;
     const rows = await db.select({ o: orders, off: offers, u: users, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
       .innerJoin(users, eq(orders.userId, users.id)).innerJoin(branches, eq(orders.branchId, branches.id))
-      .where(and(sc.cond, only ? eq(branches.id, only) : undefined, inArray(orders.status, ["sent", "accepted", "ready"]), gt(when, new Date(Date.now() - 7 * 86400_000)))).orderBy(when, orders.createdAt);
+      .where(and(sc.cond, only ? eq(branches.id, only) : undefined, inArray(orders.status, [...LIVE]), gt(when, new Date(Date.now() - 7 * 86400_000)))).orderBy(when, orders.createdAt);
     // Figma «Тапсырыстар» (14010:8161): мекеме тапсырыс кодын көреді — клиент айтқан кодпен салыстырады
-    return c.json({ ok: true, orders: rows.map((x) => ({ id: x.o.id, no: x.o.no, type: x.o.type, status: x.o.status, scheduledAt: x.o.scheduledAt, courier: x.o.courier, title: x.off.title, customer: x.u.firstName, username: x.u.username, branch: x.b.address, branchId: x.b.id, createdAt: x.o.createdAt, code: x.o.code, slug: x.off.slug, doneAt: x.o.doneAt })) });
+    return c.json({ ok: true, orders: rows.map((x) => ({ id: x.o.id, no: x.o.no, type: x.o.type, status: x.o.status, scheduledAt: x.o.scheduledAt, courier: x.o.courier, title: x.off.title, customer: x.u.firstName, username: x.u.username, branch: x.b.address, branchId: x.b.id, createdAt: x.o.createdAt, code: x.o.code, slug: x.off.slug, doneAt: x.o.doneAt, choice: x.o.choice ?? null })) });
   });
 
   const Status = z.object({ status: z.enum(["accepted", "ready", "missed"]) }).strict();
@@ -333,6 +348,8 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const sc = await staffScope(c.get("user").id);
     const [row] = await db.select({ o: orders, b: branches }).from(orders).innerJoin(branches, eq(orders.branchId, branches.id)).where(eq(orders.id, c.req.param("id"))).limit(1);
     if (!row || !sc?.allows(row.b)) return c.json({ ok: false, error: "not_found" }, 404);
+    // «Келмеді» клиенттің бірлігін жұмсайды: жоспар уақыты келмей не «қазір» тапсырысы дайын болар уақыттан (15 мин) бұрын басылмайды
+    if (b.data.status === "missed" && (LIVE as readonly string[]).includes(row.o.status) && Date.now() < (row.o.scheduledAt?.getTime() ?? row.o.createdAt.getTime() + 15 * 60_000)) return c.json({ ok: false, error: "too_early" }, 409);
     // Күй тек алға жүреді. Шарт UPDATE ішінде: клиент дәл қазір бас тартса, кассирдің ескі беті тапсырысты қайта ашпайды (бірлік екі рет қайтпайды)
     const [up] = await db.update(orders).set({ status: b.data.status }).where(and(eq(orders.id, row.o.id), inArray(orders.status, FROM[b.data.status]))).returning({ id: orders.id });
     if (!up) {
@@ -354,10 +371,10 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!sc) return c.json({ ok: false, error: "not_staff" }, 403);
     const [row] = await db.select({ o: orders, off: offers, u: users }).from(orders).innerJoin(branches, eq(orders.branchId, branches.id)).innerJoin(packs, eq(orders.packId, packs.id))
       .innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(users, eq(orders.userId, users.id))
-      .where(and(sc.cond, eq(orders.code, b.data.code), inArray(orders.status, ["sent", "accepted", "ready"]))).orderBy(desc(orders.createdAt)).limit(1);
+      .where(and(sc.cond, eq(orders.code, b.data.code), inArray(orders.status, [...LIVE]))).orderBy(sql`abs(extract(epoch from coalesce(${orders.scheduledAt}, ${orders.createdAt}) - now()))`).limit(1); // код мекеме ішінде қайталанбайды; бірнеше мекеменің кассиріне — уақыты жақыны
     if (!row) return c.json({ ok: false, error: "code_not_found" }, 404);
     // Клиент дәл осы сәтте бас тартса (бірлігі қайтып кетсе) — берілмейді
-    const [up] = await db.update(orders).set({ status: "done", doneAt: new Date(), doneBy: staff.id }).where(and(eq(orders.id, row.o.id), inArray(orders.status, ["sent", "accepted", "ready"]))).returning({ id: orders.id });
+    const [up] = await db.update(orders).set({ status: "done", doneAt: new Date(), doneBy: staff.id }).where(and(eq(orders.id, row.o.id), inArray(orders.status, [...LIVE]))).returning({ id: orders.id });
     if (!up) return c.json({ ok: false, error: "code_not_found" }, 404);
     await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', ${staff.id}::text)) where internal->>'orderId' = ${row.o.id}`);
     return c.json({ ok: true, order: { no: row.o.no, title: row.off.title, customer: row.u.firstName, type: row.o.type } });

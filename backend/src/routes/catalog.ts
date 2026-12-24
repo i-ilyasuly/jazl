@@ -8,13 +8,13 @@ import { getSettings } from "../settings.js";
 import { limitsOf, soldThisMonth } from "../limits.js";
 import { SITE_MIN_CONFIDENCE } from "../reviewAi.js";
 
-/** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі (қалғаны — ішкі) */
+/** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі; «Алдын ала тапсырыс» өшірулі болса — preorder: false (қалғаны — ішкі) */
 const rulesOut = (r: unknown, installmentOn: boolean) => {
-  const x = (r ?? {}) as { planOnly?: boolean; offPeak?: unknown; installment?: number[] | null };
+  const x = (r ?? {}) as { planOnly?: boolean; preorder?: boolean; offPeak?: unknown; installment?: number[] | null };
   // Бөліп төлеу — қосымша мүмкіндік (settings.features.installment): өшірулі кезде мекеменің сақталған айлары клиентке берілмейді.
   // Төлем бетіне жіберу үшін оған қоса HALYK_INSTALLMENT=on керек (purchases.ts).
   const inst = installmentOn && x.installment?.length ? { installment: x.installment } : {};
-  const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : {}), ...inst };
+  const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : x.preorder === false ? { preorder: false } : {}), ...inst };
   return Object.keys(out).length ? out : null;
 };
 

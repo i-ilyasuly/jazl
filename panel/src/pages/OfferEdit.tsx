@@ -18,16 +18,18 @@ interface Form {
   /** Ағылшынша мәтіндер (42-құжат): бәрі міндетті емес */
   aboutEn: string; compositionEn: string; packNameEn: string; bonusEn: string; perkEn: string;
   keywords: string; regularUnitPrice: number; validDays: number; sizes: Size[]; photos: string[]; rules: OfferRules;
+  /** Шаштараз: қызмет қанша минут алады (0 — жазылмаған, 30 деп саналады) */
+  minutes: number;
 }
 const empty: Form = { title: "", titleRu: "", titleEn: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "",
   aboutEn: "", compositionEn: "", packNameEn: "", bonusEn: "", perkEn: "", keywords: "",
-  regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
+  minutes: 0, regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
 /** Ескі сид-деректерде сипаттама мәтін емес, бөліктер тізімі болуы мүмкін ([«мәтін», {g: «қалың»}]) — қарапайым мәтінге айналдырамыз */
 const plain = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? Object.values(x).join("") : "")).join("") : "");
 const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu ?? "", titleEn: o.titleEn ?? "", about: plain(o.about).slice(0, 500), aboutRu: plain(o.aboutRu).slice(0, 500), composition: o.composition, compositionRu: o.compositionRu, packName: o.packName, packNameRu: o.packNameRu,
   bonus: o.bonus, bonusRu: o.bonusRu, perk: o.perk, perkRu: o.perkRu,
   aboutEn: plain(o.aboutEn).slice(0, 500), compositionEn: o.compositionEn ?? "", packNameEn: o.packNameEn ?? "", bonusEn: o.bonusEn ?? "", perkEn: o.perkEn ?? "",
-  keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
+  minutes: o.portion?.unit === "min" ? o.portion.value : 0, keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
   sizes: o.sizes.map((s) => ({ units: s.units, price: s.price })), photos: o.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null, ...(o.rules as Partial<OfferRules>) } }); // сервер әдепкісі: жоқ ереже — қосулы
 
 export default function OfferEdit() {
@@ -50,6 +52,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   const [price, setPrice] = useState<Size | null>(null);
   const [del, setDel] = useState(false);
   const { busy, run } = useAction();
+  const hair = cur.venue.kind === "hair";
   const draft = !offer || offer.status === "draft";
   const lockSizes = !draft;
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -72,7 +75,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
     composition: f.composition, compositionRu: f.compositionRu, packName: f.packName, packNameRu: f.packNameRu, bonus: f.bonus, bonusRu: f.bonusRu, perk: f.perk, perkRu: f.perkRu,
     aboutEn: f.aboutEn, compositionEn: f.compositionEn.trim(), packNameEn: f.packNameEn.trim(), bonusEn: f.bonusEn.trim(), perkEn: f.perkEn.trim(),
     keywords: f.keywords.split(",").map((k) => k.trim()).filter((k) => k.length >= 2 && k.length <= 24).slice(0, 8),
-    sizes: f.sizes, regularUnitPrice: f.regularUnitPrice, validDays: f.validDays, photos: f.photos, publish,
+    sizes: f.sizes, regularUnitPrice: f.regularUnitPrice, validDays: f.validDays, photos: f.photos, publish, ...(hair && (f.minutes || offer?.portion?.unit === "min") ? { portion: f.minutes ? { value: Math.min(480, Math.max(5, f.minutes)), unit: "min" } : null } : {}),
     rules: { ...f.rules, monthlyLimit: f.rules.monthlyLimit || null, perUserLimit: f.rules.perUserLimit || null, saleUntil: f.rules.saleUntil || null },
   });
   const save = async (publish: boolean) => {
@@ -226,6 +229,8 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
                 features.installment өшірулі болса баптау көрінбейді, сақталған айлары сол күйі қайтады */}
             {feat?.installment && <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бөліп төлеу", "Рассрочка")}</div><div className="t-cap c3">{L("Пайызсыз, бірінші жарнасыз · Halyk арқылы", "Без процентов и первого взноса · через Halyk")}</div></div>
               <Seg value={!f.rules.installment?.length ? "off" : Math.max(...f.rules.installment) >= 12 ? "12" : "6"} onChange={(v) => rule("installment", v === "off" ? null : [Number(v)])} items={[["off", L("Өшірулі", "Выкл.")], ["6", "0·0·6"], ["12", "0·0·12"]]} /></div>}
+            {hair && <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Қызмет ұзақтығы", "Длительность услуги")}</div><div className="t-cap c3">{L("Бос емес уақыт осымен саналады. Бос — 30 минут", "По ней считается занятое время. Пусто — 30 минут")}</div></div>
+              <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.minutes || ""} onChange={(e) => set("minutes", Math.min(480, Number(e.target.value.replace(/\D/g, "")) || 0))} aria-label={L("Минут", "Минут")} /><span className="t-cap c3">{L("мин", "мин")}</span></div></div>}
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Айлық сату шегі", "Лимит продаж в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>
               <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.monthlyLimit ?? ""} onChange={(e) => rule("monthlyLimit", Number(e.target.value.replace(/\D/g, "")) || null)} aria-label={L("Айлық шек", "Лимит в месяц")} /></div></div>
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бір адамға айына", "На одного в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>

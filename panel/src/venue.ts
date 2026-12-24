@@ -29,7 +29,7 @@ export interface OfferFull {
 export interface StaffRow { userId: string; name: string; username: string | null; photoUrl: string | null; role: Role; status: "active" | "pending"; branch: string | null; branchId: string | null; since: string; lastSeen: string | null }
 export interface Paid { redemptionId: string; customer: string; title: string; units: number; left: number; total: number; amount: number; venueAmount: number; extra: number; at: string; ref: string | null; receiptId: string | null; cancelled: boolean }
 export type QrState = { status: "waiting"; code: string; codeExp: string; expiresAt: string; payload: string; exp: number; ttl: number; units: number; extra: number; title: string | null; unitName: string | null } | { status: "paid"; paid: Paid } | { status: "expired" } | { status: "cancelled" };
-export interface Branch { id: string; address: string; lat: number | null; lng: number | null; is247: boolean; hours: { days: { on: boolean; open: string; close: string }[] } | null; holidays: { name: string; from: string; to: string; closed: boolean; open?: string; close?: string }[]; closedUntil: string | null; closedReason: string | null; status: string; today: number; cashiers: number }
+export interface Branch { id: string; address: string; lat: number | null; lng: number | null; is247: boolean; hours: { days: { on: boolean; open: string; close: string }[] } | null; holidays: { name: string; from: string; to: string; closed: boolean; open?: string; close?: string }[]; closedUntil: string | null; closedReason: string | null; /** Бір уақытқа неше клиент жазыла алады; null — әдепкі (шаштаразда 1, қалғанында шектеусіз) */ slotCapacity?: number | null; status: string; today: number; cashiers: number }
 export interface Review { id: string; stars: number; text: string | null; reply: string | null; repliedAt: string | null; at: string; customer: string; offer: string | null; branch: string | null }
 export interface Complaint { id: string; status: "new" | "refunded" | "rejected" | string; text: string; reason: string | null; reply: string | null; at: string; decidedAt: string | null; customer: string; offer: string; usedAt: string | null; units: number; amount: number; dueAt: string }
 export interface Prefs { newOrder?: boolean; daily?: boolean; newReview: boolean; paymentSent: boolean; orderFailed: boolean; offerEnding: boolean; pin: boolean }
@@ -122,10 +122,11 @@ export const V = {
   newInvite: (vid: string, role: "cashier" | "manager", branchId?: string) => post<{ code: string; expiresAt: string; link: string }>(`/v1/venue/${vid}/invites`, branchId ? { role, branchId } : { role }),
   branches: (vid: string) => api<{ today: number; branches: Branch[] }>(`/v1/venue/${vid}/branches`),
   addBranch: (vid: string, address: string) => post<{ id: string }>(`/v1/venue/${vid}/branches`, { address }),
-  saveBranch: (vid: string, id: string, body: object) => put(`/v1/venue/${vid}/branches/${id}`, body),
-  closeBranch: (vid: string, id: string, f: "1h" | "3h" | "today" | "tomorrow", reason: string) => post(`/v1/venue/${vid}/branches/${id}/close`, { for: f, reason }),
+  /** plans — жаңа уақытта жабық болып қалған жоспарлар саны: клиенттеріне хабар барды */
+  saveBranch: (vid: string, id: string, body: object) => put<{ plans?: number }>(`/v1/venue/${vid}/branches/${id}`, body),
+  closeBranch: (vid: string, id: string, f: "1h" | "3h" | "today" | "tomorrow", reason: string) => post<{ plans?: number }>(`/v1/venue/${vid}/branches/${id}/close`, { for: f, reason }),
   openBranch: (vid: string, id: string) => post(`/v1/venue/${vid}/branches/${id}/open`),
-  removeBranch: (vid: string, id: string) => post(`/v1/venue/${vid}/branches/${id}/remove`),
+  removeBranch: (vid: string, id: string) => post<{ plans?: number }>(`/v1/venue/${vid}/branches/${id}/remove`),
   reviews: (vid: string, filter: "all" | "noreply" | "low") => api<{ summary: { avg: number | null; count: number; dist: number[]; noReply: number }; items: Review[] }>(`/v1/venue/${vid}/reviews?filter=${filter}`),
   reply: (vid: string, id: string, text: string) => post(`/v1/venue/${vid}/reviews/${id}/reply`, { text }),
   complaints: (vid: string) => api<{ complaints: Complaint[] }>(`/v1/venue/${vid}/complaints`).then((r) => r.complaints),

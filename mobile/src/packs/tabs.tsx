@@ -22,7 +22,7 @@ import { Pressable } from '@/ui/Pressable';
 import { Text, TextScale } from '@/ui/Text';
 import { carryOpen, liveOrder, packState, type HistoryItem, type Order } from './api';
 import { Stars } from './parts';
-import { cap, dayWord, hhmm, useNow, when } from './time';
+import { cap, dayWord, hhmm, useNow, wall, when } from './time';
 import { canRebuy, type PackVM } from './view';
 
 
@@ -70,7 +70,7 @@ export const OfferThumb = memo(function OfferThumb({ kind, slug, size = 44 }: { 
   );
 });
 
-const PILL = { success: ['successSoft', 'success'], accent: ['accentSoft', 'accentInk'] } as const;
+const PILL = { success: ['successSoft', 'success'], accent: ['accentSoft', 'accentInk'], warning: ['warningSoft', 'warning'] } as const;
 function Pill({ text, tone }: { text: string; tone: keyof typeof PILL }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
@@ -97,6 +97,7 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
   const z = (n: number) => sc(n, k);
   const card = [s.card, { backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16), gap: z(14) }];
   const row = [s.row, { gap: z(12) }];
+  const clock = useNow();
   const live = (orders ?? []).filter((o) => liveOrder(o));
   const now = live.filter((o) => o.type === 'now');
   const plans = live.filter((o) => o.type === 'plan').sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!));
@@ -133,10 +134,10 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
             <Pressable key={o.id} testID={`plan-${o.id}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} scaleTo={0.99} style={row}>
               <OfferThumb kind={o.kind} slug={o.offerSlug} />
               <View style={{ flex: 1, gap: z(2) }}>
-                <Text type="bodyStrong" numberOfLines={1}>{`${cap(dayWord(o.scheduledAt!, lang, t))}, ${hhmm(new Date(o.scheduledAt!))}`}</Text>
+                <Text type="bodyStrong" numberOfLines={1}>{`${cap(dayWord(wall(o.scheduledAt!), lang, t, wall(clock)))}, ${hhmm(wall(o.scheduledAt!))}`}</Text>
                 <Text type="caption" color="ink2" numberOfLines={1}>{[titleOf(o, lang), o.venue].filter(Boolean).join(' · ')}</Text>
               </View>
-              <Pill tone="success" text={t('Расталды')} />
+              {o.closed ? <Pill tone="warning" text={t('Мекеме жабық')} /> : <Pill tone="success" text={t('Расталды')} />}
             </Pressable>
           ))}
           <Text type="caption" color="ink2">{t('Уақытты 2 сағатқа дейін тегін ауыстыруға не бас тартуға болады')}</Text>

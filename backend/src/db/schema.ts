@@ -168,6 +168,8 @@ export const branches = app.table("branches", {
   payeeId: uuid("payee_id"),
   /** iiko (0055): осы филиалдың кассалар тобы — Medeo тапсырысы сол кассаға түседі */
   iikoTerminalGroupId: uuid("iiko_terminal_group_id"),
+  /** Бір уақытқа неше клиент жазыла алады (0060). Бос — әдепкі: шаштаразда 1, қалғанында шектеусіз (orders.ts capacityOf) */
+  slotCapacity: smallint("slot_capacity"),
   createdAt: created(),
 }, (t) => [index("branches_venue").on(t.venueId), uniqueIndex("branches_sticker_code").on(t.stickerCode)]);
 
