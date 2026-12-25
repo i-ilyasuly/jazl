@@ -8,7 +8,7 @@
 //  • Қалған бірліктер (мерзімі өткеніне 3 күн толмаса) жаңа пакетке көшеді — қайта алу ережесімен бірдей.
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
-import type { Db } from "./db/client.js";
+import { withAdvisoryLock, type Db } from "./db/client.js";
 import type { Notifier } from "./notify.js";
 import { offPeakPrice, type OffPeakT } from "./offpeak.js";
 import { startPurchase } from "./routes/purchases.js";
@@ -17,9 +17,7 @@ type Due = { id: string; consent: string | number | null; user_id: string; tg: s
   card_ok: boolean; slug: string; title: string; title_ru: string | null; title_en: string | null; o_status: string; v_status: string; price: number; units: number; sizes: { units: number; price: number }[] | null; rules: { offPeak?: OffPeakT; planOnly?: boolean } | null };
 
 export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Promise<number> {
-  const [{ ok }] = (await db.execute(sql`select pg_try_advisory_lock(hashtext('medeo-auto-renew')) as ok`)).rows as { ok: boolean }[];
-  if (!ok) return 0;
-  try {
+  const locked = await withAdvisoryLock(db, "medeo-auto-renew", async () => {
     const due = (await db.execute(sql`
       select p.id, p.user_id, u.telegram_id as tg, u.username, p.units_total, p.price_paid, p.off_peak, p.auto_renew_card, extract(epoch from p.auto_renew_at)::bigint as consent,
         coalesce((select sum(e.units_delta) from app.pack_events e where e.pack_id = p.id and e.type = 'carry_in'), 0)::int as carried_in,
@@ -70,7 +68,6 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
       await stop("payment");
     }
     return renewed;
-  } finally {
-    await db.execute(sql`select pg_advisory_unlock(hashtext('medeo-auto-renew'))`).catch(() => null);
-  }
+  });
+  return locked.acquired ? locked.value : 0;
 }

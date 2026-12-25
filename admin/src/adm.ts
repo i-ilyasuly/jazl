@@ -32,7 +32,7 @@ export interface MoneyOv { sales: number; salesGrowth: number | null; fee: numbe
 export interface Payment { id: string; amount: number; status: string; method: string | null; at: string; customer: string; title: string }
 export interface Settlement { id: string; name: string; status: string; fee: number; uses: number; amount: number; gross: number }
 export interface Refund { id: string; units: number; at: string; customer: string; title: string; venue: string; amount: number; why: string; platform: boolean }
-export interface FailedRefund { id: string; amount: number; status: string; reason: string | null; at: string | null; customer: string }
+export interface FailedRefund { id: string; amount: number; status: string; reason: string | null; at: string | null; hasPendingPack?: boolean; customer: string }
 export interface ComplaintRow { id: string; no: number; status: string; reason: string; at: string; customer: string; offer: string; venue: string; hoursLeft: number }
 export interface ComplaintFull { id: string; no: number; status: string; reason: string; text: string | null; reply: string | null; byAdmin: boolean; at: string; decidedAt: string | null; customer: string; userId: string; clientPacks: number; firstComplaint: boolean; packId: string; offer: string; venue: string; venueId: string; usedAt: string | null; units: number; cashier: string | null; amount: number }
 /** Қосымша мүмкіндіктер (settings.features): бес қосқыш, PIN-мен ауысады. Мән келмесе — өшірулі */
@@ -102,6 +102,7 @@ export const Adm = {
   refunds: () => A<{ refunds: Refund[] }>("/refunds").then((r) => r.refunds),
   failedRefunds: () => A<{ refunds: FailedRefund[] }>("/refunds/failed").then((r) => r.refunds),
   retryRefund: (id: string, pin: string) => post<{ ok: boolean; refundStatus: string }>(`/payments/${id}/refund-retry`, { pin }),
+  rollbackRefund: (id: string, pin: string) => post<{ ok: true }>(`/payments/${id}/refund-rollback`, { pin }),
 
   photoReviews: (tab: string) => A<{ counts: { pending: number }; photos: PhotoReview[] }>(`/photo-reviews?tab=${tab}`),
   decidePhoto: (id: string, action: "approve" | "remove") => post<{ ok: true }>(`/photo-reviews/${id}/decide`, { action }),

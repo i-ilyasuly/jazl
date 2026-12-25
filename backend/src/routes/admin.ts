@@ -18,7 +18,7 @@ import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
 import { FEATURE_OFF, featureOn, getSettings, refreshFees, setFeature, setSetting, SETTING_DEFAULTS, type Feature, type Settings } from "../settings.js";
 import { leftValueSql } from "../value.js";
-import { pushRefund } from "../refund.js";
+import { pushRefund, rollbackRefund } from "../refund.js";
 import { admission, approve, bankOf, posName, validBin, validIban, type AppData } from "./apply.js";
 import { decideComplaint } from "./complaints.js";
 import { pruneUnusedPackRating } from "../venueScore.js";
@@ -281,21 +281,36 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     await log(c, "finance_delete", id);
     return c.json({ ok: true });
   });
-  // Сәтсіз қайтарулар (провайдер қабылдамаған): тізім және «Қайта жіберу» (src/refund.ts)
+  // Сәтсіз қайтарулар (провайдер қабылдамаған не 15 мин асқан pending): тізім, «Қайта жіберу» және «Пакетті босату» (src/refund.ts, 47-құжат №5)
   r.get("/admin/refunds/failed", async (c) => {
-    const list = await rows<Row>(sql`select p.id, p.amount, p.refunded, p.refund_status, p.refund_failure, p.meta->>'lastRefund' as last, p.meta->>'refundAt' as at, u.first_name, u.last_name from app.payments p join app.users u on u.id = p.user_id
+    const list = await rows<Row>(sql`select p.id, p.amount, p.refunded, p.refund_status, p.refund_failure, p.meta->>'lastRefund' as last, p.meta->>'refundAt' as at, (p.meta ? 'pendingRefund') as has_pending, u.first_name, u.last_name from app.payments p join app.users u on u.id = p.user_id
       where p.refund_status = 'failed' or (p.refund_status = 'pending' and coalesce((p.meta->>'refundAt')::timestamptz, p.created_at) < now() - interval '15 minutes') order by p.created_at desc limit 100`);
-    return c.json({ ok: true, refunds: list.map((x) => ({ id: x.id, amount: Number(x.last ?? x.refunded), status: x.refund_status, reason: x.refund_failure, at: x.at, customer: short(String(x.first_name), x.last_name as string | null) })) });
+    return c.json({ ok: true, refunds: list.map((x) => ({ id: x.id, amount: Number(x.last ?? x.refunded), status: x.refund_status, reason: x.refund_failure, at: x.at, hasPendingPack: Boolean(x.has_pending), customer: short(String(x.first_name), x.last_name as string | null) })) });
   });
   r.post("/admin/payments/:id/refund-retry", async (c) => {
     const body = await c.req.json().catch(() => ({})) as { pin?: unknown };
     const bad = await danger(c, body.pin); if (bad) return bad; // ақша әрекеті — PIN-мен
-    // Жолды бір сұраумен «алып қоямыз» (failed → pending): екі рет басылса да ақша екі рет қайтарылмайды
-    const [x] = await rows<{ id: string }>(sql`update app.payments set refund_status = 'pending' where id = ${c.req.param("id")} and refund_status in ('failed') returning id`);
+    // Жолды бір сұраумен «алып қоямыз» (failed не >15 мин pending → pending): екі рет басылса да ақша екі рет қайтарылмайды
+    const [x] = await rows<{ id: string }>(sql`update app.payments set refund_status = 'pending', refund_failure = null,
+        meta = coalesce(meta, '{}'::jsonb) || jsonb_build_object('refundAt', now())
+      where id = ${c.req.param("id")}
+        and (refund_status = 'failed' or (refund_status = 'pending' and coalesce((meta->>'refundAt')::timestamptz, created_at) < now() - interval '15 minutes'))
+      returning id`);
     if (!x) return c.json({ ok: false, error: "not_failed" }, 409);
     const st = await pushRefund(db, cfg, x.id);
     await log(c, "Қайтару қайта жіберілді", `${x.id.slice(0, 8)} · ${st}`, { paymentId: x.id, result: st });
     return c.json({ ok: st === "done", refundStatus: st });
+  });
+  r.post("/admin/payments/:id/refund-rollback", async (c) => {
+    const body = await c.req.json().catch(() => ({})) as { pin?: unknown };
+    const bad = await danger(c, body.pin); if (bad) return bad; // ақша әрекеті — PIN-мен
+    const [ok] = await rows<{ id: string }>(sql`select id from app.payments
+      where id = ${c.req.param("id")} and (meta ? 'pendingRefund')
+        and (refund_status = 'failed' or (refund_status = 'pending' and coalesce((meta->>'refundAt')::timestamptz, created_at) < now() - interval '15 minutes'))`);
+    if (!ok) return c.json({ ok: false, error: "not_rollbackable" }, 409);
+    await rollbackRefund(db, ok.id, "admin_rollback");
+    await log(c, "Қайтару пакеті босатылды", ok.id.slice(0, 8), { paymentId: ok.id });
+    return c.json({ ok: true });
   });
 
   // ── 03 · Мекемелер ──────────────────────────────────────────────

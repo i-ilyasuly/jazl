@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
 import { devToolsFor, type Config } from "../config.js";
-import type { Db } from "../db/client.js";
+import { withAdvisoryLock, type Db } from "../db/client.js";
 import { paymentCards, payments } from "../db/schema.js";
 import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type PaymentProvider, type WebhookEvent } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
@@ -30,30 +30,41 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
     await db.update(payments).set({ meta: sql`coalesce(${payments.meta}, '{}'::jsonb) || ${JSON.stringify({ amountMismatch: ev.amount })}::jsonb` }).where(eq(payments.id, pay.id));
     return { ok: false, error: "amount_mismatch", status: 409 };
   }
-  // Біз «өтпеді» деп белгілеген төлемге кейін банктен «төленді» келсе — құлыппен бір рет автоматты қайтарамыз (#23)
+  const runAutoRefund = async (extId: string | null, sum: number, flagKey: "autoRefunded" | "extendAutoRefunded", fallbackReason: string) => {
+    let outcome: "done" | "pending" | "failed" = "failed";
+    let reason = fallbackReason;
+    try {
+      const rr = extId && p.refund ? await p.refund(extId, sum) : null;
+      if (rr?.ok) outcome = "done";
+      else if (rr?.pending) outcome = "pending";
+      else if (rr && rr.reason) reason = rr.reason;
+    } catch (e) { console.error("auto refund", flagKey, pay.id, (e as Error).message); }
+    const now = new Date();
+    if (outcome === "done") {
+      await db.execute(sql`update app.payments set refund_status = 'done', refund_failure = null, refunded = ${sum},
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ [flagKey]: true, autoRefundPending: false, lastRefund: sum, refundAt: now })}::jsonb where id = ${pay.id}`);
+    } else if (outcome === "pending") {
+      await db.execute(sql`update app.payments set refund_status = 'pending', refund_failure = null,
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ [flagKey]: false, autoRefundPending: true, lastRefund: sum, refundAt: now })}::jsonb where id = ${pay.id}`);
+    } else {
+      await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ [flagKey]: false, autoRefundPending: false, lastRefund: sum, refundAt: now })}::jsonb where id = ${pay.id}`);
+    }
+    return outcome;
+  };
+  // Біз «өтпеді» деп белгілеген төлемге кейін банктен «төленді» келсе — құлыппен бір рет автоматты қайтарамыз (#23, 47-құжат №3)
   if (ev.status === "paid" && pay.status === "failed") {
     const claimed = await db.transaction(async (tx) => {
       const [lk] = (await tx.execute(sql`select id, status, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; status: string; amount: number; external_id: string | null; meta: { paidAfterFail?: boolean } | null }[];
       if (!lk || lk.status !== "failed" || lk.meta?.paidAfterFail) return null;
-      await tx.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterFail: true, paidAfterFailAt: new Date() })}::jsonb where id = ${lk.id}`);
+      await tx.execute(sql`update app.payments set external_id = coalesce(external_id, ${ev.externalId ?? null}),
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterFail: true, paidAfterFailAt: new Date() })}::jsonb where id = ${lk.id}`);
       return lk;
     });
     if (!claimed) return { ok: true };
     const sum = Number(ev.amount ?? claimed.amount);
-    let refunded = false;
-    let reason = "paid_after_fail";
-    try {
-      const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
-      refunded = Boolean(rr && (rr.ok || rr.pending));
-      if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
-    } catch (e) { console.error("late paid refund", pay.id, (e as Error).message); }
-    console.error("payment paid after failed", pay.id, refunded ? "refunded" : "REFUND NEEDED");
-    if (refunded) {
-      await db.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-    } else {
-      await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
-        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-    }
+    const out = await runAutoRefund(claimed.external_id ?? ev.externalId ?? null, sum, "autoRefunded", "paid_after_fail");
+    console.error("payment paid after failed", pay.id, out === "done" ? "refunded" : out === "pending" ? "refund pending" : "REFUND NEEDED");
     return { ok: true };
   }
   if (ev.status === "paid") {
@@ -64,24 +75,13 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
         const claimed = await db.transaction(async (tx) => {
           const [lk] = (await tx.execute(sql`select id, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; amount: number; external_id: string | null; meta: { paidAfterDelete?: boolean } | null }[];
           if (!lk || lk.meta?.paidAfterDelete) return null;
-          await tx.execute(sql`update app.payments set status = 'failed', failure = 'account_deleted', meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterDelete: true, paidAfterDeleteAt: new Date() })}::jsonb where id = ${lk.id}`);
+          await tx.execute(sql`update app.payments set status = 'failed', failure = 'account_deleted', external_id = coalesce(external_id, ${ev.externalId ?? null}),
+            meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterDelete: true, paidAfterDeleteAt: new Date() })}::jsonb where id = ${lk.id}`);
           return lk;
         });
         if (!claimed) return { ok: true };
         const sum = Number(ev.amount ?? claimed.amount);
-        let refunded = false;
-        let reason = "account_deleted";
-        try {
-          const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
-          refunded = Boolean(rr && (rr.ok || rr.pending));
-          if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
-        } catch (e) { console.error("deleted account refund", pay.id, (e as Error).message); }
-        if (refunded) {
-          await db.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-        } else {
-          await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
-            meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-        }
+        await runAutoRefund(claimed.external_id ?? ev.externalId ?? null, sum, "autoRefunded", "account_deleted");
         return { ok: true };
       }
     }
@@ -93,23 +93,13 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
         const claimed = await db.transaction(async (tx) => {
           const [lk] = (await tx.execute(sql`select id, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; amount: number; external_id: string | null; meta: { extendAutoRefunded?: boolean } | null }[];
           if (!lk || lk.meta?.extendAutoRefunded !== undefined) return null;
-          await tx.execute(sql`update app.payments set status = 'failed', failure = ${out.error}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, extendAutoRefundAt: new Date() })}::jsonb where id = ${lk.id}`);
+          await tx.execute(sql`update app.payments set status = 'failed', failure = ${out.error}, external_id = coalesce(external_id, ${ev.externalId ?? null}),
+            meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, extendAutoRefundAt: new Date() })}::jsonb where id = ${lk.id}`);
           return lk;
         });
         if (claimed) {
           const sum = Number(ev.amount ?? claimed.amount);
-          let refunded = false;
-          let reason = out.error;
-          try {
-            const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
-            refunded = Boolean(rr && (rr.ok || rr.pending));
-            if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
-          } catch (e) { console.error("extend finalize refund", pay.id, (e as Error).message); }
-          if (refunded) {
-            await db.execute(sql`update app.payments set refund_status = 'done', refunded = ${sum}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-          } else {
-            await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-          }
+          await runAutoRefund(claimed.external_id ?? ev.externalId ?? null, sum, "extendAutoRefunded", out.error);
         }
       }
       return { ok: false, error: out.error, status: 409 };
@@ -124,13 +114,11 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
   return { ok: true };
 }
 
-/** Жоспарлы жұмыс (/cron/tick): ескірген аяқталмаған төлемдерді жабу және бонусты қайтару (#18).
+/** Жоспарлы жұмыс (/cron/tick): ескірген аяқталмаған төлемдерді жабу және бонусты қайтару (#18, 47-құжат №4).
  *  Жабар алдында міндетті түрде p.check() арқылы банктен тексереді — өткен төлемді жоғалтпайды. */
 export async function expireStalePayments(db: Db, cfg: Config): Promise<{ expired: number; paid: number }> {
-  const [{ ok }] = (await db.execute(sql`select pg_try_advisory_lock(hashtext('medeo-expire-payments')) as ok`)).rows as { ok: boolean }[];
-  if (!ok) return { expired: 0, paid: 0 };
-  let expired = 0; let paid = 0;
-  try {
+  const locked = await withAdvisoryLock(db, "medeo-expire-payments", async () => {
+    let expired = 0; let paid = 0;
     const stale = await db.select().from(payments).where(sql`(
       (${payments.status} = 'created' and ${payments.createdAt} < now() - interval '5 minutes')
       or (${payments.status} = 'pending' and ${payments.provider} = 'xpayment' and ${payments.createdAt} < now() - interval '15 minutes')
@@ -153,9 +141,8 @@ export async function expireStalePayments(db: Db, cfg: Config): Promise<{ expire
       if (upd) { await releaseBonus(db, pay.id); expired++; }
     }
     return { expired, paid };
-  } finally {
-    await db.execute(sql`select pg_advisory_unlock(hashtext('medeo-expire-payments'))`).catch(() => null);
-  }
+  });
+  return locked.acquired ? locked.value : { expired: 0, paid: 0 };
 }
 
 export function paymentRoutes(cfg: Config, db: Db) {
@@ -278,7 +265,14 @@ export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../no
         if ((pay.meta as { pendingRefund?: unknown } | null)?.pendingRefund) {
           await finalizeRefund(db, cfg, pay.id);
         } else {
-          await db.execute(sql`update app.payments set refund_status = 'done', refund_failure = null
+          await db.execute(sql`update app.payments set
+            refund_status = 'done',
+            refund_failure = null,
+            refunded = greatest(refunded, coalesce((meta->>'lastRefund')::int, amount)),
+            meta = coalesce(meta, '{}'::jsonb) || case
+              when meta ? 'extendAutoRefunded' then jsonb_build_object('extendAutoRefunded', true, 'autoRefundPending', false)
+              else jsonb_build_object('autoRefunded', true, 'autoRefundPending', false)
+            end
             where id = ${pay.id} and refund_status is not null`);
           await settleFiscal(db, cfg);
         }

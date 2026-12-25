@@ -168,6 +168,9 @@ d("Kaspi Pay · сатып алу (xPayment)", () => {
     x.pays.get(ext)!.status = "COMPLETED"; x.pays.get(ext)!.amount = 1; // банк басқа сома айтса
     expect((await hook("payment.completed", ext)).status).toBe(409);
     expect((await (await get(`/v1/payments/${j.paymentId}`)).json()).status).not.toBe("paid");
+    // Сомасы сәйкессіз COMPLETED төлемі тұрғанда қос төлем жасалмайды (47-құжат №1)
+    expect((await buy({ kaspiPhone: "+77771234567" })).status).toBe(409);
+    await dbh.pool.query("update app.payments set status = 'failed' where id = $1", [j.paymentId]);
   });
 
   it("Kaspi-де тіркелмеген нөмір → 402 «no_kaspi_client»; қате нөмір → 400; тариф/кілт қатесі → жалпы «өтпеді», ақша алынбайды", async () => {

@@ -95,18 +95,24 @@ function Refunds() {
   </table></div> : <Empty title={L("90 күнде қайтару жоқ", "За 90 дней возвратов нет")} />}</Load>;
 }
 
-function Failed({ q }: { q: { data: FailedRefund[] | null; error: unknown; reload: () => Promise<void> } }) {
+export function Failed({ q }: { q: { data: FailedRefund[] | null; error: unknown; reload: () => Promise<void> } }) {
   const L = useL(); const toast = useToast();
   const [x, setX] = useState<FailedRefund | null>(null);
+  const [rb, setRb] = useState<FailedRefund | null>(null);
   return (
     <>
       <Load q={q} skeleton={<Skeleton rows={3} />}>{(rows) => rows.length ? rows.map((r) => (
         <div key={r.id} className="li"><div className="feed-i" style={{ background: "var(--red-soft)", color: "var(--red)" }}><RotateCcw size={15} /></div>
           <div className="grow"><div className="t-s t-strong">{money(r.amount)} · {mask(r.customer)}</div><div className="t-cap c3">{r.reason ?? (r.status === "pending" ? L("15 минуттан астам күтуде", "ждёт дольше 15 минут") : "—")} · {when(r.at)}</div></div>
-          <button className="btn secondary s" disabled={r.status !== "failed"} onClick={() => setX(r)}>{L("Қайта жіберу", "Отправить снова")}</button></div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {r.hasPendingPack && <button className="btn ghost s" onClick={() => setRb(r)}>{L("Пакетті босату", "Разблокировать пакет")}</button>}
+            <button className="btn secondary s" disabled={r.status !== "failed" && r.status !== "pending"} onClick={() => setX(r)}>{L("Қайта жіберу", "Отправить снова")}</button>
+          </div></div>
       )) : <Empty title={L("Сәтсіз қайтару жоқ", "Неудачных возвратов нет")} />}</Load>
       {x && <PinConfirm title={L("Қайтаруды қайта жіберу", "Повторить возврат")} text={L(`${money(x.amount)} провайдерге қайта жіберіледі. Екі рет қайтарылмайды.`, `${money(x.amount)} будет отправлено провайдеру повторно. Двойного возврата не будет.`)} onClose={() => setX(null)}
         onConfirm={async (pin) => { const r = await Adm.retryRefund(x.id, pin); toast(r.ok ? L("Қайтарылды", "Возвращено") : L(`Күйі: ${r.refundStatus}`, `Статус: ${r.refundStatus}`), r.ok ? "ok" : "err"); setX(null); void q.reload(); }} />}
+      {rb && <PinConfirm title={L("Пакетті босату", "Разблокировать пакет")} text={L("Банк қайтаруды жасамағанына көз жеткізіңіз. Пакет клиентке қайта «Белсенді» күйінде ашылады.", "Убедитесь, что банк не выполнил возврат. Пакет снова станет «Активен» для клиента.")} onClose={() => setRb(null)}
+        onConfirm={async (pin) => { await Adm.rollbackRefund(rb.id, pin); toast(L("Пакет босатылды", "Пакет разблокирован"), "ok"); setRb(null); void q.reload(); }} />}
     </>
   );
 }

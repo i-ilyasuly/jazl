@@ -64,7 +64,7 @@ export function startPurchase(b: { offerSlug: string; units: number; method: Met
 }
 
 export const paymentStatus = (id: string) => api.get<PayResult>(`/v1/payments/${encodeURIComponent(id)}`);
-export const cancelPayment = (id: string) => api.post<{ cancelled?: boolean }>(`/v1/payments/${encodeURIComponent(id)}/cancel`, {});
+export const cancelPayment = (id: string) => api.post<{ cancelled?: boolean } & Partial<PayResult>>(`/v1/payments/${encodeURIComponent(id)}/cancel`, {});
 export const testConfirm = (id: string, approve: boolean) => api.post<PayResult>(`/v1/payments/${encodeURIComponent(id)}/test-3ds`, { approve });
 export const setWait = (slug: string, on: boolean) => api.post(`/v1/offers/${encodeURIComponent(slug)}/wait`, { on });
 /** «Ашылғанда хабарлау» қосылған ұсыныстар (сервер: /v1/waits) */

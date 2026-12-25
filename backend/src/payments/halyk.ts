@@ -184,6 +184,7 @@ export function halykProvider(c: HalykConfig): PaymentProvider {
     async refund(externalId, amount) {
       const tx = await status(externalId);
       if (!tx) return { ok: false, reason: "not_found" };
+      if ((tx.statusName === "REFUND" || tx.statusName === "CANCEL") && amount >= Number(tx.amount)) return { ok: true };
       if (amount < 10) return { ok: false, reason: "min_amount" };
       if (tx.statusName === "AUTH" && amount >= Number(tx.amount)) {
         const r = await api(`/operation/${tx.id}/cancel`, { method: "POST" });

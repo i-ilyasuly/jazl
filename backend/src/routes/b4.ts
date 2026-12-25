@@ -170,14 +170,16 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
           return lk;
         });
         if (claimed) {
-          let refunded = false; let reason = out.error;
+          let outcome: "done" | "pending" | "failed" = "failed"; let reason = out.error;
           try {
             const rr = res.externalId && provider.refund ? await provider.refund(res.externalId, opt.price) : null;
-            refunded = Boolean(rr && (rr.ok || rr.pending));
-            if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
+            if (rr?.ok) outcome = "done";
+            else if (rr?.pending) outcome = "pending";
+            else if (rr && rr.reason) reason = rr.reason;
           } catch (e) { console.error("extend instant refund", pay.id, (e as Error).message); }
-          if (refunded) await db.execute(sql`update app.payments set refund_status = 'done', refunded = ${opt.price}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: true, lastRefund: opt.price, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-          else await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, lastRefund: opt.price, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          if (outcome === "done") await db.execute(sql`update app.payments set refund_status = 'done', refund_failure = null, refunded = ${opt.price}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: true, autoRefundPending: false, lastRefund: opt.price, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          else if (outcome === "pending") await db.execute(sql`update app.payments set refund_status = 'pending', refund_failure = null, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, autoRefundPending: true, lastRefund: opt.price, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          else await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, autoRefundPending: false, lastRefund: opt.price, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
         }
         return fail(c, new B4Error(out.error));
       }
@@ -187,8 +189,10 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
     }
     try {
       const out = await db.transaction(async (tx) => {
-        const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.rules from app.packs p join app.offers o on o.id = p.offer_id where p.id = ${packId} and p.user_id = ${user.id} for update of p`);
-        const p = res.rows[0] as { id: string; status: string; units_left: number; valid_until: Date; free_extend_used: boolean; offer_snapshot: unknown; rules: unknown; venueId: string; title: string } | undefined;
+        const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.rules, v.name as "venueName",
+            (select b.address from app.branches b where b.venue_id = v.id and b.active order by b.created_at limit 1) as address
+          from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${packId} and p.user_id = ${user.id} for update of p`);
+        const p = res.rows[0] as { id: string; status: string; units_left: number; valid_until: Date; free_extend_used: boolean; offer_snapshot: unknown; rules: unknown; venueId: string; title: string; venueName: string; address: string | null } | undefined;
         if (!p) throw new B4Error("not_found", 404);
         if (opt.price === 0) {
           const prevEv = (await tx.execute(sql`select meta from app.pack_events where pack_id = ${p.id} and type = 'extend' and meta->>'idempotencyKey' = ${b.data.idempotencyKey} limit 1`)).rows[0] as { meta?: { until?: string } } | undefined;
@@ -431,14 +435,14 @@ export async function returnPendingGifts(db: Db, notify?: Notifier): Promise<num
   return n;
 }
 /** Ұзартуды қолдану (транзакция ішінде): мерзім, тарих, чек */
-async function applyExtend(tx: Tx, p: { id: string; valid_until: Date; free_extend_used: boolean; venueId: string; title: string }, days: number, price: number, paymentId: string | null, idempotencyKey?: string) {
+async function applyExtend(tx: Tx, p: { id: string; valid_until: Date; free_extend_used: boolean; venueId: string; title: string; venueName?: string; address?: string | null }, days: number, price: number, paymentId: string | null, idempotencyKey?: string) {
   const base = Math.max(Date.now(), new Date(p.valid_until).getTime());
   const until = new Date(base + days * 86400_000);
   await tx.update(packs).set({ validUntil: until, status: "active", freeExtendUsed: p.free_extend_used || price === 0 }).where(eq(packs.id, p.id));
   await tx.insert(packEvents).values({ packId: p.id, type: "extend", meta: { days, price, until, paymentId, ...(idempotencyKey ? { idempotencyKey } : {}) } });
   const now = new Date();
   const [rc] = await tx.insert(receipts).values({ kind: "extend", userId: (await tx.select({ u: packs.userId }).from(packs).where(eq(packs.id, p.id)))[0].u, packId: p.id, paymentId, venueId: p.venueId, total: price,
-    public: { title: "Мерзімі ұзартылды", status: price ? "Төленді" : "Тегін", dateLocal: almaty(now), item: { title: p.title, days }, newUntil: almaty(until) },
+    public: { title: "Мерзімі ұзартылды", status: price ? "Төленді" : "Тегін", dateLocal: almaty(now), seller: { name: p.venueName ?? "Medeo", address: p.address ?? null, bin: null }, item: { title: p.title, days }, newUntil: almaty(until) },
     internal: { version: 1, days, price, free: price === 0, oldUntil: p.valid_until, newUntil: until, paymentId, status: { current: "done", history: [{ status: "done", at: now }] } } }).returning();
   return { validUntil: until, receipt: { id: rc.id, no: "MD-" + rc.no } };
 }
@@ -450,8 +454,11 @@ export async function finalizeExtend(db: Db, cfg: Config, paymentId: string): Pr
     const lk = (await tx.execute(sql`select id, status, pack_id, meta from app.payments where id = ${paymentId} for update`)).rows[0] as { id: string; status: string; pack_id: string; meta: { days: number; price: number } } | undefined;
     if (!lk) return { error: "not_found" };
     if (lk.status === "failed" || lk.status === "refunded") return { error: "payment_" + lk.status };
-    const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.rules, u.deleted_at as "userDeletedAt" from app.packs p join app.offers o on o.id = p.offer_id join app.users u on u.id = p.user_id where p.id = ${lk.pack_id} for update of p`);
-    const p = res.rows[0] as { id: string; status: string; units_left: number; valid_until: Date; free_extend_used: boolean; offer_snapshot: unknown; rules: unknown; venueId: string; title: string; userDeletedAt: Date | null };
+    const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.rules, v.name as "venueName",
+        (select b.address from app.branches b where b.venue_id = v.id and b.active order by b.created_at limit 1) as address,
+        u.deleted_at as "userDeletedAt"
+      from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id where p.id = ${lk.pack_id} for update of p`);
+    const p = res.rows[0] as { id: string; status: string; units_left: number; valid_until: Date; free_extend_used: boolean; offer_snapshot: unknown; rules: unknown; venueId: string; title: string; venueName: string; address: string | null; userDeletedAt: Date | null };
     if (!p || p.userDeletedAt) return { error: "account_deleted" };
     if (lk.status === "paid") return { validUntil: p.valid_until };
     // Қайтарылған/қолданылған/рұқсаты өшірілген пакетті 3DS кейін тірілтуге болмайды (#35)

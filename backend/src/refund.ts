@@ -102,7 +102,9 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
     carriedBack += x.units;
   }
 
-  const pk = await one<{ units_left: number }>(tx, sql`update app.packs set status = 'refunded', units_left = 0, auto_renew = false where id = ${pr.packId} returning units_left`);
+  const before = await one<{ units_left: number }>(tx, sql`select units_left from app.packs where id = ${pr.packId}`);
+  const prevUnits = Number(before?.units_left ?? pr.unitsTotal);
+  await tx.execute(sql`update app.packs set status = 'refunded', units_left = 0, auto_renew = false where id = ${pr.packId}`);
   if (pr.giftId) await tx.execute(sql`update app.gifts set status = 'cancelled' where id = ${pr.giftId} and status = 'sent'`);
   if (pay) {
     const refundedAll = Number(pay.refunded) + pr.cash;
@@ -121,7 +123,7 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
       meta = (coalesce(meta, '{}'::jsonb) - 'pendingRefund') || ${JSON.stringify(patchMeta)}::jsonb
       where id = ${pay.id}`);
   }
-  await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${pr.packId}, 'refund', ${-(pk?.units_left ?? pr.unitsTotal)}, ${JSON.stringify({ amount: pr.pricePaid, cash: pr.cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: pr.userId, carriedBack })}::jsonb)`);
+  await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${pr.packId}, 'refund', ${-prevUnits}, ${JSON.stringify({ amount: pr.pricePaid, cash: pr.cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: pr.userId, carriedBack })}::jsonb)`);
   await pruneUnusedPackRating(tx, pr.packId);
   const now = new Date();
   const note = [pr.cash ? `${fmt(pr.cash)} төлем тәсіліңізге 1–3 жұмыс күнінде түседі` : "", bonusBack ? `${fmt(bonusBack)} Medeo бонусыңызға қайтты` : ""].filter(Boolean).join(". ");

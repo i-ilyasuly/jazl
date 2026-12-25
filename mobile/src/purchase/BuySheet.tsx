@@ -140,11 +140,17 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
     }
   }, [paramsSig]);
 
-  const cancelPending = () => {
+  const cancelPending = async (): Promise<boolean> => {
     const id = pendingPayId.current;
-    if (!id) return;
+    if (!id) return false;
     pendingPayId.current = null;
-    void cancelPayment(id).catch(() => undefined);
+    try {
+      const res = await cancelPayment(id);
+      if (res.status === 'paid' && finish(res as PayResult)) return true;
+    } catch {
+      void qc.invalidateQueries({ queryKey: ['packs'] });
+    }
+    return false;
   };
 
   const finish = (r: PayResult) => {
@@ -174,8 +180,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
   const fail = (e: unknown, full = false, timeout = false) => {
     if (!(e instanceof NetworkError)) {
       key.current = newKey(); // таза желі үзілісінде кілтті сақтаймыз — қос төлемнен қорғайды (#17)
-      if (timeout) cancelPending();
-      else pendingPayId.current = null;
+      pendingPayId.current = null;
     }
     haptic.error();
     if (full) { setStage({ k: 'kaspiFail', timeout }); return; }
@@ -190,10 +195,10 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
   };
   const run = useRef(0);
   const kaspiWaiting = useRef(false);
-  const cancelWait = () => { run.current++; cancelPending(); key.current = newKey(); setStage({ k: 'form' }); onClose(); };
-  const otherWay = () => { run.current++; cancelPending(); key.current = newKey(); setStage({ k: 'methods' }); };
-  const editKaspiPhone = () => { run.current++; cancelPending(); key.current = newKey(); setPhone(kaspiPhone || '7'); setStage({ k: 'kaspiPhone' }); };
-  const removeKaspiPhone = () => { run.current++; cancelPending(); key.current = newKey(); setKaspiPhone(''); setPhone('7'); void prefs.remove('kaspiPhone'); setStage({ k: 'kaspiPhone' }); };
+  const cancelWait = async () => { run.current++; if (await cancelPending()) return; key.current = newKey(); setStage({ k: 'form' }); onClose(); };
+  const otherWay = async () => { run.current++; if (await cancelPending()) return; key.current = newKey(); setStage({ k: 'methods' }); };
+  const editKaspiPhone = async () => { run.current++; if (await cancelPending()) return; key.current = newKey(); setPhone(kaspiPhone || '7'); setStage({ k: 'kaspiPhone' }); };
+  const removeKaspiPhone = async () => { run.current++; if (await cancelPending()) return; key.current = newKey(); setKaspiPhone(''); setPhone('7'); void prefs.remove('kaspiPhone'); setStage({ k: 'kaspiPhone' }); };
   const go = (to: () => void) => { onClose(); to(); };
   const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }, keepStage = false, until?: number) => {
     pendingPayId.current = id;
@@ -205,7 +210,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
       await sleep(i < 4 ? 1000 : 2000);
     }
     if (me !== run.current) return;
-    if (until) { fail(undefined, true, true); return; }
+    if (until) { if (await cancelPending()) return; fail(undefined, true, true); return; }
     // Halyk/QR күтуі аяқталды — келесі әрекет жаңа кілтпен басталсын (#17)
     key.current = newKey();
     pendingPayId.current = null;

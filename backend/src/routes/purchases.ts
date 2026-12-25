@@ -357,16 +357,25 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   if (body.expectedPrice !== undefined && total > body.expectedPrice) return err("price_changed", 409, { price: total, unitPrice: price });
   const meta = { body, units, price, count, offPeak, methodLabel, card: card?.id ? { id: card.id, label: card.label } : null, client, ...(opts.background ? { kind: "purchase", auto: true } : {}) };
 
-  // Қолмен сатып алғанда бұрынғы аяқталмаған төлемдерді тексеріп жабамыз — Halyk+Kaspi қос төлеміне жол бермейміз (#18)
+  // Қолмен сатып алғанда бұрынғы аяқталмаған сатып алу төлемдерін тексеріп жабамыз — Halyk+Kaspi қос төлеміне жол бермейміз (#18, 47-құжат №1)
   if (!opts.background) {
-    const priors = await db.select().from(payments).where(and(eq(payments.userId, user.id), inArray(payments.status, ["created", "pending"]))).limit(10);
+    const priors = await db.select().from(payments).where(and(eq(payments.userId, user.id), inArray(payments.status, ["created", "pending"]), sql`coalesce(${payments.meta}->>'kind', 'purchase') = 'purchase'`)).limit(10);
     for (const oldPay of priors) {
       if (oldPay.idempotencyKey === body.idempotencyKey) continue;
       const oldP = providerByName(cfg, oldPay.provider);
       if (oldPay.externalId && oldP?.check) {
         try {
           const ev = await oldP.check(oldPay.externalId);
-          if (ev && ev.status === "paid") { await applyEvent(db, cfg, oldP, oldPay, ev); continue; }
+          if (ev && ev.status === "paid") {
+            await applyEvent(db, cfg, oldP, oldPay, ev);
+            const oldSlug = (oldPay.meta as { body?: { offerSlug?: string } } | null)?.body?.offerSlug;
+            if (oldSlug === o.slug) {
+              const [fresh] = await db.select().from(payments).where(eq(payments.id, oldPay.id)).limit(1);
+              if (fresh?.status === "paid") return { type: "repeated", pay: fresh };
+              return err("payment_in_progress", 409);
+            }
+            continue;
+          }
         } catch { return err("payment_in_progress", 409); }
       }
       const [sup] = await db.update(payments).set({ status: "failed", failure: "superseded" })
