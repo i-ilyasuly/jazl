@@ -49,7 +49,7 @@ export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; to
   const bar = useAnimatedStyle(() => ({ width: `${w.get() * 100}%` }));
   if (total > max) {
     return (
-      <View style={[u.bar, { height: h, borderRadius: h / 2, backgroundColor: c.line }]} accessibilityElementsHidden>
+      <View style={[u.bar, { height: h, borderRadius: h / 2, backgroundColor: c.off }]} accessibilityElementsHidden>
         <Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: c[tone] }, bar]} />
       </View>
     );
@@ -57,7 +57,7 @@ export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; to
   // Сол жақтан — қалған бірліктер (Figma: 3 / 4 — алғашқы үшеуі түсті)
   return (
     <View style={u.row} accessibilityElementsHidden>
-      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} h={h} gap={g} on={i < left} color={c[tone]} track={c.line} reduce={reduce} />)}
+      {Array.from({ length: total }, (_, i) => <Seg key={i} i={i} h={h} gap={g} on={i < left} color={c[tone]} track={c.off} reduce={reduce} />)}
     </View>
   );
 }
@@ -168,12 +168,13 @@ export function RateCard({ title, sub, onRate }: { title: string; sub: string; o
   );
 }
 
-/** Ішкі беттердің навбары (Figma 11/16): ‹ (44, ақ дөңгелек), ортада атауы 17 SemiBold, оң жақта — әрекет не бос орын */
+/** Ішкі беттердің навбары (Figma 11/16): ‹ (44; күндіз ақ бетте сұр дөңгелек), ортада атауы 17 SemiBold, оң жақта — әрекет не бос орын */
 export function Nav({ title, right }: { title: string; right?: React.ReactNode }) {
   const { t } = useT();
+  const { c, scheme } = useTheme();
   return (
     <View style={u.nav}>
-      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} testID="nav-back" />
+      <GlassButton icon="back" label={t('Артқа')} onPress={goBack} tint={scheme === 'dark' ? undefined : c.cell} testID="nav-back" />
       <Text size={17} weight="semibold" accessibilityRole="header">{title}</Text>
       {right ?? <View style={{ width: 44 }} />}
     </View>

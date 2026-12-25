@@ -14,10 +14,11 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-// Кіру беттеріндегі (телефон, код, Telegram) «артқа» — iOS 26 шыны дөңгелегі (35-құжат 1.2), бұрынғыдай.
+// Кіру беттеріндегі (телефон, код, Telegram) «артқа» — iOS 26 шыны дөңгелегі (35-құжат 1.2); күндіз ақ бетте көрінуі үшін сұр бояулы.
 export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?: number }) {
   const { t } = useT();
-  return <GlassButton icon="back" label={t('Артқа')} onPress={onPress ?? goBack} size={size} iconSize={size >= 44 ? 22 : 20} testID="auth-back" />;
+  const { c, scheme } = useTheme();
+  return <GlassButton icon="back" tint={scheme === 'dark' ? undefined : c.cell} label={t('Артқа')} onPress={onPress ?? goBack} size={size} iconSize={size >= 44 ? 22 : 20} testID="auth-back" />;
 }
 
 /** Суреттердің барысы: өткені ақ, қазіргісі ms ішінде толады. ms = 0 — қозғалыссыз (Reduce Motion): қазіргісі бірден ақ */

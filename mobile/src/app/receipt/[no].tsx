@@ -123,12 +123,12 @@ function Left({ left, total, unit }: { left: number; total: number; unit: string
         <Text type="bodyStrong">{`${left} / ${total} ${unit}`}</Text>
       </View>
       {many ? (
-        <View style={{ height: z(6), borderRadius: z(3), backgroundColor: c.line, overflow: 'hidden' }}>
+        <View style={{ height: z(6), borderRadius: z(3), backgroundColor: c.off, overflow: 'hidden' }}>
           <View style={{ width: `${Math.round((left / total) * 100)}%`, height: '100%', backgroundColor: c.accent, alignSelf: 'flex-end' }} />
         </View>
       ) : (
         <View style={{ flexDirection: 'row', gap: z(4) }}>
-          {Array.from({ length: total }, (_, i) => <View key={i} style={{ flex: 1, height: z(6), borderRadius: z(3), backgroundColor: i < total - left ? c.line : c.accent }} />)}
+          {Array.from({ length: total }, (_, i) => <View key={i} style={{ flex: 1, height: z(6), borderRadius: z(3), backgroundColor: i < total - left ? c.off : c.accent }} />)}
         </View>
       )}
     </View>

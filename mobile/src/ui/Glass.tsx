@@ -53,7 +53,7 @@ export function Glass({ children, style, radius, interactive, blurTarget, tint, 
   const { c, scheme } = useTheme();
   const solid = useReduceTransparency();
   if (solid) {
-    return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: tint ?? (clear ? alpha(fixed.black, 0.45) : c.surface) }, style]}>{children}</View>;
+    return <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: tint ?? (clear ? alpha(fixed.black, 0.45) : c.panel) }, style]}>{children}</View>;
   }
   if (liquid) {
     return (
@@ -80,7 +80,7 @@ export function Glass({ children, style, radius, interactive, blurTarget, tint, 
           {...(Platform.OS === 'android' && blurTarget ? { blurTarget, blurMethod: 'dimezisBlurView' as const } : null)} />
       ) : null}
       {/* Нағыз бұлдыр бар жерде бояу жұқа (шыны көрінсін), жоқ жерде — қалың (мәтін оқылсын); түсті шыны — тұтас түс */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint ?? (Platform.OS === 'web' ? c.surface : flat ? c.glassFlat : (Platform.OS === 'android' && blurTarget) || Platform.OS === 'ios' ? c.glassTintThin : c.glassTint) }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint ?? (Platform.OS === 'web' ? c.panel : flat ? c.glassFlat : (Platform.OS === 'android' && blurTarget) || Platform.OS === 'ios' ? c.glassTintThin : c.glassTint) }]} />
       {children}
     </View>
   );
@@ -122,9 +122,9 @@ export function GlassButton({ icon, label, onPress, testID, size = 44, iconSize 
   const solid = useReduceTransparency();
   return (
     <Pressable testID={testID} accessibilityLabel={label} onPress={onPress} disabled={disabled} hitSlop={6}
-      scaleTo={liquid && !solid ? 1 : 1.08} style={[{ width: size, height: size, borderRadius: r }, liquid || solid ? null : s.shadow, style]}>
+      scaleTo={liquid && !solid ? 1 : 1.08} style={[{ width: size, height: size, borderRadius: r }, liquid || solid || tint ? null : s.shadow, style]}>
       <Glass radius={r} interactive tint={tint} clear={clear} style={StyleSheet.absoluteFill}>
-        {liquid || solid ? null : <Rim radius={r} clear={clear} />}
+        {liquid || solid || tint ? null : <Rim radius={r} clear={clear} />}
       </Glass>
       <View pointerEvents="none" style={s.center}>{children ?? <Icon name={icon} size={iconSize} color={iconColor ?? (clear ? 'onAccent' : 'ink')} />}</View>
     </Pressable>

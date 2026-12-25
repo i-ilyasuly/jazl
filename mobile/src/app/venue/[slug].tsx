@@ -153,7 +153,7 @@ export default function VenueScreen() {
           {/* Ақпарат */}
           <View style={S.info}>
             <View style={S.nameRow}>
-              <View style={[S.logo, { backgroundColor: LOGO_BG, borderColor: c.dSurface }]}>
+              <View style={[S.logo, { backgroundColor: LOGO_BG, borderColor: c.panel }]}>
                 {v.logoUrl ? <Image source={{ uri: v.logoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
                   : <Text exact size={24} weight="bold" tracking={-2.5} style={{ color: fixed.white }}>{v.name.charAt(0)}</Text>}
               </View>
@@ -276,7 +276,7 @@ export default function VenueScreen() {
       {/* Жазылу: рұқсат парағы */}
       <Sheet open={ask} onClose={() => setAsk(false)}>
         <View style={{ gap: sc(12, k), alignItems: 'center' }} testID="follow-ask">
-          <View style={[S.bell, { backgroundColor: c.accentSoft }]}><Icon name="bell" size={sc(28, k)} color="accent" /></View>
+          <View style={[S.bell, { backgroundColor: c.well }]}><Icon name="bell" size={sc(28, k)} color="accent" /></View>
           <Text type="h2" align="center">{t('Хабарламаға рұқсат')}</Text>
           <Text type="body" color="ink2" align="center">{tt('{0} жаңа ұсыныс шығарса, бірден хабарлаймыз. Рұқсатты кез келген уақытта баптаулардан өшіре аласыз.', [v.name])}</Text>
           <View style={{ alignSelf: 'stretch', gap: sc(4, k), marginTop: sc(4, k) }}>

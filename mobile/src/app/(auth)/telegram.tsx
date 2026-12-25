@@ -126,7 +126,7 @@ export default function TelegramLogin() {
       </Pressable>
       <View style={{ marginTop: z(24), paddingHorizontal: z(20), gap: z(22) }}>
         <View style={{ alignItems: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={{ width: z(112), height: z(112), borderRadius: 999, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: z(112), height: z(112), borderRadius: 999, backgroundColor: c.well, alignItems: 'center', justifyContent: 'center' }}>
             <TelegramBig size={z(84)} />
           </View>
         </View>
@@ -143,7 +143,7 @@ export default function TelegramLogin() {
           <Text exact size={14} weight="semibold" tracking={0} color="dDanger" align="center" accessibilityLiveRegion="polite" testID="tg-error">{err}</Text>
         ) : left > 0 ? (
           <View style={{ alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(12), paddingRight: z(14), paddingVertical: z(8), borderRadius: 999, backgroundColor: c.surface2 }} testID="tg-timer">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(12), paddingRight: z(14), paddingVertical: z(8), borderRadius: 999, backgroundColor: c.fill }} testID="tg-timer">
               <Icon name="gClock" size={z(16)} color="ink2" />
               <Text exact size={13} weight="medium" tracking={0} color="ink2" tabular>{`${t('Растауды күтіп тұрмыз')} · ${mmss(left)}`}</Text>
             </View>

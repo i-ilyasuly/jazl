@@ -30,23 +30,21 @@ export function ListSkeleton({ n = 3 }: { n?: number }) {
   return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={156} radius={28} />)}</View>;
 }
 
-// bg — блок фоны: әдетте ақ (сұр бетте); басты бет ақ болғандықтан онда homeContainer (Figma 1д · D: барлық контейнер #F4F4F2).
-// Сұр блокта «Қайталау» батырмасы да сұр болып жоғалмасын: жарықта ақ + жұқа жиек (D: батырмалар ақ + #ECECEA), қараңғыда өзгеріссіз.
+// bg — блок фоны. Күндіз блок сұр, сондықтан «Қайталау» батырмасы ақ (surface2): әйтпесе фонға сіңіп кетеді; түнде өзгеріссіз.
 export function ErrorBlock({ onRetry, bg = 'surface' }: { onRetry: () => void; bg?: ColorName }) {
   const { c, scheme } = useTheme();
   const { t } = useT();
-  const onGrey = bg !== 'surface' && scheme !== 'dark';
   return (
     <View style={[s.box, { backgroundColor: c[bg] }]} accessibilityLiveRegion="polite">
       <Text size={17} weight="semibold" align="center">{t('Байланыс жоқ')}</Text>
       <Text size={14} color="ink2" align="center">{t('Интернетті тексеріп, қайталап көріңіз')}</Text>
       <Button title={t('Қайталау')} variant="secondary" onPress={onRetry} width="auto" testID="retry"
-        style={onGrey ? { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line } : undefined} />
+        style={scheme === 'dark' ? undefined : { backgroundColor: c.surface2 }} />
     </View>
   );
 }
 
-// bg — белгіше шеңберінің түсі: әдетте surface (сұр бетте ақ); ақ бетте (D шешімі) — homeContainer.
+// bg — белгіше шеңберінің түсі: бет үстіндегі ұяшық (surface).
 export function Empty({ icon = 'searchX', title, text, children, bg = 'surface' }: { icon?: IconName; title: string; text?: string; children?: React.ReactNode; bg?: ColorName }) {
   const { c } = useTheme();
   return (

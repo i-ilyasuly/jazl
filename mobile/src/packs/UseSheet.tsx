@@ -92,7 +92,7 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
       {/* Sheet ішкі аралығы 14 — Figma-да тұтқадан тақырыпқа дейін 16 */}
       <View style={s.body} testID="use-sheet">
         <View style={s.head}>
-          <View style={[s.photo, { backgroundColor: c.surface2 }]}>
+          <View style={[s.photo, { backgroundColor: c.fill }]}>
             {vm.photo ? <Image source={{ uri: vm.photo }} style={s.img} contentFit="cover" recyclingKey={p.id} />
               : <Icon name={KIND_ICON[vm.kind]} size={sc(24, k)} color="ink2" />}
           </View>
@@ -100,7 +100,7 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
             <Text type="h3" numberOfLines={1} accessibilityRole="header">{vm.name}</Text>
             <Text type="caption" color="ink2" numberOfLines={1}>{[vm.venueName, tt('{0} / {1} {2} қалды', [p.unitsLeft, p.unitsTotal, vm.unitWord(p.unitsTotal)])].filter(Boolean).join(' · ')}</Text>
           </View>
-          <Pressable testID="use-close" accessibilityRole="button" accessibilityLabel={t('Жабу')} onPress={close} hitSlop={8} style={[s.close, { backgroundColor: c.surface2 }]}>
+          <Pressable testID="use-close" accessibilityRole="button" accessibilityLabel={t('Жабу')} onPress={close} hitSlop={8} style={[s.close, { backgroundColor: c.fill }]}>
             <Text type="bodyStrong" color="ink2">✕</Text>
           </Pressable>
         </View>
@@ -112,7 +112,7 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
             const on = w === sel;
             return (
               <Pressable key={w} testID={`way-${w}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.97} onPress={() => setPick(w)}
-                style={[s.tile, on ? { backgroundColor: c.accentSoft, borderColor: c.accent, borderWidth: 1.5 } : { backgroundColor: c.dSurface, borderColor: c.line, borderWidth: 1 }]}>
+                style={[s.tile, on ? { backgroundColor: c.accentSoft, borderColor: c.accent, borderWidth: 1.5 } : { backgroundColor: c.dSurface, borderColor: c.cellLine, borderWidth: 1 }]}>
                 <View style={[s.ic, { backgroundColor: on ? c.accent : c.surface2 }]}>
                   <Icon name={WAY_ICON[w]} size={sc(22, k)} color={on ? 'dOnAccent' : 'ink'} />
                 </View>

@@ -61,7 +61,7 @@ function Cell({ ch, active, error }: { ch: string; active: boolean; error: boole
     else blink.set(1);
   }, [active, reduce, blink]);
   const caret = useAnimatedStyle(() => ({ opacity: blink.get() }));
-  const border = error ? c.dDanger : active ? c.accent : c.line;
+  const border = error ? c.dDanger : active ? c.accent : c.cellLine;
   return (
     <View style={{ flex: 1, height: sc(60, k), borderRadius: sc(14, k), alignItems: 'center', justifyContent: 'center', backgroundColor: error ? c.dangerSoft : c.dSurface, borderColor: border, borderWidth: error || active ? 2 : 1 }}>
       {ch ? <Text exact size={26} weight="semibold" tracking={0} color={error ? 'dDanger' : 'ink'}>{ch}</Text>
@@ -262,7 +262,7 @@ function CodeScreen() {
             </Animated.View>
           ) : clip && code.length < LEN ? (
             <Pressable testID="code-paste" accessibilityRole="button" onPress={() => void paste()} scaleTo={0.97}
-              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: z(10), paddingLeft: z(14), paddingRight: z(16), paddingVertical: z(12), borderRadius: 999, backgroundColor: c.accentSoft }}>
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: z(10), paddingLeft: z(14), paddingRight: z(16), paddingVertical: z(12), borderRadius: 999, backgroundColor: c.well }}>
               <Icon name="gChat" size={z(18)} color="accentInk" />
               <Text exact size={14} weight="semibold" tracking={0} color="accentInk">{t('Хабарламадан қою')}</Text>
             </Pressable>

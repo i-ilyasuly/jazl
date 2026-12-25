@@ -126,6 +126,11 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
     return reduce ? (y.get() > f + 20 ? 1 : 0) : interpolate(y.get(), [f, f + 40], [0, 1], Extrapolation.CLAMP);
   });
   const edgeSt = useAnimatedStyle(() => ({ opacity: pv.get() }));
+  // Дөңгелектер ертерек ауысады: ақ парақ фотоның орнына батырмалардың астына кірген сәтте (атаудан шамамен 80–40 бұрын)
+  const circleSt = useAnimatedStyle(() => {
+    const f = fromV ? fromV.get() : (from as number);
+    return { opacity: reduce ? (y.get() > f - 60 ? 1 : 0) : interpolate(y.get(), [f - 80, f - 40], [0, 1], Extrapolation.CLAMP) };
+  });
   const titleSt = useAnimatedStyle(() => ({ opacity: pv.get(), transform: [{ translateY: (1 - pv.get()) * 10 }] }));
   const list = actions ?? (action ? [action] : []);
   // «Scroll edge»: жолақтың өзі (сағат жолағы + батырмалар қатары) толық фон түсінде, мөлдірленуі тек жолақтың АСТЫНДА басталады.
@@ -139,27 +144,29 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
       </Animated.View>
       <View style={[s.row, { paddingTop: top, paddingHorizontal: sc(16, k), gap: sc(8, k) }]} pointerEvents="box-none">
         <View style={s.side}>
-          <Circle k={k} iconSize={iconSize} a={{ icon: 'back', label: t('Артқа'), onPress: onBack, testID: idPrefix ? `${idPrefix}-back` : undefined }} />
+          <Circle k={k} iconSize={iconSize} onPage={circleSt} a={{ icon: 'back', label: t('Артқа'), onPress: onBack, testID: idPrefix ? `${idPrefix}-back` : undefined }} />
         </View>
         <Animated.View style={[s.mid, titleSt]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text type="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Text>
           {extra ? <Text type="bodyStrong">{extra}</Text> : null}
         </Animated.View>
         <View style={[s.side, { justifyContent: 'flex-end', gap: sc(gap, k) }]}>
-          {list.length ? list.map((a) => <Circle key={a.icon} k={k} iconSize={iconSize} a={a} />) : <View style={{ width: sc(44, k) }} />}
+          {list.length ? list.map((a) => <Circle key={a.icon} k={k} iconSize={iconSize} onPage={circleSt} a={a} />) : <View style={{ width: sc(44, k) }} />}
         </View>
       </View>
     </View>
   );
 }
 
-function Circle({ a, k, iconSize }: { a: BarAction; k: number; iconSize: number }) {
+/** onPage — сұр қабаттың мөлдірлігі: фото үстінде дөңгелек ақ, ақ беттің үстінде сұр (cell) */
+function Circle({ a, k, iconSize, onPage }: { a: BarAction; k: number; iconSize: number; onPage: ReturnType<typeof useAnimatedStyle> }) {
   const { c } = useTheme();
   const d = sc(44, k);
   return (
     <Pressable testID={a.testID} accessibilityLabel={a.label} accessibilityState={a.selected != null ? { selected: a.selected } : undefined} onPress={a.onPress} hitSlop={6} scaleTo={0.92}
       style={{ width: d, height: d, borderRadius: 999, backgroundColor: c.elevated, alignItems: 'center', justifyContent: 'center' }}>
-      {a.render ?? <Icon name={a.icon} size={sc(iconSize, k)} color="ink" />}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 999, backgroundColor: c.cell }, onPage]} />
+      <View>{a.render ?? <Icon name={a.icon} size={sc(iconSize, k)} color="ink" />}</View>
     </Pressable>
   );
 }

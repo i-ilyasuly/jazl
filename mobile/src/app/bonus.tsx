@@ -166,7 +166,7 @@ function Row({ x, now }: { x: BonusItem; now: number }) {
         <Text type="bodyStrong">{money(x.left)}</Text>
       </View>
       {!done ? (
-        <View style={{ marginLeft: z(52), height: z(4), borderRadius: z(2), backgroundColor: c.line, overflow: 'hidden' }} accessibilityElementsHidden>
+        <View style={{ marginLeft: z(52), height: z(4), borderRadius: z(2), backgroundColor: c.off, overflow: 'hidden' }} accessibilityElementsHidden>
           <View style={{ width: `${Math.round(frac * 100)}%`, height: '100%', backgroundColor: c.accent }} />
         </View>
       ) : null}
@@ -205,11 +205,12 @@ function HowCard({ onMore }: { onMore: () => void }) {
   );
 }
 
-function StepDot({ n, last }: { n: number; last: boolean }) {
+/** onPage — ақ парақтың үстінде (карточканың ішінде емес): дөңгелегі сұр болады */
+function StepDot({ n, last, onPage }: { n: number; last: boolean; onPage?: boolean }) {
   const { c } = useTheme();
   const k = usePageScale();
   return (
-    <View style={[st.center, { width: sc(28, k), height: sc(28, k), borderRadius: 999, backgroundColor: last ? c.accent : c.accentSoft }]}>
+    <View style={[st.center, { width: sc(28, k), height: sc(28, k), borderRadius: 999, backgroundColor: last ? c.accent : onPage ? c.well : c.accentSoft }]}>
       <Text type="caption" style={{ color: last ? c.dOnAccent : c.accentInk }}>{String(n)}</Text>
     </View>
   );
@@ -234,8 +235,8 @@ function HowSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           {SHEET_STEPS.map((x, i) => (
             <View key={x.title} style={{ flexDirection: 'row', gap: z(12) }}>
               <View style={{ alignItems: 'center' }}>
-                <StepDot n={i + 1} last={i === SHEET_STEPS.length - 1} />
-                {i < SHEET_STEPS.length - 1 ? <View style={{ width: 2, height: z(34), backgroundColor: c.accentSoft }} /> : null}
+                <StepDot n={i + 1} last={i === SHEET_STEPS.length - 1} onPage />
+                {i < SHEET_STEPS.length - 1 ? <View style={{ width: 2, height: z(34), backgroundColor: c.well }} /> : null}
               </View>
               <View style={{ flex: 1, gap: z(2), paddingTop: z(4), paddingBottom: i < SHEET_STEPS.length - 1 ? z(8) : 0 }}>
                 <Text type="bodyStrong">{t(x.title)}</Text>
@@ -248,7 +249,7 @@ function HowSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Text type="caption" color="ink3">{t('Мысал')}</Text>
           <Text type="body">{t('Латте пакетінде 2 латте қалды. Мерзімі біткен соң 3 күннен кейін 2 латтенің құны бонус болып түседі.')}</Text>
         </View>
-        <View style={{ backgroundColor: c.accentSoft, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12) }}>
+        <View style={{ backgroundColor: c.well, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12) }}>
           <Text type="caption" color="accentInk">{t('28 қарашаға дейін алынған пакеттердің бонусы кез келген мекемеде 12 ай жарамды.')}</Text>
         </View>
         <BigButton title={t('Түсінікті')} onPress={onClose} testID="bonus-how-ok" />

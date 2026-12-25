@@ -48,7 +48,7 @@ export function SplitPanel({ snaps, index, onIndex, bottom, hidden, header, chil
 
   const st = useAnimatedStyle(() => ({ height: Math.max(0, h.get()) }));
   return (
-    <Animated.View testID={testID} style={[s.panel, { backgroundColor: c.surface, bottom }, st]} pointerEvents={hidden ? 'none' : 'auto'}>
+    <Animated.View testID={testID} style={[s.panel, { backgroundColor: c.panel, bottom }, st]} pointerEvents={hidden ? 'none' : 'auto'}>
       <GestureDetector gesture={pan}>
         <View>
           <View style={s.grab}><View style={[s.handle, { backgroundColor: c.line }]} /></View>

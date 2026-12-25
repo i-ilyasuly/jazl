@@ -24,7 +24,7 @@ import { Text, TextScale } from './Text';
 // variant 'ink' — Duet 16 (Таңдаулы қойындылары): $elevated жолақ, бұрыш 12, таңдалғаны қара (ink) + $elevated жазу, 13 Semi Bold, биіктік 36.
 // variant 'box' — Duet 2 · 18 (Сыйлық жасау, 883:16658): жолақ бұрышы 16 (түсі track, әдетте $surface), таңдалғаны $elevated бұрышы 12, көлеңкесіз, биіктігі 38.
 // variant 'rect' — Duet 21 (Сатып алу тарихы, 834:14818): жолақ $surface2 бұрышы 12, таңдалғаны $elevated бұрышы 9 (көлеңкесіз), мәтіні pill-дегідей.
-export function Segmented<T extends string>({ items, value, onChange, progress, track = 'surface2', variant = 'pill' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName; variant?: 'pill' | 'ink' | 'rect' | 'box' }) {
+export function Segmented<T extends string>({ items, value, onChange, progress, track = 'fill', variant = 'pill' }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void; progress?: SharedValue<number>; track?: ColorName; variant?: 'pill' | 'ink' | 'rect' | 'box' }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
   const P = sc(4, k); // шегініс те, аралық та 4
@@ -131,7 +131,7 @@ export function Chip({ label, selected, onPress, right, outline, duet, testID }:
   const D = duet ? { height: sc(32, k), borderRadius: sc(16, k), paddingLeft: sc(14, k), paddingRight: sc(14, k) } : null;
   const label2 = (color: string) => (duet ? <Text exact size={13} weight="semibold" style={{ color }}>{label}</Text> : <Text size={14} weight="semibold" style={{ color }}>{label}</Text>);
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: duet ? c.elevated : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.line } : null, D]}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} feedback="selection" style={[ch.chip, { backgroundColor: duet ? c.cell : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.cellLine } : null, D]}>
       <Animated.View pointerEvents="none" style={[ch.fill, { backgroundColor: c.ink }, D ? { borderRadius: D.borderRadius } : null, fill]} />
       <View>
         <Animated.View style={inkTxt}>{label2(c.ink)}</Animated.View>

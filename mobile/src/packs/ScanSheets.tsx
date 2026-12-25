@@ -129,7 +129,7 @@ export function FailBody({ title, text, icon, tone, tips, onScan, onCode }: { ti
   ];
   return (
     <View style={{ gap: z(16) }} testID={tips ? 'scan-fail' : 'scan-msg'}>
-      <Head bg={tone === 'info' ? 'accentSoft' : 'warningSoft'} title={title} sub={text}
+      <Head bg={tone === 'info' ? 'well' : 'warningSoft'} title={title} sub={text}
         icon={icon ? <Icon name={icon} size={z(26)} color={fg} /> : <Bang size={z(26)} color={fg} />} />
       {tips ? (
         <View style={{ backgroundColor: c.dSurface, borderRadius: z(18), padding: z(14), gap: z(12) }} testID="scan-tips">
@@ -160,7 +160,7 @@ export function OtherBody({ venue, mine, onOffer, onVenue, onScan }: { venue: { 
   const sub = [t('Бұл мекемеде белсенді пакетіңіз жоқ.'), mine?.venueName ? tt('{0} тек {1}-де жарайды.', [mine.name, mine.venueName]) : null].filter(Boolean).join(' ');
   return (
     <View style={{ gap: z(16) }} testID="scan-other">
-      <Head bg="accentSoft" icon={<Icon name="gStore" size={z(26)} color="accent" />} title={tt('Бұл {0}-{1} QR-ы', [venue.name, genKk(venue.name)])} sub={sub} />
+      <Head bg="well" icon={<Icon name="gStore" size={z(26)} color="accent" />} title={tt('Бұл {0}-{1} QR-ы', [venue.name, genKk(venue.name)])} sub={sub} />
       {offer ? (
         <Pressable testID="other-offer" accessibilityRole="button" onPress={() => onOffer(offer.slug)} scaleTo={0.98}
           style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), backgroundColor: c.dSurface, borderRadius: z(18), padding: z(12) }}>
@@ -215,7 +215,7 @@ export function EmptyBody({ vm, onBuy, onSkip }: { vm: PackVM; onBuy: (size: Off
       <Head bg="successSoft" icon={<Tick size={z(26)} color="success" />} title={tt('{0} пакеті таусылды', [vm.name])} sub={sub} />
       {can && size && raw ? (
         <>
-          <View style={{ backgroundColor: c.accentSoft, borderRadius: z(18), padding: z(16), gap: z(10) }} testID="empty-rebuy">
+          <View style={{ backgroundColor: c.well, borderRadius: z(18), padding: z(16), gap: z(10) }} testID="empty-rebuy">
             <View style={{ flexDirection: 'row', gap: z(8) }}>
               <Text exact size={15} weight="semibold" tracking={0} color="accentInk" style={{ flex: 1 }}>{t('Сол пакетті қайта алу')}</Text>
               <Text exact size={15} weight="semibold" tracking={0} color="accentInk">{money(size.price)}</Text>
@@ -261,7 +261,7 @@ export function CodeBody({ pack, onCode }: { pack: PackVM | null; onCode: (code:
           {[0, 1, 2, 3].map((i) => {
             const on = i === Math.min(code.length, 3) && code.length < 4;
             return (
-              <View key={i} testID={`code-cell-${i}`} style={{ width: z(50), height: z(58), borderRadius: z(12), backgroundColor: c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : err ? c.dDanger : c.line, alignItems: 'center', justifyContent: 'center' }}>
+              <View key={i} testID={`code-cell-${i}`} style={{ width: z(50), height: z(58), borderRadius: z(12), backgroundColor: c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : err ? c.dDanger : c.cellLine, alignItems: 'center', justifyContent: 'center' }}>
                 {code[i] ? <Text exact size={24} weight="semibold" tracking={0}>{code[i]}</Text> : on ? <View style={{ width: 2, height: z(24), borderRadius: 1, backgroundColor: c.accent }} /> : null}
               </View>
             );

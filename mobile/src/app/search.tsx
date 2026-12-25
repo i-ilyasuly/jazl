@@ -130,7 +130,7 @@ export default function Search() {
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="search">
       <View style={[S.bar, { marginTop: ins.top + z(4) }]}>
-        <View style={[S.field, { backgroundColor: c.elevated, borderColor: focus ? c.ink : c.line }]}>
+        <View style={[S.field, { backgroundColor: c.cell, borderColor: focus ? c.ink : c.cellLine }]}>
           <Icon name="search" size={z(20)} color="ink3" strokePx={1.67} />
           <TextInput
             ref={input} testID="search-input" autoFocus value={q} onChangeText={setQ}
@@ -166,7 +166,7 @@ export default function Search() {
                 </View>
                 <View style={S.wrap}>
                   {recent.map((r) => (
-                    <View key={r} style={[S.recent, { backgroundColor: c.elevated, borderColor: c.line }]}>
+                    <View key={r} style={[S.recent, { backgroundColor: c.cell, borderColor: c.cellLine }]}>
                       <Pressable accessibilityLabel={r} onPress={() => run(r)} scaleTo={0.97}><Text exact size={13} weight="semibold" numberOfLines={1}>{r}</Text></Pressable>
                       <Pressable accessibilityLabel={tt('«{0}» өшіру', [r])} hitSlop={12} onPress={() => { const n = recent.filter((x) => x !== r); setRecent(n); writeRecent(n); }}>
                         <Icon name="x" size={z(14)} color="ink3" strokePx={1.17} />
@@ -181,7 +181,7 @@ export default function Search() {
               <View style={S.tiles}>
                 {(['food', 'coffee', 'hair'] as Kind[]).map((kk) => (
                   <Pressable key={kk} testID={`cat-${kk}`} accessibilityRole="button" accessibilityLabel={`${t(KIND_LABEL[kk])}, ${tt('{0} ұсыныс', [counts[kk]])}`}
-                    onPress={() => { setKind(kk); setBrowse(true); }} scaleTo={0.97} style={[S.tile, { backgroundColor: c.elevated }]}>
+                    onPress={() => { setKind(kk); setBrowse(true); }} scaleTo={0.97} style={[S.tile, { backgroundColor: c.cell }]}>
                     <Image source={TILE_ART[kk]} style={S.tileArt} contentFit="contain" />
                     <Text exact size={15} weight="semibold" numberOfLines={1} style={{ marginTop: z(8) }}>{t(KIND_LABEL[kk])}</Text>
                     <Text exact size={12} color="ink2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{tt('{0} ұсыныс', [counts[kk]])}</Text>
@@ -191,7 +191,7 @@ export default function Search() {
             </View>
             {/* Figma: «Танымал» мен тізім бет деңгейінде (аралық 20), санаттардағыдай 12 емес */}
             <H>{t('Танымал')}</H>
-            <View style={[S.popular, { backgroundColor: c.elevated }]}>
+            <View style={[S.popular, { backgroundColor: c.cell }]}>
               {POPULAR.map((w, i) => (
                 <Pressable key={w} testID={`popular-${i}`} onPress={() => run(t(w))} scaleTo={0.99}
                   style={[S.popRow, i < POPULAR.length - 1 ? { borderBottomWidth: 1, borderBottomColor: c.line } : null]}>
@@ -230,14 +230,14 @@ export default function Search() {
             ) : (
               <>
                 <View style={S.empty} testID="search-empty">
-                  <View style={[S.emptyIcon, { backgroundColor: c.elevated }]}>{/* searchX 88-лік viewBox-та салынған (ортасындағы белгі 40): дөңгелекпен бірдей өлшемде береміз */}<Icon name="searchX" size={z(88)} color="ink3" strokePx={3.33} /></View>
+                  <View style={[S.emptyIcon, { backgroundColor: c.cell }]}>{/* searchX 88-лік viewBox-та салынған (ортасындағы белгі 40): дөңгелекпен бірдей өлшемде береміз */}<Icon name="searchX" size={z(88)} color="ink3" strokePx={3.33} /></View>
                   <Text exact size={20} weight="bold" align="center" accessibilityRole="header">{t('Ештеңе табылмады')}</Text>
                   <Text exact size={15} lineHeight={21} color="ink2" align="center">{t('Емлесін тексеріп, басқа сөзбен іздеп көріңіз немесе сүзгіні тазалаңыз')}</Text>
-                  <Pressable testID="search-reset" onPress={reset} scaleTo={0.97} style={[S.reset, { backgroundColor: c.elevated, borderColor: c.line }]}>
+                  <Pressable testID="search-reset" onPress={reset} scaleTo={0.97} style={[S.reset, { backgroundColor: c.cell, borderColor: c.cellLine }]}>
                     <Text exact size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text>
                   </Pressable>
                 </View>
-                <View style={[S.suggest, { backgroundColor: c.elevated }]}>
+                <View style={[S.suggest, { backgroundColor: c.cell }]}>
                   <Text exact size={15} weight="bold">{t('Сүйікті орныңыз Medeo-да жоқ па?')}</Text>
                   <Text exact size={13} color="ink2">{t('Атауын жазыңыз — қосуға тырысамыз.')}</Text>
                   <Pressable testID="suggest-open" accessibilityRole="button" onPress={() => setSuggest(true)} scaleTo={0.98} style={[S.suggestBtn, { backgroundColor: c.ink }]}>

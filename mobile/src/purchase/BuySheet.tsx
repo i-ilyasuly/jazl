@@ -464,7 +464,7 @@ function PaidView({ r, name, word, z, onReceipt, onUse, onLater }: { r: Paid; na
           <Text exact size={14} tracking={0} color="ink2">{tt('{0} пакеті белсенді · {1}', [name, `${r.pack.unitsTotal} ${word}`])}</Text>
         </View>
       </View>
-      <View style={[s.row, { gap: z(12), padding: z(14), borderRadius: z(16), backgroundColor: c.accentSoft }]}>
+      <View style={[s.row, { gap: z(12), padding: z(14), borderRadius: z(16), backgroundColor: c.well }]}>
         <Icon name="qr" size={z(24)} color="accentInk" />
         <Text exact size={14} lineHeight={20} weight="medium" tracking={0} color="accentInk" style={{ flex: 1 }}>{t('Кассада «Сканер»-ді ашып, кассир көрсеткен QR-ды оқытыңыз. Интернетсіз де ашылады.')}</Text>
       </View>
@@ -508,7 +508,7 @@ function KaspiWait({ z, step, until, phone, sub, onOpen, onOther }: { z: (n: num
       <View style={[s.row, { gap: z(14) }]}>
         <View style={{ width: z(56), height: z(56) }}>
           <Svg width={z(56)} height={z(56)} viewBox="0 0 56 56" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no">
-            <Circle cx={28} cy={28} r={R} stroke={c.line} strokeWidth={3} fill="none" />
+            <Circle cx={28} cy={28} r={R} stroke={c.off} strokeWidth={3} fill="none" />
             <Circle cx={28} cy={28} r={R} stroke={c.accent} strokeWidth={3} fill="none" strokeLinecap="round" strokeDasharray={`${L * frac} ${L}`} transform="rotate(-90 28 28)" />
           </Svg>
           <View style={{ position: 'absolute', left: z(10), top: z(10) }}><KaspiLogo size={z(36)} radius={z(12)} /></View>
@@ -580,7 +580,7 @@ function KaspiFail({ z, total, height, top, timeout, onClose, onRetry, onOther, 
         </Pressable>
       </View>
       <Pressable testID="kaspi-fail-close" onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Жабу')} hitSlop={6}
-        style={[s.center, { position: 'absolute', top: top + z(1), right: z(16), width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.surface2 }]}>
+        style={[s.center, { position: 'absolute', top: top + z(1), right: z(16), width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.fill }]}>
         <Icon name="x" size={z(20)} color="ink" strokePx={1.8} />
       </Pressable>
     </View>

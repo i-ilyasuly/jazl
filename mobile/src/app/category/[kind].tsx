@@ -134,7 +134,7 @@ export default function CategoryScreen() {
           <View style={{ alignItems: 'center', gap: 10, paddingTop: 40 }} testID="cat-empty">
             <Sway><Icon name="searchX" size={88} color="ink3" /></Sway>
             <Text size={18} weight="semibold">{t('Ештеңе табылмады')}</Text>
-            <Pressable onPress={reset} style={[s.reset, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }]}><Text size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text></Pressable>
+            <Pressable onPress={reset} style={[s.reset, { backgroundColor: c.surface, borderWidth: 1, borderColor: c.cellLine }]}><Text size={15} weight="semibold">{t('Сүзгіні тазалау')}</Text></Pressable>
           </View>
         ) : undefined}
         keyboardShouldPersistTaps="handled"
@@ -149,7 +149,7 @@ export default function CategoryScreen() {
 function Chip({ icon, label, on, onPress, testID }: { icon: 'sort' | 'locate' | 'heart'; label: string; on: boolean; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   return (
-    <Pressable testID={testID} accessibilityState={{ selected: on }} onPress={onPress} scaleTo={0.95} style={[s.chip, { backgroundColor: on ? c.ink : c.surface, borderWidth: 1, borderColor: on ? c.ink : c.line }]}>
+    <Pressable testID={testID} accessibilityState={{ selected: on }} onPress={onPress} scaleTo={0.95} style={[s.chip, { backgroundColor: on ? c.ink : c.surface, borderWidth: 1, borderColor: on ? c.ink : c.cellLine }]}>
       <Icon name={icon} size={18} color={on ? 'bg' : 'ink'} />
       <Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }} numberOfLines={1}>{label}</Text>
     </Pressable>

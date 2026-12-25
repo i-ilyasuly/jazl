@@ -69,15 +69,15 @@ function BannerView({ b, onClose, onOpen }: { b: Shown; onClose: () => void; onO
             style={{ backgroundColor: c.elevated, borderRadius: z(22), paddingTop: z(12), paddingHorizontal: z(12), paddingBottom: z(8), gap: z(8), alignItems: 'center', boxShadow: `0px 10px 28px ${alpha(fixed.glassShadow, 0.16)}` }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), alignSelf: 'stretch' }}>
               {b.image
-                ? <Image source={{ uri: b.image }} contentFit="cover" style={{ width: z(52), height: z(52), borderRadius: z(14), backgroundColor: c.surface2 }} />
-                : <View style={{ width: z(52), height: z(52), borderRadius: z(14), backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={z(24)} color="accentInk" /></View>}
+                ? <Image source={{ uri: b.image }} contentFit="cover" style={{ width: z(52), height: z(52), borderRadius: z(14), backgroundColor: c.fill }} />
+                : <View style={{ width: z(52), height: z(52), borderRadius: z(14), backgroundColor: c.well, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={z(24)} color="accentInk" /></View>}
               <View style={{ flex: 1, minWidth: 1, gap: z(2) }}>
                 <Text type="micro" color="accentInk" numberOfLines={1}>{b.kicker}</Text>
                 <Text type="bodyStrong" numberOfLines={2}>{b.title}</Text>
                 {b.sub ? <Text type="caption" color="ink2" numberOfLines={2}>{b.sub}</Text> : null}
               </View>
               <Pressable testID="inapp-banner-view" onPress={open} hitSlop={6}
-                style={{ backgroundColor: c.accentSoft, borderRadius: 999, paddingHorizontal: z(14), paddingVertical: z(8) }}>
+                style={{ backgroundColor: c.well, borderRadius: 999, paddingHorizontal: z(14), paddingVertical: z(8) }}>
                 <Text type="button" color="accentInk">{t('Көру')}</Text>
               </Pressable>
             </View>

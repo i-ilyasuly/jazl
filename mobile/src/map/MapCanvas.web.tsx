@@ -24,7 +24,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, MapCanvasProps>(function Ma
     top: top + ((bounds.b - lat) / Math.max(1e-6, bounds.b - bounds.a)) * usable,
   });
   return (
-    <View testID="map-web" style={[StyleSheet.absoluteFill, { backgroundColor: c.surface2 }]} onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View testID="map-web" style={[StyleSheet.absoluteFill, { backgroundColor: c.fill }]} onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {[170, 400, 620].map((y) => <View key={y} style={{ position: 'absolute', left: 0, right: 0, top: y, height: 14, backgroundColor: c.elevated }} />)}
       {[80, 300].map((x) => <View key={x} style={{ position: 'absolute', top: 0, bottom: 0, left: x, width: 10, backgroundColor: c.elevated }} />)}
       <Pressable accessibilityLabel="map" feedback="none" scaleTo={1} onPress={() => onSelect(null)} style={StyleSheet.absoluteFill}><View /></Pressable>

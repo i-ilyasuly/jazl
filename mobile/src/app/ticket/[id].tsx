@@ -181,7 +181,7 @@ export default function TicketScreen() {
         <View style={{ gap: z(8) }} accessibilityLabel={stages[Math.min(step, 2)]}>
           <View style={{ flexDirection: 'row', gap: z(6) }}>
             {stages.map((s, i) => (
-              <View key={s} style={{ flex: 1, height: z(6), borderRadius: z(3), overflow: 'hidden', backgroundColor: i < step ? c.accent : i === step ? c.accentSoft : c.line }}>
+              <View key={s} style={{ flex: 1, height: z(6), borderRadius: z(3), overflow: 'hidden', backgroundColor: i < step ? c.accent : i === step ? c.well : c.off }}>
                 {i === step ? <View style={{ width: `${progress * 100}%`, height: '100%', borderRadius: z(3), backgroundColor: c.accent }} /> : null}
               </View>
             ))}

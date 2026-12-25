@@ -46,7 +46,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
   const dist = [5, 4, 3, 2, 1].map((n) => list.filter((r) => r.stars === n).length);
   const max = Math.max(1, list.length);
   const texts = list.filter((r) => r.text?.trim()).slice(0, 5);
-  const box = { backgroundColor: c.dSurface, borderWidth: 1, borderColor: c.line, borderRadius: z(16) };
+  const box = { backgroundColor: c.dSurface, borderWidth: 1, borderColor: c.cellLine, borderRadius: z(16) };
   return (
     <View style={{ paddingTop: z(20), gap: z(12) }} testID="offer-reviews">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -133,7 +133,7 @@ function ReviewsSheet({ data, now, open, onClose }: { data: ReviewsData | undefi
           <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 520, marginHorizontal: -4 }} contentContainerStyle={{ paddingHorizontal: 0, paddingTop: 14, gap: 18, paddingBottom: 8 }}>
             {data.reviews.map((r, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={[s.ava, { backgroundColor: c.accentSoft }]}><Text size={13} weight="semibold" color="accentInk">{r.name.charAt(0)}</Text></View>
+                <View style={[s.ava, { backgroundColor: c.well }]}><Text size={13} weight="semibold" color="accentInk">{r.name.charAt(0)}</Text></View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text size={13} weight="semibold">{r.name}</Text>

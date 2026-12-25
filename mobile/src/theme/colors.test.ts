@@ -18,3 +18,25 @@ it('src/ ішінде theme-нен басқа жерде hex/rgba жоқ', () =>
 it('app.json-да түс жоқ (app.config.js colors.js-тен береді)', () => {
   expect(readFileSync(join(ROOT, 'app.json'), 'utf8')).not.toMatch(LITERAL);
 });
+
+// Жарық режимнің үш қабаты (Патша, 2026-12-25): бет ақ → ұяшық #EEEEEE → ұяшықтың ішіндегі бөлік қайта ақ.
+// Реңктер бір-біріне жақындап кетсе, ұяшықтар мен бөлгіштер фонға сіңіп кетеді — сондықтан айырмасын осы жерде ұстаймыз.
+describe('жарық режимнің қабаттары', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS файл
+  const { theme } = require('./colors') as { theme: Record<'light' | 'dark', Record<string, string>> };
+  const c = theme.light;
+  const lum = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+  it('бет, парақ — ақ; ұяшық, карточка — #EEEEEE; ішкі бөлік — ақ', () => {
+    expect([c.bg, c.dBg, c.sheet]).toEqual(['#FFFFFF', '#FFFFFF', '#FFFFFF']);
+    expect([c.surface, c.dSurface, c.cell, c.fill, c.well, c.banner]).toEqual(Array(6).fill('#EEEEEE'));
+    expect([c.surface2, c.accentSoft, c.elevated, c.panel, c.thumb]).toEqual(Array(5).fill('#FFFFFF'));
+  });
+  it('бөлгіш пен толмаған шкала ақ бетте де, сұр ұяшықта да көрінеді', () => {
+    for (const under of [c.dBg, c.dSurface]) { expect(ratio(c.line, under)).toBeGreaterThan(1.2); expect(ratio(c.off, under)).toBeGreaterThan(1.3); }
+  });
+  it('сұр ұяшықтағы жазу оқылады (≥ 4,5)', () => {
+    for (const k of ['ink', 'ink2', 'ink3', 'success', 'warning', 'dDanger']) expect(ratio(c[k], c.dSurface)).toBeGreaterThanOrEqual(4.5);
+  });
+});

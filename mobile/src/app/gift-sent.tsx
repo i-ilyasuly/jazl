@@ -109,7 +109,7 @@ function GiftSent() {
             <View style={[s.row, { gap: z(6), alignItems: 'flex-start' }]}>
               {steps.map((x, i) => (
                 <View key={i} style={{ flex: 1, gap: z(6) }} testID={`gift-step-${i}${x.done ? '-done' : ''}`}>
-                  <View style={{ height: z(4), borderRadius: z(2), backgroundColor: x.done ? c.success : c.line }} />
+                  <View style={{ height: z(4), borderRadius: z(2), backgroundColor: x.done ? c.success : c.off }} />
                   <Text type="caption" color={x.done ? 'success' : 'ink3'} numberOfLines={1}>{x.label}</Text>
                 </View>
               ))}

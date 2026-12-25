@@ -57,7 +57,7 @@ export default function LocationAsk() {
   return (
     <TextScale.Provider value={k}>
     <Animated.View entering={FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: c.dBg }]} testID="location-ask">
-      <View style={{ position: 'absolute', left: z(20), right: z(20), top: ins.top + z(42), height: z(330), borderRadius: z(28), overflow: 'hidden', backgroundColor: c.surface2 }}
+      <View style={{ position: 'absolute', left: z(20), right: z(20), top: ins.top + z(42), height: z(330), borderRadius: z(28), overflow: 'hidden', backgroundColor: c.fill }}
         accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={{ position: 'absolute', left: z(210), top: z(-20), width: z(140), height: z(110), borderRadius: z(24), backgroundColor: c.successSoft }} />
         <View style={{ position: 'absolute', left: 0, right: 0, top: z(120), height: z(14), backgroundColor: c.dBg }} />

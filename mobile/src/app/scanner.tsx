@@ -452,14 +452,14 @@ function TakeBar({ total, left, take, k }: { total: number; left: number; take: 
       <View style={{ flexDirection: 'row', gap: sc(4, k) }}>
         {Array.from({ length: total }, (_, i) => {
           const kind = i < after ? 'keep' : i < left ? 'take' : 'used';
-          return <View key={i} style={[{ flex: 1, height: h, borderRadius: r, backgroundColor: kind === 'keep' ? c.accent : kind === 'take' ? c.accentSoft : c.line },
+          return <View key={i} style={[{ flex: 1, height: h, borderRadius: r, backgroundColor: kind === 'keep' ? c.accent : kind === 'take' ? c.accentSoft : c.off },
             kind === 'take' ? { borderWidth: 1.5, borderColor: c.accent, borderStyle: 'dashed' } : null]} />;
         })}
       </View>
     );
   }
   return (
-    <View style={{ flexDirection: 'row', height: h, borderRadius: r, overflow: 'hidden', backgroundColor: c.line }}>
+    <View style={{ flexDirection: 'row', height: h, borderRadius: r, overflow: 'hidden', backgroundColor: c.off }}>
       <View style={{ flex: after, backgroundColor: c.accent }} />
       <View style={{ flex: Math.min(take, left), backgroundColor: c.accentSoft, borderWidth: 1.5, borderColor: c.accent, borderStyle: 'dashed', borderRadius: r }} />
       <View style={{ flex: Math.max(0, total - left) }} />

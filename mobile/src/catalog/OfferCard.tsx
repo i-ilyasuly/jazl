@@ -37,12 +37,12 @@ import type { Kind } from './types';
 // Duet 04: фото жүктелгенше — warningSoft (тағам, кофе), accentSoft (шаштараз)
 export const photoBg: Record<Kind, ColorName> = { food: 'photoTile', coffee: 'photoTile', hair: 'accentSoft' };
 
-// Figma «А»: «Ыстық» — сары, «ТОП» — көк, қалғаны — ақ.
-// Figma 1д · D шешімі (tone="flat", басты бет): барлық карточка бірыңғай #F4F4F2 (қараңғыда #1C1C1E), ТОП/Ыстық тек белгі ретінде қалады.
+// Figma «А»: «Ыстық» — сары, «ТОП» — көк, қалғаны — сұр ұяшық.
+// tone="flat" (басты бет): барлық карточка бірыңғай, ТОП/Ыстық тек белгі ретінде қалады.
 function cardBg(o: OfferVM, tone: 'default' | 'flat' = 'default'): ColorName {
-  if (tone === 'flat') return 'dSurface'; // Duet: surface (#F4F4F2 / #17171A)
-  // Duet 13/16 (іздеу, таңдаулылар — «түпнұсқа, түстері Duet негізінде»): Ыстық — warningSoft, ТОП — accentSoft, қалғаны — elevated
-  return o.promo === 'hot' ? 'warningSoft' : o.promo === 'top' ? 'promoTopSoft' : 'elevated';
+  if (tone === 'flat') return 'dSurface';
+  // Duet 13/16 (іздеу, таңдаулылар — «түпнұсқа, түстері Duet негізінде»): Ыстық — warningSoft, ТОП — promoTopSoft, қалғаны — cell (бет үстіндегі ұяшық)
+  return o.promo === 'hot' ? 'warningSoft' : o.promo === 'top' ? 'promoTopSoft' : 'cell';
 }
 
 /** Карточка масштабы (Патша 2026-12-11): Figma 393 ені бойынша салынған — тар экранда бәрі (мәтін, белгі, фото, шегініс)
@@ -326,7 +326,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
 const z = (n: number, k: number) => Math.round(n * k * 2) / 2;
 function makeStyles(k: number) {
   const st = StyleSheet.create({
-    card: { borderRadius: z(16, k), boxShadow: `0 4px 16px ${alpha(fixed.black, 0.04)}` },
+    card: { borderRadius: z(16, k) }, // көлеңкесіз: ақ беттегі сұр карточка өз түсімен бөлінеді
     shrink: { flexShrink: 1 },
     pills: { flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     nameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: z(6, k) },

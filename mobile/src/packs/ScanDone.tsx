@@ -102,7 +102,7 @@ export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue
         <Flower scene="accepted" tone="ok" size={z(120)} style={{ marginTop: z(-16) }} />
         <Text exact size={26} weight="bold" tracking={0} align="center" accessibilityRole="header">{tt('Дайын! {0} {1} алынды', [out.units, vm.unitWord(out.units)])}</Text>
         <Text exact size={15} tracking={0} color="ink2" align="center" numberOfLines={1}>{[vm.name, venue].filter(Boolean).join(' · ')}</Text>
-        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: z(4), padding: z(16), borderRadius: z(16), borderWidth: 1, borderColor: c.line, backgroundColor: c.dSurface }} testID="scan-proof">
+        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: z(4), padding: z(16), borderRadius: z(16), borderWidth: 1, borderColor: c.cellLine, backgroundColor: c.dSurface }} testID="scan-proof">
           <Text exact size={12} weight="medium" tracking={0} color="ink3">{t('Кассирге көрсетіңіз')}</Text>
           <Text exact size={34} weight="bold" tracking={0} tabular testID="scan-clock">{`${hhmm(now)}:${pad(now.getSeconds())}`}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
@@ -191,7 +191,7 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
   return (
     <View style={{ gap: z(16) }} testID="rate-sheet">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(12) }}>
-        <View style={{ width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="gStore" size={z(22)} color="accent" /></View>
+        <View style={{ width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.well, alignItems: 'center', justifyContent: 'center' }}><Icon name="gStore" size={z(22)} color="accent" /></View>
         <View style={{ flex: 1, gap: z(2) }}>
           <Text exact size={16} weight="semibold" tracking={0} numberOfLines={1}>{venue}</Text>
           <Text exact size={13} tracking={0} color="ink2" numberOfLines={1}>{`${t('Бүгін')} ${hhmm(at)} · ${tt('{0} пакеті', [vm.name])}`}</Text>
@@ -215,7 +215,7 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
               return (
                 <Pressable key={x} testID={`rate-tag-${x}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} scaleTo={0.96}
                   onPress={() => setTags((a) => (on ? a.filter((y) => y !== x) : [...a, x]))}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), paddingHorizontal: z(14), paddingVertical: z(9), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : c.dSurface }}>
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), paddingHorizontal: z(14), paddingVertical: z(9), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.cellLine, backgroundColor: on ? c.accentSoft : c.dSurface }}>
                   {on ? <Icon name="gTick" size={z(14)} color="accentInk" /> : null}
                   <Text exact size={14} weight="medium" tracking={0} color={on ? 'accentInk' : 'ink'}>{t(x)}</Text>
                 </Pressable>
@@ -223,7 +223,7 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
             })}
           </View>
           <TextInput testID="rate-text" value={text} onChangeText={setText} multiline maxLength={500} placeholder={t('Пікір қалдыру (міндетті емес)')} placeholderTextColor={c.ink3}
-            style={{ height: z(88), borderRadius: z(14), borderWidth: 1, borderColor: c.line, backgroundColor: c.dSurface, paddingHorizontal: z(16), paddingTop: z(14), paddingBottom: z(14), fontSize: z(15), fontFamily: fonts.regular, color: c.ink, textAlignVertical: 'top' }} />
+            style={{ height: z(88), borderRadius: z(14), borderWidth: 1, borderColor: c.cellLine, backgroundColor: c.dSurface, paddingHorizontal: z(16), paddingTop: z(14), paddingBottom: z(14), fontSize: z(15), fontFamily: fonts.regular, color: c.ink, textAlignVertical: 'top' }} />
         </>
       )}
       <BigButton testID="rate-send" title={t('Жіберу')} disabled={!stars} busy={busy} onPress={() => void send()} />

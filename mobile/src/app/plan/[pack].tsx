@@ -37,7 +37,7 @@ const DAYS_MAX = 62;
 
 export default function PlanScreen() {
   const { pack: packId, branch: branchParam, move, choice: choiceParam } = useLocalSearchParams<{ pack: string; branch?: string; move?: string; choice?: string }>();
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const { t, tt, lang } = useT();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
@@ -157,16 +157,16 @@ export default function PlanScreen() {
               {g.items.map((x) => {
                 const on = x.time === sel;
                 const box = { width: slotW, height: z(40), borderRadius: z(12), alignItems: 'center', justifyContent: 'center' } as const;
-                // Орны толғаны — басылмайтын тақта: жазуы оқылуы үшін күңгірттелмейді
+                // Орны толғаны — басылмайтын тақта: күндіз бос (ақ, жіңішке жиек), бос уақыттар сұр; жазуы оқылуы үшін күңгірттелмейді
                 if (x.busy) return (
-                  <View key={x.time} testID={`slot-${x.time}`} accessible accessibilityState={{ disabled: true }} accessibilityLabel={`${x.time}, ${t('бос емес')}`} style={[box, { backgroundColor: c.surface2 }]}>
+                  <View key={x.time} testID={`slot-${x.time}`} accessible accessibilityState={{ disabled: true }} accessibilityLabel={`${x.time}, ${t('бос емес')}`} style={[box, { backgroundColor: c.surface2, borderWidth: scheme === 'dark' ? 0 : 1, borderColor: c.line }]}>
                     <Text type="bodyStrong" color="ink3" style={{ lineHeight: z(18) }}>{x.time}</Text>
                     <Text type="micro" color="ink3" style={{ lineHeight: z(13) }}>{t('бос емес')}</Text>
                   </View>
                 );
                 return (
                   <Pressable key={x.time} testID={`slot-${x.time}`} disabled={!x.ok} accessibilityState={{ selected: on, disabled: !x.ok }} onPress={() => setTime(x.time)} scaleTo={0.95}
-                    style={[box, { backgroundColor: on ? c.accent : x.ok ? c.dSurface : 'transparent', borderWidth: on || !x.ok ? 0 : 1, borderColor: c.line }]}>
+                    style={[box, { backgroundColor: on ? c.accent : x.ok ? c.dSurface : 'transparent', borderWidth: on || !x.ok ? 0 : 1, borderColor: c.cellLine }]}>
                     <Text type="bodyStrong" color={on ? 'dOnAccent' : x.ok ? 'ink' : 'ink3'}>{x.time}</Text>
                   </Pressable>
                 );

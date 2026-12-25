@@ -242,7 +242,7 @@ export default function MapScreen() {
   const bottomBlock = ins.bottom + z(42) + (blockH ?? cardsH + (dots ? z(24) : 0));
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.surface2 }} testID="map">
+    <View style={{ flex: 1, backgroundColor: c.fill }} testID="map">
       <MapCanvas ref={canvas} pins={pins} selected={current?.slug ?? null} onSelect={pickPin} me={coords} dark={scheme === 'dark'} bottomInset={bottomBlock + z(60)} />
       <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(2) }} pointerEvents="box-none">{top(true)}</View>
 

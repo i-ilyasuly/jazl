@@ -39,7 +39,7 @@ export function Section({ title, right, children, testID }: { title?: string; ri
 function Card({ children, style, testID }: { children: ReactNode; style?: object; testID?: string }) {
   const { c } = useTheme();
   const z = useZ();
-  return <View testID={testID} style={[{ backgroundColor: c.dSurface, borderWidth: 1, borderColor: c.line, borderRadius: z(16) }, style]}>{children}</View>;
+  return <View testID={testID} style={[{ backgroundColor: c.dSurface, borderWidth: 1, borderColor: c.cellLine, borderRadius: z(16) }, style]}>{children}</View>;
 }
 
 /** «Пакетке не кіреді» (900:4534): даналар — accentSoft тақталар (r12, жол 10, сан 18 bold + сөз 11 medium, accentInk; 6-дан көп болса 5 тақта + «+N»),
@@ -123,7 +123,7 @@ export function SaveCard({ price, old, units }: { price: number; old: number; un
     <View style={{ paddingTop: z(20) }}>
       <View testID="offer-save" style={{ backgroundColor: c.successSoft, borderRadius: z(16), padding: z(16), gap: z(10) }}>
         <Text exact size={17} weight="bold" tracking={0}>{tt('Пакетпен {0} үнемдейсіз', [money(old - price)])}</Text>
-        {row(t('Әдеттегі баға'), old, 1, c.line, 'save-old')}
+        {row(t('Әдеттегі баға'), old, 1, c.off, 'save-old')}
         {row(t('Пакетпен'), price, price / old, c.success, 'save-new')}
         <Text exact size={12} weight="medium" tracking={0} color="success">{tt('Әр келгенде {0} үнем · {1}%', [money(Math.round((old - price) / Math.max(1, units))), pct])}</Text>
       </View>

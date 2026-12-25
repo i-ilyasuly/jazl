@@ -7,7 +7,7 @@
 /** Негізгі түс — қара мен ақ (Патша бекіткен 4-нұсқа «Біріккен», 2026-12-25; бұрын көк К3): батырма, таңдалған күй, сілтеме, шкала, әмиян.
  *  Күндіз — қара батырма, түнде керісінше ақ. night* — түнгі режим. Figma: «11 Түстер» беті, «Duet · Бренд» → «4 · Біріккен» */
 const BRAND = {
-  main: '#111111', soft: '#ECECE8', ink: '#111111', on: '#FFFFFF',
+  main: '#111111', soft: '#FFFFFF', ink: '#111111', on: '#FFFFFF',
   night: '#F4F4F5', nightSoft: '#303036', nightOn: '#0B0B0C',
   walletFrom: '#111111', walletTo: '#3A3A40',
 };
@@ -23,23 +23,32 @@ const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', ink: '#854D0E', night: '#F5C8
 // ── 2. Негізгі бейтарап түстер ──
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
-const PAPER = '#F4F4F2'; // жарық режимнің ашық сұр фоны
+// Жарық режимнің үш қабаты (Патша, 2026-12-25: «фонын ақ, карточка мен ұяшықтарды сұр ет», коды Yandex Go скриншотынан өлшенген):
+//   бет — таза ақ (PAGE) → ұяшық, карточка, іздеу жолы — сұр (CELL) → ұяшықтың ішіндегі бөлік қайта ақ (WHITE)
+const PAGE = '#FFFFFF';
+const CELL = '#EEEEEE';
+const LINE = '#D9D9D9'; // бөлгіш: ақ бетте де, сұр ұяшықта да көрінеді (біздің таңдау)
+const OFF = '#CFCFCF'; // толмаған шкала, сақина ізі, өшірулі ауыстырғыш (біздің таңдау)
 // Түнгі беттің қабаттары (4-нұсқа, 2026-12-25): бет → парақ/төменгі жолақ → карточка → қалқыма
 const NIGHT = { page: '#141416', sheet: '#1A1A1D', card: '#202023', float: '#26262A', inset: '#2A2A2E', line: '#323238', tile: '#303036' };
 
 // ── 3. Жарық / түнгі тақырып. Кілт атаулары Figma айнымалыларымен бірдей ──
 const theme = {
   light: {
-    bg: PAPER, surface: WHITE, ink: '#111111', ink2: '#55555B', ink3: '#6A6A70', line: '#E6E6E2', fill: '#EBEBE7', // ink…line — Duet (бұрын #121211 / #606065 / #636368 / #ECECEA)
-    // Duet · Тақырып (жарық), 4-нұсқа: dBg — бет (ақшыл сұр), dSurface — карточка (ақ), sheet — парақ пен төменгі жолақ (бет түсі), elevated — қалқыма
-    // (дөңгелек батырма, мәзір капсуласы: әрқашан ақ), surface2 — ішкі контейнер, well — ақ қалқыманың ішіндегі шұңқыр (мәзірдегі белсенді белгі)
-    dBg: PAPER, dSurface: WHITE, sheet: PAPER, surface2: '#EBEBE7', elevated: WHITE, well: PAPER, thumb: WHITE, // thumb — қойынды ауыстырғыштың таңдалған бөлігі
+    bg: PAGE, surface: CELL, ink: '#111111', ink2: '#55555B', ink3: '#6A6A70', line: LINE, fill: CELL, // ink…line — Duet (бұрын #121211 / #606065 / #636368 / #ECECEA)
+    // Duet · Тақырып (жарық): dBg — бет, dSurface — карточка, sheet — парақ пен төменгі жолақ (бет түсі). Қай түсті алу астында не тұрғанына байланысты:
+    //   беттің не парақтың үстінде → dSurface (карточка), cell (чип, дөңгелек батырма, іздеу), fill / well (белгіше, аватар, қойынды жолағы);
+    //   карточканың ішінде → surface2, accentSoft (белгіше асты, ішкі батырма, таңдалған күй: ақ + қара жиек);
+    //   фото, карта, мазмұн үстінде қалқып тұрса → elevated (дөңгелек батырма, мәзір капсуласы), panel (мәзір, шыны орнына): ақ
+    dBg: PAGE, dSurface: CELL, sheet: PAGE, surface2: WHITE, elevated: WHITE, panel: WHITE, well: CELL, thumb: WHITE, // thumb — қойынды ауыстырғыштың таңдалған бөлігі
+    cell: CELL, cellLine: CELL, // cellLine — ұяшықтың жиегі: күндіз көрінбейді, түнде — line
+    off: OFF,
     success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: RED.main, dangerSoft: RED.soft,
     accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
     promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі көк қалды
     ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low,
-    banner: '#E2E2DE', // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
+    banner: CELL, // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
@@ -49,9 +58,9 @@ const theme = {
     // Қосымша (айнымалысыз) түстер
     onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
     black: BLACK, // Apple батырмасы (брендбук)
-    segment: '#E9E9E6', // қойындылар (сегмент) жолағы
-    track: '#E4E4E0', // прогресс жолағы, бөлгіш
-    fillAlt: '#EDEDEA', // екінші деңгейлі фон
+    segment: CELL, // қойындылар (сегмент) жолағы
+    track: OFF, // прогресс жолағы, бөлгіш
+    fillAlt: CELL, // екінші деңгейлі фон
     fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
     danger: RED.main, // жою әрекеті (белгіше, батырма)
     dangerText: RED.main,
@@ -81,7 +90,8 @@ const theme = {
   dark: {
     bg: NIGHT.page, surface: NIGHT.card, ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#94949B', line: NIGHT.line, fill: NIGHT.inset, // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
     // Duet · Тақырып (түнгі), 4-нұсқа: беті көмір сұры, карточкасы сәл ашығырақ
-    dBg: NIGHT.page, dSurface: NIGHT.card, sheet: NIGHT.sheet, surface2: NIGHT.inset, elevated: NIGHT.float, well: NIGHT.tile, thumb: '#46464C',
+    dBg: NIGHT.page, dSurface: NIGHT.card, sheet: NIGHT.sheet, surface2: NIGHT.inset, elevated: NIGHT.float, panel: NIGHT.card, well: NIGHT.tile, thumb: '#46464C',
+    cell: NIGHT.float, cellLine: NIGHT.line, off: NIGHT.line,
     success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: RED.night, dangerSoft: RED.nightSoft,
     accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, 
     successOnAccent: '#0F7A3D',
@@ -145,7 +155,8 @@ const fixed = {
   soonInk: '#D9480F',
   miniMapBg: '#E8EEE6',
   glassShadow: '#0D142E',
-  previewLight: PAPER, // тақырып таңдау үлгісі: әр үлгідегі батырма — сол режимнің өз түсімен
+  previewLight: PAGE, // тақырып таңдау үлгісі: әр үлгідегі батырма — сол режимнің өз түсімен
+  previewLightBar: CELL,
   previewDark: NIGHT.page,
   previewDarkBar: NIGHT.tile,
   previewBtn: BRAND.main,

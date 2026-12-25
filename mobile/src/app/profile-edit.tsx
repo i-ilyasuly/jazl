@@ -104,7 +104,7 @@ export default function ProfileEdit() {
   return (
     <Page title={t('Профиль')} gap={12} testID="profile-edit-page" bottom={<BigButton testID="profile-save" title={t('Сақтау')} onPress={() => void save()} busy={busy} done={saved} doneTitle={t('Сақталды')} disabled={!changed} />}>
       <View style={{ alignItems: 'center', paddingBottom: z(8) }}>
-        <View style={[s.ava, { width: z(96), height: z(96), backgroundColor: c.accentSoft }]} accessibilityRole="image" accessibilityLabel={[first, last].filter(Boolean).join(' ')}>
+        <View style={[s.ava, { width: z(96), height: z(96), backgroundColor: c.well }]} accessibilityRole="image" accessibilityLabel={[first, last].filter(Boolean).join(' ')}>
           {user?.photoUrl ? <Image source={{ uri: user.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
             : <Text type="display" color="accentInk">{initial}</Text>}
         </View>

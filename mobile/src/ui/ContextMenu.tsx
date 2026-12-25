@@ -96,7 +96,7 @@ function Menu({ st, onClose }: { st: NonNullable<State>; onClose: () => void }) 
         style={[{ position: 'absolute', left: menuX, top: menuY, width: MENU_W, transformOrigin: below ? 'top right' : 'bottom right', borderRadius: ios ? 14 : 12 }, s.menuShadow, menuSt]}>
         <Glass radius={ios ? 14 : 12} style={{ borderRadius: ios ? 14 : 12 }}>
           {/* Android/веб, түнгі режим: мәзір күңгірт фонға сіңіп кетпеуі үшін жұқа жиек */}
-          <View style={{ backgroundColor: ios ? 'transparent' : c.surface, borderRadius: 12, borderWidth: ios || scheme !== 'dark' ? 0 : StyleSheet.hairlineWidth, borderColor: c.line }}>
+          <View style={{ backgroundColor: ios ? 'transparent' : c.panel, borderRadius: 12, borderWidth: ios || scheme !== 'dark' ? 0 : StyleSheet.hairlineWidth, borderColor: c.line }}>
             {items.map((it, i) => {
               const col: ColorName = it.tone === 'danger' ? 'red' : 'ink';
               return (

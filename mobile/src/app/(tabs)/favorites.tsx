@@ -85,7 +85,7 @@ export default function Favorites() {
           <Text exact size={30} weight="bold" tracking={-2.5} numberOfLines={1} accessibilityRole="header">{t('Таңдаулы')}</Text>
         </Animated.View>
         <Pressable testID="favorites-search" accessibilityRole="button" accessibilityLabel={t('Іздеу')} onPress={() => router.push('/search')} scaleTo={0.94}
-          style={[S.round, { backgroundColor: blank ? c.dSurface : c.elevated }]}>
+          style={[S.round, { backgroundColor: blank ? c.dSurface : c.cell }]}>
           <Icon name="search" size={z(blank ? 20 : 22)} color="ink" strokePx={blank ? 1.67 : 1.83} />
         </Pressable>
       </View>
@@ -116,7 +116,7 @@ export default function Favorites() {
       ) : (
         <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: z(12), paddingBottom: tabBarSpace(ins.bottom) + z(24) }}>
           <View style={{ paddingHorizontal: z(16) }}>
-            <Segmented<Tab> variant="ink" track="elevated" value={tab} onChange={setTab}
+            <Segmented<Tab> variant="ink" track="cell" value={tab} onChange={setTab}
               items={[{ key: 'on', label: `${t('Қолжетімді')} · ${live.length}` }, { key: 'off', label: `${t('Аяқталған')} · ${ended.length}` }]} />
           </View>
           <FadeSwap k={tab}>
@@ -138,7 +138,7 @@ export default function Favorites() {
             ) : (
               <View style={S.list}>
                 {ended.map((x) => (
-                  <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[S.ended, { backgroundColor: c.elevated }]}>
+                  <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[S.ended, { backgroundColor: c.cell }]}>
                     <View style={[S.pic, { backgroundColor: c[photoBg[x.venue.kind]] }]}>{x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
                     <View style={{ flex: 1, gap: z(2) }}>
                       <Text type="bodyStrong" color="ink2" numberOfLines={1}>{nameOf(x, lang)}</Text>
@@ -170,7 +170,7 @@ function SavedArt() {
       <View style={[S.artCard, back, { left: z(15.7), top: z(6), transform: [{ rotate: '-10deg' }] }]} />
       <View style={[S.artCard, back, { left: z(60.9), top: z(15.4), transform: [{ rotate: '8deg' }] }]} />
       <View style={[S.artCard, { left: z(38), top: z(6), backgroundColor: c.accentSoft, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }]}>
-        <View style={[S.artDot, { backgroundColor: c.elevated }]}><Icon name="heartFill" size={z(22)} color="accent" /></View>
+        <View style={[S.artDot, { backgroundColor: c.cell }]}><Icon name="heartFill" size={z(22)} color="accent" /></View>
       </View>
     </View>
   );

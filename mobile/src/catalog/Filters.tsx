@@ -27,7 +27,7 @@ export function FilterChip({ label, on, onPress, icon, testID, outline }: { labe
   const { c } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="radio" aria-checked={on} aria-selected={on} feedback="selection" hitSlop={{ top: 5, bottom: 5 }} onPress={onPress}
-      style={[s.chip, { backgroundColor: on ? c.ink : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.line } : null]}>
+      style={[s.chip, { backgroundColor: on ? c.ink : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.cellLine } : null]}>
       {icon ? <Icon name={icon} size={16} color={on ? 'bg' : 'ink'} /> : null}
       <Text size={14} weight={on ? 'semibold' : 'medium'} style={{ color: on ? c.bg : c.ink }}>{label}</Text>
     </Pressable>
@@ -107,7 +107,7 @@ export function SearchChip({ label, on, onPress, icon, testID, role = 'radio' }:
   const k = useContext(TextScale);
   return (
     <Pressable testID={testID} accessibilityRole={role} aria-checked={role === 'radio' ? on : undefined} aria-selected={on} feedback="selection" hitSlop={{ top: 4, bottom: 4 }} onPress={onPress}
-      style={[s.sChip, { height: sc(36, k), borderRadius: sc(18, k), paddingHorizontal: sc(14, k), gap: sc(6, k), backgroundColor: on ? c.ink : c.elevated, borderColor: c.line }, on ? { borderWidth: 0 } : null]}>
+      style={[s.sChip, { height: sc(36, k), borderRadius: sc(18, k), paddingHorizontal: sc(14, k), gap: sc(6, k), backgroundColor: on ? c.ink : c.cell, borderColor: c.cellLine }, on ? { borderWidth: 0 } : null]}>
       {icon ? <Icon name={icon} size={sc(16, k)} color={on ? 'elevated' : 'ink'} strokePx={1.33} /> : null}
       <Text exact size={13} weight="semibold" color={on ? 'elevated' : 'ink'} numberOfLines={1}>{label}</Text>
     </Pressable>

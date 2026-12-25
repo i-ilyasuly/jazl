@@ -34,7 +34,7 @@ export function GiftFly({ source, size = 160 }: { source: ImageSource; size?: nu
   const flapSt = useAnimatedStyle(() => ({ transform: [{ translateY: -H / 4 }, { scaleY: -1 + flap.get() * 2 }, { translateY: H / 4 }] }));
   const sealSt = useAnimatedStyle(() => ({ opacity: flap.get() > 0.9 ? 1 : 0, transform: [{ scale: flap.get() > 0.9 ? 1 : 0.4 }] }));
   const giftSt = useAnimatedStyle(() => ({ opacity: Math.min(1, gift.get() * 1.5), transform: [{ scale: 0.6 + gift.get() * 0.4 }] }));
-  const paper = c.surface, edge = c.line, accent = c.red;
+  const paper = c.panel, edge = c.line, accent = c.red;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={giftSt}><Image source={source} style={{ width: size, height: size }} contentFit="contain" /></Animated.View>

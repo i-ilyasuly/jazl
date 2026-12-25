@@ -102,7 +102,7 @@ function Ring({ left, total, tone, k }: { left: number; total: number; tone: Col
   const { c } = useTheme();
   const p = total > 0 ? Math.min(Math.max(left / total, 0), 1) : 0;
   // Қалған бөлігінің түсі — мерзіміне қарай жасыл / сары / қызыл (Патша, 2026-12-25; packs/api.ts ringTone), жұмсалған бөлігі — line
-  const on = c[tone], off = c.line;
+  const on = c[tone], off = c.off;
   // Өте аз не өте көп қалғанда да екі доға көрінеді, саңылаулар тең (мысалы 1/20): ұзындық [CUT, LEN − CUT] аралығында
   const a = Math.min(Math.max(RING_LEN * p, RING_CUT), RING_LEN - RING_CUT);
   return (
@@ -272,12 +272,12 @@ export function SectionHead({ title, action, onAction, testID, filter, k = 1 }: 
       {filter ? (
         <Pressable testID={filter.testID} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected: filter.on }}
           hitSlop={4} feedback="selection" onPress={filter.onPress}
-          style={[s.filterBtn, { width: sc(36, k), height: sc(36, k), borderRadius: sc(18, k), backgroundColor: filter.on ? c.ink : c.elevated, borderColor: filter.on ? c.ink : c.line }]}>
+          style={[s.filterBtn, { width: sc(36, k), height: sc(36, k), borderRadius: sc(18, k), backgroundColor: filter.on ? c.ink : c.cell, borderColor: filter.on ? c.ink : c.cellLine }]}>
           <Icon name="filter" size={sc(20, k)} color={filter.on ? 'dBg' : 'ink'} />
         </Pressable>
       ) : null}
       {action ? (
-        <Pressable testID={testID} onPress={onAction} style={[s.headBtn, { backgroundColor: c.elevated, borderColor: c.line }]}>
+        <Pressable testID={testID} onPress={onAction} style={[s.headBtn, { backgroundColor: c.cell, borderColor: c.cellLine }]}>
           <Text size={13} weight="medium">{action}</Text>
         </Pressable>
       ) : null}

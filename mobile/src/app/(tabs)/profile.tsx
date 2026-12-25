@@ -175,7 +175,7 @@ function Avatar({ photo, initial }: { photo?: string | null; initial?: string })
   const k = usePageScale();
   const d = sc(64, k);
   return (
-    <View style={{ width: d, height: d, borderRadius: d / 2, overflow: 'hidden', backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: d, height: d, borderRadius: d / 2, overflow: 'hidden', backgroundColor: c.well, alignItems: 'center', justifyContent: 'center' }}>
       {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />
         : initial ? <Text type="h2" color="accentInk">{initial}</Text>
         : <Icon name="tabProfile" size={sc(28, k)} color="accentInk" />}

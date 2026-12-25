@@ -126,7 +126,7 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
         <Head title={t('Қала')} sub={t('Ұсыныстар таңдалған қала бойынша көрсетіледі')} />
         <View style={{ gap: sc(8, k) }}>
           <Pressable testID="city-locate" onPress={() => void locate()} scaleTo={0.98} feedback="selection" accessibilityRole="button" accessibilityState={{ busy: locating }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: sc(10, k), paddingVertical: sc(12, k), paddingHorizontal: sc(14, k), borderRadius: sc(16, k), backgroundColor: c.accentSoft, opacity: locating ? 0.6 : 1 }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: sc(10, k), paddingVertical: sc(12, k), paddingHorizontal: sc(14, k), borderRadius: sc(16, k), backgroundColor: c.well, opacity: locating ? 0.6 : 1 }}>
             <Icon name="locate" size={sc(22, k)} color="accentInk" />
             <Text type="bodyStrong" color="accentInk" style={{ flex: 1 }}>{t('Орнымды анықтау')}</Text>
           </Pressable>
@@ -166,7 +166,7 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
 function Preview({ mode }: { mode: ThemeChoice }) {
   const k = usePageScale();
   const dark = mode === 'dark';
-  const bar = dark ? fixed.previewDarkBar : fixed.white;
+  const bar = dark ? fixed.previewDarkBar : fixed.previewLightBar;
   return (
     <View style={{ height: sc(110, k), borderRadius: sc(12, k), overflow: 'hidden', backgroundColor: dark ? fixed.previewDark : fixed.previewLight, paddingHorizontal: sc(8, k), paddingTop: sc(14, k) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {mode === 'system' ? <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '50.5%', backgroundColor: fixed.previewDark }} /> : null}
@@ -202,7 +202,7 @@ export function ThemeSheet({ open, onClose, value, onPick }: { open: boolean; on
             const on = value === x.k;
             return (
               <Pressable key={x.k} testID={`theme-${x.k}`} onPress={() => onPick(x.k)} scaleTo={0.97} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={x.label}
-                style={{ flex: 1, padding: sc(8, k), gap: sc(8, k), borderRadius: sc(16, k), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : c.line }}>
+                style={{ flex: 1, padding: sc(8, k), gap: sc(8, k), borderRadius: sc(16, k), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : c.cellLine }}>
                 <Preview mode={x.k} />
                 <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} align="center">{x.label}</Text>
                 <Text type="micro" color="ink2" align="center">{x.k === 'system' ? tt('Қазір: {0}', [phone === 'dark' ? t('Түнгі') : t('Жарық')]) : ' '}</Text>

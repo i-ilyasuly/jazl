@@ -38,7 +38,6 @@ import { ErrorBlock, HomeSkeleton } from '@/ui/States';
 import { MapFab, useFabScroll } from '@/ui/MapFab';
 import { tabBarSpace } from '@/ui/TabBar';
 import { Text, TextScale } from '@/ui/Text';
-import { alpha, fixed } from '@/theme/tokens';
 
 const PAGE = 10;
 /* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
@@ -165,7 +164,7 @@ export default function Home() {
             <Text exact size={SEARCH_TEXT} color="ink2" numberOfLines={1} style={{ flex: 1 }}>{t(searchHint())}</Text>
           </Pressable>
           <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }}
-            style={[s.bell, { width: sc(48, k), height: sc(48, k), borderRadius: sc(24, k), backgroundColor: c.elevated, borderColor: c.line }]}>
+            style={[s.bell, { width: sc(48, k), height: sc(48, k), borderRadius: sc(24, k), backgroundColor: c.cell, borderColor: c.cellLine }]}>
             <BellBadge count={unread} size={sc(22, k)} />
           </Pressable>
         </View>
@@ -184,6 +183,6 @@ const s = StyleSheet.create({
   fade: { position: 'absolute', top: 0, left: 0, right: 0 },
   // Бірыңғай өріс (48, толық дөңгелек) және қоңырау да 48 — бір қолмен, бас бармақпен қатесіз басылады (Android 48 dp, ≈7,6 мм)
   search: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  // Қоңырау: Duet 04 «Батырма» — elevated дөңгелек + line 1px жиек, көлеңке 0/4/14 · 6%; өрістің өзінде көлеңке жоқ
-  bell: { borderWidth: 1, alignItems: 'center', justifyContent: 'center', boxShadow: `0 4px 14px ${alpha(fixed.black, 0.06)}` },
+  // Қоңырау: Duet 04 «Батырма» — cell дөңгелек, іздеу өрісімен бір реңк (түнде жиегі бар); көлеңкесіз
+  bell: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
