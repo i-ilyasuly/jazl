@@ -228,7 +228,7 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
         <View style={{ width: z(44), height: z(44), borderRadius: 999, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="gStore" size={z(22)} color="accent" /></View>
         <View style={{ flex: 1, gap: z(2) }}>
           <Text exact size={16} weight="semibold" tracking={0} numberOfLines={1}>{venue}</Text>
-          <Text exact size={13} tracking={0} color="ink2" numberOfLines={1}>{`${t('Бүгін')} ${hhmm(at)} · ${tt('{0} пакеті', [vm.name])}`}</Text>
+          <Text exact size={13} tracking={0} color="ink2" numberOfLines={1}>{`${t('Бүгін')} ${hhmm(wall(at))} · ${tt('{0} пакеті', [vm.name])}`}</Text>
         </View>
       </View>
       <Text exact size={24} weight="bold" tracking={0} accessibilityRole="header">{t('Қалай болды?')}</Text>

@@ -11,7 +11,7 @@
 // төменде «Бас тарту» + «Ауыстыру» және 2 сағат ережесі; бас тарту парағы (2 сағаттан көп қалса тегін — жасыл, аз қалса — сары ескерту).
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,7 +55,7 @@ export default function TicketScreen() {
   const ins = useSafeAreaInsets();
   const toast = useToast();
   const { coords } = useLocation();
-  const ordersQ = useOrders();
+  const ordersQ = useOrders(id);
   const packsQ = usePacks();
   const refresh = useRefreshPacks();
   const cat = useCatalog();
@@ -64,6 +64,12 @@ export default function TicketScreen() {
   const now = useNow(30_000);
   const [busy, setBusy] = useState(false);
   const o = ordersQ.data?.find((x) => x.id === id);
+  const prevStatus = useRef<Order['status'] | undefined>(undefined);
+  useEffect(() => {
+    const prev = prevStatus.current;
+    prevStatus.current = o?.status;
+    if (prev && LIVE.includes(prev) && o?.status && !LIVE.includes(o.status)) void packsQ.refetch();
+  }, [o?.status, packsQ]);
   const pack = packsQ.data?.find((p) => p.id === o?.packId);
   const vm = usePackVM(pack);
   const brQ = usePackBranches(o?.packId);
@@ -144,8 +150,8 @@ export default function TicketScreen() {
   const progress = Math.min(0.9, Math.max(0.15, elapsed / PREP_MS));
   const stages = [t('Қабылданды'), t('Дайындалуда'), t('Дайын')];
   const showCode = live;
-  const shut = plan && live && Boolean(o.closed); // мекеме бұл уақытты жауып тастады
-  const free = plan && at ? shut || at.getTime() - now >= FREE_MS : o.status === 'sent';
+  const shut = live && Boolean(o.closed); // мекеме бұл уақытты жауып тастады (plan және now екеуінде де, #12)
+  const free = plan && at ? shut || at.getTime() - now >= FREE_MS : shut || o.status === 'sent';
 
   const bottom = !live ? undefined : plan ? (
     <>
@@ -155,10 +161,10 @@ export default function TicketScreen() {
       </View>
       <Text type="caption" color="ink3" align="center">{shut ? t('Мекеме жабық болатындықтан, ауыстыру мен бас тарту тегін') : t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
     </>
-  ) : o.status === 'ready' ? undefined : (
+  ) : o.status === 'ready' && !shut ? undefined : (
     <>
       <BigButton testID="order-cancel" tone="soft" title={t('Тапсырыстан бас тарту')} disabled={!free} busy={busy} onPress={() => setAsk(true)} />
-      <Text type="caption" color="ink3" align="center">{free ? tt('Мекеме қабылдағанша · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
+      <Text type="caption" color="ink3" align="center">{shut ? t('Мекеме жабық болатындықтан, бас тарту тегін') : free ? tt('Мекеме қабылдағанша · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
     </>
   );
 

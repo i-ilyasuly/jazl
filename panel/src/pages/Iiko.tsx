@@ -54,8 +54,8 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
   const missing = s.offers.filter((o) => o.status === "active" && !prod[o.id]).length + s.branches.filter((b) => !tg[b.id]).length;
   const save = () => run(async () => {
     await V.iikoSave(vid, { organizationId: org, paymentTypeId: pt || null, paymentTypeKind: ptSel?.kind === "Card" ? "Card" : "External", enabled,
-      branches: s.branches.filter((b) => tg[b.id]).map((b) => ({ branchId: b.id, terminalGroupId: tg[b.id] })),
-      offers: s.offers.filter((o) => prod[o.id]).map((o) => { const [productId, sizeId] = prod[o.id].split("|"); return { offerId: o.id, productId, sizeId: sizeId || null }; }) });
+      branches: s.branches.map((b) => ({ branchId: b.id, terminalGroupId: tg[b.id] || null })),
+      offers: s.offers.map((o) => { if (!prod[o.id]) return { offerId: o.id, productId: null, sizeId: null }; const [productId, sizeId] = prod[o.id].split("|"); return { offerId: o.id, productId, sizeId: sizeId || null }; }) });
     await reload();
   }, L("Сақталды", "Сохранено"));
   const statusText = (x: IikoState["queue"][number]) => ({

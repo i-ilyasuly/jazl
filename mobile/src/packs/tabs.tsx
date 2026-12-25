@@ -111,7 +111,7 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
             <OfferThumb kind={o.kind} slug={o.offerSlug} />
             <View style={{ flex: 1, gap: z(2) }}>
               <Text type="bodyStrong" numberOfLines={1}>{`${titleOf(o, lang)} × 1`}</Text>
-              <Text type="caption" color="ink2" numberOfLines={2}>{[`№ ${o.no}`, o.venue, tt('{0}-ге дайын', [hhmm(new Date(Date.parse(o.createdAt) + 15 * 60_000))])].join(' · ')}</Text>
+              <Text type="caption" color="ink2" numberOfLines={2}>{[`№ ${o.no}`, o.venue, tt('{0}-ге дайын', [hhmm(wall(Date.parse(o.createdAt) + 15 * 60_000))])].join(' · ')}</Text>
             </View>
             <StatusPill status={o.status} />
           </View>
@@ -134,7 +134,7 @@ export function OrdersTab({ orders, loading, copy }: { orders: Order[] | undefin
             <Pressable key={o.id} testID={`plan-${o.id}`} onPress={() => router.push({ pathname: '/ticket/[id]', params: { id: o.id } })} scaleTo={0.99} style={row}>
               <OfferThumb kind={o.kind} slug={o.offerSlug} />
               <View style={{ flex: 1, gap: z(2) }}>
-                <Text type="bodyStrong" numberOfLines={1}>{`${cap(dayWord(wall(o.scheduledAt!), lang, t, wall(clock)))}, ${hhmm(wall(o.scheduledAt!))}`}</Text>
+                <Text type="bodyStrong" numberOfLines={1}>{`${cap(dayWord(o.scheduledAt!, lang, t, clock))}, ${hhmm(wall(o.scheduledAt!))}`}</Text>
                 <Text type="caption" color="ink2" numberOfLines={1}>{[titleOf(o, lang), o.venue].filter(Boolean).join(' · ')}</Text>
               </View>
               {o.closed ? <Pill tone="warning" text={t('Мекеме жабық')} /> : <Pill tone="success" text={t('Расталды')} />}

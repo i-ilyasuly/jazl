@@ -13,7 +13,7 @@ export type Holiday = { name: string; from: string; to: string; closed: boolean;
 /** Бос сағат терезесі: күндері 1 — дүйсенбі … 7 — жексенбі */
 export type OffPeak = { days: number[]; from: string; to: string };
 /** Филиалдың уақыт ережелері (GET /v1/packs/:id/branches) және пакеттің бос сағат терезесі */
-export type SlotRules = { hours: BranchHours; holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null; offPeak?: OffPeak | null };
+export type SlotRules = { hours: BranchHours; holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null; offPeak?: OffPeak | null; durationMin?: number | null };
 export type Slot = { time: string; at: Date; ok: boolean; /** орын толған */ busy: boolean };
 
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0); };
@@ -47,8 +47,9 @@ export function slotsFor(r: SlotRules, date: Date, until: number, now = Date.now
   if (!range) return [];
   const busy = new Set((r.busy ?? []).map((x) => Date.parse(x)));
   const closed = r.closedUntil ? Date.parse(r.closedUntil) : 0;
+  const dur = Math.max(30, r.durationMin ?? 30);
   const out: Slot[] = [];
-  for (let m = Math.ceil(range[0] / 30) * 30; m <= range[1] - 30; m += 30) {
+  for (let m = Math.ceil(range[0] / 30) * 30; m <= range[1] - dur; m += 30) {
     const w = new Date(date); w.setHours(Math.floor(m / 60), m % 60, 0, 0);
     const at = unwall(w), t = at.getTime(), full = busy.has(t);
     out.push({ time: fmt(m), at, busy: full, ok: !full && t >= now + 60 * 60_000 && t <= until && t >= closed });

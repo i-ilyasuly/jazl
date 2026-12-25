@@ -1492,4 +1492,12 @@ export const EN: Record<string, string> = {
   'Басқа қаланы таңдап көріңіз.': 'Try choosing another city.',
   'Қаланы ауыстыру': 'Switch city',
   'Назар аударыңыз: бұл мекеме {0} қаласында орналасқан.': 'Please note: this venue is located in {0}.',
+  'Бұл мекемеде жапсырма QR өшірулі. Кассирден экрандағы QR-ды сұраңыз': 'Sticker QR is turned off here. Ask the cashier for a screen QR',
+  'Мәзірдегі таңдау өзгерген. Қайта таңдап көріңіз': 'Menu choices have changed. Please pick again',
+  'Жабылуға аз қалды — күнін таңдап жоспарлаңыз': 'Closing soon — pick a date to plan ahead',
+  'QR қабылданбады': 'QR rejected',
+  'Байланыс үзілді': 'Connection lost',
+  'Бірлік жұмсалған болуы мүмкін — пакетіңізді жаңартып тексеріңіз. Қайталап көрсеңіз, екі рет шегерілмейді.': 'A unit may have been used — refresh your pack to check. Retrying will not charge twice.',
+  'Пакеттен шегеріледі': 'Deducted from pack',
+  'Мекеме жабық болатындықтан, бас тарту тегін': 'Because the venue is closed, cancellation is free',
 };

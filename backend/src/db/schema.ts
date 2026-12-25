@@ -472,6 +472,9 @@ export const qrSessions = app.table("qr_sessions", {
   code: text("code").notNull(),
   /** Ағымдағы QR суреті мен кодтың мерзімі (30 с); өткен соң кассир экраны жаңасын алады */
   codeExp: timestamp("code_exp", { withTimezone: true }).notNull().defaultNow(),
+  /** Алдыңғы 4 таңбалы код (ротациядан кейін 15 с буфер, #14) */
+  prevCode: text("prev_code"),
+  prevCodeExp: timestamp("prev_code_exp", { withTimezone: true }),
   branchId: uuid("branch_id").notNull().references(() => branches.id),
   offerId: uuid("offer_id").references(() => offers.id),
   units: smallint("units").notNull(),

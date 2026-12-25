@@ -10,11 +10,11 @@
 // Ұсыныста таңдау (соус…) болса — тапсырыс бетінен келеді; осы бетте де өзгертуге болады (уақыттан кейін).
 // Еске салу серверде: уақытына 3 сағат қалғанда және шығар алдында (backend/src/notify.ts planRemind).
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { ApiError } from '@/api';
-import { WEEK_EN, WEEK_KK, WEEK_RU, WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
+import { MON_EN, WEEK_EN, WEEK_KK, WEEK_RU, WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
 import { byLang, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { actionError, liveOrder, newKey, placeOrder, usePackBranches, usePacks, useOrders, useRefreshPacks } from '@/packs/api';
@@ -46,7 +46,7 @@ export default function PlanScreen() {
   const packsQ = usePacks();
   const pack = packsQ.data?.find((p) => p.id === packId);
   const vm = usePackVM(pack);
-  const choices = useOfferChoices(pack?.offerSlug, choiceParam);
+  const choices = useOfferChoices(pack?.offerSlug, choiceParam, pack?.offer?.choices);
   const brQ = usePackBranches(packId, move);
   const ordersQ = useOrders();
   const refresh = useRefreshPacks();
@@ -56,14 +56,18 @@ export default function PlanScreen() {
   const cur = branches.find((x) => x.b.id === branchId) ?? branches[0];
   const branch = cur?.b;
   const offPeak = pack?.offPeak ?? null;
-  const rules = useMemo<SlotRules>(() => ({ hours: (branch?.hours ?? null) as BranchHours, holidays: branch?.holidays, closedUntil: branch?.closedUntil, busy: branch?.busy, offPeak }), [branch, offPeak]);
+  const rules = useMemo<SlotRules>(() => ({ hours: (branch?.hours ?? null) as BranchHours, holidays: branch?.holidays, closedUntil: branch?.closedUntil, busy: branch?.busy, offPeak, durationMin: branch?.durationMin }), [branch, offPeak]);
   const now = useNow();
-  const until = pack ? Date.parse(pack.validUntil) : now;
+  const moveClosed = Boolean(move && ordersQ.data?.find((o) => o.id === move)?.closed);
+  const packUntil = pack ? Date.parse(pack.validUntil) : now;
+  const until = moveClosed ? Math.max(packUntil, now + 7 * 86_400_000) : packUntil;
   const t0 = day0(wall(now)).getTime();
   const [picked, setPicked] = useState<number | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const inFlight = useRef(false);
+  const idem = useRef<{ sig: string; key: string } | null>(null);
 
   const plans = useMemo(() => (ordersQ.data ?? []).filter((o) => o.type === 'plan' && liveOrder(o) && o.id !== move).sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!)), [ordersQ.data, move]);
   const dots = useMemo(() => { const m = new Map<number, number>(); for (const o of plans) { const key = day0(wall(o.scheduledAt!)).getTime(); m.set(key, (m.get(key) ?? 0) + 1); } return m; }, [plans]);
@@ -87,16 +91,28 @@ export default function PlanScreen() {
   }, [slots, t]);
 
   const submit = () => {
-    if (!pack || !at || !branch) return;
+    if (!pack || !at || !branch || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    const key = newKey();
+    const sig = `${pack.id}|plan|${branch.id}|${at.toISOString()}|${move ?? ''}|${JSON.stringify(choices.value ?? null)}`;
+    const key = idem.current?.sig === sig ? idem.current.key : newKey();
+    idem.current = { sig, key };
     gate(async () => {
       const r = await placeOrder({ packId: pack.id, type: 'plan', branchId: branch.id, scheduledAt: at.toISOString(), idempotencyKey: key, choice: choices.value, ...(move ? { moveFrom: move } : {}) }); // ауыстыру: ескісін сервер өзі жабады (2 сағат ережесі)
+      inFlight.current = false;
+      idem.current = null;
       haptic.success();
       void refresh();
       router.replace({ pathname: '/ticket/[id]', params: { id: r.order.id, fresh: '1' } });
-    }, (e) => { setBusy(false); haptic.error(); void refresh(); /* орын басқаға кетсе — бос уақыттар жаңарады */ toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
-    { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => setBusy(false) });
+    }, (e) => {
+      inFlight.current = false;
+      setBusy(false);
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) idem.current = null;
+      haptic.error();
+      void refresh(); /* орын басқаға кетсе — бос уақыттар жаңарады */
+      toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error');
+    },
+    { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => { inFlight.current = false; setBusy(false); } });
   };
 
   const week = byLang(lang, { kk: WEEK_KK, ru: WEEK_RU, en: WEEK_EN });
@@ -107,16 +123,18 @@ export default function PlanScreen() {
   const slotW = (cw - z(8) * 3) / 4;
   const range = rangeText(rules, day);
   const hair = vm?.kind === 'hair';
-  // «16 және 19 желтоқсан»: бір айдағы күндер — ай атауы бір рет
+  // «16 және 19 желтоқсан» / «Dec 16 and 19»: бір айдағы күндер — ай атауы бір рет (#16)
   const planDays = [...new Map(plans.map((o) => { const d = day0(wall(o.scheduledAt!)); return [d.getTime(), d] as const; })).values()].slice(0, 3);
   const sameMonth = planDays.every((d) => d.getMonth() === planDays[0]?.getMonth());
   const join = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ${t('және')} ${xs[xs.length - 1]}` : xs[0] ?? '');
-  const planDaysText = sameMonth && planDays.length ? `${join(planDays.map((d) => String(d.getDate())))} ${dayMonth(planDays[0], lang).split(' ')[1]}` : join(planDays.map((d) => dayMonth(d, lang)));
+  const planDaysText = sameMonth && planDays.length
+    ? (lang === 'en' ? `${MON_EN[planDays[0].getMonth()]} ${join(planDays.map((d) => String(d.getDate())))}` : `${join(planDays.map((d) => String(d.getDate())))} ${dayMonth(planDays[0], lang).split(' ')[1]}`)
+    : join(planDays.map((d) => dayMonth(d, lang)));
 
   return (
     <Page title={hair ? t('Қашан келесіз?') : t('Қашан аласыз?')} gap={20} top={16} testID="plan" bottomGap={8}
       bottom={<>
-        <BigButton testID="plan-submit" title={at ? `${dayMonth(day, lang)}, ${sel} · ${move ? t('ауыстыру') : hair ? t('жазылу') : t('жоспарлау')}` : t('Уақытты таңдаңыз')} onPress={submit} disabled={!at || !pack || !branch} busy={busy} />
+        <BigButton testID="plan-submit" title={at ? `${dayMonth(day, lang)}, ${sel} · ${move ? t('ауыстыру') : hair ? t('жазылу') : t('жоспарлау')}` : t('Уақытты таңдаңыз')} onPress={submit} disabled={!at || !pack || !branch || busy} busy={busy} />
         <Text type="caption" color="ink3" align="center">{t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
       </>}>
       {cur && branches.length > 1 ? (

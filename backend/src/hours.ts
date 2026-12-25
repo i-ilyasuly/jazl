@@ -28,7 +28,8 @@ export function branchStatus(b: BranchTime, now = new Date()): { open: boolean; 
   const hol = ((b.holidays as Holiday[] | null) ?? []).find((x) => x.from <= p.date && p.date <= x.to);
   if (hol) {
     if (hol.closed || !hol.open || !hol.close) return { open: false, kind: "holiday", until: null, reason: hol.name };
-    return { open: inRange(p.min, hol.open, hol.close), kind: "holiday", until: hol.close, reason: hol.name };
+    const isOpen = inRange(p.min, hol.open, hol.close) && !(m(hol.close) <= m(hol.open) && p.min < m(hol.close));
+    return { open: isOpen, kind: "holiday", until: isOpen ? hol.close : p.min < m(hol.open) ? hol.open : null, reason: hol.name };
   }
   if (b.is247) return { open: true, kind: "247", until: null };
   const week = weekOf(b.hours);
@@ -39,6 +40,18 @@ export function branchStatus(b: BranchTime, now = new Date()): { open: boolean; 
   if (y.on && m(y.close) <= m(y.open) && p.min < m(y.close)) return { open: true, kind: "open", until: y.close };
   if (d.on && inRange(p.min, d.open, d.close) && !(m(d.close) <= m(d.open) && p.min < m(d.close))) return { open: true, kind: "open", until: d.close };
   return { open: false, kind: "closed", until: d.on && p.min < m(d.open) ? d.open : null };
+}
+
+/** Филиал [from, from + durMs) аралығында түгел ашық па (5 минуттық қадаммен + соңғы сәті). */
+export function branchOpenFor(b: BranchTime, from: Date, durMs: number): boolean {
+  if (durMs <= 0) return branchStatus(b, from).open;
+  const start = from.getTime();
+  const end = start + durMs;
+  const step = 5 * 60_000;
+  for (let t = start; t < end; t += step) {
+    if (!branchStatus(b, new Date(t)).open) return false;
+  }
+  return branchStatus(b, new Date(end - 1)).open;
 }
 
 /** Бүгінгі жұмыс уақыты клиентке көрсету үшін: "09:00–22:00", "24/7", null (жабық не белгісіз) */

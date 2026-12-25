@@ -392,7 +392,7 @@ type PackRow = typeof packs.$inferSelect;
 type OfferRow = typeof offers.$inferSelect;
 type VenueRow = typeof venues.$inferSelect;
 function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: number }) {
-  const d = (o.details ?? {}) as { packName?: string | null; packNameRu?: string | null; packNameEn?: string | null };
+  const d = (o.details ?? {}) as { packName?: string | null; packNameRu?: string | null; packNameEn?: string | null; choices?: unknown; portion?: unknown };
   const r = (o.rules ?? {}) as { planOnly?: boolean; preorder?: boolean };
   return { id: p.id, offerSlug: o.slug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
     /** Мерзімі өткен бірлікпен не болады: none — күйеді, venue | any — құны бонусқа жазылады (сатылғандағы шарт) */
@@ -402,6 +402,8 @@ function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: nu
     offer: {
       title: o.title, titleRu: o.titleRu ?? null, titleEn: o.titleEn ?? null,
       packName: d.packName ?? null, packNameRu: d.packNameRu ?? null, packNameEn: d.packNameEn ?? null,
+      ...(Array.isArray(d.choices) ? { choices: d.choices } : {}),
+      ...(d.portion ? { portion: d.portion } : {}),
       kind: o.kind, unitName: o.unitName, photo: o.photos?.[0] ?? null, price: o.price, regularUnitPrice: o.regularUnitPrice,
       status: o.status, planOnly: Boolean(r.planOnly), preorder: r.preorder !== false,
       venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status,

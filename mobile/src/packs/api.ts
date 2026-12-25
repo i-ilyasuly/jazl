@@ -13,12 +13,15 @@ import { api, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFeature } from '@/lib/features';
 
+import type { OfferChoice } from '@/catalog/types';
+
 import { lastPacks, readPacks, savePacks } from './cache';
 import type { Holiday, OffPeak } from './hours';
 
 export type PackOfferMeta = {
   title: string; titleRu?: string | null; titleEn?: string | null;
   packName?: string | null; packNameRu?: string | null; packNameEn?: string | null;
+  choices?: OfferChoice[] | null; portion?: { value?: number; unit?: string } | null;
   kind: 'food' | 'coffee' | 'hair'; unitName: string; photo?: string | null; price: number; regularUnitPrice?: number;
   status: string; planOnly?: boolean; preorder?: boolean;
   venueSlug: string; venueName: string; venueCity?: string; venueStatus?: string;
@@ -41,7 +44,7 @@ export type Order = {
   /** Мекеме жоспарланған уақытты жауып тастады: 2 сағат ережесінсіз тегін ауыстыруға не бас тартуға болады */ closed?: boolean;
 };
 export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null };
-export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; kind: string; until: string | null; today: string | null; hours: unknown;
+export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; orderOpen?: boolean; durationMin?: number; kind: string; until: string | null; today: string | null; hours: unknown;
   /** Жоспарлауға: мереке күндері, уақытша жабық болса — қашанға дейін, орын қалмаған уақыттар (ISO) */ holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null };
 
 export const SOON_DAYS = 3;
@@ -107,15 +110,22 @@ export function usePackEvents(id: string | undefined) {
   return useQuery({ queryKey: ['pack-events', id], queryFn: () => api.get<{ events: PackEvent[] }>(`/v1/packs/${encodeURIComponent(id!)}/events`).then((r) => r.events), enabled: status === 'signedIn' && Boolean(id), staleTime: 15_000 });
 }
 
-/** Тапсырыстар: белсенді тапсырыс бар кезде 5 с сайын жаңарады (мекеме «Қабылдады» / «Дайын» басқанда) */
-export function useOrders() {
+/** Тапсырыстар: белсенді тапсырыс бар кезде 5 с сайын жаңарады (мекеме «Қабылдады» / «Дайын» басқанда). activeId — ашық билет беті */
+export function useOrders(activeId?: string) {
   const { status } = useAuth();
   return useQuery({
     queryKey: ['orders'],
     queryFn: () => api.get<{ orders: Order[] }>('/v1/orders').then((r) => r.orders),
     enabled: status === 'signedIn',
     staleTime: 10_000,
-    refetchInterval: (q) => (q.state.data?.some((o) => o.type === 'now' && ['sent', 'accepted'].includes(o.status)) ? 5000 : false),
+    refetchInterval: (q) => {
+      const list = q.state.data;
+      if (!list) return false;
+      const now = Date.now();
+      const hasLiveNow = list.some((o) => o.type === 'now' && ['sent', 'accepted', 'ready'].includes(o.status) && now - Date.parse(o.createdAt) < 6 * 3600_000);
+      const hasActive = Boolean(activeId && list.some((o) => o.id === activeId && ['sent', 'accepted', 'ready'].includes(o.status)));
+      return hasLiveNow || hasActive ? 5000 : false;
+    },
   });
 }
 export const liveOrder = (o: Order, now = Date.now()) =>
@@ -162,10 +172,10 @@ export const ratePack = (packId: string, stars: number, tags: string[] = [], tex
 export const refundPack = (id: string) => api.post<{ refunded?: number }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
 export const extendPack = (id: string, days: 7 | 14 | 30) => api.post(`/v1/packs/${encodeURIComponent(id)}/extend`, { days, idempotencyKey: newKey() });
 
-/** Жұмсау не тапсырыстан кейін: пакеттер, тапсырыстар, тарих, басты бет сақиналары бірге жаңарады */
+/** Жұмсау не тапсырыстан кейін: пакеттер, тапсырыстар, тарих, басты бет сақиналары және каталог бірге жаңарады */
 export function useRefreshPacks() {
   const qc = useQueryClient();
-  return () => Promise.all(['packs', 'orders', 'history', 'pack-events', 'bonus', 'pack-branches'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(['packs', 'orders', 'history', 'pack-events', 'bonus', 'pack-branches', 'catalog'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 /** Қолдану / тапсырыс қателерінің мәтіні (сервер кодтары) */
@@ -178,8 +188,10 @@ export function actionError(code: string | undefined): string {
     case 'code_not_found': return 'Код табылмады не мерзімі өтті';
     case 'branch_closed': return 'Мекеме қазір жабық';
     case 'branch_not_found': return 'Мекеме табылмады';
+    case 'static_qr_disabled': return 'Бұл мекемеде жапсырма QR өшірулі. Кассирден экрандағы QR-ды сұраңыз';
     case 'plan_only': return 'Бұл пакет тек алдын ала жоспар бойынша қолданылады';
     case 'other_offer': return 'Кассир басқа пакетке QR шығарды';
+    case 'bad_choice': return 'Мәзірдегі таңдау өзгерген. Қайта таңдап көріңіз';
     case 'units_mismatch': return 'Пакетте бірлік жеткіліксіз';
     case 'no_units': case 'pack_empty': return 'Пакетте бірлік қалмады';
     case 'pack_expired': return 'Пакеттің мерзімі өтті';

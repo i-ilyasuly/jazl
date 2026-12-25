@@ -3,6 +3,7 @@
 // мекеме қызметкеріне мекеме панелі. Қосымшасы бар клиентке push барады, кілт сол күйінде беріледі (mobile/src/lib/start.ts).
 // Хабар жіберілмесе (бот бұғатталған, желі) — тек журналға жазылады: негізгі әрекет (тапсырыс, шағым) ешқашан құламайды.
 import { creditBreakage } from "./bonus.js";
+import { branchOpenFor } from "./hours.js";
 import { limitsOf, soldThisMonth } from "./limits.js";
 import { CARRY_DAYS, rebuyClosed } from "./rebuy.js";
 import { getSettings } from "./settings.js";
@@ -176,6 +177,36 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       await send({ chatId: Number(o.tg ?? 0), userId: o.uid, text: L(`🚪 ${o.venue} ${at.kk} жабық болады. Жоспарыңызды басқа уақытқа тегін ауыстырыңыз не бас тартыңыз. Ештеңе істемесеңіз де, бірлігіңіз пакетке қайтады.`,
         `🚪 ${o.venue}: ${at.ru} будет закрыто. Бесплатно перенесите план на другое время или отмените его. Даже если ничего не делать, единица вернётся в пакет.`,
         `🚪 ${o.venue} will be closed ${at.en}. Move your plan to another time for free or cancel it. Even if you do nothing, the unit goes back to your pack.`), button: { text: L("Ашу", "Открыть", "Open"), start: `or_${orderId}` } });
+    }),
+    /** Клиентке: филиал қайта ашылды, жоспары күшінде (#12, Option A) */
+    planReopened: (orderId: string) => safe("planReopened", async () => {
+      const o = await orderOf(orderId);
+      if (!o?.scheduled_at) return;
+      const at = whenL(new Date(o.scheduled_at));
+      await send({ chatId: Number(o.tg ?? 0), userId: o.uid, text: L(`✅ ${o.venue} қайта ашылды — ${at.kk} жоспарыңыз күшінде. Еске салғыштар қайта қосылды.`,
+        `✅ ${o.venue} снова открылось — ваш план на ${at.ru} в силе. Напоминания снова включены.`,
+        `✅ ${o.venue} reopened — your booking for ${at.en} is still active. Reminders are back on.`), button: { text: L("Ашу", "Открыть", "Open"), start: `or_${orderId}` } });
+    }),
+    /** Клиентке: филиал жабылды, «қазір» тапсырысын тегін бас тартуға болады (#12) */
+    orderClosed: (orderId: string) => safe("orderClosed", async () => {
+      const o = await orderOf(orderId);
+      if (!o) return;
+      await send({ chatId: Number(o.tg ?? 0), userId: o.uid, text: L(`🚪 ${o.venue} жабылды. № ${o.no} тапсырыстан тегін бас тарта аласыз — бірлігіңіз пакетке қайтады.`,
+        `🚪 ${o.venue} закрылось. Заказ № ${o.no} можно отменить бесплатно — единица вернётся в пакет.`,
+        `🚪 ${o.venue} closed. You can cancel order #${o.no} for free — the unit goes back to your pack.`), button: { text: L("Ашу", "Открыть", "Open"), start: `or_${orderId}` } });
+    }),
+    /** Мекеме қызметкерлеріне және Басқаруға: iiko-ға жіберу қатесі (#15c) */
+    iikoError: (iikoOrderId: string) => safe("iikoError", async () => {
+      if (!(await once(`iiko_err:${iikoOrderId}`))) return;
+      const [x] = await rows<{ venue_id: string; name: string; kind: string; last_error: string | null }>(sql`
+        select i.venue_id, v.name, i.kind, i.last_error from app.iiko_orders i join app.venues v on v.id = i.venue_id where i.id = ${iikoOrderId} limit 1`);
+      if (!x) return;
+      const err = x.last_error ? ` (${x.last_error.slice(0, 120)})` : "";
+      const text = L(`⚠️ iiko-ға ${x.kind === "order" ? "тапсырыс" : "QR-қолдану"} жіберілмеді${err}. Баптауды тексеріп, қайта жіберіңіз.`,
+        `⚠️ Не удалось отправить ${x.kind === "order" ? "заказ" : "использование QR"} в iiko${err}. Проверьте настройки и повторите отправку.`,
+        `⚠️ Could not send ${x.kind === "order" ? "order" : "QR redemption"} to iiko${err}. Please check settings and retry.`);
+      await sendAll(await staff(x.venue_id, ["owner", "manager"], { pref: "orderFailed" }), { text, button: { text: L("iiko баптауы", "Настройки iiko"), start: "v_iiko" } });
+      await toAdmins("pos", `⚠️ iiko қатесі · ${x.name}${err}`);
     }),
     /** Клиентке: мекеме тапсырысты орындамады, бірлік қайтты (orders.ts closeStaleOrders) */
     orderFailed: (orderId: string) => safe("orderFailed", async () => {
@@ -405,10 +436,15 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       // 🗓 Жоспар туралы еске салу (клиентке). Біріншісі — уақытына 3 сағат қалғанда: әлі тегін ауыстыруға болады (2 сағат ережесі);
       // ол сәт 09:00-ге дейінгі ерте уақытқа түссе — алдыңғы күні 20:00-де. Екіншісі — шығар алдында (30–45 минут). Жаңа ғана жоспарлағанға бірден жазбаймыз.
       await safe("planRemind", async () => {
-        const list = await rows<{ id: string; at: Date; made: Date }>(sql`select o.id, o.scheduled_at as at, o.created_at as made from app.orders o where o.type = 'plan' and o.status in ('sent','accepted','ready')
+        const list = await rows<{ id: string; at: Date; made: Date; active: boolean; hours: unknown; is_247: boolean; closed_until: Date | null; holidays: unknown; details: unknown }>(sql`select o.id, o.scheduled_at as at, o.created_at as made, b.active, b.hours, b.is_247, b.closed_until, b.holidays, f.details
+          from app.orders o join app.branches b on b.id = o.branch_id join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
+          where o.type = 'plan' and o.status in ('sent','accepted','ready')
           and o.scheduled_at > ${now}::timestamptz and o.scheduled_at < ${now}::timestamptz + interval '27 hours' and not exists (select 1 from app.notify_log l where l.key = 'pclosed:' || o.id) order by o.scheduled_at limit 500`);
         for (const p of list) {
-          const at = new Date(p.at).getTime(), made = new Date(p.made).getTime(), t = now.getTime();
+          const atDate = new Date(p.at);
+          const durMs = (() => { const po = (p.details as { portion?: { value?: number; unit?: string } | null } | null)?.portion; return po?.unit === "min" && Number(po.value) >= 5 ? Math.min(480, Math.round(Number(po.value))) * 60_000 : 30 * 60_000; })();
+          if (!p.active || !branchOpenFor({ hours: p.hours, is247: p.is_247, closedUntil: p.closed_until ? new Date(p.closed_until) : null, holidays: p.holidays }, atDate, durMs)) continue;
+          const at = atDate.getTime(), made = new Date(p.made).getTime(), t = now.getTime();
           let early = at - 3 * 3600_000;
           if (hourAt(new Date(early)) < 9) early = new Date(`${ymd(new Date(early))}T00:00:00+05:00`).getTime() - 4 * 3600_000;
           const near = at - t <= 45 * 60_000 && at - made >= 90 * 60_000;

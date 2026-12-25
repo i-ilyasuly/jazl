@@ -9,6 +9,8 @@ import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { openKeys, signKey } from "../secret.js";
+import type { Notifier } from "../notify.js";
+import { LIVE, returnUnit, type OrderRow } from "../orders.js";
 import { IikoRejected, IikoTemporary, iikoClient, iikoTime, openKey, sealKey, type IikoClient, type IikoOrderInfo } from "./client.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,6 +19,9 @@ export const newWebhookToken = () => randomBytes(24).toString("hex");
 const PLAN_LEAD_MS = 45 * 60_000;
 const MAX_ATTEMPTS = 10;
 const backoff = (n: number) => [1, 2, 5, 10, 20, 30, 60, 120, 240, 480][Math.min(n, 9)] * 60_000;
+/** Асхана пісіруді бастады / жеткізіп жатыр деген iiko күйлері (Unconfirmed МҰНДА ЖОҚ!) */
+export const IIKO_COOKING_STATUSES = ["WaitCooking", "ReadyForCooking", "CookingStarted", "CookingCompleted", "Waiting", "OnWay", "Delivered", "Closed"] as const;
+const IIKO_ACCEPTED_STATUSES = new Set(["WaitCooking", "ReadyForCooking", "CookingStarted", "OnWay"]);
 
 type Row = { id: string; venue_id: string; kind: "order" | "redemption"; ref_id: string; status: string; iiko_order_id: string | null; attempts: number };
 type Cfg = { api_key_enc: string; organization_id: string | null; payment_type_id: string | null; payment_type_kind: string; enabled: boolean };
@@ -114,12 +119,47 @@ const set = (db: Db, id: string, s: Record<string, unknown>) => {
 };
 const errText = (i: IikoOrderInfo) => (i.errorInfo?.message || i.errorInfo?.description || i.errorInfo?.code || "error").slice(0, 300);
 
+/** iiko-да тапсырыс күйі өзгергенде app.orders-ті жаңарту (#15a, #15b) */
+async function syncOrderStatus(db: Db, row: { id: string; kind: string; ref_id: string }, st: string | null, creationStatus: string | undefined, notify?: Notifier): Promise<"ready" | "failed" | null> {
+  if (row.kind !== "order") return null;
+  if (st === "Cancelled" || creationStatus === "Cancelled") {
+    await set(db, row.id, { status: "cancelled", iiko_status: "Cancelled" });
+    const returned = await db.transaction(async (tx) => {
+      const [o] = (await tx.execute(sql`select * from app.orders where id = ${row.ref_id} and status in ('sent','accepted','ready') for update`)).rows as unknown as OrderRow[];
+      if (!o || !(LIVE as readonly string[]).includes(o.status)) return false;
+      await returnUnit(tx, o, "failed", { via: "iiko" }, true);
+      return true;
+    });
+    if (returned) {
+      await notify?.orderFailed(row.ref_id);
+      return "failed";
+    }
+    return null;
+  }
+  if (!st) return null;
+  if (IIKO_ACCEPTED_STATUSES.has(st)) {
+    await db.execute(sql`update app.orders set status = 'accepted' where id = ${row.ref_id} and status = 'sent'`);
+  } else if (st === "CookingCompleted" || st === "Waiting") {
+    const up = (await db.execute(sql`update app.orders set status = 'ready' where id = ${row.ref_id} and status in ('sent','accepted') returning id`)).rows;
+    if (up.length) return "ready";
+  } else if (st === "Closed" || st === "Delivered") {
+    // Кассир iiko-да тапсырысты жапты — клиент алды: Medeo-да да «берілді» (кодты қайта енгізу керек емес)
+    const up = (await db.execute(sql`update app.orders set status = 'done', done_at = now() where id = ${row.ref_id} and status in ('sent','accepted','ready') returning id`)).rows;
+    if (up.length) await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', 'iiko')) where internal->>'orderId' = ${row.ref_id}`);
+  }
+  return null;
+}
+
 /** Бір жолды өңдеу: жіберу / күйін тексеру / бас тарту */
-async function step(db: Db, cfg: Config, r: Row, fetchFn?: typeof fetch) {
+async function step(db: Db, cfg: Config, r: Row, fetchFn?: typeof fetch, notify?: Notifier) {
   const [vc] = (await db.execute(sql`select api_key_enc, organization_id, payment_type_id, payment_type_kind, enabled from app.venue_iiko where venue_id = ${r.venue_id}`)).rows as Cfg[];
   const cl = vc ? clientFor(cfg, vc.api_key_enc, fetchFn) : null;
   if (vc && cl) await resealVenueKey(db, cfg, r.venue_id, vc.api_key_enc);
-  if (!vc || !cl) return set(db, r.id, { status: "error", last_error: "no_key", attempts: MAX_ATTEMPTS });
+  if (!vc || !cl) {
+    await set(db, r.id, { status: "error", last_error: "no_key", attempts: MAX_ATTEMPTS });
+    await notify?.iikoError(r.id);
+    return;
+  }
   try {
     if (r.status === "cancel_queued") {
       if (r.iiko_order_id && vc.organization_id) await cl.cancelDelivery(vc.organization_id, r.iiko_order_id, "Medeo: клиент тапсырыстан бас тартты");
@@ -128,11 +168,28 @@ async function step(db: Db, cfg: Config, r: Row, fetchFn?: typeof fetch) {
     if (r.status === "sent" && r.iiko_order_id && vc.organization_id) {
       const [o] = (await cl.deliveriesById(vc.organization_id, [r.iiko_order_id])).orders ?? [];
       if (!o || o.creationStatus === "InProgress") return set(db, r.id, { next_at: new Date(Date.now() + 60_000) });
-      return set(db, r.id, o.creationStatus === "Success" ? { status: "created", iiko_status: o.order?.status ?? null } : { status: "error", last_error: errText(o), attempts: MAX_ATTEMPTS });
+      const st = o.order?.status ?? null;
+      if (o.creationStatus === "Success") {
+        await set(db, r.id, { status: "created", iiko_status: st });
+        const out = await syncOrderStatus(db, r, st, o.creationStatus, notify);
+        if (out === "ready") await notify?.orderReady(r.ref_id);
+        return;
+      }
+      if ((o.creationStatus as string) === "Cancelled" || st === "Cancelled") {
+        await syncOrderStatus(db, r, "Cancelled", o.creationStatus, notify);
+        return;
+      }
+      await set(db, r.id, { status: "error", last_error: errText(o), attempts: MAX_ATTEMPTS });
+      await notify?.iikoError(r.id);
+      return;
     }
     if (!vc.enabled) return set(db, r.id, { status: "skipped", last_error: "disabled" });
     const p = await payload(db, cfg, r, vc);
-    if ("missing" in p) return set(db, r.id, { status: "error", last_error: p.missing, attempts: MAX_ATTEMPTS }); // мекеме баптауды толтырмаған — қайталамаймыз
+    if ("missing" in p) {
+      await set(db, r.id, { status: "error", last_error: p.missing, attempts: MAX_ATTEMPTS }); // мекеме баптауды толтырмаған — қайталамаймыз
+      await notify?.iikoError(r.id);
+      return;
+    }
     let info: IikoOrderInfo;
     try { info = (await cl.createDelivery(p.request)).orderInfo; }
     catch (e) {
@@ -140,55 +197,69 @@ async function step(db: Db, cfg: Config, r: Row, fetchFn?: typeof fetch) {
       if (e instanceof IikoRejected && /already exist|duplicate|существует/i.test(e.message)) return set(db, r.id, { status: "sent", iiko_order_id: r.id, next_at: new Date() });
       throw e;
     }
-    if (info.creationStatus === "Success") return set(db, r.id, { status: "created", iiko_order_id: info.id, iiko_status: info.order?.status ?? null, last_error: null });
+    if (info.creationStatus === "Success") {
+      const st = info.order?.status ?? null;
+      await set(db, r.id, { status: "created", iiko_order_id: info.id, iiko_status: st, last_error: null });
+      const out = await syncOrderStatus(db, r, st, info.creationStatus, notify);
+      if (out === "ready") await notify?.orderReady(r.ref_id);
+      return;
+    }
     if (info.creationStatus === "InProgress") return set(db, r.id, { status: "sent", iiko_order_id: info.id, next_at: new Date(Date.now() + 30_000), last_error: null });
-    return set(db, r.id, { status: "error", iiko_order_id: info.id, last_error: errText(info), attempts: MAX_ATTEMPTS });
+    if ((info.creationStatus as string) === "Cancelled" || info.order?.status === "Cancelled") {
+      await syncOrderStatus(db, r, "Cancelled", info.creationStatus, notify);
+      return;
+    }
+    await set(db, r.id, { status: "error", iiko_order_id: info.id, last_error: errText(info), attempts: MAX_ATTEMPTS });
+    await notify?.iikoError(r.id);
   } catch (e) {
     const n = r.attempts + 1;
     if (e instanceof IikoTemporary && n < MAX_ATTEMPTS) return set(db, r.id, { attempts: n, last_error: e.message.slice(0, 300), next_at: new Date(Date.now() + backoff(n)) });
     // Қабылданбады (4xx) не тым көп әрекет — кезекте «қате» болып қалады, мекеме панелінде көрінеді
-    return set(db, r.id, { status: r.status === "cancel_queued" ? "cancel_queued" : "error", attempts: e instanceof IikoTemporary ? n : MAX_ATTEMPTS, last_error: (e as Error).message.slice(0, 300), next_at: new Date(Date.now() + backoff(n)) });
+    const nextStatus = r.status === "cancel_queued" ? "cancel_queued" : "error";
+    await set(db, r.id, { status: nextStatus, attempts: e instanceof IikoTemporary ? n : MAX_ATTEMPTS, last_error: (e as Error).message.slice(0, 300), next_at: new Date(Date.now() + backoff(n)) });
+    if (nextStatus === "error") await notify?.iikoError(r.id);
   }
 }
 
 /** Жоспарлы жұмыс (/cron/tick) және әр тапсырыстан кейінгі «түрткі» */
-export async function iikoTick(db: Db, cfg: Config, fetchFn?: typeof fetch) {
+export async function iikoTick(db: Db, cfg: Config, fetchFn?: typeof fetch, notify?: Notifier) {
   if (!iikoEnabled(cfg)) return null;
   // Жолдарды «ұстап аламыз» (2 минутқа): cron мен түрткі қатар жүрсе де бір тапсырыс екі рет жіберілмейді
   const rows = (await db.execute(sql`update app.iiko_orders set next_at = now() + interval '2 minutes' where id in (
       select id from app.iiko_orders where next_at <= now() and (status in ('queued','sent') or (status in ('error','cancel_queued') and attempts < ${MAX_ATTEMPTS}))
       order by next_at limit 25 for update skip locked)
     returning id, venue_id, kind, ref_id, status, iiko_order_id, attempts`)).rows as Row[];
-  for (const r of rows) await step(db, cfg, r, fetchFn).catch((e) => console.error("iiko step", r.id, (e as Error).message));
+  for (const r of rows) await step(db, cfg, r, fetchFn, notify).catch((e) => console.error("iiko step", r.id, (e as Error).message));
   return { processed: rows.length };
 }
-export function kickIiko(db: Db, cfg: Config) {
+export function kickIiko(db: Db, cfg: Config, notify?: Notifier) {
   if (!iikoEnabled(cfg)) return;
-  void iikoTick(db, cfg).catch((e) => console.error("iiko kick", (e as Error).message));
+  void iikoTick(db, cfg, undefined, notify).catch((e) => console.error("iiko kick", (e as Error).message));
 }
 
 /** iiko вебхугы: оқиғалар тізімі (не біреуі). Қайтарады: Medeo тапсырысы «дайын» болды ма (клиентке хабар үшін) */
-export async function iikoWebhook(db: Db, venueId: string, body: unknown): Promise<{ readyOrders: string[] }> {
+export async function iikoWebhook(db: Db, venueId: string, body: unknown, notify?: Notifier): Promise<{ readyOrders: string[]; failedOrders: string[]; erroredOrders: string[] }> {
   const events = (Array.isArray(body) ? body : [body]) as { eventType?: string; eventInfo?: IikoOrderInfo }[];
   const readyOrders: string[] = [];
+  const failedOrders: string[] = [];
+  const erroredOrders: string[] = [];
   for (const ev of events) {
     const info = ev?.eventInfo;
     // id — uuid (iiko да, біз де): басқа пішін келсе SQL қатесі (500) емес, елемейміз
     if (typeof info?.id !== "string" || !UUID.test(info.id) || (ev.eventType !== "DeliveryOrderUpdate" && ev.eventType !== "DeliveryOrderError")) continue;
     const [row] = (await db.execute(sql`select id, kind, ref_id, status from app.iiko_orders where venue_id = ${venueId} and (iiko_order_id = ${info.id} or id = ${info.id}) limit 1`)).rows as { id: string; kind: string; ref_id: string; status: string }[];
     if (!row) continue;
-    if (ev.eventType === "DeliveryOrderError" || info.creationStatus === "Error") { await set(db, row.id, { status: "error", last_error: errText(info), attempts: MAX_ATTEMPTS }); continue; }
+    if (ev.eventType === "DeliveryOrderError" || info.creationStatus === "Error") {
+      await set(db, row.id, { status: "error", last_error: errText(info), attempts: MAX_ATTEMPTS });
+      erroredOrders.push(row.id);
+      await notify?.iikoError(row.id);
+      continue;
+    }
     const st = info.order?.status ?? null;
     await set(db, row.id, { iiko_status: st, iiko_order_id: info.id, ...(row.status === "sent" && info.creationStatus === "Success" ? { status: "created" } : {}) });
-    if (row.kind !== "order" || !st) continue;
-    if (st === "CookingCompleted" || st === "Waiting") {
-      const up = (await db.execute(sql`update app.orders set status = 'ready' where id = ${row.ref_id} and status in ('sent','accepted') returning id`)).rows;
-      if (up.length) readyOrders.push(row.ref_id);
-    } else if (st === "Closed" || st === "Delivered") {
-      // Кассир iiko-да тапсырысты жапты — клиент алды: Medeo-да да «берілді» (кодты қайта енгізу керек емес)
-      const up = (await db.execute(sql`update app.orders set status = 'done', done_at = now() where id = ${row.ref_id} and status in ('sent','accepted','ready') returning id`)).rows;
-      if (up.length) await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', 'iiko')) where internal->>'orderId' = ${row.ref_id}`);
-    } else if (st === "Cancelled") console.error("iiko: мекеме iiko-да Medeo тапсырысын жойды", row.ref_id); // бірлікті қайтару — тек адам шешімімен
+    const res = await syncOrderStatus(db, row, st, info.creationStatus, notify);
+    if (res === "ready") readyOrders.push(row.ref_id);
+    if (res === "failed") failedOrders.push(row.ref_id);
   }
-  return { readyOrders };
+  return { readyOrders, failedOrders, erroredOrders };
 }

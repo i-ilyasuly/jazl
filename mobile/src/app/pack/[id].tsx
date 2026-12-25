@@ -21,7 +21,7 @@ import { goBack } from '@/lib/nav';
 import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, ringTone, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
 import { Stars, Thumb, Units } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
-import { dayMonth, ddmm, when } from '@/packs/time';
+import { dayMonth, ddmm, wall, when } from '@/packs/time';
 import { useUse } from '@/packs/UseSheet';
 import { canRebuy, usePackVM } from '@/packs/view';
 import { usePurchases } from '@/profile/api';
@@ -88,7 +88,7 @@ function PackPage({ k }: { k: number }) {
 
   const st = packState(pack);
   const d = daysLeft(pack.validUntil);
-  const until = new Date(pack.validUntil);
+  const until = wall(pack.validUntil);
   const refundable = canRefund(pack);
   const extendable = canExtendFree && st === 'soon' && !pack.freeExtendUsed && (pack.extendLeft ?? 7) >= 7;
   const rated = pack.rated ?? stars;
@@ -330,7 +330,7 @@ function PackPage({ k }: { k: number }) {
         <Sheet open={sheet === 'extend'} onClose={() => { if (!busy) setSheet(null); }}>
           <View style={{ gap: z(14) }} testID="extend-sheet">
             <Text type="h2">{t('Мерзімін ұзарту')}</Text>
-            <Text type="body" color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(new Date(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
+            <Text type="body" color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(wall(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
             <Button testID="extend-yes" loading={busy} disabled={busy} title={t('7 күнге тегін ұзарту')} onPress={() => void doExtend()} />
             <Button variant="secondary" title={t('Жоқ')} onPress={() => setSheet(null)} />
           </View>

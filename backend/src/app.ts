@@ -141,7 +141,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     const cardsDone = await cards?.sweep().catch((e) => { console.error("packCards", e); return null; }); // пакет карталары: жаңалары және өзгерген күйлер
     await snapshot(db).catch((e) => console.error("metrics snapshot", e)); // күндік сурет (метрикалар)
     const fiscal = await fiscalTick(db, cfg).catch((e) => { console.error("fiscal", e); return null; }); // фискалдық чектер (re:Kassa)
-    const iiko = await iikoTick(db, cfg).catch((e) => { console.error("iiko", e); return null; }); // iiko кассасына тапсырыстар
+    const iiko = await iikoTick(db, cfg, undefined, notify).catch((e) => { console.error("iiko", e); return null; }); // iiko кассасына тапсырыстар
     const reviewAi = await moderatePending(db, cfg).catch((e) => { console.error("review ai", e); return null; }); // пікірлердің Gemini тексерісі
     await setSetting(db, "lastTick", new Date().toISOString()).catch(() => null);
     return c.json({ ok: true, sent, stale, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
@@ -267,7 +267,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/v1", complaintRoutes(cfg, db, notify));
   app.route("/v1", venueRoutes(cfg, db, notify));
   app.route("/v1", usageRoutes(cfg, db, notify));
-  app.route("/v1", iikoRoutes(cfg, db)); // мекеме панелі: iiko баптауы (тек иесі)
+  app.route("/v1", iikoRoutes(cfg, db, { notify })); // мекеме панелі: iiko баптауы (тек иесі)
   app.route("/v1", b4Routes(cfg, db, notify));
 
   app.notFound((c) => c.json({ ok: false, error: "not_found" }, 404));

@@ -22,7 +22,7 @@ import { makeSessionQr } from "../qr.js";
 import { accrued, almatyDayStart, balance, balances, dayPaid, payoutsOf } from "../venueMoney.js";
 import { leftValueSql } from "../value.js";
 import { branchStatus } from "../hours.js";
-import { markClosedPlans } from "../orders.js";
+import { markClosedPlans, syncReopenedOrders } from "../orders.js";
 import { MAX_BYTES, MediaError, mediaStore, type MediaKind } from "../media.js";
 import { photoMessage } from "../photoMessages.js";
 import { inviteUrl } from "../links.js";
@@ -570,8 +570,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const br = await branchOf(venueId, c.req.param("id")); if (!br) return c.json({ ok: false, error: "not_found" }, 404);
     await db.update(branches).set({ address: b.data.address, is247: b.data.is247, hours: { days: b.data.days }, holidays: b.data.holidays, ...(b.data.lat != null && b.data.lng != null ? { lat: b.data.lat, lng: b.data.lng } : {}),
       ...(b.data.slotCapacity !== undefined ? { slotCapacity: b.data.slotCapacity } : {}) }).where(eq(branches.id, br.id));
-    // Жаңа кестеде не мерекеде жабық уақытқа түскен жоспарлардың иелеріне хабар барады (orders.ts)
-    return c.json({ ok: true, plans: await markClosedPlans(db, br.id, notify) });
+    // Жаңа кестеде не мерекеде жабық уақытқа түскен жоспарлардың иелеріне хабар барады (orders.ts), ал қайта ашылғандары қалпына келеді (#12)
+    const plans = await markClosedPlans(db, br.id, notify);
+    await syncReopenedOrders(db, br.id, notify);
+    return c.json({ ok: true, plans });
   });
   // Уақытша жабу (Figma «Уақытша жабу»): 1 сағат, 3 сағат, бүгін, ертеңге дейін; себебі
   r.post("/venue/:venueId/branches/:id/close", async (c) => {
@@ -589,6 +591,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!(await guard(c, venueId, ["owner", "manager"]))) return deny(c);
     const br = await branchOf(venueId, c.req.param("id")); if (!br) return c.json({ ok: false, error: "not_found" }, 404);
     await db.update(branches).set({ closedUntil: null, closedReason: null }).where(eq(branches.id, br.id));
+    await syncReopenedOrders(db, br.id, notify);
     return c.json({ ok: true });
   });
   r.post("/venue/:venueId/branches/:id/remove", async (c) => {
@@ -844,12 +847,16 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true, session: { id: s.id, code, codeExp, expiresAt: s.expiresAt, ...qrAt(s.id, codeExp) } });
   });
 
-  /** 4 таңбалы код: қазір жарамды (30 с + 15 с шыдам) басқа сеанста жоқ болуы керек */
+  /** 4 таңбалы код: қазір жарамды (30 с) не соңғы 15 с ауысқан (prevCode) басқа сеанста жоқ болуы керек */
   async function freeCode() {
+    const cutoff = new Date(Date.now() - 15_000);
     let code = "";
     for (let i = 0; i < 12; i++) {
       code = String(randomInt(0, 10000)).padStart(4, "0");
-      const [taken] = await db.select({ id: qrSessions.id }).from(qrSessions).where(and(eq(qrSessions.code, code), gt(qrSessions.codeExp, new Date(Date.now() - 15_000)))).limit(1);
+      const [taken] = await db.select({ id: qrSessions.id }).from(qrSessions)
+        .where(and(
+          sql`((${qrSessions.code} = ${code} and ${qrSessions.codeExp} > ${cutoff}) or (${qrSessions.prevCode} = ${code} and ${qrSessions.prevCodeExp} > ${cutoff}))`,
+        )).limit(1);
       if (!taken) break;
     }
     return code;
@@ -872,9 +879,18 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (x.s.cancelledAt) return c.json({ ok: true, status: "cancelled" });
     if (x.s.expiresAt.getTime() < Date.now()) return c.json({ ok: true, status: "expired" });
     let { code, codeExp } = x.s;
-    if (codeExp.getTime() <= Date.now() + 1000) { // 30 с өтті — жаңа код пен QR
-      code = await freeCode(); codeExp = new Date(Date.now() + CODE_MS);
-      await db.update(qrSessions).set({ code, codeExp }).where(eq(qrSessions.id, x.s.id));
+    if (codeExp.getTime() <= Date.now() + 1000) { // 30 с өтті — жаңа код пен QR, ескісін 15 с буферге сақтаймыз (#14)
+      const nextCode = await freeCode();
+      const nextExp = new Date(Date.now() + CODE_MS);
+      const prevExp = new Date(Math.max(x.s.codeExp.getTime(), Date.now()));
+      const [up] = await db.update(qrSessions).set({ code: nextCode, codeExp: nextExp, prevCode: x.s.code, prevCodeExp: prevExp })
+        .where(and(eq(qrSessions.id, x.s.id), eq(qrSessions.code, x.s.code)))
+        .returning({ code: qrSessions.code, codeExp: qrSessions.codeExp });
+      if (up) { code = up.code; codeExp = up.codeExp; }
+      else {
+        const [cur] = await db.select({ code: qrSessions.code, codeExp: qrSessions.codeExp }).from(qrSessions).where(eq(qrSessions.id, x.s.id)).limit(1);
+        if (cur) { code = cur.code; codeExp = cur.codeExp; }
+      }
     }
     const [of] = x.s.offerId ? await db.select().from(offers).where(eq(offers.id, x.s.offerId)).limit(1) : [];
     // Кассирге баға көрсетілмейді (Патша, 2026-11-17) — тек пакет пен бірлік
