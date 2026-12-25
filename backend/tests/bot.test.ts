@@ -165,7 +165,7 @@ d("Medeo боты", () => {
     const call2: TgCall = async (method) => { calls.push(method); return method === "getMe" ? { ok: up, result: { username: "Mmedeo_bot" } } : { ok: true, result: {} }; };
     expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("failed"); // Telegram жауап бермеді
     up = true;
-    expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("done"); expect(calls).toContain("setChatMenuButton");
+    expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("done"); expect(calls).toContain("setChatMenuButton"); expect(calls).not.toContain("setWebhook"); // кезектегі хабарлар жоғалмайды
     calls.length = 0;
     expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("already"); expect(calls).toEqual([]);
   });

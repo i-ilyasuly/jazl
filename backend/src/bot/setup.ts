@@ -6,7 +6,7 @@ import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
 import { COMMANDS, DESCRIPTION, LANGS, SHORT } from "./texts.js";
 
-export async function runSetup(cfg: Config, call: TgCall = tgApi(cfg), log: (s: string) => void = console.log) {
+export async function runSetup(cfg: Config, call: TgCall = tgApi(cfg), log: (s: string) => void = console.log, webhook = true) {
   const step = async (name: string, method: string, body?: unknown) => {
     const r = await call(method, body);
     log(`${r.ok ? "✓" : "✗"} ${name}${r.ok ? "" : ` — ${r.description ?? "қате"}`}`);
@@ -28,6 +28,7 @@ export async function runSetup(cfg: Config, call: TgCall = tgApi(cfg), log: (s: 
     await step(`Қысқа сипаттама (${l})`, "setMyShortDescription", { short_description: SHORT[l], ...(lc ? { language_code: lc } : {}) });
     await step(`«Бот не істей алады?» (${l})`, "setMyDescription", { description: DESCRIPTION[l], ...(lc ? { language_code: lc } : {}) });
   }
+  if (!webhook) return true;
   if (!cfg.PUBLIC_URL) { log("✗ PUBLIC_URL жоқ — вебхук орнатылмады"); return false; }
   const hook = await step("Вебхук", "setWebhook", { url: cfg.PUBLIC_URL + "/bot/webhook", secret_token: webhookSecret(cfg), allowed_updates: ["message", "callback_query"], drop_pending_updates: true, max_connections: 20 });
   const info = await call("getWebhookInfo");
@@ -42,7 +43,8 @@ export const SETUP_KEY = "bot-setup:2026-12-24-no-miniapp";
 export async function setupOnce(db: Db, cfg: Config, call: TgCall = tgApi(cfg), log: (s: string) => void = console.log): Promise<"done" | "already" | "failed"> {
   const mine = (await db.execute(sql`insert into app.notify_log (key) values (${SETUP_KEY}) on conflict do nothing returning key`)).rows.length > 0;
   if (!mine) return "already";
-  const ok = await runSetup(cfg, call, log).catch(() => false);
+  // Вебхукке тимейміз: ол жұмыс істеп тұр, ал қайта орнату кезекте тұрған хабарларды (мысалы, «Иә, кіремін») жояды
+  const ok = await runSetup(cfg, call, log, false).catch(() => false);
   if (!ok) await db.execute(sql`delete from app.notify_log where key = ${SETUP_KEY}`);
   return ok ? "done" : "failed";
 }

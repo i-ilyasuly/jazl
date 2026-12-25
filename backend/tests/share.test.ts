@@ -75,10 +75,10 @@ d("Бөлісу беттері және аккаунтты жою беті", () 
       expect(r.status).toBe(200); expect(h).toContain(`<h1>${title}</h1>`); expect(h).toContain(`href="medeo://open?start=${k}"`); expect(h).toContain("play.google.com"); expect(h).not.toContain("t.me/");
     }
     const bad = await (await app.request(`/app/${encodeURIComponent('"><script>x')}`)).text();
-    expect(bad).toContain('href="medeo://open"'); expect(bad).not.toContain("<script>x");
+    expect(bad).toContain('href="medeo://open?start=home"'); expect(bad).not.toContain("<script>x");
     // Дүкен сілтемелері әлі жоқ болса — «жақында шығады» және сайт
     const none = await (await createApp(loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test" }), dbh.db).request("/app/home")).text();
-    expect(none).toContain("жақында шығады"); expect(none).toContain("medeo-site.vercel.app");
+    expect(none).toContain("жақында шығады"); expect(none).toContain("medeo-site.vercel.app"); expect(none).toContain('href="medeo://open?start=home"');
   });
 
   it("жою беті ашылады; веб-платформамен телефон арқылы кіріп, аккаунт жойылады", async () => {

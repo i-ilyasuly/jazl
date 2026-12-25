@@ -15,6 +15,7 @@ describe('бот/push кілттері → бет', () => {
     expect(pathForStart('staff_482913')).toBe('/');
     expect(pathForStart('p_bonus')).toBe('/bonus');
     expect(pathForStart('v_home')).toBe('/');
+    expect(pathForStart(startFromUrl('medeo://open?start=home'))).toBe('/'); // сайт пен сервердегі «Қосымшаны ашу»
     expect(pathForStart('pk_../../x')).toBe('/');
     expect(pathForStart('')).toBeNull();
   });

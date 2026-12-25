@@ -4,7 +4,7 @@
 //    орнатылмаса — осы веб-бет: WhatsApp/Telegram алдын ала көрінісі (og:title, og:description, og:image) + «Қосымшада ашу» (medeo://)
 //    және дүкен батырмалары (APP_STORE_URL / PLAY_STORE_URL берілсе). Сыйлық бетінде хабарламасы мен алушысы көрсетілмейді.
 //    /app/<кілт> — боттың, чектің, жапсырманың барлық сілтемесі осында келеді (links.ts): қызметкердің кілті панельге, ұсыныс, мекеме, сыйлық өз бетіне,
-//    қалғаны (пакет, тапсырыс, чек, жапсырма) — «Қосымшада ашу» батырмасы бар бетке. Android-та қосымша басусыз ашылып көреді.
+//    қалғаны (пакет, тапсырыс, чек, жапсырма) — «Қосымшада ашу» батырмасы бар бетке.
 // 2) /account/delete — Google Play «Data safety» талабы: аккаунтты қосымшасыз, веб арқылы жою. Телефон + растау коды → (PIN болса — PIN) → жою.
 //    Логика — бар API: /v1/auth/phone/start|verify (platform: web), /v1/me/pin/verify, DELETE /v1/me. Telegram арқылы ғана кірген клиентке — бот нұсқауы.
 import { Hono, type Context } from "hono";
@@ -50,7 +50,8 @@ export function shareRoutes(cfg: Config, db: Db) {
   const r = new Hono();
   const base = (u: string) => (cfg.PUBLIC_URL ?? new URL(u).origin).replace(/\/$/, "");
   const abs = (b: string, p: string | null | undefined) => (!p ? null : /^https?:\/\//.test(p) ? p : `${b}${p.startsWith("/") ? "" : "/"}${p}`);
-  const deep = (start: string) => `${cfg.APP_SCHEME}://open${start ? `?start=${encodeURIComponent(start)}` : ""}`;
+  // Кілтсіз medeo://open қосымшада жоқ бетке түседі — сондықтан әрқашан кілтпен (home → басты бет)
+  const deep = (start: string) => `${cfg.APP_SCHEME}://open?start=${encodeURIComponent(start || "home")}`;
   const stores = () => [cfg.APP_STORE_URL ? `<a class="btn sec" href="${esc(cfg.APP_STORE_URL)}">App Store</a>` : "", cfg.PLAY_STORE_URL ? `<a class="btn sec" href="${esc(cfg.PLAY_STORE_URL)}">Google Play</a>` : ""].join("")
     || `<p class="m" style="margin-top:12px">Қосымша App Store мен Google Play дүкендерінде жақында шығады · Приложение скоро появится в App Store и Google Play</p><a class="btn sec" href="${esc(cfg.SITE_URL)}">Medeo туралы · О Medeo</a>`;
   /** «Қосымшада ашу» батырмасы және дүкендер */
@@ -68,12 +69,11 @@ export function shareRoutes(cfg: Config, db: Db) {
     if (kind === "offer") return c.redirect(`/o/${rest.toLowerCase()}`, 302);
     if (kind === "venue") return c.redirect(`/v/${rest.toLowerCase()}`, 302);
     if (kind === "gift") return c.redirect(`/gift/${rest}`, 302);
-    const x = HEAD[kind], to = start === "home" ? "" : start;
+    const x = HEAD[kind];
     c.header("Cache-Control", "no-store"); c.header("X-Robots-Tag", "noindex");
-    // Android: қосымша орнатулы болса — басусыз ашылады, болмаса бет орнында қалады. iPhone-да схеманы өздігінен ашу қате терезесін шығарады — тек батырма
+    // Қосымша тек батырмамен ашылады: схеманы өздігінен ашу қосымшасы жоқ телефонда (iPhone, Telegram-ның ішкі браузері) қате терезесін шығаруы мүмкін
     return c.html(page({ title: `${x.t[0]} · ${x.t[1]}`, desc: `${x.m[0]} · ${x.m[1]}`, url: c.req.url, noindex: true, body: `<div class="card"><div class="in">
-      <h1>${x.t[0]}</h1><p class="m">${x.t[1]}</p><p style="margin:14px 0 0">${x.m[0]}</p><p class="m">${x.m[1]}</p>${open(to)}</div></div>
-<script>if(/Android/i.test(navigator.userAgent))addEventListener("load",function(){setTimeout(function(){location.href=document.getElementById("open").href},60)})</script>` }));
+      <h1>${x.t[0]}</h1><p class="m">${x.t[1]}</p><p style="margin:14px 0 0">${x.m[0]}</p><p class="m">${x.m[1]}</p>${open(start)}</div></div>` }));
   });
 
   r.get("/o/:slug", async (c) => {
