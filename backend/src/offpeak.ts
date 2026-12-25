@@ -16,11 +16,18 @@ export type OffPeakT = z.infer<typeof OffPeak>;
 /** Бос сағаттағы баға: пакет бағасынан pct% шегеріледі, 10 ₸-ге дейін дөңгелектенеді */
 export const offPeakPrice = (price: number, pct: number) => Math.round((price * (100 - pct)) / 100 / 10) * 10;
 
-/** Уақыт терезенің ішінде ме (Алматы уақытымен) */
-export function inOffPeak(w: Pick<OffPeakT, "days" | "from" | "to">, at: Date): boolean {
+/** Уақыт (және қызмет ұзақтығы) терезенің ішінде ме (Алматы уақытымен) */
+export function inOffPeak(w: Pick<OffPeakT, "days" | "from" | "to">, at: Date, durMs = 0): boolean {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Almaty", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(at);
   const wd = parts.find((p) => p.type === "weekday")?.value ?? "";
   const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(wd) + 1;
-  const hm = `${parts.find((p) => p.type === "hour")?.value}:${parts.find((p) => p.type === "minute")?.value}`.replace(/^24/, "00");
-  return w.days.includes(day) && hm >= w.from && hm < w.to;
+  const hh = (parts.find((p) => p.type === "hour")?.value ?? "00").replace(/^24/, "00");
+  const mm = parts.find((p) => p.type === "minute")?.value ?? "00";
+  const hm = `${hh}:${mm}`;
+  if (!w.days.includes(day) || hm < w.from || hm >= w.to) return false;
+  if (durMs <= 0) return true;
+  const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const startMin = Number(hh) * 60 + Number(mm);
+  const endMin = toMin(w.to);
+  return startMin + Math.ceil(durMs / 60_000) <= endMin;
 }

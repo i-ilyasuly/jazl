@@ -9,16 +9,16 @@ type F = "all" | "sent" | "accepted" | "ready";
 export default function Orders() {
   const L = useL();
   const cur = useCurrent()!;
-  const q = useData(`orders:${cur.venue.id}`, () => V.orders());
+  const q = useData(`orders:${cur.venue.id}`, () => V.orders(cur.venue.id));
   const [f, setF] = useState<F>("all");
   const focus = useFocus("o");
   const [code, setCode] = useState(false);
   const { busy, run } = useAction();
   useEffect(() => { const t = setInterval(() => void q.reload(), 15_000); return () => clearInterval(t); }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
-  // «Келмеді» — тек уақыты өткен соң (сервердің ережесі: жоспар уақыты, «қазір» тапсырысы — 15 минут); «Дайын» — тек жоспар күні: әйтпесе клиентке «дайын» деген хабар ерте барады
+  // «Келмеді» — тек уақыты өткен соң; «Дайын» — тек жоспар уақытына 2 сағат не одан аз қалғанда: әйтпесе клиентке «дайын» хабары ерте барып, бас тарту бұғатталады (#10)
   const late = (o: VOrder) => Date.now() >= (o.scheduledAt ? Date.parse(o.scheduledAt) : Date.parse(o.createdAt) + 15 * 60_000);
-  const due = (o: VOrder) => !o.scheduledAt || isToday(o.scheduledAt) || late(o);
-  const mine = (o: VOrder) => !cur.branches.length || cur.branches.some((b) => b.id === o.branchId);
+  const due = (o: VOrder) => !o.scheduledAt || Date.parse(o.scheduledAt) - Date.now() <= 2 * 3600_000;
+  const mine = (o: VOrder) => (cur.branchId ? o.branchId === cur.branchId : cur.branches.length > 0 && cur.branches.some((b) => b.id === o.branchId));
   const status = (s: string) => s === "sent" ? <Chip tone="blue" dot>{L("Жаңа", "Новый")}</Chip> : s === "accepted" ? <Chip tone="amber" dot>{L("Дайындалуда", "Готовится")}</Chip> : s === "ready" ? <Chip tone="green" dot>{L("Дайын", "Готов")}</Chip> : <Chip>{s}</Chip>;
   const set = (o: VOrder, s: "accepted" | "ready" | "missed") => run(async () => { try { await V.setOrderStatus(o.id, s); } finally { await q.reload(); } }, s === "accepted" ? L("Қабылданды", "Принят") : s === "ready" ? L("Клиентке «дайын» деп хабарладық", "Клиенту сообщили «готов»") : L("Белгіленді", "Отмечено"));
 
@@ -59,17 +59,17 @@ export default function Orders() {
           </>
         );
       }}</Load>
-      {code && <CodeModal onClose={() => setCode(false)} onDone={() => { setCode(false); void q.reload(); }} />}
+      {code && <CodeModal vid={cur.venue.id} onClose={() => setCode(false)} onDone={() => { setCode(false); void q.reload(); }} />}
     </>
   );
 }
 
-function CodeModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+function CodeModal({ vid, onClose, onDone }: { vid: string; onClose: () => void; onDone: () => void }) {
   const L = useL();
   const [v, setV] = useState("");
   const [ok, setOk] = useState<{ no: number; title: string; customer: string } | null>(null);
   const { busy, run } = useAction();
-  const go = async () => { const r = await run(() => V.verify(v)); if (r) setOk(r.order); };
+  const go = async () => { const r = await run(() => V.verify(v, vid)); if (r) setOk(r.order); };
   return (
     <Modal title={L("Тапсырысты беру", "Выдача заказа")} onClose={ok ? onDone : onClose}
       footer={ok ? <button className="btn primary" onClick={onDone}>{L("Дайын", "Готово")}</button> : <><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || v.length !== 4} onClick={go}>{L("Растау", "Подтвердить")}</button></>}>

@@ -17,6 +17,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { MON_EN, MONTH_IN_KK, MONTHS_RU } from '@/catalog/dict';
 import { byLang, money, useT, type Lang } from '@/i18n';
 import { withFeature } from '@/lib/features';
@@ -25,6 +26,7 @@ import { useBonus, type Bonus, type BonusItem } from '@/profile/api';
 import { BigButton, Card, NavCircle, Page, st } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fixed, fonts, roles } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -47,9 +49,20 @@ export default withFeature('bonus', BonusScreen);
 
 function BonusScreen() {
   const { t } = useT();
+  const { status, requireAuth } = useAuth();
   const q = useBonus();
   const d = q.data;
   const [how, setHow] = useState(false);
+  if (status !== 'signedIn') {
+    return (
+      <Page title={t('Medeo бонусы')} top={16} gap={12} testID="bonus-guest">
+        <View style={{ alignItems: 'center', paddingVertical: 40, gap: 12 }}>
+          <Text type="h2" align="center">{t('Көру үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} onPress={() => requireAuth('/bonus')} />
+        </View>
+      </Page>
+    );
+  }
   const empty = d && d.balance === 0 && !d.items.some((x) => x.left === 0);
   return (
     <Page title={t('Medeo бонусы')} top={16} gap={12} testID="bonus-page"

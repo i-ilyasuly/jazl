@@ -72,6 +72,7 @@ jest.mock('@/profile/api', () => ({
   hideInbox: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: jest.fn(() => Promise.resolve({ receipt: mockReceipt })), post: jest.fn() } }));
+jest.mock('@/auth/api', () => ({ ...jest.requireActual('@/auth/api'), useAppConfig: () => ({ data: { support: { telegram: 'https://t.me/Mmedeo_bot?start=support' } } }) }));
 jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'signedIn', user: { notify: { expiry: true, offers: false } } }) }));
 
 const wrap = (ui: ReactNode, lang: Lang = 'kk') => render(

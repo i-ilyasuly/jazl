@@ -19,7 +19,6 @@ const ROWS: { k: keyof Notify; icon: IconName; bg: ColorName; fg: ColorName; tit
   { k: 'expiry', icon: 'gClock', bg: 'yellowSoft', fg: 'yellowInk', title: 'Мерзім ескертулері', sub: 'Пакет бітер алдында хабарлау' },
   { k: 'rating', icon: 'gStar', bg: 'violetSoft', fg: 'violetInk', title: 'Бағалау сұраулары', sub: 'Пайдаланғаннан кейін' },
   { k: 'offers', icon: 'gTag', bg: 'greenSoft', fg: 'greenInk', title: 'Жаңа ұсыныстар', sub: 'Таңдаулы мекемелерден' },
-  { k: 'promo', icon: 'gGift', bg: 'orangeSoft', fg: 'orangeInk', title: 'Акциялар', sub: 'Арнайы ұсыныстар мен жеңілдіктер' },
 ];
 const DEF: Notify = { expiry: true, rating: true, offers: true, promo: false };
 

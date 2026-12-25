@@ -250,7 +250,8 @@ d("Қосымша мүмкіндіктер, күю және көшіру", () =>
 
   it("төлемі расталып жатқанда күйіп кетпейді: сол ұсынысқа ашық төлемі бар клиенттің пакетіне 2 сағатқа дейін тимейміз", async () => {
     const id = 6026; const a = (await buy(id)).pack; await age(a.id, 1, 73);
-    const [p] = await q("insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select user_id, offer_id, 4, 4, 6000, now(), 'pending_payment' from app.packs where id = $1 returning id", [a.id]);
+    const [p] = await q("insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, valid_until, status) select user_id, offer_id, 4, 4, 6000, now(), 'pending_payment' from app.packs where id = $1 returning id, user_id", [a.id]);
+    await q("insert into app.payments (user_id, pack_id, provider, method, amount, status, idempotency_key) values ($1, $2, 'halyk', 'card', 6000, 'pending', $3)", [p.user_id, p.id, `sw-hold-${p.id}`]);
     await creditBreakage(dbh.db); expect((await pack(a.id)).units_left).toBe(1);
     await q("update app.packs set created_at = now() - interval '3 hours' where id = $1", [p.id]);
     await creditBreakage(dbh.db); expect(await burns(a.id)).toHaveLength(1);

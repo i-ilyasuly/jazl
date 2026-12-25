@@ -10,7 +10,8 @@ import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues } from "../db/schema.js";
+import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues, venueStaff } from "../db/schema.js";
+import { onPackChanged } from "../bot/packCard.js";
 import { accrued, almatyDayStart, balance, balances, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
 import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
@@ -20,6 +21,7 @@ import { leftValueSql } from "../value.js";
 import { pushRefund } from "../refund.js";
 import { admission, approve, bankOf, posName, validBin, validIban, type AppData } from "./apply.js";
 import { decideComplaint } from "./complaints.js";
+import { pruneUnusedPackRating } from "../venueScore.js";
 import { stickerUrl } from "./sticker.js";
 import { photoMessage } from "../photoMessages.js";
 import type { PhotoCode } from "../photoCheck.js";
@@ -143,12 +145,17 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // ── 02 · Пульс ──────────────────────────────────────────────────
   const feeExpr = sql.raw(`coalesce(v.fee_pct, v.auto_fee_pct, ${Number(cfg.MEDEO_FEE_PCT)})`);
   const salesIn = async (from: Date, to: Date) => (await rows<{ sales: number; fee: number; packs: number }>(sql`
-    select coalesce(sum(p.price_paid), 0)::int as sales, coalesce(sum(round(p.price_paid * ${feeExpr} / 100.0)), 0)::int as fee, count(*)::int as packs
+    select coalesce(sum(p.price_paid), 0)::int as sales,
+      coalesce(sum(coalesce(
+        (select (rc.internal->'money'->>'medeoFee')::int from app.receipts rc where rc.pack_id = p.id and rc.kind = 'purchase' order by rc.created_at limit 1),
+        round(p.price_paid * ${feeExpr} / 100.0)
+      )), 0)::int as fee,
+      count(*)::int as packs
     from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id
     where p.status <> 'pending_payment' and p.source <> 'carry' and p.price_paid > 0 and p.created_at >= ${from} and p.created_at < ${to}`))[0];
   const usedIn = async (from: Date, to: Date) => (await rows<{ units: number }>(sql`
     select (coalesce((select sum(units) from app.redemptions where cancelled_at is null and created_at >= ${from} and created_at < ${to}), 0)
-      + (select count(*) from app.orders where status not in ('cancelled','failed') and created_at >= ${from} and created_at < ${to}))::int as units`))[0].units;
+      + (select count(*) from app.orders where status in ('done','missed') and coalesce(done_at, scheduled_at, created_at) >= ${from} and coalesce(done_at, scheduled_at, created_at) < ${to}))::int as units`))[0].units;
   const attention = async () => {
     const s = await getSettings(db);
     const [x] = await rows<{ apps: number; oldest: Date | null; offers_new: number; offers_changed: number; complaints: number; photos: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number }>(sql`select
@@ -331,11 +338,16 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const id = c.req.param("id");
     const [v] = await rows<Row & { fee_pct: number | null }>(sql`select v.*, v.reviews_count as reviews from app.venues v where v.id = ${id}`);
     if (!v) return c.json({ ok: false, error: "not_found" }, 404);
-    const [s] = await rows<{ sales30: number; prev30: number; uses30: number; complaints30: number; branches: number; offers: number; team: number; complaints: number; notes: number; active_packs: number }>(sql`select
+    const [s] = await rows<{ sales30: number; prev30: number; fee30: number; uses30: number; complaints30: number; branches: number; offers: number; team: number; complaints: number; notes: number; active_packs: number }>(sql`select
       coalesce((select sum(p.price_paid) from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.created_at > now() - interval '30 days'), 0)::int as sales30,
       coalesce((select sum(p.price_paid) from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.created_at between now() - interval '60 days' and now() - interval '30 days'), 0)::int as prev30,
-      (select count(*) from app.redemptions r join app.branches b on b.id = r.branch_id where b.venue_id = ${id} and r.cancelled_at is null and r.created_at > now() - interval '30 days')::int as uses30,
-      (select count(*) from app.complaints where venue_id = ${id} and created_at > now() - interval '30 days')::int as complaints30,
+      coalesce((select sum(coalesce(
+        (select (rc.internal->'money'->>'medeoFee')::int from app.receipts rc where rc.pack_id = p.id and rc.kind = 'purchase' order by rc.created_at limit 1),
+        round(p.price_paid * ${feeExpr} / 100.0)
+      )) from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.created_at > now() - interval '30 days'), 0)::int as fee30,
+      ((select count(*) from app.redemptions r join app.branches b on b.id = r.branch_id where b.venue_id = ${id} and r.cancelled_at is null and r.created_at > now() - interval '30 days')
+        + (select count(*) from app.orders o join app.branches b on b.id = o.branch_id where b.venue_id = ${id} and o.status = 'done' and o.created_at > now() - interval '30 days'))::int as uses30,
+      (select count(*) from app.complaints c join app.packs p on p.id = c.pack_id where c.venue_id = ${id} and p.status in ('active','used','expired') and c.created_at > now() - interval '30 days' and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by)))::int as complaints30,
       (select count(*) from app.branches where venue_id = ${id} and active)::int as branches,
       (select count(*) from app.offers where venue_id = ${id} and status = 'active')::int as offers,
       (select count(*) from app.venue_staff where venue_id = ${id} and status = 'active')::int as team,
@@ -350,15 +362,16 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       (coalesce((select sum(b.units) from app.bonuses b where b.pack_id is not null and b.created_at > now() - interval '90 days'), 0)
         + coalesce((select -sum(e.units_delta) from app.pack_events e where e.type = 'burn' and e.created_at > now() - interval '90 days'), 0))::int as burned_all,
       coalesce((select sum(p.units_total) from app.packs p where p.status <> 'pending_payment' and p.source <> 'carry' and p.created_at > now() - interval '120 days'), 0)::int as sold_all,
-      (select count(distinct user_id) from app.complaints where venue_id = ${id} and reason = 'refused' and created_at > now() - interval '30 days')::int as refused`);
+      (select count(distinct c.user_id) from app.complaints c join app.packs p on p.id = c.pack_id where c.venue_id = ${id} and p.status in ('active','used','expired') and c.reason = 'refused' and c.created_at > now() - interval '30 days' and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by)))::int as refused`);
     const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0);
-    const fee = v.fee_pct ?? cfg.MEDEO_FEE_PCT;
-    const complaintShare = s.uses30 ? Math.round((s.complaints30 / s.uses30) * 1000) / 10 : 0;
+    const [{ unique_raters: uniqueRaters }] = await rows<{ unique_raters: number }>(sql`select count(distinct user_id)::int as unique_raters from app.ratings where venue_id = ${id}`);
+    const fee = (v.fee_pct ?? (v.auto_fee_pct as number | null) ?? cfg.MEDEO_FEE_PCT);
+    const complaintShare = s.uses30 ? Math.round((s.complaints30 / s.uses30) * 1000) / 10 : (s.complaints30 > 0 ? 100 : 0);
     return c.json({ ok: true, venue: { id: v.id, name: v.name, kind: v.kind, kindName: kindName[v.kind as string], city: v.city, status: v.status, statusNote: v.status_note, createdAt: v.created_at, rating: v.rating, reviews: v.reviews,
-      feePct: fee, feeCustom: v.fee_pct !== null, sales30: s.sales30, salesGrowth: growth(s.sales30, s.prev30), fee30: Math.round((s.sales30 * fee) / 100), complaintShare,
+      feePct: fee, autoFeePct: (v.auto_fee_pct as number | null) ?? null, feeCustom: v.fee_pct !== null, sales30: s.sales30, salesGrowth: growth(s.sales30, s.prev30), fee30: s.fee30, complaintShare,
       branches: s.branches, offers: s.offers, team: s.team, complaints: s.complaints, notes: s.notes, activePacks: s.active_packs,
       burnShare: pct(g.burned, g.sold), burnAvg: pct(g.burned_all, g.sold_all), refused30: g.refused,
-      eligible8: Number(v.rating ?? 0) >= 4.7 && Number(v.reviews) >= 20 && complaintShare < 2,
+      eligible8: Number(v.rating ?? 0) >= 4.7 && Number(uniqueRaters) >= 20 && complaintShare < 2,
       // Міндеттеме шегі (0043): жұмсалмаған бірліктердің құны / шек
       outstanding: await venueOutstanding(db, id), liabilityCap: venueCapOf({ monthlyRevenue: v.monthly_revenue as number | null, liabilityCap: v.liability_cap as number | null }, await getSettings(db)),
       monthlyRevenue: v.monthly_revenue ?? null, capCustom: v.liability_cap != null } });
@@ -374,17 +387,18 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     await log(c, "Мекеме шегі өзгерді", v.name, { venueId: v.id, before: { monthlyRevenue: v.monthlyRevenue, liabilityCap: v.liabilityCap }, after: { monthlyRevenue: b.data.monthlyRevenue, liabilityCap: b.data.liabilityCap } });
     return c.json({ ok: true });
   });
-  // Комиссия (10 — негізгі, 8 — жоғары рейтинг): PIN-мен
+  // Комиссия (10 — негізгі, 8 — жоғары рейтинг, null — автоматты режим): PIN-мен
   r.post("/admin/venues/:id/fee", async (c) => {
-    const b = z.object({ feePct: z.union([z.literal(8), z.literal(10)]), pin: z.string() }).safeParse(await c.req.json().catch(() => null));
+    const b = z.object({ feePct: z.union([z.literal(8), z.literal(10), z.null()]), pin: z.string() }).safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const bad = await danger(c, b.data.pin); if (bad) return bad;
     const [v] = await db.select().from(venues).where(eq(venues.id, c.req.param("id"))).limit(1);
     if (!v) return c.json({ ok: false, error: "not_found" }, 404);
-    const before = v.feePct ?? cfg.MEDEO_FEE_PCT;
-    await db.update(venues).set({ feePct: b.data.feePct === cfg.MEDEO_FEE_PCT ? null : b.data.feePct }).where(eq(venues.id, v.id));
+    const before = v.feePct ?? v.autoFeePct ?? cfg.MEDEO_FEE_PCT;
+    await db.update(venues).set({ feePct: b.data.feePct }).where(eq(venues.id, v.id));
     await refreshFees(db);
-    await log(c, "Комиссия өзгерді", `${v.name} · ${before}% → ${b.data.feePct}%`, { venueId: v.id, before, after: b.data.feePct });
+    const afterLabel = b.data.feePct === null ? "автоматты" : `${b.data.feePct}%`;
+    await log(c, "Комиссия өзгерді", `${v.name} · ${before}% → ${afterLabel}`, { venueId: v.id, before, after: b.data.feePct });
     return c.json({ ok: true });
   });
   // Тоқтату (уақытша: paused) / біржола (closed) / қайта қосу (active): PIN-мен, себебі мекемеге көрінеді
@@ -452,7 +466,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [row] = await db.insert(venuePayouts).values({ venueId: v.id, payeeId: pe?.id ?? null, amount: b.data.amount, periodFrom: b.data.from, periodTo: b.data.to, paidAt: b.data.paidAt,
       ref: b.data.ref || null, note: b.data.note || null, createdBy: c.get("user").id }).returning({ id: venuePayouts.id });
     await log(c, "Мекемеге аударым", `${v.name}${pe ? " · " + pe.legalName : ""} · ${b.data.amount} ₸ · ${b.data.from}…${b.data.to}`, { venueId: v.id, payoutId: row.id, payeeId: pe?.id ?? null, amount: b.data.amount });
-    await notify?.toVenue(v.id, `💸 Medeo ${ps.length > 1 && pe ? `«${pe.legalName}» шотына ` : "сізге "}${b.data.amount.toLocaleString("ru-RU")} ₸ аударды (${b.data.from} — ${b.data.to} кезеңі)${b.data.ref ? `. Құжат: ${b.data.ref}` : ""}.`);
+    await notify?.toVenue(v.id, `💸 Medeo ${ps.length > 1 && pe ? `«${pe.legalName}» шотына ` : "сізге "}${b.data.amount.toLocaleString("ru-RU")} ₸ аударды (${b.data.from} — ${b.data.to} кезеңі)${b.data.ref ? `. Құжат: ${b.data.ref}` : ""}.`, { pref: "paymentSent" });
     return c.json({ ok: true, id: row.id });
   });
 
@@ -521,7 +535,22 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true });
   });
   r.get("/admin/venues/:id/branches", async (c) => c.json({ ok: true, branches: await rows(sql`select id, address, active, is_247, closed_until from app.branches where venue_id = ${c.req.param("id")} order by created_at`) }));
-  r.get("/admin/venues/:id/team", async (c) => c.json({ ok: true, team: await rows(sql`select u.first_name, u.last_name, u.username, s.role, s.status from app.venue_staff s join app.users u on u.id = s.user_id where s.venue_id = ${c.req.param("id")} order by s.role, u.first_name`) }));
+  r.get("/admin/venues/:id/team", async (c) => c.json({ ok: true, team: await rows(sql`select u.id as user_id, u.first_name, u.last_name, u.username, s.role, s.status from app.venue_staff s join app.users u on u.id = s.user_id where s.venue_id = ${c.req.param("id")} order by s.role, u.first_name`) }));
+  // Иені тағайындау (PIN-мен, #26): егер мекемеде жалғыз ие қалса не аккаунтын жоюы керек болса
+  r.post("/admin/venues/:id/owner", async (c) => {
+    const b = z.object({ userId: z.string().uuid(), pin: z.string() }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const bad = await danger(c, b.data.pin); if (bad) return bad;
+    const venueId = c.req.param("id");
+    const [v] = await db.select({ id: venues.id, name: venues.name }).from(venues).where(eq(venues.id, venueId)).limit(1);
+    if (!v) return c.json({ ok: false, error: "not_found" }, 404);
+    const [u] = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, deletedAt: users.deletedAt }).from(users).where(eq(users.id, b.data.userId)).limit(1);
+    if (!u || u.deletedAt) return c.json({ ok: false, error: "user_not_found" }, 404);
+    await db.insert(venueStaff).values({ venueId, userId: u.id, role: "owner", status: "active", branchId: null })
+      .onConflictDoUpdate({ target: [venueStaff.venueId, venueStaff.userId], set: { role: "owner", status: "active", branchId: null } });
+    await log(c, "Мекеме иесі тағайындалды", `${v.name} · ${short(u.firstName, u.lastName)}`, { venueId, userId: u.id });
+    return c.json({ ok: true });
+  });
 
   // Өтінімдер (Figma «Өтінімдер», «Өтінім беті», «Қайтару себебі», «Өтінім бекітілді»)
   r.get("/admin/applications", async (c) => {
@@ -561,7 +590,12 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const adm = admission(a.data as AppData, await getSettings(db));
     const ov = z.object({ override: z.literal(true), reason: z.string().trim().min(3).max(200) }).safeParse(await c.req.json().catch(() => null));
     if (!adm.ok && !ov.success) return c.json({ ok: false, error: "admission_failed", failed: adm.checks.filter((x) => !x.ok).map((x) => x.label) }, 409);
-    const venueId = await approve(db, a);
+    let venueId: string;
+    try { venueId = await approve(db, a); }
+    catch (e) {
+      if (e instanceof Error && e.message === "applicant_deleted") return c.json({ ok: false, error: "applicant_deleted" }, 409);
+      throw e;
+    }
     await log(c, "Өтінім бекітілді", (a.data as AppData).name ?? "—", { applicationId: a.id, venueId, ...(adm.ok ? {} : { override: ov.success ? ov.data.reason : null, failed: adm.checks.filter((x) => !x.ok).map((x) => x.key) }) });
     await notify?.application(a.id);
     return c.json({ ok: true, venueId });
@@ -641,9 +675,21 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const bad = await danger(c, b.data.pin); if (bad) return bad;
     const [x] = await rows<{ title: string; venue: string }>(sql`select o.title, v.name as venue from app.offers o join app.venues v on v.id = o.venue_id where o.id = ${c.req.param("id")}`);
     if (!x) return c.json({ ok: false, error: "not_found" }, 404);
-    await db.execute(sql`update app.offers set status = 'paused', review_note = ${JSON.stringify({ text: b.data.reason, field: "stopped", at: new Date() })}::jsonb where id = ${c.req.param("id")}`);
+    await db.execute(sql`update app.offers set status = 'paused', rules = coalesce(rules, '{}'::jsonb) - 'pausedByVenue' || '{"pausedByAdmin": true}'::jsonb, review_note = ${JSON.stringify({ text: b.data.reason, field: "stopped", at: new Date() })}::jsonb where id = ${c.req.param("id")}`);
     await log(c, "Ұсыныс тоқтатылды", `${head(x.title)} · ${x.venue}`, { offerId: c.req.param("id"), reason: b.data.reason });
     await notify?.offerReviewed(c.req.param("id"), "stopped", b.data.reason);
+    return c.json({ ok: true });
+  });
+  r.post("/admin/offers/:id/resume", async (c) => {
+    const b = z.object({ pin: z.string() }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const bad = await danger(c, b.data.pin); if (bad) return bad;
+    const [x] = await rows<{ title: string; venue: string; status: string }>(sql`select o.title, v.name as venue, o.status from app.offers o join app.venues v on v.id = o.venue_id where o.id = ${c.req.param("id")}`);
+    if (!x) return c.json({ ok: false, error: "not_found" }, 404);
+    if (x.status !== "paused") return c.json({ ok: false, error: "not_paused" }, 409);
+    await db.execute(sql`update app.offers set status = 'active', rules = coalesce(rules, '{}'::jsonb) - 'pausedByAdmin' - 'pausedByVenue', review_note = null where id = ${c.req.param("id")}`);
+    await log(c, "Ұсыныс қайта қосылды", `${head(x.title)} · ${x.venue}`, { offerId: c.req.param("id") });
+    await notify?.offerReviewed(c.req.param("id"), "approved");
     return c.json({ ok: true });
   });
 
@@ -668,23 +714,51 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
   r.get("/admin/packs/:id", async (c) => {
     const id = c.req.param("id");
-    const [p] = await rows<Row>(sql`select p.*, o.title, o.unit_name, v.name as venue, v.id as venue_id, coalesce(v.fee_pct, v.auto_fee_pct, ${cfg.MEDEO_FEE_PCT})::int as fee_pct, u.first_name, u.last_name, ${packRef} as ref
+    const [p] = await rows<Row>(sql`select p.*, o.title, coalesce(p.offer_snapshot->>'unitName', o.unit_name) as unit_name, v.name as venue, v.id as venue_id, coalesce(v.fee_pct, v.auto_fee_pct, ${cfg.MEDEO_FEE_PCT})::int as fee_pct, u.id as user_id, (u.pin_hash is not null) as has_pin, u.first_name, u.last_name, ${packRef} as ref
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id where p.id = ${id}`);
     if (!p) return c.json({ ok: false, error: "not_found" }, 404);
     const unitPrice = Math.round(Number(p.value_total ?? p.price_paid) / Number(p.units_total));
-    const ev = await rows<Row>(sql`select e.type, e.units_delta, e.meta, e.created_at, b.address, cu.first_name as cashier, r.cancelled_at
-      from app.pack_events e left join app.redemptions r on r.id = (e.meta->>'redemptionId')::uuid left join app.branches b on b.id = r.branch_id left join app.users cu on cu.id = r.cashier_id
+    const ev = await rows<Row>(sql`select e.type, e.units_delta, e.meta, e.created_at,
+        coalesce(b.address, ob.address) as address, coalesce(cu.first_name, ocu.first_name) as cashier,
+        r.cancelled_at, r.amount as r_amount, r.fee_pct as r_fee_pct,
+        od.amount as o_amount, od.fee_pct as o_fee_pct, od.status as o_status
+      from app.pack_events e
+      left join app.redemptions r on r.id = (e.meta->>'redemptionId')::uuid
+      left join app.branches b on b.id = r.branch_id
+      left join app.users cu on cu.id = r.cashier_id
+      left join app.orders od on od.id = (e.meta->>'orderId')::uuid
+      left join app.branches ob on ob.id = od.branch_id
+      left join app.users ocu on ocu.id = od.done_by
       where e.pack_id = ${id} order by e.created_at desc`);
     const pay = await rows<{ method: string; amount: number }>(sql`select method, amount from app.payments where pack_id = ${id} order by created_at limit 1`);
     const fee = Number(p.fee_pct);
     return c.json({ ok: true, pack: { id: p.id, ref: p.ref ?? "—", title: head(String(p.title)), unitName: p.unit_name, units: p.units_total, left: p.units_left, total: p.units_total, validUntil: p.valid_until, status: p.status,
-      customer: short(String(p.first_name), p.last_name as string | null), venue: p.venue, venueId: p.venue_id, unitPrice, pricePaid: p.price_paid, createdAt: p.created_at, method: pay[0]?.method ?? null,
+      userId: p.user_id, hasPin: Boolean(p.has_pin), customer: short(String(p.first_name), p.last_name as string | null), venue: p.venue, venueId: p.venue_id, unitPrice, pricePaid: p.price_paid, createdAt: p.created_at, method: pay[0]?.method ?? null,
       timeline: ev.map((e) => {
         const units = Math.abs(Number(e.units_delta)); const m = (e.meta ?? {}) as Record<string, unknown>;
-        const venueAmt = Math.round((unitPrice * units * (100 - fee)) / 100);
+        const isUse = e.type === "use";
+        const isPayableOrder = (e.type === "order" || e.type === "plan") && (e.o_status === "done" || e.o_status === "missed");
+        const amt = isUse ? Number(e.r_amount ?? unitPrice * units) : isPayableOrder ? Number(e.o_amount ?? unitPrice * units) : null;
+        const useFee = isUse ? Number(e.r_fee_pct ?? fee) : isPayableOrder ? Number(e.o_fee_pct ?? fee) : fee;
+        const venueAmt = amt !== null ? Math.round((amt * (100 - useFee)) / 100) : null;
         return { type: e.type, at: e.created_at, units, redemptionId: m.redemptionId ?? null, cancelled: Boolean(e.cancelled_at), address: e.address ?? null, cashier: e.cashier ?? null,
-          venueAmount: e.type === "use" ? venueAmt : null, fee: e.type === "use" ? unitPrice * units - venueAmt : null, days: m.days ?? null };
+          venueAmount: venueAmt, fee: amt !== null && venueAmt !== null ? amt - venueAmt : null, feePct: amt !== null ? useFee : null, days: m.days ?? null };
       }) } });
+  });
+  // Клиент PIN-кодын тастау (PIN-мен, журналға жазылады, клиентке хабар барады)
+  r.post("/admin/users/:id/reset-pin", async (c) => {
+    const b = z.object({ reason: z.string().trim().min(3).max(200), pin: z.string() }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const bad = await danger(c, b.data.pin); if (bad) return bad;
+    const id = c.req.param("id");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const [u] = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, pinHash: users.pinHash }).from(users).where(eq(users.id, id)).limit(1);
+    if (!u) return c.json({ ok: false, error: "not_found" }, 404);
+    if (!u.pinHash) return c.json({ ok: false, error: "no_pin" }, 409);
+    await db.update(users).set({ pinHash: null, bioHash: null, pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, u.id));
+    await log(c, "Клиент PIN-коды тасталды", `${short(u.firstName, u.lastName)} · ${b.data.reason}`, { userId: u.id, reason: b.data.reason });
+    await notify?.pinReset?.(u.id);
+    return c.json({ ok: true });
   });
   r.post("/admin/packs/:id/extend", async (c) => {
     const b = z.object({ days: z.union([z.literal(3), z.literal(7), z.literal(14), z.literal(30)]), reason: z.string().trim().max(200).default(""), pin: z.string() }).safeParse(await c.req.json().catch(() => null));
@@ -697,6 +771,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     await db.execute(sql`update app.packs set valid_until = greatest(valid_until, now()) + make_interval(days => ${b.data.days}), status = case when status = 'expired' and units_left > 0 then 'active' else status end where id = ${id}`);
     await db.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${id}, 'extend', 0, ${JSON.stringify({ days: b.data.days, by: c.get("user").id, via: "admin", reason: b.data.reason })}::jsonb)`);
     await log(c, "Мерзім ұзартылды", `${p.ref ?? id.slice(0, 8)} · +${b.data.days} күн`, { packId: id, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "extend", { days: b.data.days });
+    void onPackChanged(id);
     return c.json({ ok: true });
   });
   // Бонус беру (2026-11-18): өтемақы не сынақ — пакет иесіне Medeo бонусы (kind manual). Ақша әрекеті — PIN-мен, журналға жазылады
@@ -711,6 +787,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const months = (await getSettings(db)).bonusMonths;
     const [x] = await rows<{ id: string }>(sql`insert into app.bonuses (user_id, kind, amount, "left", units, expires_at) values (${p.user_id}, 'manual', ${b.data.amount}, ${b.data.amount}, 0, now() + make_interval(months => ${months})) returning id`);
     await log(c, "Бонус берілді", `${p.ref ?? id.slice(0, 8)} · ${b.data.amount} ₸`, { packId: id, bonusId: x.id, amount: b.data.amount, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "bonus", { amount: b.data.amount });
     return c.json({ ok: true, bonusId: x.id });
   });
   // Қолдануды қайтару (Figma «Қолдануды қайтару»): соңғы (не көрсетілген) қолдану жойылып, бірлік пакетке оралады
@@ -726,11 +803,14 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       await tx.execute(sql`update app.packs set units_left = least(units_total, units_left + ${rd.units}), status = case when status = 'used' then 'active' else status end where id = ${id}`);
       await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${id}, 'use_cancelled', ${rd.units}, ${JSON.stringify({ redemptionId: rd.id, by, via: "admin", reason: b.data.reason })}::jsonb)`);
       await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${by}::text, 'via', 'admin')) where internal->>'redemptionId' = ${rd.id}`);
+      await pruneUnusedPackRating(tx, id);
       return rd;
     });
     if (!out) return c.json({ ok: false, error: "no_use" }, 409);
     const [p] = await rows<{ ref: string | null }>(sql`select ${packRef} as ref from app.packs p where p.id = ${id}`);
     await log(c, "Қолдану қайтарылды", `${p?.ref ?? id.slice(0, 8)} · ${out.units} бірлік`, { packId: id, redemptionId: out.id, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "refund_use", { units: out.units });
+    void onPackChanged(id);
     return c.json({ ok: true, returned: out.units });
   });
 
@@ -740,7 +820,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [now, prev] = await Promise.all([salesIn(p.from, p.to), salesIn(p.prevFrom, p.prevTo)]);
     const [m] = await rows<{ venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; burned: number }>(sql`select
       (coalesce((select sum(round(r.amount * (100 - r.fee_pct) / 100.0)) from app.redemptions r where r.cancelled_at is null and r.created_at >= ${p.from}), 0)
-        + coalesce((select sum(round(o.amount * (100 - o.fee_pct) / 100.0)) from app.orders o where o.status in ${PAYABLE} and o.created_at >= ${p.from}), 0))::int as venue,
+        + coalesce((select sum(round(o.amount * (100 - o.fee_pct) / 100.0)) from app.orders o where o.status in ${PAYABLE} and coalesce(o.done_at, o.scheduled_at, o.created_at) >= ${p.from}), 0))::int as venue,
       (select count(*) from app.redemptions where cancelled_at is null and created_at >= ${p.from})::int as uses,
       coalesce((select sum(${leftValueSql("packs")}) from app.packs where status = 'active' and units_left > 0 and valid_until > now()), 0)::int as balance,
       (select count(*) from app.payments where status = 'paid' and created_at >= ${p.from})::int as payments,
@@ -761,13 +841,16 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
   // Есеп айырысу (Figma «Мекемелермен есеп»): айлар бойынша — ақша әр қолданған сайын мекемеге өтеді
   const settlements = async (month: string) => {
-    const from = new Date(`${month}-01T00:00:00+05:00`); const to = new Date(from); to.setMonth(to.getMonth() + 1);
+    const [y, mo] = month.split("-").map(Number);
+    const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
+    const from = new Date(`${month}-01T00:00:00+05:00`);
+    const to = new Date(`${ny}-${String(nm).padStart(2, "0")}-01T00:00:00+05:00`);
     // Мекемеге төленетін қызмет: кассадағы қолдану (бас тартылмаған) + тапсырыс/жоспар (орындалған не клиент келмеген — бірлік жұмсалды)
     return rows<{ id: string; name: string; status: string; fee: number; uses: number; amount: number; gross: number }>(sql`
       with u as (
         select b.venue_id, r.units, r.amount, r.fee_pct from app.redemptions r join app.branches b on b.id = r.branch_id where r.cancelled_at is null and r.created_at >= ${from} and r.created_at < ${to}
         union all
-        select b.venue_id, 1, o.amount, o.fee_pct from app.orders o join app.branches b on b.id = o.branch_id where o.status in ${PAYABLE} and o.created_at >= ${from} and o.created_at < ${to})
+        select b.venue_id, 1, o.amount, o.fee_pct from app.orders o join app.branches b on b.id = o.branch_id where o.status in ${PAYABLE} and coalesce(o.done_at, o.scheduled_at, o.created_at) >= ${from} and coalesce(o.done_at, o.scheduled_at, o.created_at) < ${to})
       select v.id, v.name, v.status, coalesce(v.fee_pct, v.auto_fee_pct, ${cfg.MEDEO_FEE_PCT})::int as fee,
         coalesce(sum(u.units), 0)::int as uses, coalesce(sum(u.amount), 0)::int as gross,
         coalesce(sum(round(u.amount * (100 - u.fee_pct) / 100.0)), 0)::int as amount
@@ -885,15 +968,22 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const id = c.req.param("id"); const by = c.get("user").id;
     let returned = 0;
     if (b.data.side === "partial") {
-      const ok = await db.transaction(async (tx) => {
+      const out = await db.transaction(async (tx) => {
         const x = (await tx.execute(sql`select id, status, pack_id from app.complaints where id = ${id} for update`)).rows[0] as { id: string; status: string; pack_id: string } | undefined;
-        if (!x || !["new", "rejected"].includes(x.status)) return false;
-        await tx.execute(sql`update app.packs set units_left = least(units_total, units_left + 1), status = case when status = 'used' then 'active' else status end where id = ${x.pack_id}`);
+        if (!x || !["new", "rejected"].includes(x.status)) return { ok: false as const, error: "already_decided" };
+        const pk = (await tx.execute(sql`select id, status, units_left, units_total, valid_until, renewed_to from app.packs where id = ${x.pack_id} for update`)).rows[0] as { id: string; status: string; units_left: number; units_total: number; valid_until: Date; renewed_to: string | null } | undefined;
+        if (!pk || ["refunded", "pending_payment", "gifted"].includes(pk.status) || pk.renewed_to != null) return { ok: false as const, error: "pack_closed" };
+        if (pk.units_left >= pk.units_total) return { ok: false as const, error: "pack_full" };
+        await tx.execute(sql`update app.packs set
+            units_left = least(units_total, units_left + 1),
+            status = case when status in ('used','expired') or valid_until <= now() then 'active' else status end,
+            valid_until = case when status = 'expired' or valid_until <= now() then greatest(valid_until, now()) + interval '7 days' else valid_until end
+          where id = ${x.pack_id}`);
         await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${x.pack_id}, 'complaint_refund', 1, ${JSON.stringify({ complaintId: id, by, via: "admin", platform: true })}::jsonb)`);
         await tx.execute(sql`update app.complaints set status = 'refunded', reply = ${b.data.reply}, decided_by = ${by}, decided_at = now() where id = ${id}`);
-        return true;
+        return { ok: true as const };
       });
-      if (!ok) return c.json({ ok: false, error: "already_decided" }, 409);
+      if (!out.ok) return c.json({ ok: false, error: out.error }, 409);
       returned = 1;
     } else {
       const out = await decideComplaint(db, id, b.data.side === "client" ? "refund" : "reject", b.data.reply, by, undefined, true);

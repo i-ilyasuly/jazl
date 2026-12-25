@@ -4,7 +4,7 @@
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { branches, stickerScans } from "../db/schema.js";
+import { branches, stickerScans, venues } from "../db/schema.js";
 import type { Config } from "../config.js";
 import { appUrl, DEFAULT_BASE } from "../links.js";
 
@@ -16,8 +16,10 @@ export function stickerRoutes(cfg: Config, db: Db) {
   r.get("/b/:code", async (c) => {
     const code = c.req.param("code").toUpperCase();
     if (!/^[A-Z0-9]{4,8}$/.test(code)) return c.redirect(appUrl(cfg), 302);
-    const [br] = await db.select({ id: branches.id, active: branches.active }).from(branches).where(eq(branches.stickerCode, code)).limit(1);
-    if (!br) return c.redirect(appUrl(cfg), 302);
+    const [br] = await db.select({ id: branches.id, active: branches.active, venueStatus: venues.status })
+      .from(branches).innerJoin(venues, eq(branches.venueId, venues.id))
+      .where(eq(branches.stickerCode, code)).limit(1);
+    if (!br || !br.active || br.venueStatus === "closed") return c.redirect(appUrl(cfg), 302);
     // Сканерлеу санағы — бағыттауды кідіртпейміз
     void db.insert(stickerScans).values({ branchId: br.id }).catch(() => null);
     c.header("Cache-Control", "no-store");

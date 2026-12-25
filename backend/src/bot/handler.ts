@@ -138,13 +138,25 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
       if (to) return void (await send(m.chat.id, (await desk.reply(m as SupportMessage, to)) ? "✅ Жауабыңыз клиентке жетті." : "⚠️ Жеткізілмеді: клиент ботты бұғаттаған болуы мүмкін."));
     }
     switch (cmd?.[1]?.toLowerCase()) {
-      case "start": { if (cmd?.[2]?.trim() === "support") return void (await support(m.chat.id, lang)); const lg = /^login_([A-Za-z0-9_-]{20,60})$/.exec(cmd?.[2]?.trim() ?? ""); return void (lg ? await loginAsk(m.chat.id, lg[1], lang) : await start(m.chat.id, m.from)); }
+      case "start": {
+        const arg = cmd?.[2]?.trim() ?? "";
+        if (arg === "support") return void (await support(m.chat.id, lang));
+        const lg = /^login_([A-Za-z0-9_-]{20,60})$/.exec(arg);
+        if (lg) return void (await loginAsk(m.chat.id, lg[1], lang));
+        if (/^(pk_|or_|offer_|venue_|gift_|rc_|pay_|b_|v_|vo_|vc_|staff_|p_)/.test(arg)) {
+          const btn = { kk: "Ашу", ru: "Открыть", en: "Open" }[lang];
+          return void (await send(m.chat.id, { kk: "Medeo-да ашу үшін төмендегі батырманы басыңыз:", ru: "Нажмите кнопку ниже, чтобы открыть в Medeo:", en: "Tap the button below to open in Medeo:" }[lang], [[{ text: btn, url: startUrl(cfg, arg) }]]));
+        }
+        return void (await start(m.chat.id, m.from));
+      }
       case "packs": return void (await packsCmd(m.chat.id, m.from));
       case "help": return void (await help(m.chat.id, lang));
       case "support": return void (await support(m.chat.id, lang));
       case "business": return void (await business(m.chat.id, lang));
       case "lang": return void (await send(m.chat.id, TXT.lang[lang], [LANGS.map((l) => ({ text: { kk: "Қазақша", ru: "Русский", en: "English" }[l], callback_data: `lg:${l}` }))]));
       default: {
+        // Әкімші reply жасамай жазса — өзіне қолдау тикеті ретінде қайта жібермейміз (#29)
+        if (!cmd && desk.isAdmin(m.from.id)) return void (await send(m.chat.id, { kk: "Клиентке жауап беру үшін оның хабарына «Жауап беру» (Reply) жасаңыз.", ru: "Чтобы ответить клиенту, используйте «Ответить» (Reply) на его сообщение.", en: "To reply to a client, use Reply on their message." }[lang]));
         // Командадан басқа кез келген хабар (мәтін, скриншот) — қолдауға жазылған сөз
         if (cmd || !desk.on) return void (await support(m.chat.id, lang));
         const done = await desk.deliver(m as SupportMessage, lang);

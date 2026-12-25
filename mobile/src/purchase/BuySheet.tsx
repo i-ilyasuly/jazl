@@ -17,7 +17,7 @@ import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { ApiError } from '@/api';
+import { ApiError, NetworkError } from '@/api';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
@@ -37,14 +37,16 @@ import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 import { Toggle } from '@/ui/Toggle';
 import { sc, usePageScale } from '@/ui/scale';
+import { useCity } from '@/location/city';
+import { cityKey, cityLabel } from '@/onboarding/cities';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
-import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
+import { cancelPayment, newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
 import { RollNumber } from '@/ui/RollNumber';
 import { isSafeUrl } from '@/lib/safeUrl';
 import { fmtFull, fmtNational, maskPhone, nationalDigits } from '@/lib/phone';
 import { BigButton } from '@/profile/ui';
 
-type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
+type Offer = { slug: string; name: string; venueName: string; venueCity?: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
 type Paid = Extract<PayResult, { status: 'paid' }>;
 /** Duet 2 · 26 (Figma 916:4652 / 4810 / 4965 / 5094): form.err — сол парақтағы қате жолағы (v3-e); paid — сол парақта «Төленді» (v3-b);
@@ -63,10 +65,12 @@ export const KASPI_WAIT_MS = 5 * 60_000;
 /** gift — сыйлыққа алу (Figma 20 G1): төленген соң «Сілтеме дайын» (G2) беті ашылады; count > 1 — бағасы × адам саны */
 /** fromPackId — қайта алу (Figma 20 R1): ескі пакеттің қалған бірлігі жаңасына көшеді, төленген соң R2 беті */
 /** carry — жаңа пакетке көшетін бірлік (packs/api carryUnits) және сөзі: «1 донер» */
-export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; carry?: { n: number; word: string } }) {
+export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, initialMethod }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; carry?: { n: number; word: string }; initialMethod?: string }) {
   const { c } = useTheme();
   const k = usePageScale();
   const { t, tt, lang } = useT();
+  const [userCity] = useCity();
+  const otherCity = Boolean(offer.venueCity && cityKey(offer.venueCity) !== cityKey(userCity));
   const ins = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const qc = useQueryClient();
@@ -75,38 +79,77 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
+  const extendPaidOn = useFeature('extendPaid');
   const instOn = useFeature('installment');
-  const halyk = Boolean(cfg.data?.hosted.some((h) => h.id === 'halyk'));
+  const halykRow = cfg.data?.hosted.find((h) => h.id === 'halyk');
+  const halyk = Boolean(halykRow);
+  const halykInst = Boolean(halykRow && halykRow.installment !== false);
   const cards = useCards();
   const [kaspiPhone, setKaspiPhone] = useState('');
   const [phone, setPhone] = useState('7');
   const [keep, setKeep] = useState(true);
-  useEffect(() => { void prefs.get('kaspiPhone').then((v) => { if (v) { setKaspiPhone(v); setPhone(v); } }); }, []);
-  // Тәсілдер: Kaspi Pay (нөмірге шот), сақталған карталар (Halyk-та сақталған), жаңа банк картасы, Halyk бөліп төлеу (Патша, 2026-11-30)
+  useEffect(() => {
+    if (!open) return;
+    void prefs.get('kaspiPhone').then((v) => { setKaspiPhone(v ?? ''); setPhone(v || '7'); });
+  }, [open]);
+  const [method, setMethod] = useState<string>('kaspi');
+  const [useBon, setUseBon] = useState(true);
+  const bonus = bonusOn && useBon ? usable : 0;
+  const total = Math.max(0, size.price - bonus);
   const ways: PayWay[] = [
     { key: 'kaspi', id: 'kaspi', title: 'Kaspi Pay', sub: kaspiPhone ? tt('Шот {0} нөміріне', [mask(kaspiPhone)]) : t('Kaspi.kz қосымшасында растайсыз') },
     ...(cards.data ?? []).map((x) => ({ key: `saved:${x.id}`, id: 'card' as const, cardId: x.id, title: `${x.brand} •• ${x.last4}`, sub: t('Сақталған карта') })),
-    // «Halyk арқылы төлеу» (2026-11-24): Homebank қосымшасы ашылады, клиент сонда растайды — карта енгізілмейді
-    ...(cfg.data?.hosted.some((h) => h.id === 'halyk' && h.qr) ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
+    ...(halykRow?.qr ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
     ...(halyk ? [{ key: 'card', id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
-    ...(instOn && halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
+    ...(instOn && halykInst && offer.installment?.length && total > 0 ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
     ...(cfg.data && !cfg.data.live && !halyk ? [{ key: 'test', id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
   ];
-  const [method, setMethod] = useState<string>('kaspi');
-  const [useBon, setUseBon] = useState(true);
   const [stage, setStage] = useState<Stage>({ k: 'form' });
   const [saveCard, setSaveCard] = useState(true);
   const key = useRef(newKey());
+  const pendingPayId = useRef<string | null>(null);
   const [shown, setShown] = useState(open);
-  if (open !== shown) { setShown(open); if (open) setStage({ k: 'form' }); }
-  useEffect(() => { if (open) track(gift ? 'gift_start' : 'buy_start', offer.slug); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stageRef = useRef(stage.k);
+  useEffect(() => { stageRef.current = stage.k; }, [stage.k]);
+  if (open !== shown) {
+    setShown(open);
+    if (open) {
+      setStage({ k: 'form' });
+      setMethod(initialMethod ?? 'kaspi');
+    }
+  }
+  useEffect(() => {
+    if (!open) return;
+    key.current = newKey();
+    pendingPayId.current = null;
+    track(gift ? 'gift_start' : 'buy_start', offer.slug);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bonus = useBon ? usable : 0;
-  const total = Math.max(0, size.price - bonus);
   const cur = ways.find((m) => m.key === method) ?? ways[0];
+
+  // Сатып алу параметрлері өзгерсе — ескі idempotencyKey жарамсыз болады (#17)
+  const paramsSig = JSON.stringify([offer.slug, size.units, size.price, cur.key, cur.cardId ?? '', saveCard, useBon, fromPackId ?? '', gift?.count ?? 0, gift?.toPhone ?? '', gift?.toUsername ?? '', gift?.message ?? '', gift?.anonymous ?? false, kaspiPhone]);
+  const prevSig = useRef(paramsSig);
+  useEffect(() => {
+    if (prevSig.current === paramsSig) return;
+    prevSig.current = paramsSig;
+    const kNow = stageRef.current;
+    if (kNow === 'form' || kNow === 'methods' || kNow === 'kaspiPhone' || kNow === 'kaspiFail') {
+      key.current = newKey();
+      pendingPayId.current = null;
+    }
+  }, [paramsSig]);
+
+  const cancelPending = () => {
+    const id = pendingPayId.current;
+    if (!id) return;
+    pendingPayId.current = null;
+    void cancelPayment(id).catch(() => undefined);
+  };
 
   const finish = (r: PayResult) => {
     if (r.status === 'paid') {
+      pendingPayId.current = null;
       qc.setQueryData(['payment', r.paymentId], r);
       void qc.invalidateQueries({ queryKey: ['packs'] });
       void qc.invalidateQueries({ queryKey: ['bonus'] });
@@ -118,38 +161,42 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
         const codes = r.gifts?.length ? r.gifts.map((x) => x.code) : r.gift ? [r.gift.code] : [];
         router.replace({ pathname: '/gift-sent', params: { codes: codes.join(','), title: offer.name, to: gift.toPhone ? 'phone' : 'link' } });
         return true;
-      } else if (fromPackId) {
+      } else if (fromPackId && r.pack) {
         onClose();
         router.replace({ pathname: '/rebuy-done', params: { id: r.pack.id, total: String(r.pack.unitsTotal), until: r.pack.validUntil, paid: String(r.pack.pricePaid), word: offer.qtyWord } });
         return true;
       }
-      // Duet 2 · 26 v3-b: нәтиже сол парақта қалады — клиент бетінен айрылмайды, бірден «Кассада қолдану»-ға өте алады
       setStage({ k: 'paid', r });
       return true;
     }
     return false;
   };
-  /** full — Kaspi сұрауы жіберілгеннен кейін өтпеді (v3-d толық экран); әйтпесе — сол парақтағы қате жолағы (v3-e) */
   const fail = (e: unknown, full = false, timeout = false) => {
-    key.current = newKey(); // өтпеді — келесі әрекет жаңа төлем
+    if (!(e instanceof NetworkError)) {
+      key.current = newKey(); // таза желі үзілісінде кілтті сақтаймыз — қос төлемнен қорғайды (#17)
+      if (timeout) cancelPending();
+      else pendingPayId.current = null;
+    }
     haptic.error();
     if (full) { setStage({ k: 'kaspiFail', timeout }); return; }
     const code = e instanceof ApiError ? e.code : undefined;
-    if (code === 'feature_off') void qc.invalidateQueries({ queryKey: ['app-config'] }); // қосқыш жаңа ғана өшірілген: экран да жаңарсын
+    if (code === 'feature_off') void qc.invalidateQueries({ queryKey: ['app-config'] });
+    if (code === 'price_changed') {
+      void qc.invalidateQueries({ queryKey: ['catalog'] });
+      void qc.invalidateQueries({ queryKey: ['bonus'] });
+    }
     const reason = e instanceof ApiError ? (e.data as { reason?: string } | undefined)?.reason : undefined;
-    setStage({ k: 'form', err: { title: t(payError(code, reason)), sub: t('Ақша алынған жоқ. Қайталаңыз немесе басқа тәсілді таңдаңыз.') } });
+    setStage({ k: 'form', err: { title: t(e instanceof NetworkError ? 'Байланыс үзілді — төлем күйін «Пакеттерім» бөлімінен тексеріңіз' : payError(code, reason)), sub: e instanceof NetworkError ? undefined : t('Ақша алынған жоқ. Қайталаңыз немесе басқа тәсілді таңдаңыз.') } });
   };
-  /** Банк бетінен оралғанда: күйді бірнеше рет сұраймыз (хабар кешігуі мүмкін) */
-  // Банкте күту кезінде клиент бас тарта алады (Патша, 2026-12-01: «Halyk-ке лақтырғаннан кейін төленбейінше артқа қайтпай жатыр»):
-  // «Бас тарту» не парақты жабу — сұрау тоқтайды, келесі әрекет жаңа төлем болады (төленбеген төлем серверде өз мерзімімен жабылады).
   const run = useRef(0);
-  const kaspiWaiting = useRef(false); // шот Kaspi-ге кетті, клиент растауын күтеміз — осы кезде парақты жабуға болады
-  const cancelWait = () => { run.current++; key.current = newKey(); setStage({ k: 'form' }); onClose(); };
-  /** v3-c «Басқа тәсілмен төлеу»: Kaspi-ді күтуді тоқтатып, тәсіл тізіміне өтеміз (келесі әрекет — жаңа төлем) */
-  const otherWay = () => { run.current++; key.current = newKey(); setStage({ k: 'methods' }); };
+  const kaspiWaiting = useRef(false);
+  const cancelWait = () => { run.current++; cancelPending(); key.current = newKey(); setStage({ k: 'form' }); onClose(); };
+  const otherWay = () => { run.current++; cancelPending(); key.current = newKey(); setStage({ k: 'methods' }); };
+  const editKaspiPhone = () => { run.current++; cancelPending(); key.current = newKey(); setPhone(kaspiPhone || '7'); setStage({ k: 'kaspiPhone' }); };
+  const removeKaspiPhone = () => { run.current++; cancelPending(); key.current = newKey(); setKaspiPhone(''); setPhone('7'); void prefs.remove('kaspiPhone'); setStage({ k: 'kaspiPhone' }); };
   const go = (to: () => void) => { onClose(); to(); };
-  // until — Kaspi: сұрау мерзімі біткенше сұраймыз (кері санақпен бірге), сосын v3-d «Төлем өтпеді»
   const poll = async (id: string, tries = 12, text = t('Төлем тексерілуде…'), bank?: { url: string }, keepStage = false, until?: number) => {
+    pendingPayId.current = id;
     const me = ++run.current;
     if (!keepStage) setStage({ k: 'busy', text, bank });
     for (let i = 0; until ? Date.now() < until : i < tries; i++) {
@@ -159,22 +206,24 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     }
     if (me !== run.current) return;
     if (until) { fail(undefined, true, true); return; }
-    // Банк жауабы кешікті: ақша алынуы мүмкін, сондықтан «Ақша алынған жоқ» демейміз
+    // Halyk/QR күтуі аяқталды — келесі әрекет жаңа кілтпен басталсын (#17)
+    key.current = newKey();
+    pendingPayId.current = null;
     setStage({ k: 'form', err: { title: t('Төлем әлі расталмады'), sub: t('«Пакеттерім»-де тексеріңіз — ақша алынса, пакет сонда пайда болады') } });
   };
-  // Kaspi (Figma 08 «Kaspi · шот күтілуде»): нөмір (бір рет, сақталады) → шот жіберіледі → 3 қадам → пакет қосылады
   const kaspiSend = async (num: string) => {
     if (num.length !== 11) { haptic.error(); return; }
-    if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
     setStage({ k: 'kaspiWait', step: 0 });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, kaspiPhone: num });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, kaspiPhone: num, expectedPrice: size.price });
+      // Нөмірді тек сервер сұранысты қабылдаған соң ғана сақтаймыз (#17)
+      if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
+      else { setKaspiPhone(''); void prefs.remove('kaspiPhone'); }
       if (r.status === 'paid') {
         setStage({ k: 'kaspiWait', step: 1 }); await sleep(900);
         setStage({ k: 'kaspiWait', step: 2 }); await sleep(700);
         finish(r); return;
       }
-      // Сұрау Kaspi-ге жіберілді: клиент қосымшаны ашып растағанша (5 минут, кері санақпен) «күту» күйінде қаламыз
       const until = Date.now() + KASPI_WAIT_MS;
       setStage({ k: 'kaspiWait', step: 1, until });
       kaspiWaiting.current = true;
@@ -185,13 +234,13 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     if (cur.id === 'kaspi' && total > 0) { if (kaspiPhone) void kaspiSend(kaspiPhone); else setStage({ k: 'kaspiPhone' }); return; }
     setStage({ k: 'busy', text: t('Төлем жіберілуде…') });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, expectedPrice: size.price });
       if (finish(r)) return;
       if (r.status === 'action_required') {
-        const url = isSafeUrl(r.confirmUrl) || r.confirmUrl?.startsWith('app:/pay/3ds/') ? r.confirmUrl ?? '' : ''; // H5 · P4
+        pendingPayId.current = r.paymentId;
+        const url = isSafeUrl(r.confirmUrl) || r.confirmUrl?.startsWith('app:/pay/3ds/') ? r.confirmUrl ?? '' : '';
         if (url.startsWith('app:/pay/3ds/')) { setStage({ k: 'test3ds', paymentId: r.paymentId }); return; }
         if (cur.id === 'homebank' && url) {
-          // Homebank қосымшасы (homebankLink): ашылмаса — банк беті браузерде; оралғанда күйді ұзағырақ күтеміз (клиент қосымшада растайды)
           await Linking.openURL(url).catch(() => WebBrowser.openBrowserAsync(url));
           await poll(r.paymentId, 60, t('Homebank-те растаңыз…'), { url });
           return;
@@ -206,31 +255,29 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     try { const r = await testConfirm(id, approve); if (!finish(r)) await poll(id); } catch (e) { fail(e); }
   };
 
-
   const z = (n: number) => sc(n, k);
   const line = <View style={{ height: 1, backgroundColor: c.line }} />;
   const h3 = sc(20, k);
   const totalStyle = { fontFamily: fonts.semibold, fontSize: h3, lineHeight: sc(26, k), letterSpacing: Math.round(h3 * -0.5) / 100, color: c.ink };
   const card = { backgroundColor: c.dSurface, borderRadius: z(16), paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12), minHeight: z(64) };
-  // v3-d толық экран: парақ экранның бүкіл биіктігіне жайылады (Sheet: үсті 10, асты max(инсет, 20) + 14)
   const full = stage.k === 'kaspiFail';
   const failH = height - z(10) - (Math.max(ins.bottom, z(20)) + z(14));
 
   return (
     <Sheet trayKey={stage.k === 'busy' ? 'form' : stage.k} open={open} corner={full ? 0 : 24} grabber={!full} padX={full ? 0 : 20}
-      // Төмен тарту — қай қадамда болса да парақты толық жабады (Kaspi нөмірі, тәсілдер, банк растауы). Сұрау жүріп жатқанда ғана (busy, банксіз) — орнына оралады.
-      onSwipeClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current)) cancelWait(); else if (stage.k !== 'busy') { onClose(); if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds' || stage.k === 'kaspiWait') setTimeout(() => setStage({ k: 'form' }), 300); } }}
-      onClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current)) cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'test3ds') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
+      onSwipeClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current) || stage.k === 'test3ds') cancelWait(); else if (stage.k !== 'busy') { onClose(); if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'kaspiWait') setTimeout(() => setStage({ k: 'form' }), 300); } }}
+      onClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current) || stage.k === 'test3ds') cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ gap: z(14) }} testID="buy-sheet">
         {stage.k === 'paid' ? (
           <PaidView r={stage.r} name={offer.name} word={offer.qtyWord} z={z}
             onReceipt={(no) => go(() => router.push({ pathname: '/receipt/[no]', params: { no } }))}
-            onUse={() => go(() => router.push({ pathname: '/scanner', params: { pack: stage.r.pack.id } }))}
+            onUse={() => { if (stage.r.pack) go(() => router.push({ pathname: '/scanner', params: { pack: stage.r.pack!.id } })); else onClose(); }}
             onLater={onClose} />
         ) : stage.k === 'kaspiFail' ? (
           <KaspiFail z={z} total={total} height={failH} top={ins.top} timeout={stage.timeout}
             onClose={onClose}
             onRetry={() => void kaspiSend(kaspiPhone || phone)}
+            onEditPhone={editKaspiPhone}
             onOther={() => setStage({ k: 'methods' })}
             onSupport={() => void WebBrowser.openBrowserAsync(SUPPORT_BOT).catch(() => undefined)} />
         ) : stage.k === 'methods' ? (
@@ -239,15 +286,22 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
             {ways.map((m) => {
               const on = m.key === cur.key;
               return (
-                <Pressable key={m.key} testID={`method-${m.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setMethod(m.key); setStage({ k: 'form' }); }}
-                  style={[s.row, card, { borderWidth: 1.5, borderColor: on ? c.accent : 'transparent' }]}>
-                  <MethodLogo id={m.id} brand={m.cardId ? m.title : undefined} z={z} />
-                  <View style={{ flex: 1 }}><Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{m.title}</Text><Text type="caption" color={on ? 'accentInk' : 'ink3'} numberOfLines={1}>{m.sub}</Text></View>
-                  {on ? <Icon name="checkBold" size={z(20)} color="accent" /> : null}
-                </Pressable>
+                <View key={m.key} style={{ gap: z(6) }}>
+                  <Pressable testID={`method-${m.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setMethod(m.key); setStage({ k: 'form' }); }}
+                    style={[s.row, card, { borderWidth: 1.5, borderColor: on ? c.accent : 'transparent' }]}>
+                    <MethodLogo id={m.id} brand={m.cardId ? m.title : undefined} z={z} />
+                    <View style={{ flex: 1 }}><Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{m.title}</Text><Text type="caption" color={on ? 'accentInk' : 'ink3'} numberOfLines={1}>{m.sub}</Text></View>
+                    {on ? <Icon name="checkBold" size={z(20)} color="accent" /> : null}
+                  </Pressable>
+                  {m.key === 'kaspi' && kaspiPhone ? (
+                    <View style={[s.row, { gap: z(16), paddingHorizontal: z(14) }]}>
+                      <Pressable testID="kaspi-edit-phone" onPress={editKaspiPhone} hitSlop={8}><Text type="caption" color="accentInk">{t('Нөмірді өзгерту')}</Text></Pressable>
+                      <Pressable testID="kaspi-remove-phone" onPress={removeKaspiPhone} hitSlop={8}><Text type="caption" color="ink3">{t('Өшіру')}</Text></Pressable>
+                    </View>
+                  ) : null}
+                </View>
               );
             })}
-            {/* «Карта қосу»: жаңа банк картасы — төлегенде Halyk бетінде енгізіледі және сақталады */}
             <Pressable testID="method-add-card" onPress={() => { if (ways.some((w) => w.key === 'card')) { setMethod('card'); setSaveCard(true); setStage({ k: 'form' }); } else { onClose(); router.push('/cards'); } }}
               style={[s.row, card]}>
               <View style={[s.center, { width: z(36), height: z(36), borderRadius: z(12), backgroundColor: c.elevated, borderWidth: 1, borderColor: c.line }]}><Icon name="plus" size={z(18)} color="accentInk" /></View>
@@ -331,6 +385,12 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
               <View style={{ flex: 1 }}><Text type="bodyStrong" numberOfLines={1}>{cur.title}</Text><Text type="caption" color="ink3" numberOfLines={1}>{cur.sub}</Text></View>
               <Text type="bodyStrong" color="accentInk">{stage.k === 'form' && stage.err ? t('Басқа тәсіл') : t('Өзгерту')} ›</Text>
             </Pressable>
+            {cur.key === 'kaspi' && kaspiPhone ? (
+              <View style={[s.row, { gap: z(16), paddingHorizontal: z(14), marginTop: -z(6) }]}>
+                <Pressable testID="form-kaspi-edit" onPress={editKaspiPhone} hitSlop={8}><Text type="caption" color="accentInk">{t('Нөмірді өзгерту')}</Text></Pressable>
+                <Pressable testID="form-kaspi-remove" onPress={removeKaspiPhone} hitSlop={8}><Text type="caption" color="ink3">{t('Өшіру')}</Text></Pressable>
+              </View>
+            ) : null}
             {cur.key === 'card' ? (
               <Check testID="pay-save-card" on={saveCard} set={setSaveCard} z={z}>
                 <Text type="caption" color="ink2" style={{ flex: 1 }}>{t('Картаны келесі төлемдер үшін сақтау')}</Text>
@@ -363,9 +423,19 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
               <Text type="caption" color="ink2" testID="pay-term">
                 {[bonusOn ? tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе Medeo бонусына айналады', [offer.validDays])
                   : tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе күйеді', [offer.validDays]),
-                extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады') : null].filter(Boolean).join('. ')}
+                extendOn && extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).')
+                  : extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады')
+                    : extendPaidOn ? t('Мерзімін ақылы ұзартуға болады: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸.') : null].filter(Boolean).join('. ')}
               </Text>
             )}
+            {otherCity ? (
+              <View testID="buy-other-city" style={[s.row, { gap: z(10), padding: z(12), borderRadius: z(14), backgroundColor: c.warningSoft }]}>
+                <Icon name="info" size={z(18)} color="warning" />
+                <Text type="caption" color="warning" style={{ flex: 1 }}>
+                  {tt('Назар аударыңыз: бұл мекеме {0} қаласында орналасқан.', [t(cityLabel(offer.venueCity))])}
+                </Text>
+              </View>
+            ) : null}
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} onPress={() => void pay()} testID="pay-submit" />
             {stage.k === 'busy' && stage.bank ? (
               <View style={[s.row, { gap: z(8) }]}>
@@ -460,8 +530,8 @@ function PaidView({ r, name, word, z, onReceipt, onUse, onLater }: { r: Paid; na
       <View style={[s.row, { gap: z(14) }]}>
         <View style={[s.center, { width: z(56), height: z(56), borderRadius: 999, backgroundColor: c.successSoft }]}><Tick size={z(28)} color="success" /></View>
         <View style={{ flex: 1, gap: z(2) }}>
-          <Text exact size={22} weight="semibold" tracking={0} accessibilityRole="header" testID="pay-paid-title">{tt('Төленді · {0}', [money(r.pack.pricePaid)])}</Text>
-          <Text exact size={14} tracking={0} color="ink2">{tt('{0} пакеті белсенді · {1}', [name, `${r.pack.unitsTotal} ${word}`])}</Text>
+          <Text exact size={22} weight="semibold" tracking={0} accessibilityRole="header" testID="pay-paid-title">{tt('Төленді · {0}', [money(r.pack?.pricePaid ?? r.receipt?.total ?? 0)])}</Text>
+          {r.pack ? <Text exact size={14} tracking={0} color="ink2">{tt('{0} пакеті белсенді · {1}', [name, `${r.pack.unitsTotal} ${word}`])}</Text> : null}
         </View>
       </View>
       <View style={[s.row, { gap: z(12), padding: z(14), borderRadius: z(16), backgroundColor: c.well }]}>
@@ -551,7 +621,7 @@ function KaspiWait({ z, step, until, phone, sub, onOpen, onOther }: { z: (n: num
 /** Duet 2 · 26 v3-d «Төлем өтпеді» толық экран (Figma 916:4965; қараңғы 916:5000): жабу 44 · белгі 64 (dangerSoft) · 32 bold тақырып ·
  *  «Не тексеруге болады» тізімі · «Қайта төлеу» / «Басқа тәсіл таңдау» / «Қолдау қызметіне жазу».
  *  «Баға мен пакет 15 минут сақталады» жолы қойылмады: серверде бағаны ұстап тұру жоқ (Патшаның шешімін күтеді). */
-function KaspiFail({ z, total, height, top, timeout, onClose, onRetry, onOther, onSupport }: { z: (n: number) => number; total: number; height: number; top: number; timeout: boolean; onClose: () => void; onRetry: () => void; onOther: () => void; onSupport: () => void }) {
+function KaspiFail({ z, total, height, top, timeout, onClose, onRetry, onEditPhone, onOther, onSupport }: { z: (n: number) => number; total: number; height: number; top: number; timeout: boolean; onClose: () => void; onRetry: () => void; onEditPhone: () => void; onOther: () => void; onSupport: () => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const tips = [tt('Kaspi-дегі сұрауды {0} минут ішінде растадыңыз ба', [KASPI_WAIT_MS / 60_000]), tt('Kaspi Gold-та {0} бар ма', [money(total)]), t('Интернет тұрақты ма (Wi-Fi немесе мобильді)')];
@@ -574,6 +644,7 @@ function KaspiFail({ z, total, height, top, timeout, onClose, onRetry, onOther, 
       </ScrollView>
       <View style={{ paddingHorizontal: z(16), gap: z(12), marginBottom: -z(12) }}>
         <BigButton title={tt('Қайта төлеу · {0}', [money(total)])} onPress={onRetry} testID="kaspi-fail-retry" />
+        <BigButton title={t('Нөмірді өзгерту')} tone="soft" onPress={onEditPhone} testID="kaspi-fail-edit-phone" />
         <BigButton title={t('Басқа тәсіл таңдау')} tone="soft" onPress={onOther} testID="kaspi-fail-other" />
         <Pressable testID="kaspi-fail-support" onPress={onSupport} scaleTo={0.98} accessibilityRole="link">
           <Text exact size={15} weight="semibold" tracking={0} color="ink2" align="center">{t('Қолдау қызметіне жазу')}</Text>

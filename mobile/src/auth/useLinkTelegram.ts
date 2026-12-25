@@ -8,15 +8,19 @@ import { AppState } from 'react-native';
 import { ApiError } from '@/api';
 import { telegramLinkConfirm, telegramLinkStart } from '@/auth/api';
 
+import type { MergeInfo } from '@/auth/MergeSheet';
+
 export type LinkTgState = 'idle' | 'waiting' | 'done' | 'in_use' | 'expired' | 'error';
 
 export function useLinkTelegram(onLinked: () => void) {
   const [state, setState] = useState<LinkTgState>('idle');
+  const [inUse, setInUse] = useState<MergeInfo | null>(null);
   const tok = useRef<{ token: string; until: number } | null>(null);
   const done = useRef(false);
 
   const start = useCallback(async () => {
     try {
+      setInUse(null);
       const st = await telegramLinkStart();
       tok.current = { token: st.token, until: Date.now() + st.expiresIn * 1000 };
       done.current = false;
@@ -38,7 +42,11 @@ export function useLinkTelegram(onLinked: () => void) {
       } catch (e) {
         if (!alive || !(e instanceof ApiError)) return;
         if (e.code === 'expired') { tok.current = null; setState('expired'); }
-        else if (e.code === 'identity_in_use' || e.code === 'telegram_mismatch') { tok.current = null; setState('in_use'); }
+        else if (e.code === 'identity_in_use' || e.code === 'telegram_mismatch') {
+          tok.current = null;
+          setInUse({ mergeable: Boolean(e.data?.mergeable), ticket: typeof e.data?.ticket === 'string' ? e.data.ticket : null });
+          setState('in_use');
+        }
       }
     };
     const id = setInterval(() => void check(), 1500);
@@ -46,5 +54,5 @@ export function useLinkTelegram(onLinked: () => void) {
     return () => { alive = false; clearInterval(id); sub.remove(); };
   }, [state, onLinked]);
 
-  return { state, start, reset: () => setState('idle') };
+  return { state, inUse, start, reset: () => { setInUse(null); setState('idle'); } };
 }

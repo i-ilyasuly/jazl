@@ -43,12 +43,17 @@ function Gate() {
   const sys = useSys();
   const list = useStaffList();
   const cur = useCurrent();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [err, setErr] = useState<unknown>(null);
+  const urlVenue = new URLSearchParams(search).get("v");
   useEffect(() => {
     if (!s) { resetStaff(); clearCache(); return; }
     if (list === null) loadStaff().then(() => setErr(null), setErr);
   }, [s, list]);
+  useEffect(() => {
+    if (!urlVenue || !list) return;
+    if (activeOf(list).some((x) => x.venue.id === urlVenue) && cur?.venue.id !== urlVenue) pickVenue(urlVenue);
+  }, [urlVenue, list, cur?.venue.id]);
 
   if (sys?.kind === "maintenance") return <Full icon={<Wrench size={22} />} tone="amber" title={L("Техникалық жұмыстар", "Технические работы")} text={sys.text || L("Жақында ораламыз. Сатылған пакеттер жарамды.", "Скоро вернёмся. Проданные пакеты действуют.")} action={<button className="btn secondary" onClick={() => location.reload()}>{L("Қайта тексеру", "Проверить снова")}</button>} />;
   if (!s) return <Login />;
@@ -70,7 +75,9 @@ function Gate() {
             <Out />
           </div>} />;
   }
-  if (!cur) return <Picker />;
+  const urlCur = urlVenue ? act.find((x) => x.venue.id === urlVenue) : null;
+  if (!cur && !urlCur) return <Picker />;
+  if (!cur && urlCur) return <div className="content" style={{ margin: "0 auto" }}><PageSkeleton /></div>;
   return (
     <>
       {sys?.kind === "offline" && <div className="banner red" style={{ position: "fixed", top: 12, left: "50%", transform: "translateX(-50%)", zIndex: 60 }}><WifiOff size={16} /><span className="t-s">{L("Желі жоқ. Қосылғанда дерек өзі жаңарады.", "Нет сети. Данные обновятся при подключении.")}</span></div>}

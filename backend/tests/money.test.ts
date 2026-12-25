@@ -98,16 +98,30 @@ d("Ақша есебі", () => {
     expect((await q("select coalesce(sum(\"left\"),0)::int s from app.bonuses where user_id=$1 and kind='manual'", [uid]))[0].s).toBe(bonusAfterBuy + 1000);
   });
 
-  it("қайтару: провайдер қабылдамаса — failed, Басқару қайта жібере алады", async () => {
+  it("қайтару: банк бірден бас тартса — rollback (active + 409); async pending болса — refunding → Басқару қайта жіберіп аяқтайды", async () => {
     const r = await buy({}, 802);
     await q("update app.payments set external_id = 'test_fail_' || id where pack_id=$1", [r.pack.id]);
-    const x = await pj(`/v1/packs/${r.pack.id}/refund`, {}, 802);
-    expect(x).toMatchObject({ ok: true, cash: 6000, refundStatus: "failed" });
-    expect((await q("select refund_status, refund_failure from app.payments where pack_id=$1", [r.pack.id]))[0]).toEqual({ refund_status: "failed", refund_failure: "declined" });
-    const { pushRefund } = await import("../src/refund.js");
+    const res = await post(`/v1/packs/${r.pack.id}/refund`, {}, 802);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ ok: false, error: "refund_failed", reason: "declined" });
+    expect((await q("select status from app.packs where id=$1", [r.pack.id]))[0].status).toBe("active");
+    // Async pending кейсін тексерейік: refunding → Басқару pushRefund қайта жібереді → done + refunded
+    const { pushRefund, finalizeRefund } = await import("../src/refund.js");
     const pid = (await q("select id from app.payments where pack_id=$1", [r.pack.id]))[0].id;
-    await q("update app.payments set external_id = 'test_ok_' || id where id=$1", [pid]);
+    await q("update app.packs set status = 'refunding' where id=$1", [r.pack.id]);
+    const [pkInfo] = await q(
+      `select p.user_id, p.price_paid, p.units_total, o.venue_id, o.title, o.unit_name, v.name as venue_name
+       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = $1`,
+      [r.pack.id],
+    );
+    await q(
+      "update app.payments set refund_status = 'failed', refund_failure = 'declined', external_id = 'test_ok_' || id, meta = coalesce(meta, '{}'::jsonb) || $2::jsonb where id=$1",
+      [pid, JSON.stringify({ pendingRefund: { packId: r.pack.id, userId: pkInfo.user_id, prevStatus: "active", giftId: null, cash: 6000, bonus: 0, pricePaid: Number(pkInfo.price_paid), unitsTotal: Number(pkInfo.units_total), venueId: pkInfo.venue_id, title: pkInfo.title, unitName: pkInfo.unit_name, venueName: pkInfo.venue_name, address: null } })],
+    );
     expect(await pushRefund(dbh.db, cfg, pid)).toBe("done");
+    expect(await finalizeRefund(dbh.db, cfg, pid)).toBeNull();
+    expect((await q("select status from app.packs where id=$1", [r.pack.id]))[0].status).toBe("refunded");
+    expect((await q("select status, refund_status from app.payments where id=$1", [pid]))[0]).toEqual({ status: "refunded", refund_status: "done" });
   });
 
   it("қайта алынған пакетті қайтарса — көшірілген бірліктер ескі пакетке оралады", async () => {

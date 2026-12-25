@@ -62,7 +62,9 @@ export async function checkLimits(db: Exec, offer: { id: string; rules: unknown 
 export async function venueOutstanding(db: Exec, venueId: string): Promise<number> {
   const [r] = (await db.execute(sql`select coalesce(sum(${sql.raw("(p.value_total - floor(p.value_total::numeric * (p.units_total - p.units_left) / greatest(p.units_total, 1)))")}), 0)::bigint as v
     from app.packs p join app.offers o on o.id = p.offer_id
-    where o.venue_id = ${venueId} and p.units_left > 0 and (p.status = 'active' or (p.status = 'pending_payment' and p.created_at > now() - interval '2 hours'))`)).rows as { v: string }[];
+    where o.venue_id = ${venueId} and p.units_left > 0
+      and (p.status = 'active' or (p.status = 'pending_payment' and p.created_at > now() - interval '2 hours'
+        and exists (select 1 from app.payments y where (y.pack_id = p.id or (y.meta->'packIds') @> to_jsonb(p.id::text)) and y.status in ('created','pending'))))`)).rows as { v: string }[];
   return Number(r?.v ?? 0);
 }
 export const venueCapOf = (v: { monthlyRevenue: number | null; liabilityCap: number | null }, s: { venueLiabilityPct: number; venueLiabilityDefault: number }) =>

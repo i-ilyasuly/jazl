@@ -49,15 +49,20 @@ export default function Rebuy() {
   if (!pack || !vm || !raw || raw.status !== 'active' || pack.rebuyClosed) return <Redirect href="/packs" />;
   if (!carryOpen(pack, now)) return <Redirect href={{ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }} />;
 
-  const same = sizes.find((x) => x.units === pack.unitsTotal) ?? sizes[0];
-  const bigger = sizes.filter((x) => x.units > same.units).sort((a, b) => a.units - b.units)[0];
+  const boughtUnits = Math.max(1, pack.unitsTotal - (pack.carriedIn ?? 0));
+  const rawSame = sizes.find((x) => x.units === boughtUnits) ?? sizes[0];
+  const offPct = pack.offPeak && raw.rules?.offPeak ? raw.rules.offPeak.pct : 0;
+  const adjPrice = (pr: number) => (offPct ? Math.round((pr * (100 - offPct)) / 100 / 10) * 10 : pr);
+  const same: OfferSize = { ...rawSame, price: adjPrice(rawSame.price) };
+  const rawBigger = sizes.filter((x) => x.units > same.units).sort((a, b) => a.units - b.units)[0];
+  const bigger: OfferSize | undefined = rawBigger ? { ...rawBigger, price: adjPrice(rawBigger.price) } : undefined;
   const options: { key: string; title: string; size: OfferSize; save: number }[] = [
     { key: 'same', title: t('Сол пакет'), size: same, save: 0 },
     ...(bigger ? [{ key: 'big', title: t('Үлкенірек'), size: bigger, save: Math.round((same.price / same.units) * bigger.units - bigger.price) }] : []),
   ];
   const opt = options.find((o) => o.size.units === pick) ?? options[0];
   const size = opt.size;
-  const left = carryUnits(packs.data, pack.offerSlug, pack.id, now);
+  const left = carryUnits(packs.data, pack.offerSlug, pack.id, now, Boolean(pack.offPeak));
   const all = left + size.units;
   const d = daysLeft(pack.validUntil);
   const expired = Date.parse(pack.validUntil) < now;

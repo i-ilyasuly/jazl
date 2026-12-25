@@ -90,17 +90,17 @@ export const TXT = {
       kk: "<b>Medeo қалай жұмыс істейді</b>\n\n1️⃣ Ұсынысты таңдап, пакетті бір рет төлеңіз\n2️⃣ Кассада «Medeo бойынша» деп айтып, QR-ды сканерлеңіз\n3️⃣ Әр жолы бір бірлік шегеріледі, үнем сізде қалады\n\n" + faq(
         f.bonus ? "<b>Пакетті қолданбай қалсам ше?</b>\nМерзімі өтіп, бірліктер қалса — олардың құны Medeo бонусы болып қайтады, сол мекемеде келесі сатып алуда жұмсайсыз." : "<b>Пакетті қолданбай қалсам ше?</b>\nМерзімі өткен соң 3 күн ішінде қайта алсаңыз, қалғаны жаңа пакетке көшеді. Әйтпесе күйеді.",
         "<b>Қайтаруға бола ма?</b>\nБірде-бір бірлік қолданылмаса, 14 күн ішінде ақша толық қайтарылады.",
-        (f.extendFree || f.extendPaid) && "<b>Мерзімін ұзартуға бола ма?</b>\nИә, пакет бетінде «Мерзімін ұзарту» бар.",
+        (f.extendFree || f.extendPaid) && (f.extendFree && f.extendPaid ? "<b>Мерзімін ұзартуға бола ма?</b>\nИә, пакет бетінде «Мерзімін ұзарту» бар: 7 күн — бір рет тегін, 14 күн — 1 000 ₸, 30 күн — 2 000 ₸." : f.extendFree ? "<b>Мерзімін ұзартуға бола ма?</b>\nИә, пакет бетінде 7 күнге бір рет тегін ұзартуға болады." : "<b>Мерзімін ұзартуға бола ма?</b>\nИә, пакет бетінде ақылы ұзарту бар: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸."),
         f.gifts && "<b>Досыма сыйласам ше?</b>\nҰсыныс бетінде «Сыйлау» — сілтемені досыңызға жібересіз."),
       ru: "<b>Как работает Medeo</b>\n\n1️⃣ Выберите предложение и оплатите пакет один раз\n2️⃣ На кассе скажите «по Medeo» и отсканируйте QR\n3️⃣ Каждый раз списывается одна единица, а экономия остаётся у вас\n\n" + faq(
         f.bonus ? "<b>А если не успею использовать?</b>\nЕсли срок истёк и единицы остались — их стоимость вернётся бонусом Medeo на следующую покупку в том же заведении." : "<b>А если не успею использовать?</b>\nКупите снова в течение 3 дней после окончания срока — остаток перейдёт в новый пакет. Иначе он сгорит.",
         "<b>Можно вернуть деньги?</b>\nЕсли не использована ни одна единица — в течение 14 дней вернём полностью.",
-        (f.extendFree || f.extendPaid) && "<b>Можно продлить срок?</b>\nДа, на странице пакета есть «Продлить срок».",
+        (f.extendFree || f.extendPaid) && (f.extendFree && f.extendPaid ? "<b>Можно продлить срок?</b>\nДа, на странице пакета есть «Продлить срок»: 7 дней — один раз бесплатно, 14 дней — 1 000 ₸, 30 дней — 2 000 ₸." : f.extendFree ? "<b>Можно продлить срок?</b>\nДа, на странице пакета можно один раз бесплатно продлить на 7 дней." : "<b>Можно продлить срок?</b>\nДа, на странице пакета доступно платное продление: 14 дней — 1 000 ₸, 30 дней — 2 000 ₸."),
         f.gifts && "<b>Можно подарить другу?</b>\nНа странице предложения нажмите «Подарить» и отправьте ссылку."),
       en: "<b>How Medeo works</b>\n\n1️⃣ Pick an offer and pay for the pack once\n2️⃣ At the counter, say “with Medeo” and scan the QR code\n3️⃣ Each time, one use comes off your pack, and you keep the savings\n\n" + faq(
         f.bonus ? "<b>What if I don't use it all?</b>\nIf the pack expires with uses left, their value comes back as a Medeo bonus for your next purchase at the same place." : "<b>What if I don't use it all?</b>\nBuy again within 3 days after the pack expires, and what's left moves to your new pack. Otherwise it expires.",
         "<b>Can I get a refund?</b>\nIf you haven't used anything, we'll refund the full amount within 14 days.",
-        (f.extendFree || f.extendPaid) && "<b>Can I extend it?</b>\nYes, the pack page has “Extend”.",
+        (f.extendFree || f.extendPaid) && (f.extendFree && f.extendPaid ? "<b>Can I extend it?</b>\nYes, the pack page has “Extend”: 7 days once for free, 14 days — 1,000 ₸, 30 days — 2,000 ₸." : f.extendFree ? "<b>Can I extend it?</b>\nYes, on the pack page you can extend once by 7 days for free." : "<b>Can I extend it?</b>\nYes, on the pack page you can extend for a fee: 14 days — 1,000 ₸, 30 days — 2,000 ₸."),
         f.gifts && "<b>Can I gift it to a friend?</b>\nOn the offer page, tap “Gift” and send the link."),
     };
   },

@@ -22,7 +22,7 @@ export type BonusItem = { id: string; kind: string; amount: number; left: number
 export type Bonus = { balance: number; nextExpiry: string | null; items: BonusItem[] };
 export type Favorite = { slug: string; title: string; status: string; price: number; units: number; unitName: string; discountPct: number; photo: string | null; venue: { name: string; slug: string; kind: Kind }; addedAt: string };
 export type InboxItem = { id: string; text: string; start: string | null; url: string | null; read: boolean; createdAt: string };
-export type Purchase = { id: string; at: string; amount: number; bonus: number; total: number; method: string; label: string; auto: boolean; status: 'paid' | 'refunded'; refunded: number; count: number;
+export type Purchase = { id: string; at: string; amount: number; bonus: number; total: number; method: string; label: string; auto: boolean; status: 'paid' | 'refunded' | 'refunding' | 'refund_failed'; refundStatus?: string | null; refunded: number; count: number;
   title: string | null; units: number | null; unitName: string | null; venue: string | null; kind: Kind | null; photo: string | null; packId: string | null };
 export type Gift = { id: string; code: string; dir: 'sent' | 'got'; status: string; title: string; venue: string; from: string | null; message: string | null; expiresAt: string; createdAt: string };
 
@@ -73,6 +73,22 @@ export function useGifts() {
   return useQuery({ queryKey: ['gifts', has], queryFn: () => api.get<{ gifts: Gift[] }>('/v1/gifts').then((r) => r.gifts), enabled: on, staleTime: 30_000 });
 }
 
+export type DeletePreview = {
+  blockers: ('venue_staff' | 'admin' | 'active_orders' | 'pending_refunds')[];
+  activePacks: number;
+  carryPacks: number;
+  pendingGifts: number;
+  activeOrders: number;
+  pendingRefunds: number;
+  bonus: number;
+  totalValue: number;
+};
+
+export function useDeletePreview(open: boolean) {
+  const on = useSigned();
+  return useQuery({ queryKey: ['delete-preview'], queryFn: () => api.get<DeletePreview>('/v1/me/delete-preview'), enabled: on && open, staleTime: 0 });
+}
+
 /** Жіберілген, әлі қабылданбаған сыйлықты қайтарып алу: пакет өзіңізге оралады (сервер: /v1/gifts/:code/cancel) */
 export const cancelGift = (code: string) => api.post(`/v1/gifts/${encodeURIComponent(code)}/cancel`, {});
 export const markRead = (b: { ids: string[] } | { all: true }) => api.post<{ unread: number }>('/v1/me/inbox/read', b);
@@ -83,6 +99,7 @@ export const removeCard = (id: string) => api.post(`/v1/cards/${encodeURICompone
 export const deleteAccount = () => api.del<{ forfeited?: unknown }>('/v1/me', { confirm: 'DELETE' }, { headers: pinHeaders() });
 export const setPin = (pin: string, old?: string) => api.post('/v1/me/pin', old ? { pin, old } : { pin });
 export const dropPin = (pin: string) => api.del('/v1/me/pin', { pin });
+export const dropBioServer = () => api.del('/v1/me/pin/bio');
 
 /** Тіл не қала ауысқанда сервер аударатын деректерді қайта сұрау */
 export function useRefetchLocalized() {

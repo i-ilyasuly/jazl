@@ -9,7 +9,7 @@ import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFeature } from '@/lib/features';
 
-export type PayConfig = { live: boolean; /** xPayment қосулы: Kaspi нақты Kaspi арқылы өтеді */ kaspi?: boolean; hosted: { id: string; test: boolean; qr: boolean }[] };
+export type PayConfig = { live: boolean; /** xPayment қосулы: Kaspi нақты Kaspi арқылы өтеді */ kaspi?: boolean; hosted: { id: string; test: boolean; qr: boolean; installment?: boolean }[] };
 /** homebank — «Halyk арқылы төлеу»: Homebank қосымшасында растау (сервер HALYK_QR=on болса, payments/config hosted[].qr) */
 export type Method = 'kaspi' | 'card' | 'installment' | 'homebank' | 'test';
 
@@ -29,10 +29,10 @@ export function useBonus(slug: string) {
   });
 }
 
-export type PackOut = { id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string };
+export type PackOut = { id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string; source?: string };
 export type Receipt = { id: string; no: string; total: number } | null;
 export type PayResult =
-  | { status: 'paid'; paymentId: string; pack: PackOut; receipt: Receipt; carried?: number; gift?: { code: string } | null; gifts?: { code: string; expiresAt: string }[] }
+  | { status: 'paid'; paymentId: string; kind?: string; extend?: { days: number; price: number }; pack: PackOut | null; receipt: Receipt; carried?: number; gift?: { code: string } | null; gifts?: { code: string; expiresAt: string }[] }
   | { status: 'action_required'; paymentId: string; confirmUrl: string | null };
 
 /** Идемпотенттілік кілті — H5 · C3: криптографиялық кездейсоқ (expo-crypto), Math.random емес */
@@ -46,16 +46,25 @@ export function useCards() {
 }
 
 export type GiftReq = { message?: string; anonymous: boolean; toPhone?: string; toUsername?: string; count?: number };
-export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean; gift?: GiftReq; fromPackId?: string; kaspiPhone?: string }) {
+export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean; gift?: GiftReq; fromPackId?: string; kaspiPhone?: string; expectedPrice?: number }) {
   const card = b.method === 'card' && b.cardId ? { id: b.cardId }
     : b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: Boolean(b.save) }
     : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true }
     : b.method === 'homebank' ? { hosted: true, provider: 'halyk' as const, qr: true } : undefined;
   const method = b.method === 'installment' || b.method === 'homebank' ? 'card' : b.method;
-  return api.post<PayResult>('/v1/purchases', { offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey, useBonus: b.useBonus || undefined, ...(b.kaspiPhone && method === 'kaspi' ? { kaspiPhone: '+' + b.kaspiPhone } : {}), ...(card ? { card } : {}), ...(b.gift ? { gift: b.gift } : {}), ...(b.fromPackId ? { fromPackId: b.fromPackId } : {}) });
+  return api.post<PayResult>('/v1/purchases', {
+    offerSlug: b.offerSlug, units: b.units, method, idempotencyKey: b.idempotencyKey,
+    useBonus: b.useBonus || undefined,
+    ...(b.expectedPrice !== undefined ? { expectedPrice: b.expectedPrice } : {}),
+    ...(b.kaspiPhone && method === 'kaspi' ? { kaspiPhone: '+' + b.kaspiPhone } : {}),
+    ...(card ? { card } : {}),
+    ...(b.gift ? { gift: b.gift } : {}),
+    ...(b.fromPackId ? { fromPackId: b.fromPackId } : {}),
+  });
 }
 
 export const paymentStatus = (id: string) => api.get<PayResult>(`/v1/payments/${encodeURIComponent(id)}`);
+export const cancelPayment = (id: string) => api.post<{ cancelled?: boolean }>(`/v1/payments/${encodeURIComponent(id)}/cancel`, {});
 export const testConfirm = (id: string, approve: boolean) => api.post<PayResult>(`/v1/payments/${encodeURIComponent(id)}/test-3ds`, { approve });
 export const setWait = (slug: string, on: boolean) => api.post(`/v1/offers/${encodeURIComponent(slug)}/wait`, { on });
 /** «Ашылғанда хабарлау» қосылған ұсыныстар (сервер: /v1/waits) */
@@ -73,6 +82,10 @@ export function payError(code: string | undefined, reason?: string): string {
     if (reason === 'no_kaspi_client') return 'Бұл нөмір Kaspi.kz-те тіркелмеген';
     return 'Төлем өтпеді';
   }
+  if (code === 'price_changed') return 'Баға жаңарды — жаңа бағаны тексеріп, қайта басыңыз';
+  if (code === 'active_orders') return 'Алдымен белсенді тапсырысты аяқтаңыз не бас тартыңыз';
+  if (code === 'off_peak_mismatch') return 'Бос сағат пакеті тек бос сағат пакетіне көшеді';
+  if (code === 'payment_in_progress') return 'Алдыңғы төлем әлі тексерілуде. Сәл күтіңіз';
   if (code === 'payment_method_unavailable' || code === 'provider_unavailable') return 'Бұл тәсіл әзірге қолжетімсіз. Басқа тәсілді таңдаңыз';
   if (code === 'feature_off') return 'Бұл мүмкіндік қазір өшірулі';
   if (code === 'bad_phone') return 'Нөмір дұрыс емес';

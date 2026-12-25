@@ -11,12 +11,13 @@
 // төменде «Бас тарту» + «Ауыстыру» және 2 сағат ережесі; бас тарту парағы (2 сағаттан көп қалса тегін — жасыл, аз қалса — сары ескерту).
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { useCatalog } from '@/catalog/api';
 import { WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
 import { distanceKm, fmtKm, nameOf } from '@/catalog/model';
@@ -32,6 +33,7 @@ import { dayMonth, hhmm, useNow, wall } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
 import { BigButton, NavCircle, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
@@ -49,13 +51,14 @@ export default function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const { status, requireAuth } = useAuth();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const reduce = useReducedMotion();
   const ins = useSafeAreaInsets();
   const toast = useToast();
   const { coords } = useLocation();
-  const ordersQ = useOrders();
+  const ordersQ = useOrders(id);
   const packsQ = usePacks();
   const refresh = useRefreshPacks();
   const cat = useCatalog();
@@ -64,6 +67,12 @@ export default function TicketScreen() {
   const now = useNow(30_000);
   const [busy, setBusy] = useState(false);
   const o = ordersQ.data?.find((x) => x.id === id);
+  const prevStatus = useRef<Order['status'] | undefined>(undefined);
+  useEffect(() => {
+    const prev = prevStatus.current;
+    prevStatus.current = o?.status;
+    if (prev && LIVE.includes(prev) && o?.status && !LIVE.includes(o.status)) void packsQ.refetch();
+  }, [o?.status, packsQ]);
   const pack = packsQ.data?.find((p) => p.id === o?.packId);
   const vm = usePackVM(pack);
   const brQ = usePackBranches(o?.packId);
@@ -88,7 +97,27 @@ export default function TicketScreen() {
     </Pressable>
   );
 
+  if (status !== 'signedIn') {
+    return (
+      <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-guest">
+        <View style={{ alignItems: 'center', paddingVertical: z(40), gap: z(12) }}>
+          <Text type="h2" align="center">{t('Көру үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} onPress={() => requireAuth(`/ticket/${encodeURIComponent(id ?? '')}`)} />
+        </View>
+      </Page>
+    );
+  }
   if (!o) {
+    if (ordersQ.isSuccess || ordersQ.isError) {
+      return (
+        <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-missing">
+          <View style={{ alignItems: 'center', paddingVertical: z(40), gap: z(12) }}>
+            <Text type="h2" align="center">{t('Тапсырыс табылмады')}</Text>
+            <Button variant="secondary" title={t('Артқа')} onPress={close} />
+          </View>
+        </Page>
+      );
+    }
     return (
       <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-loading">
         <Skeleton height={z(104)} radius={z(16)} /><Skeleton height={z(32)} /><Skeleton height={z(164)} radius={z(24)} />
@@ -144,8 +173,8 @@ export default function TicketScreen() {
   const progress = Math.min(0.9, Math.max(0.15, elapsed / PREP_MS));
   const stages = [t('Қабылданды'), t('Дайындалуда'), t('Дайын')];
   const showCode = live;
-  const shut = plan && live && Boolean(o.closed); // мекеме бұл уақытты жауып тастады
-  const free = plan && at ? shut || at.getTime() - now >= FREE_MS : o.status === 'sent';
+  const shut = live && Boolean(o.closed); // мекеме бұл уақытты жауып тастады (plan және now екеуінде де, #12)
+  const free = plan && at ? shut || at.getTime() - now >= FREE_MS : shut || o.status === 'sent';
 
   const bottom = !live ? undefined : plan ? (
     <>
@@ -155,10 +184,10 @@ export default function TicketScreen() {
       </View>
       <Text type="caption" color="ink3" align="center">{shut ? t('Мекеме жабық болатындықтан, ауыстыру мен бас тарту тегін') : t('2 сағат қалғанша ауыстыру мен бас тарту тегін')}</Text>
     </>
-  ) : o.status === 'ready' ? undefined : (
+  ) : o.status === 'ready' && !shut ? undefined : (
     <>
       <BigButton testID="order-cancel" tone="soft" title={t('Тапсырыстан бас тарту')} disabled={!free} busy={busy} onPress={() => setAsk(true)} />
-      <Text type="caption" color="ink3" align="center">{free ? tt('Мекеме қабылдағанша · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
+      <Text type="caption" color="ink3" align="center">{shut ? t('Мекеме жабық болатындықтан, бас тарту тегін') : free ? tt('Мекеме қабылдағанша · {0} пакетке қайтады', [unit]) : t('Мекеме қабылдады — енді бас тарту мүмкін емес')}</Text>
     </>
   );
 

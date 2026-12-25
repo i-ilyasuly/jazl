@@ -66,6 +66,9 @@ export const telegramLinkPoll = (token: string) => api.post<SignedIn | { ok: fal
 /** Telegram-ды аккаунтқа байлау (кірген клиент): кілт — telegramLinkStart, растауды күту; басқа аккаунтта болса — 409 identity_in_use */
 export const telegramLinkConfirm = (token: string) => api.post<{ ok: true } | { ok: false; error: 'pending' }>('/v1/me/identities/telegram/poll', { token });
 
+/** Бос аккаунтты бұрынғы аккаунтпен біріктіру (#24) */
+export const mergeAccount = (ticket: string) => api.post<SignedIn>('/v1/me/merge', { ticket, client: clientInfo() });
+
 /** Сервер қатесінің кілті: қазақша мәтін (t арқылы аударылады). retryIn/left — үлгіде қолданылады. */
 export function otpError(e: unknown): { key: string; vals?: unknown[] } {
   if (e instanceof NetworkError) return { key: 'Интернет жоқ. Байланысты тексеріп, қайта көріңіз' };

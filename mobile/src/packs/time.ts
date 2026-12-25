@@ -28,15 +28,16 @@ export const monthIn = (m: number, lang: Lang) => byLang(lang, { kk: MONTH_IN_KK
 export const monthShort = (m: number, lang: Lang) => byLang(lang, { kk: MONTH_SHORT_KK, ru: MONTH_SHORT_RU, en: MON_EN.map((x) => x.toUpperCase()) })[m];
 
 /** Күн сөзі: бүгін / кеше / ертең, әйтпесе «12 қараша» (ағылшыншада «Nov 12») */
-export function dayWord(iso: string | Date, lang: Lang, t: (s: string) => string, now = new Date()) {
-  const d = new Date(iso);
-  const diff = Math.round((dayStart(d) - dayStart(now)) / 86_400_000);
+export function dayWord(iso: string | Date, lang: Lang, t: (s: string) => string, now: Date | number = new Date()) {
+  const d = wall(iso);
+  const n = wall(now);
+  const diff = Math.round((dayStart(d) - dayStart(n)) / 86_400_000);
   if (diff === 0) return t('бүгін');
   if (diff === -1) return t('кеше');
   if (diff === 1) return t('ертең');
   return dayMonth(d, lang);
 }
-export const when = (iso: string, lang: Lang, t: (s: string) => string) => `${dayWord(iso, lang, t)}, ${hhmm(new Date(iso))}`;
+export const when = (iso: string, lang: Lang, t: (s: string) => string) => `${dayWord(iso, lang, t)}, ${hhmm(wall(iso))}`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Қазіргі уақыт (рендер таза болуы үшін — күйде; минут сайын жаңарады) */

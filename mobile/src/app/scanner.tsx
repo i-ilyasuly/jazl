@@ -16,7 +16,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { prefs } from '@/lib/prefs';
 import { cameraGranted, setCameraGranted } from '@/lib/camera';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolateColor, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,10 +27,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
-import { actionError, activePacks, carryUnits, daysLeft, newKey, qrByCode, redeem, resolveQr, usePacks, useRefreshPacks, type QrInfo, type RedeemOut } from '@/packs/api';
+import { actionError, activePacks, carryUnits, daysLeft, newKey, qrByCode, redeem, resolveQr, useOrders, usePacks, useRefreshPacks, type Order, type QrInfo, type RedeemOut } from '@/packs/api';
 import { Thumb } from '@/packs/parts';
 import { hasBioSecret, tryBio } from '@/packs/bio';
 import { usePinGate } from '@/packs/PinSheet';
+import { useNow } from '@/packs/time';
 import { usePackVMs, type PackVM } from '@/packs/view';
 import { ScanDone } from '@/packs/ScanDone';
 import { AltBody, CodeBody, EmptyBody, FailBody, OtherBody, PERM_BG, PermBody } from '@/packs/ScanSheets';
@@ -74,10 +75,28 @@ export default function Scanner() {
   const reduce = useReducedMotion();
   const [perm, ask] = useCameraPermissions();
   const packsQ = usePacks();
+  const ordersQ = useOrders();
+  const nowMs = useNow(60_000);
   const auth = useAuth();
-  const vms = usePackVMs(activePacks(packsQ.data));
+  const settleCountByPack = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const o of ordersQ.data ?? []) {
+      if (o.type !== 'plan' || !(['sent', 'accepted', 'ready'] as Order['status'][]).includes(o.status) || !o.scheduledAt) continue;
+      const t = Date.parse(o.scheduledAt);
+      if (t >= nowMs - 3 * 3600_000 && t <= nowMs + 3 * 3600_000) m.set(o.packId, (m.get(o.packId) ?? 0) + 1);
+    }
+    return m;
+  }, [ordersQ.data, nowMs]);
+  const scannablePacks = useMemo(() => {
+    const base = activePacks(packsQ.data, nowMs);
+    const ids = new Set(base.map((p) => p.id));
+    // Соңғы бірліктегі жоспар (#9): unitsLeft === 0 болса да, ±3 сағатта тірі жоспары бар пакет сканерде көрінеді
+    const extra = (packsQ.data ?? []).filter((p) => !ids.has(p.id) && p.unitsLeft === 0 && (settleCountByPack.get(p.id) ?? 0) > 0 && Date.parse(p.validUntil) > nowMs);
+    return [...base, ...extra];
+  }, [packsQ.data, settleCountByPack, nowMs]);
+  const vms = usePackVMs(scannablePacks);
   // Таусылған пакеттер (v3-k): осы мекемеде белсенді пакет жоқ, бірақ жақында таусылғаны бар — «Сол пакетті қайта алу»
-  const usedVms = usePackVMs(packsQ.data?.filter((p) => p.unitsLeft === 0));
+  const usedVms = usePackVMs(packsQ.data?.filter((p) => p.unitsLeft === 0 && (settleCountByPack.get(p.id) ?? 0) === 0));
   // Қай пакеттен шегеріледі: «Қолдану»-дан келсе — сол пакет; рамка астындағы «Ауыстыру» арқылы басқасына ауысады
   const [chosenId, setChosenId] = useState<string | undefined>(wantedId);
   const scannable = vms.filter((x) => !x.planOnly);
@@ -87,7 +106,10 @@ export default function Scanner() {
   const [stage, setStage] = useState<Stage>({ k: 'scan' });
   const [torch, setTorch] = useState(false);
   const [bio, setBio] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const lock = useRef(false);
+  const inFlight = useRef(false);
+  const idem = useRef<{ sig: string; key: string } | null>(null);
 
   // Биометрия: құрылғыда бапталған және Профиль → Қауіпсіздік-те өшірілмеген болса
   useEffect(() => { void prefs.get('bio').then((p) => (p === '0' ? false : LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)))).then(setBio).catch(() => setBio(false)); }, []);
@@ -99,8 +121,17 @@ export default function Scanner() {
   useEffect(() => { if (qrParam && auth.status === 'guest') { goBack(); auth.requireAuth(`/scanner?qr=${encodeURIComponent(qrParam)}`); } }, [qrParam, auth.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (title: string, text: string, icon?: IconName, tips?: boolean) => { haptic.error(); setStage({ k: 'error', title, text, icon, tips }); };
-  const again = () => { lock.current = false; setStage({ k: 'scan' }); };
+  const again = () => { lock.current = false; inFlight.current = false; setSubmitting(false); setStage({ k: 'scan' }); };
   const carryOf = (vm: PackVM) => { const n = carryUnits(packsQ.data, vm.pack.offerSlug); return { n, word: vm.unitWord(n) }; };
+  const effectiveLeftOf = (vm: PackVM) => vm.pack.unitsLeft + (settleCountByPack.get(vm.pack.id) ?? 0);
+
+  const confirmWith = (qr: string, info: QrInfo, vm: PackVM) => {
+    const units = info.units ?? (info.amount && vm.unitPrice ? Math.round(info.amount / vm.unitPrice) : 1);
+    const effLeft = effectiveLeftOf(vm);
+    if (units > effLeft) return fail(t('Бірлік жеткіліксіз'), tt('Кассир {0} енгізді, пакетте {1} қалды.', [`${units} ${vm.unitWord(units)}`, `${effLeft} ${vm.unitWord(effLeft)}`]));
+    haptic.success();
+    setStage({ k: 'confirm', qr, info, vm, units });
+  };
 
   async function onQr(raw: string) {
     if (lock.current) return;
@@ -119,13 +150,18 @@ export default function Scanner() {
         }
         return fail(t('Бұл Medeo QR-ы емес'), t('Кассадағы Medeo терминалының экранындағы QR-ды сканерлеңіз.'));
       }
+      if (code && ['qr_used', 'qr_cancelled', 'qr_expired', 'branch_closed', 'branch_not_found', 'static_qr_disabled'].includes(code)) {
+        return fail(t('QR қабылданбады'), t(actionError(code)));
+      }
       // Duet 2 · 27 v3-i: «QR оқылмады» — себебі + 3 кеңес (фонарь, 15–20 см, QR-ды жаңарту)
       return fail(t('QR оқылмады'), t('Камера кодты тани алмады. Мыналар көмектеседі:'), undefined, true);
     }
+    if (!info.valid) return fail(t('Бұл Medeo QR-ы емес'), t('Кассадағы Medeo терминалының экранындағы QR-ды сканерлеңіз.'));
     if (info.expired) return fail(t('QR-дың мерзімі өтті'), t('Кассирден жаңа QR шығаруды сұраңыз — ол 30 секунд жарамды.'), 'clock');
     const here = vms.filter((x) => x.venueSlug === info.venue.slug && !x.planOnly && (!info.offer || x.pack.offerSlug === info.offer.slug));
     const wanted = vms.find((x) => x.pack.id === chosenId);
-    const vm = here.find((x) => x.pack.id === chosenId) ?? here[0];
+    const preferred = here.find((x) => (settleCountByPack.get(x.pack.id) ?? 0) > 0) ?? here[0];
+    const vm = here.find((x) => x.pack.id === chosenId) ?? preferred;
     if (!vm) {
       // v3-k: осы мекемедегі пакет таусылған болса — қайта алу ұсынысы; әйтпесе v3-j (басқа мекеменің QR-ы)
       const gone = usedVms.filter((x) => x.venueSlug === info.venue.slug && (!info.offer || x.pack.offerSlug === info.offer.slug))
@@ -135,43 +171,61 @@ export default function Scanner() {
       return setStage({ k: 'other', qr: raw, info, alt: null });
     }
     if (wanted && wanted.venueSlug !== info.venue.slug) { haptic.warning(); return setStage({ k: 'other', qr: raw, info, alt: vm }); }
-    const units = info.units ?? (info.amount && vm.unitPrice ? Math.round(info.amount / vm.unitPrice) : 1);
-    if (units > vm.pack.unitsLeft) return fail(t('Бірлік жеткіліксіз'), tt('Кассир {0} енгізді, пакетте {1} қалды.', [`${units} ${vm.unitWord(units)}`, `${vm.pack.unitsLeft} ${vm.unitWord(vm.pack.unitsLeft)}`]));
-    haptic.success();
-    setStage({ k: 'confirm', qr: raw, info, vm, units });
+    confirmWith(raw, info, vm);
   }
 
   const confirm = async (s: Extract<Stage, { k: 'confirm' }>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
     if (bio) {
       // PIN қойылған және биометрия құпиясы бар — бір рет саусақ/бет: сервер токенін де алады (PIN парағы шықпайды)
       if (await hasBioSecret()) {
-        if ((await tryBio(t('Бірлікті жұмсауды растау'), t('Бас тарту'))) === 'cancel') return;
+        const b = await tryBio(t('Бірлікті жұмсауды растау'), t('Бас тарту'));
+        if (b === 'cancel' || b === 'locked') {
+          if (b === 'locked') fail(t('Қате'), t('Тым көп қате. Біраз уақыттан кейін қайталаңыз'));
+          inFlight.current = false; setSubmitting(false); return;
+        }
       } else {
         const r = await LocalAuthentication.authenticateAsync({ promptMessage: t('Бірлікті жұмсауды растау'), cancelLabel: t('Бас тарту') }).catch(() => ({ success: false }));
-        if (!r.success) return;
+        if (!r.success) { inFlight.current = false; setSubmitting(false); return; }
       }
     }
     setStage({ k: 'busy' });
-    const key = newKey();
+    const sig = `${s.vm.pack.id}|${s.qr}|${s.units}`;
+    const key = idem.current?.sig === sig ? idem.current.key : newKey();
+    idem.current = { sig, key };
+    const settleN = settleCountByPack.get(s.vm.pack.id) ?? 0;
+    const effLeft = s.vm.pack.unitsLeft + settleN;
+    const afterLeft = Math.max(0, effLeft - s.units);
     gate(async () => {
       const out = await redeem({ packId: s.vm.pack.id, qr: s.qr, units: s.units, idempotencyKey: key });
+      inFlight.current = false;
+      setSubmitting(false);
+      idem.current = null;
       haptic.success();
       setStage({ k: 'done', info: s.info, vm: s.vm, out });
       void refresh();
     }, (e) => {
-      const code = e instanceof ApiError ? e.code : undefined;
+      inFlight.current = false;
+      setSubmitting(false);
+      const isApi = e instanceof ApiError;
+      const code = isApi ? e.code : undefined;
+      if (isApi && e.status >= 400 && e.status < 500) idem.current = null;
+      void refresh();
       if (code === 'other_venue') return setStage({ k: 'other', qr: s.qr, info: s.info, alt: null });
+      if (!isApi) return fail(t('Байланыс үзілді'), t('Бірлік жұмсалған болуы мүмкін — пакетіңізді жаңартып тексеріңіз. Қайталап көрсеңіз, екі рет шегерілмейді.'));
       fail(t('Төлем өтпеді'), `${t(actionError(code))}. ${t('Бірлік жұмсалған жоқ.')}`);
     }, {
       title: t('Бірлікті жұмсау'),
       pill: { text: `${s.vm.name} · ${s.units} ${s.vm.unitWord(s.units)} · ${s.vm.venueName}`, photo: s.vm.photo },
-      note: tt('Қалған: {0} / {1} {2} → {3} / {1}', [s.vm.pack.unitsLeft, s.vm.pack.unitsTotal, s.vm.unitWord(s.vm.pack.unitsTotal), s.vm.pack.unitsLeft - s.units]),
-      onCancel: () => setStage(s),
+      note: tt('Қалған: {0} / {1} {2} → {3} / {1}', [effLeft, s.vm.pack.unitsTotal, s.vm.unitWord(s.vm.pack.unitsTotal), afterLeft]),
+      onCancel: () => { inFlight.current = false; setSubmitting(false); setStage(s); },
     });
   };
 
   // Duet 2 · 10 v2-c «Дайын!» + 28 v3-l бағалау парағы (packs/ScanDone)
-  if (stage.k === 'done') return <ScanDone vm={stage.vm} out={stage.out} venue={stage.info.venue.name} />;
+  if (stage.k === 'done') return <ScanDone vm={stage.vm} out={stage.out} venue={stage.info.venue.name} address={stage.info.branch.address} />;
 
   // Рұқсат бұрын берілсе (lib/camera — қосымша ашылғанда білінген) — хук жауабын күтпей бірден камера
   const showCam = (perm ? perm.granted : cameraGranted() === true) && Platform.OS !== 'web';
@@ -254,14 +308,14 @@ export default function Scanner() {
       </>}
       {/* Растау парағы */}
       <Sheet open={stage.k === 'confirm'} onClose={again}>
-        {stage.k === 'confirm' ? <ConfirmBody s={stage} bio={bio} onOk={() => void confirm(stage)} onCancel={again} /> : null}
+        {stage.k === 'confirm' ? <ConfirmBody s={stage} bio={bio} busy={submitting} settleN={settleCountByPack.get(stage.vm.pack.id) ?? 0} onOk={() => void confirm(stage)} onCancel={again} /> : null}
       </Sheet>
       {/* Басқа мекеме (v3-j) / таңдалған пакет басқа мекемеде, бірақ осында да пакет бар */}
       <Sheet open={stage.k === 'other'} onClose={again} bg="dBg" corner={28}>
         {stage.k === 'other' ? (
           stage.alt ? (
             <AltBody venue={stage.info.venue.name} alt={stage.alt} onScan={again}
-              onPay={() => { const vm = stage.alt!; const units = stage.info.units ?? 1; setStage({ k: 'confirm', qr: stage.qr, info: stage.info, vm, units }); }} />
+              onPay={() => confirmWith(stage.qr, stage.info, stage.alt!)} />
           ) : (
             <OtherBody venue={stage.info.venue} mine={chosen && chosen.venueSlug !== stage.info.venue.slug ? chosen : null} onScan={again}
               onOffer={(slug) => router.replace({ pathname: '/offer/[slug]', params: { slug } })}
@@ -393,13 +447,14 @@ function Action({ icon, label, onPress, on, testID, k }: { icon: IconName; label
 }
 
 // Растау парағы (Figma 834:5678): мекеме (фото 48 · H3 · ✓ Мекеме расталды · мекенжай) → «КАССИР ЕНГІЗДІ» карточкасы → ескерту → батырмалар
-function ConfirmBody({ s: st, bio, onOk, onCancel }: { s: Extract<Stage, { k: 'confirm' }>; bio: boolean; onOk: () => void; onCancel: () => void }) {
+function ConfirmBody({ s: st, bio, busy, settleN, onOk, onCancel }: { s: Extract<Stage, { k: 'confirm' }>; bio: boolean; busy: boolean; settleN: number; onOk: () => void; onCancel: () => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const k = usePageScale();
   const { vm, units, info } = st;
   const total = vm.pack.unitsTotal;
-  const after = Math.max(0, vm.pack.unitsLeft - units);
+  const effLeft = vm.pack.unitsLeft + settleN;
+  const after = Math.max(0, effLeft - units);
   const ok = bio ? (Platform.OS === 'ios' ? t('Face ID арқылы растау') : t('Саусақ ізімен растау')) : t('Растау');
   return (
     <View style={{ marginTop: sc(2, k), gap: sc(16, k) }} testID="scan-confirm">
@@ -418,12 +473,12 @@ function ConfirmBody({ s: st, bio, onOk, onCancel }: { s: Extract<Stage, { k: 'c
         </View>
       </View>
       <View style={{ backgroundColor: c.dSurface, borderRadius: sc(16, k), padding: sc(16, k), gap: sc(12, k) }} testID="scan-units">
-        <Text type="micro" color="ink3" style={{ textTransform: 'uppercase' }}>{t('Кассир енгізді')}</Text>
+        <Text type="micro" color="ink3" style={{ textTransform: 'uppercase' }}>{info.sticker || info.kind === 'static' ? t('Пакеттен шегеріледі') : t('Кассир енгізді')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: sc(8, k) }}>
           <Text type="h1" numberOfLines={1} style={{ flexShrink: 0 }}>{`\u2212${units} ${vm.unitWord(units)}`}</Text>
           {vm.product ? <Text type="body" color="ink2" numberOfLines={1} style={{ flexShrink: 1, marginBottom: sc(1, k) }}>{vm.product}</Text> : null}
         </View>
-        <TakeBar total={total} left={vm.pack.unitsLeft} take={units} k={k} />
+        <TakeBar total={total} left={effLeft} take={units} k={k} />
         <View style={{ flexDirection: 'row', gap: sc(8, k) }}>
           <Text type="caption" color="ink2" style={{ flex: 1 }}>{tt('Кейін {0} / {1} {2} қалады', [after, total, vm.unitWord(total)])}</Text>
           <Text type="caption" color="ink2">{tt('{0} күн', [daysLeft(vm.pack.validUntil)])}</Text>
@@ -434,8 +489,8 @@ function ConfirmBody({ s: st, bio, onOk, onCancel }: { s: Extract<Stage, { k: 'c
         <Text type="caption" color="ink2" style={{ flex: 1 }}>{t('Ақша төленбейді. Растаған соң экранды кассирге көрсетіңіз.')}</Text>
       </View>
       <View style={{ gap: sc(4, k) }}>
-        <Button testID="scan-ok" title={ok} onPress={onOk} />
-        <Button testID="scan-cancel" title={t('Бас тарту')} variant="ghost" onPress={onCancel} />
+        <Button testID="scan-ok" title={ok} disabled={busy} loading={busy} onPress={onOk} />
+        <Button testID="scan-cancel" title={t('Бас тарту')} variant="ghost" disabled={busy} onPress={onCancel} />
       </View>
     </View>
   );

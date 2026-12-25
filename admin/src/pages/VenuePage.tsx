@@ -120,14 +120,20 @@ function Overview({ v, onChange }: { v: VenueFull; onChange: () => void }) {
 
 function FeeCard({ v, onChange }: { v: VenueFull; onChange: () => void }) {
   const L = useL(); const toast = useToast();
-  const [to, setTo] = useState<8 | 10 | null>(null);
+  const [to, setTo] = useState<8 | 10 | "auto" | null>(null);
   return (
     <Card title={L("Комиссия ережесі", "Правило комиссии")} extra={<span className="row t-cap c3" style={{ gap: 4 }}><Lock size={12} />PIN</span>}>
-      <div className="row" style={{ alignItems: "baseline" }}><span className="t-num-xl">{v.feePct}%</span><span className="t-cap c3">{v.feeCustom ? L("жеке ереже", "индивидуально") : L("стандарт · әр сатудан", "стандарт · с каждой продажи")}</span></div>
-      <div className="kv"><span>{L("Жеңілдетілген деңгейге лайық", "Подходит под сниженную ставку")}</span><span>{v.eligible8 ? <Chip tone="green">{L("иә", "да")}</Chip> : <Chip>{L("әзірге жоқ", "пока нет")}</Chip>}</span></div>
-      <div className="row wrap">{([10, 8] as const).filter((x) => x !== v.feePct).map((x) => <button key={x} className="btn secondary s" onClick={() => setTo(x)}>{L(`${x}%-ға ауыстыру`, `Сменить на ${x}%`)}</button>)}</div>
+      <div className="row" style={{ alignItems: "baseline" }}><span className="t-num-xl">{v.feePct}%</span><span className="t-cap c3">{v.feeCustom ? L("жеке ереже", "индивидуально") : L("автоматты · әр сатудан", "авто · с каждой продажи")}</span></div>
+      <div className="kv">
+        <span>{L("Автоматты деңгей", "Автоматический уровень")}</span><span>{v.autoFeePct != null ? `${v.autoFeePct}%` : "10%"}</span>
+        <span>{L("Жеңілдетілген деңгейге лайық", "Подходит под сниженную ставку")}</span><span>{v.eligible8 ? <Chip tone="green">{L("иә", "да")}</Chip> : <Chip>{L("әзірге жоқ", "пока нет")}</Chip>}</span>
+      </div>
+      <div className="row wrap">
+        {([10, 8] as const).filter((x) => !(v.feeCustom && v.feePct === x)).map((x) => <button key={x} className="btn secondary s" onClick={() => setTo(x)}>{L(`${x}%-ға ауыстыру`, `Сменить на ${x}%`)}</button>)}
+        {v.feeCustom && <button className="btn ghost s" onClick={() => setTo("auto")}>{L("Автоматты режим", "Авто-режим")}</button>}
+      </div>
       <div className="t-cap c3">{L("Ақша ережесін тек сіз өзгертесіз. Өзгеріс мекемеге хатпен ескертілмейді, журналға жазылады.", "Денежные правила меняете только вы. Изменение пишется в журнал.")}</div>
-      {to && <PinConfirm title={L(`Комиссия ${v.feePct}% → ${to}%`, `Комиссия ${v.feePct}% → ${to}%`)} text={L("Жаңа сатылымдарға қолданылады.", "Применится к новым продажам.")} onClose={() => setTo(null)} onConfirm={async (pin) => { await Adm.setFee(v.id, to, pin); toast(L("Комиссия өзгерді", "Комиссия изменена")); setTo(null); onChange(); }} />}
+      {to !== null && <PinConfirm title={to === "auto" ? L("Автоматты комиссияға қайтару", "Вернуть авто-комиссию") : L(`Комиссия ${v.feePct}% → ${to}%`, `Комиссия ${v.feePct}% → ${to}%`)} text={L("Жаңа сатылымдарға қолданылады.", "Применится к новым продажам.")} onClose={() => setTo(null)} onConfirm={async (pin) => { await Adm.setFee(v.id, to === "auto" ? null : to, pin); toast(L("Комиссия өзгерді", "Комиссия изменена")); setTo(null); onChange(); }} />}
     </Card>
   );
 }

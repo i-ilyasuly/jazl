@@ -76,10 +76,21 @@ export function shareRoutes(cfg: Config, db: Db) {
       <h1>${x.t[0]}</h1><p class="m">${x.t[1]}</p><p style="margin:14px 0 0">${x.m[0]}</p><p class="m">${x.m[1]}</p>${open(start)}</div></div>` }));
   });
 
+  const MONTH = sql`(date_trunc('month', now() at time zone 'Asia/Almaty') at time zone 'Asia/Almaty')`;
+  const HOLDS = sql`p.status <> 'refunded' and p.source <> 'carry' and p.created_at >= ${MONTH}
+    and (p.status <> 'pending_payment' or (p.created_at > now() - interval '2 hours'
+      and exists (select 1 from app.payments y where (y.pack_id = p.id or (y.meta->'packIds') @> to_jsonb(p.id::text)) and y.status in ('created','pending'))))`;
+  const SELLABLE = sql`f.status = 'active'
+    and (f.rules->>'saleUntil' is null or (f.rules->>'saleUntil')::date >= (now() at time zone 'Asia/Almaty')::date)
+    and (case when jsonb_typeof(f.rules->'monthlyLimit') = 'number' and (f.rules->>'monthlyLimit')::int > 0
+         then (select count(*) from app.packs p where p.offer_id = f.id and ${HOLDS}) < (f.rules->>'monthlyLimit')::int
+         else true end)`;
+
   r.get("/o/:slug", async (c) => {
     const slug = c.req.param("slug"); const url = c.req.url;
     if (!SLUG.test(slug)) return html(c, notFound(url), 404);
-    const [o] = (await db.execute(sql`select f.slug, f.title, f.title_ru, f.price, f.units, f.unit_name, f.regular_unit_price, f.photos[1] as photo, f.status, v.name as venue
+    const [o] = (await db.execute(sql`select f.slug, f.title, f.title_ru, f.price, f.units, f.unit_name, f.regular_unit_price, f.photos[1] as photo,
+        case when ${SELLABLE} then 'active' else 'ended' end as status, v.name as venue
       from app.offers f join app.venues v on v.id = f.venue_id where f.slug = ${slug} and f.status in ('active', 'ended') and v.status = 'active' limit 1`)).rows as { slug: string; title: string; title_ru: string | null; price: number; units: number; unit_name: string; regular_unit_price: number; photo: string | null; status: string; venue: string }[];
     if (!o) return html(c, notFound(url), 404);
     const regular = o.regular_unit_price * o.units, pct = regular > 0 ? Math.max(0, Math.round((1 - o.price / regular) * 100)) : 0;
@@ -95,8 +106,8 @@ export function shareRoutes(cfg: Config, db: Db) {
     const slug = c.req.param("slug"); const url = c.req.url;
     if (!SLUG.test(slug)) return html(c, notFound(url), 404);
     const [v] = (await db.execute(sql`select v.slug, v.name, v.kind, v.rating, v.reviews_count, v.cover_url, v.city,
-        (select count(*) from app.offers f where f.venue_id = v.id and f.status = 'active')::int as offers,
-        (select min(f.price) from app.offers f where f.venue_id = v.id and f.status = 'active')::int as from_price
+        (select count(*) from app.offers f where f.venue_id = v.id and ${SELLABLE})::int as offers,
+        (select min(f.price) from app.offers f where f.venue_id = v.id and ${SELLABLE})::int as from_price
       from app.venues v where v.slug = ${slug} and v.status = 'active' limit 1`)).rows as { slug: string; name: string; kind: string; rating: number | null; reviews_count: number; cover_url: string | null; city: string | null; offers: number; from_price: number | null }[];
     if (!v) return html(c, notFound(url), 404);
     const star = v.rating && v.rating >= 4.6 ? `★ ${String(v.rating).replace(".", ",")} · ${v.reviews_count} пікір · ` : "";
@@ -129,6 +140,8 @@ export function shareRoutes(cfg: Config, db: Db) {
   // Аккаунтты жою (Google Play). Бет статикалық; барлық тексеріс — серверде (API арқылы). Кілттер/токендер бетте сақталмайды (тек жадта).
   r.get("/account/delete", async (c) => {
     const bonus = await featureOn(db, "bonus").catch(() => false);
+    const gift = await featureOn(db, "gifts").catch(() => false);
+    const pvExtra = `${gift ? `if(pv.pendingGifts&&pv.pendingGifts.count)t.push("Сыйлық: "+pv.pendingGifts.count);` : ""}${bonus ? `if(pv.bonus)t.push("Бонус: "+pv.bonus+" ₸");` : ""}`;
     c.header("Cache-Control", "no-store");
     return c.html(page({ title: "Medeo аккаунтын жою · Удаление аккаунта", desc: "Medeo аккаунтын және барлық деректерін жою", url: c.req.url, noindex: true, body: `
 <div class="card"><div class="in">
@@ -139,21 +152,23 @@ export function shareRoutes(cfg: Config, db: Db) {
 <div id="s1"><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><button class="btn pri" id="b1">Код алу · Получить код</button></div>
 <div id="s2" class="hide"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"><button class="btn pri" id="b2">Растау · Подтвердить</button></div>
 <div id="s3" class="hide"><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn pri" id="b3">PIN растау · Подтвердить PIN</button></div>
-<div id="s4" class="hide"><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button></div>
+<div id="s4" class="hide"><p id="pv" class="m" style="margin:8px 0"></p><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button></div>
 <div id="ok" class="hide"><h1 style="margin-top:12px">Аккаунт жойылды</h1><p class="m">Аккаунт удалён</p></div>
 <div class="err" id="err"></div></div></div>
 <script>
 (function(){var S=null,P=null,ph="";var $=function(i){return document.getElementById(i)};
 function show(i){["s1","s2","s3","s4","ok"].forEach(function(x){$(x).classList.toggle("hide",x!==i)});$("err").textContent=""}
 var M={bad_phone:"Нөмір қате · Неверный номер",too_soon:"Сәл күтіңіз · Подождите немного",too_many:"Тым көп әрекет · Слишком много попыток",bad_code:"Код қате · Неверный код",
-code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеме иесі/менеджері алдымен рөлін береді · Сначала передайте роль владельца/менеджера",
+code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеменің жалғыз иесі алдымен рөлін береді · Сначала передайте роль владельца",
+active_orders:"Алдымен белсенді тапсырысты аяқтаңыз · Сначала завершите активный заказ",pending_refunds:"Банк қайтаруы өңделуде, аяқталғанша күтіңіз · Возврат ещё обрабатывается",
 admin:"Басқару аккаунты · Аккаунт администратора",account_not_found:"Бұл нөмірге Medeo аккаунты табылмады. Басқа жолмен кірген болсаңыз — қосымшадан жойыңыз · Аккаунт с этим номером не найден. Если входили другим способом — удалите в приложении",pin_bad:"PIN қате · Неверный PIN"};
 function err(e){$("err").textContent=M[e]||("Қате · Ошибка: "+e)}
 function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}})})}
+function loadPv(){api("/v1/me/delete-preview",null,"GET").then(function(pv){if(!pv||!pv.ok)return;var t=[];if(pv.activePacks&&pv.activePacks.count)t.push("Пакет: "+pv.activePacks.count+" ("+pv.activePacks.value+" ₸)");if(pv.carryPacks&&pv.carryPacks.count)t.push("Көшіруде: "+pv.carryPacks.count+" ("+pv.carryPacks.value+" ₸)");${pvExtra}if(pv.blockers&&pv.blockers.length){err(pv.blockers[0]);$("b4").disabled=true}else{$("b4").disabled=false}$("pv").textContent=t.join(" · ")})}
 $("b1").onclick=function(){ph=$("phone").value;api("/v1/auth/phone/start",{phone:ph,channel:"auto"}).then(function(j){j.ok?show("s2"):err(j.error)})};
 $("b2").onclick=function(){api("/v1/auth/phone/verify",{phone:ph,code:$("code").value,existingOnly:true,client:{platform:"web",device:"account-delete"}}).then(function(j){if(!j.ok)return err(j.error);S=j.session.accessToken;
-  api("/v1/me",null,"GET").then(function(m){show(m.user&&m.user.hasPin?"s3":"s4")})})};
-$("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4")})};
+  api("/v1/me",null,"GET").then(function(m){if(m.user&&m.user.hasPin){show("s3")}else{show("s4");loadPv()}})})};
+$("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4");loadPv()})};
 $("b4").onclick=function(){api("/v1/me",{confirm:"DELETE"},"DELETE",P?{"X-Pin-Token":P}:{}).then(function(j){if(j.ok){S=null;P=null;show("ok")}else if(j.error==="pin_required"){show("s3")}else err(j.error)})};
 })();
 </script>` }));

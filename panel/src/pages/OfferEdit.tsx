@@ -113,6 +113,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   const [uploading, setUploading] = useState(false);
   const upload = async (file: File) => {
     if (!own) { setNotes([{ code: "declare_needed", text: L("Алдымен «Сурет менікі, шындыққа сай» белгісін қойыңыз.", "Сначала отметьте «Фото моё и соответствует действительности».") }]); return; }
+    if (hair && !consent) { setNotes([{ code: "consent_needed", text: L("Шаштараз суретінде адам болса, оның келісімін растаңыз.", "Для барбершопа подтвердите согласие человека на фото.") }]); return; }
     setNotes([]); setUploading(true);
     try {
       const r = await V.offerPhoto(vid, file, { consent, cover: f.photos.length === 0, title: f.title.trim() || undefined });
@@ -126,17 +127,19 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
       setNotes([{ code: errCode(e), text: m ? L(m.kk, m.ru) : errText(errCode(e)) }]);
     } finally { setUploading(false); }
   };
+  const reviewText = typeof offer?.reviewNote === "string" ? offer.reviewNote : offer?.reviewNote?.text ?? "";
 
   return (
     <>
       <Link to="/offers" className="btn ghost s" style={{ alignSelf: "flex-start", marginLeft: -8 }}><ArrowLeft size={14} />{L("Ұсыныстар", "Предложения")}</Link>
       <PageHead title={offer ? offer.title : L("Жаңа ұсыныс", "Новое предложение")} sub={offer ? offerChip(offer.status, L) : L("Клиент екі тілде көреді — орысшасын да толтырыңыз.", "Клиент видит на двух языках — заполните и русскую версию.")}>
         {offer && offer.status !== "ended" && <button className="btn danger" onClick={() => setDel(true)}><Trash2 size={16} />{draft ? L("Өшіру", "Удалить") : L("Аяқтау", "Завершить")}</button>}
-        {offer && (offer.status === "active" || offer.status === "paused") && <button className="btn secondary" disabled={busy} onClick={() => run(async () => { await V.offerStatus(vid, offer.id, offer.status === "active" ? "paused" : "active"); await reload?.(); })}>{offer.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}</button>}
+        {offer && (offer.status === "active" || (offer.status === "paused" && !offer.stoppedByAdmin)) && <button className="btn secondary" disabled={busy} onClick={() => run(async () => { await V.offerStatus(vid, offer.id, offer.status === "active" ? "paused" : "active"); await reload?.(); })}>{offer.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}</button>}
         {draft && <button className="btn secondary" disabled={busy || f.title.trim().length < 2} onClick={() => run(() => save(false))}>{L("Жобаны сақтау", "Сохранить черновик")}</button>}
         <button className="btn primary" disabled={busy || problems.length > 0} onClick={() => run(() => save(draft))}>{draft ? L("Жариялау", "Опубликовать") : L("Сақтау", "Сохранить")}</button>
       </PageHead>
-      {offer?.reviewNote && <div className="banner amber t-s"><b>{L("Модератор ескертпесі:", "Замечание модератора:")}</b> {offer.reviewNote}</div>}
+      {offer?.stoppedByAdmin && <div className="banner red t-s"><b>{L("Medeo модерациясы тоқтатты:", "Остановлено модерацией Medeo:")}</b> {reviewText || L("Қайта қосу үшін қолдау қызметіне жазыңыз.", "Чтобы возобновить, напишите в поддержку.")}</div>}
+      {!offer?.stoppedByAdmin && reviewText && <div className="banner amber t-s"><b>{L("Модератор ескертпесі:", "Замечание модератора:")}</b> {reviewText}</div>}
       {err && <div className="banner red t-s" role="alert">{err}</div>}
 
       <div className="grid side-r-wide">
@@ -276,8 +279,8 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
             ))}
             {/* Бөліп төлеу (Патша, 20.12): мекеме өзі қосады/өшіреді; клиент қосымшасында карточкада «0·0·6» не «0·0·12» белгісі шығады.
                 features.installment өшірулі болса баптау көрінбейді, сақталған айлары сол күйі қайтады */}
-            {feat?.installment && <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бөліп төлеу", "Рассрочка")}</div><div className="t-cap c3">{L("Пайызсыз, бірінші жарнасыз · Halyk арқылы", "Без процентов и первого взноса · через Halyk")}</div></div>
-              <Seg value={!f.rules.installment?.length ? "off" : Math.max(...f.rules.installment) >= 12 ? "12" : "6"} onChange={(v) => rule("installment", v === "off" ? null : [Number(v)])} items={[["off", L("Өшірулі", "Выкл.")], ["6", "0·0·6"], ["12", "0·0·12"]]} /></div>}
+            {feat?.installment && <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бөліп төлеу", "Рассрочка")}</div><div className="t-cap c3">{f.rules.installment && f.rules.installment.length > 1 ? L(`Қазіргі: ${f.rules.installment.join(", ")} ай · Halyk`, `Сейчас: ${f.rules.installment.join(", ")} мес. · Halyk`) : L("Пайызсыз, бірінші жарнасыз · Halyk арқылы", "Без процентов и первого взноса · через Halyk")}</div></div>
+              <Seg value={!f.rules.installment?.length ? "off" : f.rules.installment.length > 1 ? "custom" : String(f.rules.installment[0])} onChange={(v) => rule("installment", v === "off" ? null : [Number(v)])} items={[["off", L("Өшірулі", "Выкл.")], ["3", "0·0·3"], ["6", "0·0·6"], ["12", "0·0·12"]]} /></div>}
             {hair && <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Қызмет ұзақтығы", "Длительность услуги")}</div><div className="t-cap c3">{L("Бос емес уақыт осымен саналады. Бос — 30 минут", "По ней считается занятое время. Пусто — 30 минут")}</div></div>
               <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.minutes || ""} onChange={(e) => set("minutes", Math.min(480, Number(e.target.value.replace(/\D/g, "")) || 0))} aria-label={L("Минут", "Минут")} /><span className="t-cap c3">{L("мин", "мин")}</span></div></div>}
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Айлық сату шегі", "Лимит продаж в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>

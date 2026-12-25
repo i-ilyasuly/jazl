@@ -3,9 +3,9 @@
 import { useMemo } from 'react';
 
 import { useCatalog, useCatalogModel } from '@/catalog/api';
-import { unitWord as unitWordOf } from '@/catalog/model';
+import { productLine, unitWord as unitWordOf } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
-import { useT } from '@/i18n';
+import { content, useT } from '@/i18n';
 import type { Pack } from './api';
 
 export type PackVM = {
@@ -21,21 +21,24 @@ export function usePackVMs(list: Pack[] | undefined): PackVM[] {
     const raw = cat.data?.offers.find((o) => o.slug === p.offerSlug);
     const vm = model?.offers.find((o) => o.slug === p.offerSlug);
     const venue = cat.data?.venues.find((v) => v.slug === raw?.venueSlug);
-    const w = raw?.unitName ?? 'бірлік';
+    const meta = p.offer;
+    const w = raw?.unitName ?? meta?.unitName ?? 'бірлік';
+    const metaProduct = meta ? productLine({ title: meta.title, titleRu: meta.titleRu ?? null, titleEn: meta.titleEn ?? null }, lang).split(' · ')[0] : '';
+    const metaName = meta ? (content(lang, meta.packName ?? '', meta.packNameRu ?? '', meta.packNameEn ?? '') || metaProduct) : '';
     return {
       pack: p,
-      name: vm?.name ?? t('Пакет'),
-      product: vm?.base ?? '',
-      venueName: vm?.venueName ?? venue?.name ?? '',
-      venueSlug: raw?.venueSlug ?? null,
-      kind: (raw?.kind ?? 'food') as Kind,
-      photo: vm?.photo ?? null,
+      name: vm?.name ?? (metaName || t('Пакет')),
+      product: vm?.base ?? metaProduct,
+      venueName: vm?.venueName ?? venue?.name ?? meta?.venueName ?? '',
+      venueSlug: raw?.venueSlug ?? meta?.venueSlug ?? null,
+      kind: (raw?.kind ?? meta?.kind ?? 'food') as Kind,
+      photo: vm?.photo ?? meta?.photo ?? null,
       unitWord: (n: number) => unitWordOf(w, n, lang),
       unitPrice: p.unitsTotal ? Math.round(p.pricePaid / p.unitsTotal) : 0,
-      price: raw?.price ?? p.pricePaid,
-      planOnly: Boolean(raw?.rules?.planOnly || p.offPeak), // бос сағатпен алынған пакет — әрқашан тек жоспармен (сервер де солай)
-      preorder: raw?.rules?.preorder !== false,
-      offerActive: raw?.status !== 'ended' && Boolean(raw),
+      price: raw?.price ?? meta?.price ?? p.pricePaid,
+      planOnly: Boolean((raw?.rules?.planOnly ?? meta?.planOnly) || p.offPeak), // бос сағатпен алынған пакет — әрқашан тек жоспармен (сервер де солай)
+      preorder: raw ? raw.rules?.preorder !== false : (meta ? meta.preorder !== false : true),
+      offerActive: Boolean(raw && raw.status === 'active'),
     };
   }), [list, cat.data, model, lang, t]);
 }

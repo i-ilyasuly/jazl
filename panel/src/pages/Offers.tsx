@@ -43,7 +43,7 @@ export default function Offers() {
                       <td className="hide-m c2 t-s">{o.sizes.join(" · ")} {L("бірлік", "ед.")}</td>
                       <td className="num">{L("бастап", "от")} {money(o.fromPrice)}<div className="t-cap c3">{money(o.unitPrice)} / {o.unitName}</div></td>
                       <td className="num hide-m">{num(o.sold)}{o.limit ? <div className="t-cap c3">{o.soldMonth}/{o.limit} {L("осы айда", "в этом мес.")}</div> : null}</td>
-                      <td className="num" onClick={(e) => e.stopPropagation()}>{(o.status === "active" || o.status === "paused") && <button className="btn ghost s" disabled={busy} onClick={() => toggle(o)} aria-label={o.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}>{o.status === "active" ? <Pause size={14} /> : <Play size={14} />}</button>}</td>
+                      <td className="num" onClick={(e) => e.stopPropagation()}>{(o.status === "active" || (o.status === "paused" && !o.stoppedByAdmin)) ? <button className="btn ghost s" disabled={busy} onClick={() => toggle(o)} aria-label={o.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}>{o.status === "active" ? <Pause size={14} /> : <Play size={14} />}</button> : o.status === "paused" && o.stoppedByAdmin ? <span className="t-cap c3">{L("Medeo", "Medeo")}</span> : null}</td>
                     </tr>
                   ))}</tbody>
                 </table>

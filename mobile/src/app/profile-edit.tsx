@@ -12,8 +12,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
+import { useAppConfig } from '@/auth/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useGoogle } from '@/auth/google';
+import { MergeSheet, type MergeInfo } from '@/auth/MergeSheet';
 import { useTelegram } from '@/auth/telegramLogin';
 import { useLinkTelegram } from '@/auth/useLinkTelegram';
 import { useT } from '@/i18n';
@@ -38,15 +40,17 @@ export default function ProfileEdit() {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const { user, updateMe } = useAuth();
+  const supportUrl = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
   const [first, setFirst] = useState(user?.firstName ?? '');
   const [last, setLast] = useState(user?.lastName ?? '');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [merge, setMerge] = useState<MergeInfo | null>(null);
   const ids = useQuery({ queryKey: ['identities'], queryFn: () => api.get<{ identities: { provider: string; label: string | null }[] }>('/v1/me/identities').then((r) => r.identities), staleTime: 60_000 });
   const ways = (ids.data ?? []).map((x) => t(PROVIDER[x.provider] ?? x.provider)).join(', ') || (user?.telegram ? 'Telegram' : '—');
   const changed = first.trim() !== (user?.firstName ?? '') || last.trim() !== (user?.lastName ?? '');
   const initial = (first || last || 'M').trim().charAt(0).toUpperCase();
-  // Telegram байланбаған болса — «Байлау ›» (бот арқылы; біріктірусіз)
+  // Telegram байланбаған болса — «Байлау ›» (бот арқылы; қажет болса бос аккаунтты біріктіреді)
   const qc = useQueryClient();
   const hasTg = Boolean(user?.telegram) || (ids.data ?? []).some((x) => x.provider === 'telegram');
   const onLinked = useCallback(() => { void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] }); }, [updateMe, qc]);
@@ -56,10 +60,10 @@ export default function ProfileEdit() {
   const hasGoogle = (ids.data ?? []).some((x) => x.provider === 'google');
   useEffect(() => {
     if (tg.state === 'done') toast(t('Telegram байланды'));
-    else if (tg.state === 'in_use') toast(t('Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді'), 'error');
     else if (tg.state === 'expired') toast(t('Растау уақыты өтті. Қайта байлап көріңіз'), 'error');
     else if (tg.state === 'error') toast(t('Telegram ашылмады. Қайталап көріңіз'), 'error');
   }, [tg.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const activeMerge: MergeInfo | null = merge ?? (tg.state === 'in_use' ? (tg.inUse ?? { mergeable: false, ticket: null }) : null);
 
   const save = async () => {
     Keyboard.dismiss(); // Патша, 20.12: сақтағанда пернетақта жабылсын (артқа қайтқанда ашық қалмасын)
@@ -135,7 +139,7 @@ export default function ProfileEdit() {
         ) : null}
         {google.ready && !hasGoogle && ids.data ? (
           <>
-            {unlinked('Google', 'link-google', () => void google.link(onLinked))}
+            {unlinked('Google', 'link-google', () => void google.link(onLinked, setMerge))}
             <Sep />
           </>
         ) : null}
@@ -147,10 +151,11 @@ export default function ProfileEdit() {
         </View>
       </Card>
       {user?.phone ? (
-        <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => void WebBrowser.openBrowserAsync(SUPPORT_BOT).catch(() => undefined)} style={{ alignSelf: 'flex-start' }}>
+        <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => void WebBrowser.openBrowserAsync(supportUrl).catch(() => undefined)} style={{ alignSelf: 'flex-start' }}>
           <Text type="caption" color="accentInk" style={{ textDecorationLine: 'underline' }}>{t('Нөмірді ауыстыру керек пе? Қолдауға жазыңыз')}</Text>
         </Pressable>
       ) : <Text type="caption" color="ink2">{t('Телефонды байласаңыз — Telegram-сыз да сол аккаунтқа кіресіз. Нөмірге код келеді.')}</Text>}
+      <MergeSheet info={activeMerge} onClose={() => { setMerge(null); if (tg.state === 'in_use') tg.reset(); }} onMerged={onLinked} />
     </Page>
   );
 }

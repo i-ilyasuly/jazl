@@ -18,14 +18,16 @@ export const botUrl = (cfg: Config) => `https://t.me/${cfg.MINIAPP_BOT_USERNAME}
 export const inviteUrl = (cfg: Config, code: string) => panelUrl(cfg, `/join/${code}`);
 
 /** Мекеме кілті → панельдің беті; клиенттің кілті болса — null */
-export function panelPath(start: string): string | null {
+export function panelPath(start: string, venueId?: string): string | null {
   const id = /^(staff|vo|vc)_([\w-]{1,60})$/.exec(start);
-  if (id) return id[1] === "staff" ? `/join/${id[2]}` : id[1] === "vo" ? `/orders?o=${id[2]}` : `/complaints?c=${id[2]}`;
+  const withV = (p: string) => (!venueId || p.startsWith("/join/") || p === "/apply" ? p : `${p}${p.includes("?") ? "&" : "?"}v=${encodeURIComponent(venueId)}`);
+  if (id) return withV(id[1] === "staff" ? `/join/${id[2]}` : id[1] === "vo" ? `/orders?o=${id[2]}` : `/complaints?c=${id[2]}`);
   if (!start.startsWith("v_")) return null;
-  return ({ v_report: "/money", v_team: "/staff", v_reviews: "/reviews", v_complaints: "/complaints", v_offers: "/offers", v_new: "/apply", v_apply: "/apply" } as Record<string, string>)[start] ?? "/";
+  const p = ({ v_report: "/money", v_team: "/staff", v_reviews: "/reviews", v_complaints: "/complaints", v_offers: "/offers", v_iiko: "/iiko", v_new: "/apply", v_apply: "/apply" } as Record<string, string>)[start] ?? "/";
+  return withV(p);
 }
 /** Бот хабарламасындағы батырманың мекенжайы */
-export function startUrl(cfg: Config, start: string): string {
-  const p = panelPath(start);
+export function startUrl(cfg: Config, start: string, venueId?: string): string {
+  const p = panelPath(start, venueId);
   return p ? panelUrl(cfg, p) : appUrl(cfg, start);
 }

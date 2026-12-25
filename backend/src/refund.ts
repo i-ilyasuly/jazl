@@ -1,46 +1,186 @@
-// Қайтару (Патша, 2026-11-18 түзетуі). Ереже: пакеттен бір де бірлік жұмсалмаса және сатып алғанына 14 күн толмаса — толық қайтарылады.
-//  • Картадан/Kaspi-ден төленген бөлігі — төлем провайдері арқылы НАҚТЫ қайтарылады (бұрын тек «қайтарылды» деп белгіленетін).
-//  • Medeo бонусымен төленген бөлігі — ақша болып емес, бонус шотына қайтады (бонусты ақшаға айналдыру жолы жабылды).
-//    Бонус мерзімі өтіп кеткен болса — 30 күнге ұзартылады: клиент қайтару кезінде бонусынан айырылмауы керек.
-//  • Сыйлық: тек сыйлық БЕРУШІ қайтара алады және алушы әлі қабылдамаған кезде ғана (сыйлық коды жойылады).
-//    Қабылданған сыйлықты алушы қайтара алмайды — ақша берушінің картасына кететін еді.
-//  • Қайта алынған пакетте көшірілген бірліктер болса — олар ескі пакетке оралады (жоғалмайды).
-//  • Мерзімді ұзарту төлемдері қайтарылмайды (ұзарту ақысы — Medeo-ныкі, Патша шешімі).
-// Провайдерге сұрау дерекқор транзакциясынан ТЫС жіберіледі: алдымен «күтуде» жазылады, сосын провайдер, сосын нәтиже.
-// Провайдер қабылдамаса — refund_status = failed, Басқару «Пульсінде» шығады және «Қайта жіберу» батырмасы бар.
+// Қайтару (Патша, 2026-11-18; 2026-12-25 3-кезең #22a A / #23 A екі фазалы қайтару).
+// Ереже: пакеттен бір де бірлік жұмсалмаса және сатып алғанына 14 күн толмаса — толық қайтарылады.
+//  • Екі фазалы қорғаныс (#23 A): ақшалай қайтару алдымен пакетті 'refunding' күйінде құлыптайды (payments.status өзгермейді,
+//    «Ақша қайтарылды» чегі берілмейді). Банк 'done' десе ғана finalizeRefund пакетті 'refunded' қылып, бонус пен көшірілген
+//    бірлікті қайтарып, чек жазады. Банк нақты бас тартса (синхронды decline) — rollbackRefund пакетті 'active' күйіне оралтады.
+//    Асинхронды/белгісіз (pending / 5xx / таймаут) болса — пакет 'refunding' күйінде қалып, вебхук не Басқару Пульсі күтіледі.
+//  • Halyk < 10 ₸ алдын ала тексеріледі (пакетке тимей 409 refund_min_amount).
+//  • Medeo бонусымен төленген бөлігі — бонус шотына қайтады (мерзімі өткен болса — 30 күнге ұзартылады).
+//  • Сыйлық: тек беруші қайтара алады (алушы қабылдамай тұрып).
+//  • Көшірілген бірліктер ескі пакетке оралады (#22a A): renewed_to тазаланады; ескі пакеттің мерзімі өтіп кеткен болса —
+//    valid_until = now() - 1s қойылады (тегін қайта-қайта ұзартуға болмайды, бірақ 3 күн ішінде жаңа пакетке көшіре алады).
 import { settleFiscal } from "./fiscal/index.js";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { providerByName } from "./payments/index.js";
 import type { RefundResult } from "./payments/types.js";
+import { pruneUnusedPackRating } from "./venueScore.js";
 
 export const REFUND_DAYS = 14;
 const BONUS_GRACE_DAYS = 30;
-export class RefundError extends Error { constructor(public code: string, public status: 404 | 409 = 409) { super(code); } }
+export class RefundError extends Error {
+  constructor(public code: string, public status: 404 | 409 = 409, public reason?: string) {
+    super(code);
+  }
+}
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = Record<string, unknown>;
 const one = async <T = Row>(tx: Tx | Db, q: ReturnType<typeof sql>) => (await tx.execute(q)).rows[0] as T | undefined;
 const almaty = (d: Date) => d.toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/,/g, " ") + " ₸";
 
-type PayMeta = { kind?: string; price?: number; count?: number; packIds?: string[]; bonus?: { used: number; from: { id: string; n: number }[] }; bonusRefunded?: number };
+type PayMeta = {
+  kind?: string;
+  price?: number;
+  count?: number;
+  packIds?: string[];
+  bonus?: { used: number; from: { id: string; n: number }[] };
+  bonusRefunded?: number;
+  bonusRestoredById?: Record<string, number>;
+  refundAttempts?: number;
+  lastRefund?: number;
+  pendingRefund?: PendingRefund;
+};
+
+export type PendingRefund = {
+  packId: string;
+  userId: string;
+  prevStatus: "active" | "gifted";
+  giftId: string | null;
+  cash: number;
+  bonus: number;
+  pricePaid: number;
+  unitsTotal: number;
+  venueId: string;
+  title: string;
+  unitName: string;
+  venueName: string;
+  address: string | null;
+};
+
+export type FinalizedRefund = {
+  paymentId: string | null;
+  refunded: number;
+  cash: number;
+  bonus: number;
+  carriedBack: number;
+  receipt: { id: string; no: string };
+};
+
+/** Қайтаруды транзакция ішінде аяқтау: бонус, carry_back (#22a A), пакет 'refunded', сыйлықты жабу, чек. */
+async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; amount: number; refunded: number; status: string; meta: PayMeta | null } | null): Promise<FinalizedRefund> {
+  const m = pay?.meta ?? {};
+  // Бонус бөлігін бонус шотына қайтару (мерзімі өткен болса — 30 күнге ұзартылады; көп пакетті қайтаруда әр жол бөлек есептеледі #37)
+  const prevRestored: Record<string, number> = { ...(m.bonusRestoredById ?? {}) };
+  let restore = pr.bonus;
+  for (const x of m.bonus?.from ?? []) {
+    if (restore <= 0) break;
+    const already = Number(prevRestored[x.id] ?? 0);
+    const canGive = Math.max(0, x.n - already);
+    if (canGive <= 0) continue;
+    const n = Math.min(canGive, restore);
+    await tx.execute(sql`update app.bonuses set "left" = least(amount, "left" + ${n}), expires_at = greatest(expires_at, now() + make_interval(days => ${BONUS_GRACE_DAYS})) where id = ${x.id}`);
+    prevRestored[x.id] = already + n;
+    restore -= n;
+  }
+  const bonusBack = pr.bonus - restore;
+
+  // Көшірілген бірліктер ескі пакетке оралады (#22a A)
+  const carries = (await tx.execute(sql`select (meta->>'fromPackId') as "from", units_delta::int as units from app.pack_events where pack_id = ${pr.packId} and type = 'carry_in' order by created_at, id`)).rows as { from: string | null; units: number }[];
+  let carriedBack = 0;
+  for (const x of carries) {
+    if (!x.from) continue;
+    await tx.execute(sql`select id from app.packs where id = ${x.from} for update`);
+    await tx.execute(sql`update app.packs set
+      units_left = least(units_total, units_left + ${x.units}),
+      status = 'active',
+      renewed_to = case when renewed_to = ${pr.packId} then null else renewed_to end,
+      valid_until = case when valid_until <= now() then now() - interval '1 second' else valid_until end
+      where id = ${x.from}`);
+    await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${x.from}, 'carry_back', ${x.units}, ${JSON.stringify({ fromPackId: pr.packId, reason: "refund" })}::jsonb)`);
+    carriedBack += x.units;
+  }
+
+  const pk = await one<{ units_left: number }>(tx, sql`update app.packs set status = 'refunded', units_left = 0, auto_renew = false where id = ${pr.packId} returning units_left`);
+  if (pr.giftId) await tx.execute(sql`update app.gifts set status = 'cancelled' where id = ${pr.giftId} and status = 'sent'`);
+  if (pay) {
+    const refundedAll = Number(pay.refunded) + pr.cash;
+    let allRefunded = refundedAll >= Number(pay.amount) && (m.count ?? 1) <= 1;
+    if ((m.count ?? 1) > 1 && m.packIds?.length) {
+      const idsSql = sql.join(m.packIds.map((id) => sql`${id}::uuid`), sql`, `);
+      const rem = await one<{ n: number }>(tx, sql`select count(*)::int as n from app.packs where id in (${idsSql}) and status <> 'refunded'`);
+      allRefunded = Number(rem?.n ?? 0) === 0;
+    }
+    const patchMeta = { bonusRefunded: (m.bonusRefunded ?? 0) + bonusBack, bonusRestoredById: prevRestored, lastRefund: pr.cash };
+    await tx.execute(sql`update app.payments set
+      refunded = ${refundedAll},
+      refund_status = 'done',
+      refund_failure = null,
+      status = ${allRefunded ? "refunded" : pay.status}::app.payment_status,
+      meta = (coalesce(meta, '{}'::jsonb) - 'pendingRefund') || ${JSON.stringify(patchMeta)}::jsonb
+      where id = ${pay.id}`);
+  }
+  await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${pr.packId}, 'refund', ${-(pk?.units_left ?? pr.unitsTotal)}, ${JSON.stringify({ amount: pr.pricePaid, cash: pr.cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: pr.userId, carriedBack })}::jsonb)`);
+  await pruneUnusedPackRating(tx, pr.packId);
+  const now = new Date();
+  const note = [pr.cash ? `${fmt(pr.cash)} төлем тәсіліңізге 1–3 жұмыс күнінде түседі` : "", bonusBack ? `${fmt(bonusBack)} Medeo бонусыңызға қайтты` : ""].filter(Boolean).join(". ");
+  const rc = await one<{ id: string; no: number }>(tx, sql`insert into app.receipts (kind, user_id, pack_id, payment_id, venue_id, total, public, internal) values ('refund', ${pr.userId}, ${pr.packId}, ${pay?.id ?? null}, ${pr.venueId}, ${-pr.pricePaid},
+    ${JSON.stringify({ title: "Ақша қайтарылды", status: "Қайтарылды", dateLocal: almaty(now), seller: { name: pr.venueName, address: pr.address, bin: null }, item: { title: pr.title, units: pr.unitsTotal, unitName: pr.unitName }, refund: { cash: pr.cash, bonus: bonusBack, carriedBack }, note })}::jsonb,
+    ${JSON.stringify({ version: 1, amount: pr.pricePaid, cash: pr.cash, bonus: bonusBack, reason: "unused_within_" + REFUND_DAYS + "d", gift: pr.giftId, status: { current: "refunded", history: [{ status: "refunded", at: now }] } })}::jsonb) returning id, no`);
+  return { paymentId: pr.cash > 0 ? pay?.id ?? null : null, refunded: pr.pricePaid, cash: pr.cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } };
+}
+
+/** Вебхук не pushRefund арқылы күтудегі қайтаруды аяқтау (идемпотентті). */
+export async function finalizeRefund(db: Db, cfg: Config, paymentId: string): Promise<FinalizedRefund | null> {
+  const out = await db.transaction(async (tx) => {
+    const pay = await one<{ id: string; amount: number; refunded: number; status: string; meta: PayMeta | null }>(tx,
+      sql`select id, amount, refunded, status, meta from app.payments where id = ${paymentId} for update`);
+    if (!pay) return null;
+    const pr = pay.meta?.pendingRefund;
+    if (!pr) {
+      await tx.execute(sql`update app.payments set refund_status = 'done', refund_failure = null where id = ${pay.id} and refund_status is not null`);
+      return null;
+    }
+    await one(tx, sql`select id from app.packs where id = ${pr.packId} for update`);
+    return finalizeRefundTx(tx, pr, pay);
+  });
+  await settleFiscal(db, cfg);
+  return out;
+}
+
+/** Синхронды банк бас тартқанда пакетті бастапқы күйіне қайтару (#23 A). */
+export async function rollbackRefund(db: Db, paymentId: string, reason: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const pay = await one<{ id: string; refunded: number; meta: PayMeta | null }>(tx,
+      sql`select id, refunded, meta from app.payments where id = ${paymentId} for update`);
+    if (!pay) return;
+    const pr = pay.meta?.pendingRefund;
+    if (pr) {
+      await tx.execute(sql`update app.packs set status = ${pr.prevStatus}::app.pack_status where id = ${pr.packId} and status = 'refunding'`);
+    }
+    await tx.execute(sql`update app.payments set
+      refund_status = ${Number(pay.refunded) > 0 ? "done" : null},
+      refund_failure = ${reason},
+      meta = (coalesce(meta, '{}'::jsonb) - 'pendingRefund') || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date() })}::jsonb
+      where id = ${pay.id}`);
+  });
+}
 
 export async function refundPack(db: Db, cfg: Config, userId: string, packId: string) {
-  const out = await db.transaction(async (tx) => {
+  const prep = await db.transaction(async (tx) => {
     const p = await one<{ id: string; user_id: string; status: string; source: string; units_left: number; units_total: number; price_paid: number; created_at: Date; venue_id: string; title: string; unit_name: string; venue_name: string; address: string | null }>(tx,
       sql`select p.*, o.venue_id, o.title, o.unit_name, v.name as venue_name,
             (select b.address from app.branches b where b.venue_id = v.id and b.active order by b.created_at limit 1) as address
           from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${packId} for update of p`);
     if (!p) throw new RefundError("not_found", 404);
+    if (p.status === "refunding") throw new RefundError("pack_refunding", 409);
     const gift = await one<{ id: string; status: string; from_user_id: string }>(tx, sql`select id, status, from_user_id from app.gifts where pack_id = ${p.id} for update`);
     // Кім қайтара алады
     const giverWaiting = gift && gift.from_user_id === userId && gift.status === "sent";
     if (giverWaiting) {
       if (p.status !== "gifted") throw new RefundError("pack_" + p.status);
     } else if (p.user_id === userId) {
-      // Алушы қабылдаған сыйлық: ақша берушінің картасынан төленген — алушы қайтара алмайды.
-      // (Беруші сыйлықты болдырмаса не 7 күнде қабылданбаса — пакет берушіге оралады, сонда ол өзі қайтара алады.)
       if (gift && gift.status === "accepted" && gift.from_user_id !== userId) throw new RefundError("gift_refund_giver");
       if (p.status !== "active") throw new RefundError("pack_" + p.status);
     } else if (gift && gift.from_user_id === userId) throw new RefundError("gift_accepted");
@@ -48,66 +188,82 @@ export async function refundPack(db: Db, cfg: Config, userId: string, packId: st
     if (p.units_left !== p.units_total) throw new RefundError("units_used");
     if (Date.now() - new Date(p.created_at).getTime() > REFUND_DAYS * 86400_000) throw new RefundError("too_late");
 
-    // Сатып алу төлемі (ұзарту төлемдері емес). Көп сыйлық бір төлеммен алынса — meta.packIds ішінде
-    const pay = await one<{ id: string; amount: number; refunded: number; provider: string; external_id: string | null; meta: PayMeta | null; status: string }>(tx,
-      sql`select id, amount, refunded, provider, external_id, meta, status from app.payments
+    const pay = await one<{ id: string; amount: number; refunded: number; provider: string; external_id: string | null; meta: PayMeta | null; status: string; refund_status: string | null }>(tx,
+      sql`select id, amount, refunded, provider, external_id, meta, status, refund_status from app.payments
           where status in ('paid','refunded') and coalesce(meta->>'kind','purchase') = 'purchase' and (pack_id = ${p.id} or coalesce(meta->'packIds','[]'::jsonb) ? ${p.id}::text)
           order by created_at limit 1 for update`);
     const m = pay?.meta ?? {};
+    if (pay && (pay.refund_status === "pending" || m.pendingRefund)) throw new RefundError("refund_pending", 409);
     const bonusUsed = m.bonus?.used ?? 0;
-    const total = pay ? Number(pay.amount) + bonusUsed : p.price_paid; // төлемнің толық бағасы (барлық пакет)
-    // Бұл пакеттің үлесі: карта бөлігі пропорционал, қалғаны — бонус. Бір пакетте: карта = amount, бонус = used.
-    let cash = pay && total > 0 ? Math.round((Number(pay.amount) * p.price_paid) / total) : 0;
-    cash = Math.min(cash, pay ? Number(pay.amount) - Number(pay.refunded) : 0);
-    let bonus = Math.max(0, p.price_paid - cash);
-    bonus = Math.min(bonus, bonusUsed - (m.bonusRefunded ?? 0));
-
-    // Бонус бөлігін бонус шотына қайтару (мерзімі өткен болса — 30 күнге ұзартылады)
-    let restore = bonus;
-    for (const x of m.bonus?.from ?? []) {
-      if (restore <= 0) break;
-      const n = Math.min(x.n, restore);
-      await tx.execute(sql`update app.bonuses set "left" = least(amount, "left" + ${n}), expires_at = greatest(expires_at, now() + make_interval(days => ${BONUS_GRACE_DAYS})) where id = ${x.id}`);
-      restore -= n;
+    const total = pay ? Number(pay.amount) + bonusUsed : p.price_paid;
+    let cash = 0;
+    let bonus = 0;
+    let isLastBulk = false;
+    if (pay && (m.count ?? 1) > 1 && m.packIds?.length) {
+      const idsSql = sql.join(m.packIds.map((id) => sql`${id}::uuid`), sql`, `);
+      const rem = await one<{ n: number }>(tx, sql`select count(*)::int as n from app.packs where id in (${idsSql}) and status <> 'refunded'`);
+      isLastBulk = Number(rem?.n ?? 0) === 1;
     }
-    const bonusBack = bonus - restore;
-
-    // Көшірілген бірліктер ескі пакетке оралады
-    const carries = (await tx.execute(sql`select (meta->>'fromPackId') as "from", units_delta::int as units from app.pack_events where pack_id = ${p.id} and type = 'carry_in' order by created_at, id`)).rows as { from: string | null; units: number }[];
-    let carriedBack = 0; // бірнеше ескі пакеттен көшкен болса — әрқайсысына өзінікі оралады
-    for (const x of carries) {
-      if (!x.from) continue;
-      await tx.execute(sql`update app.packs set units_left = least(units_total, units_left + ${x.units}), status = 'active' where id = ${x.from}`);
-      await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${x.from}, 'carry_back', ${x.units}, ${JSON.stringify({ fromPackId: p.id, reason: "refund" })}::jsonb)`);
-      carriedBack += x.units;
+    if (pay && isLastBulk) {
+      cash = Math.max(0, Number(pay.amount) - Number(pay.refunded));
+      bonus = Math.max(0, bonusUsed - (m.bonusRefunded ?? 0));
+    } else {
+      cash = pay && total > 0 ? Math.round((Number(pay.amount) * p.price_paid) / total) : 0;
+      cash = Math.min(cash, pay ? Number(pay.amount) - Number(pay.refunded) : 0);
+      bonus = Math.max(0, p.price_paid - cash);
+      bonus = Math.min(bonus, bonusUsed - (m.bonusRefunded ?? 0));
     }
 
-    await tx.execute(sql`update app.packs set status = 'refunded', units_left = 0, auto_renew = false where id = ${p.id}`);
-    if (giverWaiting) await tx.execute(sql`update app.gifts set status = 'cancelled' where id = ${gift!.id}`);
-    if (pay) {
-      const refundedAll = Number(pay.refunded) + cash;
-      await tx.execute(sql`update app.payments set refunded = ${refundedAll}, refund_status = ${cash > 0 ? "pending" : pay.status === "refunded" ? "done" : null},
-          status = ${refundedAll >= Number(pay.amount) && (m.count ?? 1) <= 1 ? "refunded" : pay.status}::app.payment_status,
-          meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ bonusRefunded: (m.bonusRefunded ?? 0) + bonusBack, lastRefund: cash })}::jsonb where id = ${pay.id}`);
+    // Halyk 10 ₸-ден аз соманы қайтармайды — дерекқорды өзгертпей тоқтатамыз (#23)
+    if (cash > 0 && cash < 10 && pay?.provider === "halyk") throw new RefundError("refund_min_amount", 409);
+
+    const pr: PendingRefund = {
+      packId: p.id, userId, prevStatus: giverWaiting ? "gifted" : "active", giftId: giverWaiting ? gift!.id : null,
+      cash, bonus, pricePaid: p.price_paid, unitsTotal: p.units_total,
+      venueId: p.venue_id, title: p.title, unitName: p.unit_name, venueName: p.venue_name, address: p.address,
+    };
+
+    // Ақшалай қайтару жоқ (толық бонус / 0 ₸) — бірден транзакцияда аяқтаймыз
+    if (cash <= 0 || !pay || pay.provider === "bonus") {
+      const done = await finalizeRefundTx(tx, pr, pay ?? null);
+      return { phase: "done" as const, done };
     }
-    await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'refund', ${-p.units_left}, ${JSON.stringify({ amount: p.price_paid, cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: userId, carriedBack })}::jsonb)`);
-    const now = new Date();
-    const note = [cash ? `${fmt(cash)} төлем тәсіліңе 1–3 жұмыс күнінде түседі` : "", bonusBack ? `${fmt(bonusBack)} Medeo бонусыңа қайтты` : ""].filter(Boolean).join(". ");
-    const rc = await one<{ id: string; no: number }>(tx, sql`insert into app.receipts (kind, user_id, pack_id, payment_id, venue_id, total, public, internal) values ('refund', ${userId}, ${p.id}, ${pay?.id ?? null}, ${p.venue_id}, ${-p.price_paid},
-      ${JSON.stringify({ title: "Ақша қайтарылды", status: "Қайтарылды", dateLocal: almaty(now), seller: { name: p.venue_name, address: p.address, bin: null }, item: { title: p.title, units: p.units_total, unitName: p.unit_name }, refund: { cash, bonus: bonusBack, carriedBack }, note })}::jsonb,
-      ${JSON.stringify({ version: 1, amount: p.price_paid, cash, bonus: bonusBack, reason: "unused_within_" + REFUND_DAYS + "d", gift: gift ? gift.id : null, status: { current: "refunded", history: [{ status: "refunded", at: now }] } })}::jsonb) returning id, no`);
-    return { paymentId: cash > 0 ? pay!.id : null, refunded: p.price_paid, cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } };
+
+    // 1-фаза (#23 A): пакетті уақытша 'refunding' күйіне құлыптаймыз; payments.status пен чекке тимейміз
+    await tx.execute(sql`update app.packs set status = 'refunding', auto_renew = false where id = ${p.id}`);
+    await tx.execute(sql`update app.payments set
+      refund_status = 'pending',
+      refund_failure = null,
+      meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ pendingRefund: pr, lastRefund: cash, refundAt: new Date() })}::jsonb
+      where id = ${pay.id}`);
+    return { phase: "pending" as const, paymentId: pay.id, cash, bonus, pricePaid: p.price_paid };
   });
-  const refundStatus = out.paymentId ? await pushRefund(db, cfg, out.paymentId, out.cash) : "done";
-  return { ...out, refundStatus };
+
+  if (prep.phase === "done") return { ...prep.done, refundStatus: "done" as const };
+
+  // 2-фаза: провайдерге транзакциядан тыс сұрау
+  const res = await pushRefundDetailed(db, cfg, prep.paymentId, prep.cash, { syncRollback: true });
+  if (res.status === "done") {
+    if (res.finalized) return { ...res.finalized, refundStatus: "done" as const };
+    return { paymentId: prep.paymentId, refunded: prep.pricePaid, cash: prep.cash, bonus: prep.bonus, carriedBack: 0, receipt: null, refundStatus: "done" as const };
+  }
+  if (res.status === "failed") {
+    throw new RefundError("refund_failed", 409, res.reason);
+  }
+  return { paymentId: prep.paymentId, refunded: prep.pricePaid, cash: prep.cash, bonus: prep.bonus, carriedBack: 0, receipt: null, refundStatus: "pending" as const };
 }
 
-/** Ақшаны провайдер арқылы қайтару (транзакциядан тыс). Сынақ режимінде (ақша жүрмейді) — бірден «өтті». Басқару қайта жібере алады. */
-export async function pushRefund(db: Db, cfg: Config, paymentId: string, amount?: number): Promise<"done" | "failed" | "unknown"> {
-  const pay = await one<{ id: string; provider: string; external_id: string | null; refunded: number; meta: { refundAttempts?: number; lastRefund?: number } | null }>(db, sql`select id, provider, external_id, refunded, meta from app.payments where id = ${paymentId}`);
-  if (!pay) return "failed";
-  const sum = amount ?? pay.meta?.lastRefund ?? Number(pay.refunded);
-  // Төлем қай провайдер арқылы өтсе — қайтару да сол арқылы (кейін банк ауысса да)
+/** Толық нәтижесімен қайтару (pushRefund осының орауышы) */
+export async function pushRefundDetailed(
+  db: Db,
+  cfg: Config,
+  paymentId: string,
+  amount?: number,
+  opts: { syncRollback?: boolean } = {},
+): Promise<{ status: "done" | "failed" | "unknown"; reason?: string; finalized?: FinalizedRefund | null }> {
+  const pay = await one<{ id: string; provider: string; external_id: string | null; refunded: number; meta: PayMeta | null }>(db, sql`select id, provider, external_id, refunded, meta from app.payments where id = ${paymentId}`);
+  if (!pay) return { status: "failed", reason: "not_found" };
+  const sum = amount ?? pay.meta?.pendingRefund?.cash ?? pay.meta?.lastRefund ?? Number(pay.refunded);
   const provider = pay.provider === "bonus" ? null : providerByName(cfg, pay.provider);
   let res: RefundResult;
   if (pay.provider === "bonus") res = { ok: true };
@@ -117,21 +273,33 @@ export async function pushRefund(db: Db, cfg: Config, paymentId: string, amount?
   else {
     try { res = await provider.refund(pay.external_id, sum); }
     catch {
-      // Жауап келмеді (желі, уақыт бітті, 5xx): ақша қайтты ма — БЕЛГІСІЗ. «Сәтсіз» деп белгілесек, Басқару қайта жіберіп,
-      // ақшаны екі рет қайтаруы мүмкін. Сондықтан «күтуде» қалады: Пульсте «ескірген қайтару» болып шығады, провайдер кабинетінен тексеріледі.
       await db.execute(sql`update app.payments set refund_failure = 'provider_no_answer',
           meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date(), refundUnknown: true })}::jsonb where id = ${pay.id}`);
-      return "unknown";
+      return { status: "unknown", reason: "provider_no_answer" };
     }
   }
   if (res.pending) {
-    // Провайдер қабылдады, нәтижесі кейін (вебхук): «күтуде» қалады, қайта жіберілмейді (екі рет қайтармау үшін)
     await db.execute(sql`update app.payments set refund_status = 'pending', refund_failure = null,
         meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date(), refundPending: true })}::jsonb where id = ${pay.id}`);
-    return "unknown";
+    return { status: "unknown", reason: res.reason ?? "refund_pending" };
   }
-  await db.execute(sql`update app.payments set refund_status = ${res.ok ? "done" : "failed"}, refund_failure = ${res.ok ? null : res.reason ?? "provider_error"},
-      meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
-  if (res.ok) await settleFiscal(db, cfg); // қайтару чегі (re:Kassa қосулы болса) — жауаптан бұрын шығарамыз (Cloud Run фонды тежейді)
-  return res.ok ? "done" : "failed";
+  if (res.ok) {
+    await db.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+    const finalized = await finalizeRefund(db, cfg, pay.id);
+    return { status: "done", finalized };
+  }
+  const reason = res.reason ?? "provider_error";
+  if (opts.syncRollback) {
+    await rollbackRefund(db, pay.id, reason);
+  } else {
+    await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+  }
+  return { status: "failed", reason };
+}
+
+/** Ақшаны провайдер арқылы қайтару (Басқару қайта жіберуі және ескі шақырушылар үшін). */
+export async function pushRefund(db: Db, cfg: Config, paymentId: string, amount?: number): Promise<"done" | "failed" | "unknown"> {
+  const r = await pushRefundDetailed(db, cfg, paymentId, amount, { syncRollback: false });
+  return r.status;
 }

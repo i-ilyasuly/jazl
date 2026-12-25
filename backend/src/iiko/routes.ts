@@ -24,7 +24,7 @@ const Settings = z.object({
   offers: z.array(z.object({ offerId: uuid, productId: uuid.nullable(), sizeId: uuid.nullable().optional() })).max(500).default([]),
 }).strict();
 
-export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch } = {}) {
+export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch; notify?: Notifier } = {}) {
   const r = new Hono<Env>();
   const owner = async (c: Context<Env>, venueId: string) => {
     const [me] = await db.select({ role: venueStaff.role, status: venueStaff.status }).from(venueStaff).where(and(eq(venueStaff.userId, c.get("user").id), eq(venueStaff.venueId, venueId))).limit(1);
@@ -145,12 +145,23 @@ export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch } =
   r.post("/venue/:venueId/iiko/retry", async (c) => {
     const n = (await db.execute(sql`update app.iiko_orders set status = 'queued', attempts = 0, next_at = now(), updated_at = now()
       where venue_id = ${c.req.param("venueId")} and status = 'error' and created_at > now() - interval '24 hours' returning id`)).rows.length;
-    kickIiko(db, cfg);
+    kickIiko(db, cfg, opts.notify);
     return c.json({ ok: true, requeued: n });
   });
 
   r.post("/venue/:venueId/iiko/disconnect", async (c) => {
-    await db.delete(venueIiko).where(eq(venueIiko.venueId, c.req.param("venueId")));
+    const venueId = c.req.param("venueId");
+    const vc = await conf(venueId);
+    if (vc?.organizationId) {
+      const cl = clientFor(cfg, vc.apiKeyEnc, opts.fetch);
+      if (cl) await cl.updateWebhooks(vc.organizationId, "", vc.webhookToken).catch(() => null);
+    }
+    await db.transaction(async (tx) => {
+      await tx.delete(venueIiko).where(eq(venueIiko.venueId, venueId));
+      await tx.update(branches).set({ iikoTerminalGroupId: null }).where(eq(branches.venueId, venueId));
+      await tx.update(offers).set({ iikoProductId: null, iikoSizeId: null }).where(eq(offers.venueId, venueId));
+      await tx.execute(sql`update app.iiko_orders set status = 'skipped', last_error = 'disconnected', updated_at = now() where venue_id = ${venueId} and status = 'queued'`);
+    });
     return c.json({ ok: true });
   });
   return r;
@@ -167,7 +178,7 @@ export function iikoWebhookRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const got = (c.req.header("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
     if (!vc || !got || !safeEqual(got, vc.token)) return c.json({ ok: false, error: "unauthorized" }, 401);
     const body = await c.req.json().catch(() => null);
-    const { readyOrders } = await iikoWebhook(db, venueId, body);
+    const { readyOrders } = await iikoWebhook(db, venueId, body, notify);
     for (const id of readyOrders) await notify?.orderReady(id);
     return c.json({ ok: true });
   });

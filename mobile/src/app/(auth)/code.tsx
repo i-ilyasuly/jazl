@@ -23,9 +23,11 @@ import { useAuth } from '@/auth/AuthProvider';
 import { linkPhone, otpError, startOtp, useAppConfig, verifyOtp, type OtpChannel } from '@/auth/api';
 import { TelegramLogo } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
+import { MergeSheet, type MergeInfo } from '@/auth/MergeSheet';
 import { formatNational, isComplete, toE164 } from '@/auth/phone';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { prefs } from '@/lib/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -126,6 +128,7 @@ function CodeScreen() {
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [merge, setMerge] = useState<MergeInfo | null>(null);
   const [clip, setClip] = useState(false);
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
@@ -170,11 +173,18 @@ function CodeScreen() {
         afterSignIn();
         return;
       }
+      const hadAccount = (await prefs.get('hadAccount')) === '1';
       const r = await verifyOtp(phone, v);
       haptic.success();
       await signIn(r.session, r.user);
       afterSignIn(p.next);
+      if (r.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
     } catch (e) {
+      if (linking && e instanceof ApiError && e.code === 'identity_in_use') {
+        setMerge({ mergeable: Boolean(e.data?.mergeable), ticket: typeof e.data?.ticket === 'string' ? e.data.ticket : null });
+        haptic.error();
+        return;
+      }
       fail(e);
       if (e instanceof ApiError && (e.code === 'too_many_attempts' || e.code === 'code_expired')) setCode('');
     } finally { setBusy(false); }
@@ -310,6 +320,7 @@ function CodeScreen() {
         ))}
         <Button title={t('Болдырмау')} variant="secondary" onPress={() => setSheet(false)} />
       </Sheet>
+      <MergeSheet info={merge} onClose={() => setMerge(null)} onMerged={() => afterSignIn()} />
     </KeyboardAvoidingView>
     </TextScale.Provider>
   );

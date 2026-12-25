@@ -29,8 +29,8 @@ export function meExtraRoutes(db: Db) {
   const r = new Hono<Env>();
   const rows = async <T>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
 
-  /** Оқылмағандар саны: өшірулі мүмкіндіктің хабарлары есептелмейді (inbox.ts) */
-  const unreadOf = async (userId: string) => (await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${userId} and read_at is null and hidden_at is null ${inboxVisible((await getSettings(db)).features)}`))[0].n;
+  /** Оқылмағандар саны: өшірулі мүмкіндіктің хабарлары есептелмейді (inbox.ts), тек клиент жәшігі (#27) */
+  const unreadOf = async (userId: string) => (await rows<{ n: number }>(sql`select count(*)::int as n from app.user_inbox where user_id = ${userId} and audience = 'client' and read_at is null and hidden_at is null ${inboxVisible((await getSettings(db)).features)}`))[0].n;
   r.get("/me/inbox", async (c) => {
     const u = c.get("user");
     const limit = Math.min(50, Math.max(1, Number(c.req.query("limit")) || 20));
@@ -40,7 +40,7 @@ export function meExtraRoutes(db: Db) {
     const vis = inboxVisible((await getSettings(db)).features);
     const list = await rows<{ id: string; text_kk: string; text_ru: string; text_en: string | null; start: string | null; url: string | null; read_at: Date | null; created_at: Date }>(sql`
       select id, text_kk, text_ru, text_en, start, url, read_at, created_at from app.user_inbox
-      where user_id = ${u.id} and hidden_at is null ${vis} ${before ? sql`and created_at < ${before}` : sql``}
+      where user_id = ${u.id} and audience = 'client' and hidden_at is null ${vis} ${before ? sql`and created_at < ${before}` : sql``}
       order by created_at desc, id desc limit ${limit + 1}`);
     const n = await unreadOf(u.id);
     const page = list.slice(0, limit);
@@ -56,8 +56,8 @@ export function meExtraRoutes(db: Db) {
     const u = c.get("user");
     const b = Read.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
-    if ("all" in b.data) await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null`);
-    else await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and read_at is null
+    if ("all" in b.data) await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and audience = 'client' and read_at is null`);
+    else await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${u.id} and audience = 'client' and read_at is null
       and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
     const n = await unreadOf(u.id);
     return c.json({ ok: true, unread: n });
@@ -68,7 +68,7 @@ export function meExtraRoutes(db: Db) {
     const u = c.get("user");
     const b = Hide.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
-    await db.execute(sql`update app.user_inbox set hidden_at = now(), read_at = coalesce(read_at, now()) where user_id = ${u.id} and hidden_at is null
+    await db.execute(sql`update app.user_inbox set hidden_at = now(), read_at = coalesce(read_at, now()) where user_id = ${u.id} and audience = 'client' and hidden_at is null
       and id in (${sql.join(b.data.ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
     const n = await unreadOf(u.id);
     return c.json({ ok: true, unread: n });
@@ -86,15 +86,17 @@ export function meExtraRoutes(db: Db) {
     const from = `${keys[0]}-01`;
     const list = await rows<{ m: string; kind: Kind; saving: number; units: number; full: number; paid: number }>(sql`
       with used as (
-        select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
+        select r.created_at as at, r.units, r.amount, p.offer_id, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f0.regular_unit_price) as reg
+        from app.redemptions r join app.packs p on p.id = r.pack_id join app.offers f0 on f0.id = p.offer_id
         where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
         union all
-        select o.done_at as at, 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
+        select o.done_at as at, 1 as units, o.amount, p.offer_id, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f0.regular_unit_price) as reg
+        from app.orders o join app.packs p on p.id = o.pack_id join app.offers f0 on f0.id = p.offer_id
         where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
       )
       select to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') as m, v.kind,
-        greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units,
-        sum(f.regular_unit_price * x.units)::int as full, sum(x.amount)::int as paid
+        greatest(0, sum(x.reg * x.units - x.amount))::int as saving, sum(x.units)::int as units,
+        sum(x.reg * x.units)::int as full, sum(x.amount)::int as paid
       from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
       where timezone('Asia/Almaty', x.at) >= ${from}::date
       group by 1, 2`);
@@ -106,13 +108,15 @@ export function meExtraRoutes(db: Db) {
     // «Пакеттер бойынша» (Figma 17-B): ағымдағы айдағы үнем ұсыныс бойынша, көбі жоғарыда
     const byOffer = await rows<{ slug: string; title: string; title_ru: string | null; title_en: string | null; venue: string; kind: Kind; photo: string | null; saving: number; units: number }>(sql`
       with used as (
-        select r.created_at as at, r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
+        select r.created_at as at, r.units, r.amount, p.offer_id, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f0.regular_unit_price) as reg
+        from app.redemptions r join app.packs p on p.id = r.pack_id join app.offers f0 on f0.id = p.offer_id
         where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
         union all
-        select o.done_at as at, 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
+        select o.done_at as at, 1 as units, o.amount, p.offer_id, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f0.regular_unit_price) as reg
+        from app.orders o join app.packs p on p.id = o.pack_id join app.offers f0 on f0.id = p.offer_id
         where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
       )
-      select f.slug, f.title, f.title_ru, f.title_en, v.name as venue, v.kind, f.photos[1] as photo, greatest(0, sum(f.regular_unit_price * x.units - x.amount))::int as saving, sum(x.units)::int as units
+      select f.slug, f.title, f.title_ru, f.title_en, v.name as venue, v.kind, f.photos[1] as photo, greatest(0, sum(x.reg * x.units - x.amount))::int as saving, sum(x.units)::int as units
       from used x join app.offers f on f.id = x.offer_id join app.venues v on v.id = f.venue_id
       where to_char(timezone('Asia/Almaty', x.at), 'YYYY-MM') = ${keys[keys.length - 1]}
       group by f.slug, f.title, f.title_ru, f.title_en, v.name, v.kind, f.photos[1] order by 8 desc limit 20`);
@@ -120,13 +124,15 @@ export function meExtraRoutes(db: Db) {
     // әдеттегі бағасы (латте ұсыныстарының орташасы; жоқ болса — кофе санатының орташасы). Ақша ережесі емес — тек көрсету.
     const [{ alltime }] = await rows<{ alltime: number }>(sql`
       with used as (
-        select r.units, r.amount, p.offer_id from app.redemptions r join app.packs p on p.id = r.pack_id
+        select r.units, r.amount, p.offer_id, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f0.regular_unit_price) as reg
+        from app.redemptions r join app.packs p on p.id = r.pack_id join app.offers f0 on f0.id = p.offer_id
         where p.user_id = ${u.id} and r.cancelled_at is null and r.amount is not null
         union all
-        select 1 as units, o.amount, p.offer_id from app.orders o join app.packs p on p.id = o.pack_id
+        select 1 as units, o.amount, p.offer_id, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f0.regular_unit_price) as reg
+        from app.orders o join app.packs p on p.id = o.pack_id join app.offers f0 on f0.id = p.offer_id
         where o.user_id = ${u.id} and o.status = 'done' and o.done_at is not null and o.amount is not null
       )
-      select coalesce(greatest(0, sum(f.regular_unit_price * x.units - x.amount)), 0)::int as alltime from used x join app.offers f on f.id = x.offer_id`);
+      select coalesce(greatest(0, sum(x.reg * x.units - x.amount)), 0)::int as alltime from used x`);
     const [{ latte }] = await rows<{ latte: number | null }>(sql`
       select coalesce(
         (select round(avg(f.regular_unit_price)) from app.offers f where f.status = 'active' and (f.title ilike '%латте%' or f.title ilike '%latte%') and f.regular_unit_price > 0),
@@ -185,13 +191,13 @@ export function meExtraRoutes(db: Db) {
   });
 
   // 🧾 Қолдану тарихы (Figma 19-E): барлық пакет бойынша QR қолданулар мен берілген тапсырыстар, жаңасы жоғарыда.
-  //    GET /v1/me/history?before=<ISO>&limit=30 → { items: [{ id, type: qr|order, at, units, title, venue, kind, address, amount, saved, cancelled, receiptNo }], next }
+  //    GET /v1/me/history?before=<ISO>&limit=30 → { items: [{ id, type: qr|order, at, units, title, venue, kind, address, amount, saved, cancelled, receiptNo, packId, offerSlug }], next }
   r.get("/me/history", async (c) => {
     const u = c.get("user");
     const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 30));
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
-    const list = await rows<{ id: string; type: "qr" | "order"; at: Date; units: number; amount: number | null; cancelled: boolean; title: string; title_ru: string | null; title_en: string | null; regular: number;
+    const list = await rows<{ id: string; type: "qr" | "order"; at: Date; units: number; amount: number | null; cancelled: boolean; pack_id: string; slug: string; title: string; title_ru: string | null; title_en: string | null; regular: number;
       venue: string; kind: string; address: string; receipt_no: number | null }>(sql`
       with x as (
         select r.id, 'qr' as type, r.created_at as at, r.units, r.amount, r.cancelled_at is not null as cancelled, r.pack_id, r.branch_id
@@ -200,8 +206,8 @@ export function meExtraRoutes(db: Db) {
         select o.id, 'order', coalesce(o.done_at, o.created_at), 1, o.amount, false, o.pack_id, o.branch_id
         from app.orders o where o.user_id = ${u.id} and o.status = 'done'
       )
-      select x.id, x.type, x.at, x.units, x.amount, x.cancelled, f.title, f.title_ru, f.title_en, f.regular_unit_price as regular, v.name as venue, v.kind, b.address,
-        (select rc.no from app.receipts rc where rc.kind = 'use' and rc.user_id = ${u.id}
+      select x.id, x.type, x.at, x.units, x.amount, x.cancelled, x.pack_id, f.slug, f.title, f.title_ru, f.title_en, coalesce((p.offer_snapshot->>'regularUnitPrice')::int, f.regular_unit_price) as regular, v.name as venue, v.kind, b.address,
+        (select rc.no from app.receipts rc where rc.kind in ('use', 'order') and rc.user_id = ${u.id}
            and (rc.internal->>'redemptionId' = x.id::text or rc.internal->>'orderId' = x.id::text) limit 1) as receipt_no
       from x join app.packs p on p.id = x.pack_id join app.offers f on f.id = p.offer_id join app.venues v on v.id = f.venue_id join app.branches b on b.id = x.branch_id
       where ${before ? sql`x.at < ${before}` : sql`true`}
@@ -209,7 +215,7 @@ export function meExtraRoutes(db: Db) {
     const page = list.slice(0, limit);
     return c.json({
       ok: true,
-      items: page.map((x) => ({ id: x.id, type: x.type, at: new Date(x.at).toISOString(), units: x.units, title: loc(langOf(u.lang), x.title, x.title_ru, x.title_en),
+      items: page.map((x) => ({ id: x.id, type: x.type, at: new Date(x.at).toISOString(), units: x.units, packId: x.pack_id, offerSlug: x.slug, title: loc(langOf(u.lang), x.title, x.title_ru, x.title_en),
         venue: x.venue, kind: x.kind, address: x.address, amount: x.amount, saved: x.amount === null || x.cancelled ? 0 : Math.max(0, x.regular * x.units - x.amount),
         cancelled: x.cancelled, receiptNo: x.receipt_no ? `MD-${x.receipt_no}` : null })),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,
@@ -223,24 +229,34 @@ export function meExtraRoutes(db: Db) {
     const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 30));
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
-    const list = await rows<{ id: string; at: Date; amount: number; status: string; method: string; refunded: number; meta: Record<string, unknown> | null; pack_id: string | null;
+    const list = await rows<{ id: string; at: Date; amount: number; status: string; method: string; refunded: number; refund_status: string | null; meta: Record<string, unknown> | null; pack_id: string | null;
       title: string | null; title_ru: string | null; title_en: string | null; units: number | null; unit_name: string | null; venue: string | null; kind: string | null; photo: string | null; brand: string | null; last4: string | null }>(sql`
-      select y.id, coalesce(y.paid_at, y.created_at) as at, y.amount, y.status, y.method, y.refunded, y.meta, y.pack_id,
+      select y.id, coalesce(y.paid_at, y.created_at) as at, y.amount, y.status, y.method, y.refunded, y.refund_status, y.meta, y.pack_id,
         f.title, f.title_ru, f.title_en, f.units, f.unit_name, v.name as venue, v.kind, f.photos[1] as photo, pc.brand, pc.last4
       from app.payments y left join app.packs p on p.id = y.pack_id left join app.offers f on f.id = p.offer_id left join app.venues v on v.id = f.venue_id
       left join app.payment_cards pc on pc.id = y.card_id
       where y.user_id = ${u.id} and y.status in ('paid', 'refunded') ${before ? sql`and coalesce(y.paid_at, y.created_at) < ${before}` : sql``}
       order by 2 desc, y.id desc limit ${limit + 1}`);
     const page = list.slice(0, limit);
+    const { features } = await getSettings(db);
+    const bonusOn = features.bonus;
     return c.json({
       ok: true,
       items: page.map((x) => {
         const m = x.meta ?? {};
-        const bonus = Number((m.bonus as { used?: number } | undefined)?.used ?? 0);
+        const rawBonus = Number((m.bonus as { used?: number } | undefined)?.used ?? 0);
+        const bonus = bonusOn ? rawBonus : 0;
         const count = Number(m.count ?? 1);
-        const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? "Medeo бонусы" : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
-        return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + bonus, method: x.method, label, auto: Boolean(m.auto),
-          status: x.status === "refunded" || (x.refunded > 0 && x.refunded >= x.amount) ? "refunded" : "paid", refunded: x.refunded, count,
+        const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? (bonusOn ? "Medeo бонусы" : "Medeo") : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
+        const status = x.status === "refunded" || (x.refund_status === "done" && ((x.amount === 0 && rawBonus > 0) || (x.refunded > 0 && x.refunded >= x.amount)))
+          ? "refunded"
+          : x.refund_status === "pending"
+            ? "refunding"
+            : x.refund_status === "failed"
+              ? "refund_failed"
+              : "paid";
+        return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + rawBonus, method: x.method, label, auto: Boolean(m.auto),
+          status, refundStatus: x.refund_status, refunded: x.refunded, count,
           title: x.title ? loc(langOf(u.lang), x.title, x.title_ru, x.title_en).split(" · ")[0] : null, units: x.units, unitName: x.unit_name, venue: x.venue, kind: x.kind, photo: x.photo, packId: x.pack_id };
       }),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,

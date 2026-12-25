@@ -428,6 +428,34 @@
       "when": 1797100000000,
       "tag": "0060_slot_capacity",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0061_qr_prev_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0062_pack_refunding",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0063_inbox_audience",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0064_pack_rules_snapshot",
+      "breakpoints": true
     }
   ]
 }

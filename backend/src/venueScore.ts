@@ -16,6 +16,21 @@ export function tierFee(base: number, rating: number | null, reviews: number, ti
   return hit ? Math.max(0, base - hit.minus) : null;
 }
 
+type Queryable = Pick<Db, "execute">;
+
+/** Пакетте белсенді қолдану не орындалған тапсырыс қалмаса — сол пакеттің бағасын алып тастап, мекеме рейтингін қайта есептеу */
+export async function pruneUnusedPackRating(tx: Queryable, packId: string) {
+  const [u] = (await tx.execute(sql`select (exists (select 1 from app.redemptions where pack_id = ${packId} and cancelled_at is null)
+    or exists (select 1 from app.orders where pack_id = ${packId} and status = 'done')) as used`)).rows as { used: boolean }[];
+  if (u?.used) return;
+  const del = (await tx.execute(sql`delete from app.ratings where pack_id = ${packId} returning venue_id`)).rows as { venue_id: string }[];
+  if (!del.length) return;
+  for (const venueId of [...new Set(del.map((r) => r.venue_id))]) {
+    const [agg] = (await tx.execute(sql`select round(avg(stars)::numeric, 1)::float as avg, count(*)::int as n from app.ratings where venue_id = ${venueId}`)).rows as { avg: number | null; n: number }[];
+    await tx.execute(sql`update app.venues set rating = ${agg.n > 0 ? agg.avg : null}, reviews_count = ${agg.n} where id = ${venueId}`);
+  }
+}
+
 export async function refreshVenueScores(db: Db, cfg: Config, notify?: Notifier) {
   const s = await getSettings(db);
   await db.execute(sql`
@@ -26,15 +41,32 @@ export async function refreshVenueScores(db: Db, cfg: Config, notify?: Notifier)
     bad as (
       select b.venue_id, count(*)::int as n from app.orders o join app.branches b on b.id = o.branch_id where o.status = 'failed' and o.created_at > now() - interval '90 days' group by 1
       union all
-      select venue_id, count(*)::int from app.complaints where (reason = 'refused' or status = 'refunded') and created_at > now() - interval '90 days' group by 1),
+      select c.venue_id, count(*)::int from app.complaints c join app.packs p on p.id = c.pack_id
+        where p.status in ('active','used','expired')
+          and (c.reason = 'refused' or c.status = 'refunded')
+          and c.created_at > now() - interval '90 days'
+          and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by))
+        group by 1),
     agg as (
       select v.id, coalesce((select sum(n) from served x where x.venue_id = v.id), 0)::int as ok, coalesce((select sum(n) from bad x where x.venue_id = v.id), 0)::int as bad from app.venues v)
     update app.venues v set reliability_n = a.ok + a.bad, reliability = case when a.ok + a.bad > 0 then floor(100.0 * a.ok / (a.ok + a.bad))::int end
     from agg a where a.id = v.id`);
-  const rows = (await db.execute(sql`select id, rating, reviews_count, auto_fee_pct, fee_pct from app.venues where status in ('active','paused')`)).rows as { id: string; rating: number | null; reviews_count: number; auto_fee_pct: number | null; fee_pct: number | null }[];
+  const rows = (await db.execute(sql`
+    select v.id, v.rating, v.reviews_count, v.auto_fee_pct, v.fee_pct,
+      (select count(distinct r.user_id)::int from app.ratings r where r.venue_id = v.id) as unique_raters,
+      ((select count(*) from app.redemptions r join app.branches b on b.id = r.branch_id where b.venue_id = v.id and r.cancelled_at is null and r.created_at > now() - interval '30 days')
+        + (select count(*) from app.orders o join app.branches b on b.id = o.branch_id where b.venue_id = v.id and o.status = 'done' and o.created_at > now() - interval '30 days'))::int as uses30,
+      (select count(*) from app.complaints c join app.packs p on p.id = c.pack_id
+        where c.venue_id = v.id and p.status in ('active','used','expired') and c.created_at > now() - interval '30 days'
+          and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by)))::int as complaints30
+    from app.venues v where v.status in ('active','paused')`)).rows as {
+      id: string; rating: number | null; reviews_count: number; auto_fee_pct: number | null; fee_pct: number | null;
+      unique_raters: number; uses30: number; complaints30: number;
+    }[];
   let changed = false;
   for (const v of rows) {
-    const next = tierFee(cfg.MEDEO_FEE_PCT, v.rating == null ? null : Number(v.rating), Number(v.reviews_count), s.feeTiers);
+    const share = v.uses30 > 0 ? (v.complaints30 / v.uses30) * 100 : (v.complaints30 > 0 ? 100 : 0);
+    const next = share < 2 ? tierFee(cfg.MEDEO_FEE_PCT, v.rating == null ? null : Number(v.rating), Number(v.unique_raters), s.feeTiers) : null;
     if (next === (v.auto_fee_pct ?? null)) continue;
     await db.execute(sql`update app.venues set auto_fee_pct = ${next} where id = ${v.id}`);
     changed = true;

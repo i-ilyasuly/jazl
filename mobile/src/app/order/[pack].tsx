@@ -8,7 +8,7 @@
 // Төменгі бөлік: «Тапсырыс беру» + Caption ink3 «Кассада нөмір мен кодты айтсаңыз жеткілікті» (аралық 8).
 // E1: мекеме қазір жабық не «қазір» тапсырысын қабылдамайды — «Қазір» таңдалмайды, астында себебі; батырма сөнік, «Басқа уақыт» ашық.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { ApiError } from '@/api';
@@ -43,35 +43,50 @@ export default function OrderScreen() {
   const brQ = usePackBranches(packId);
   const refresh = useRefreshPacks();
   const { gate, sheet: pinSheet } = usePinGate();
-  const choices = useOfferChoices(pack?.offerSlug);
+  const choices = useOfferChoices(pack?.offerSlug, undefined, pack?.offer?.choices);
   const branches = useBranchList(brQ.data, true); // әдепкі: ең жақын ашығы
   const [branchId, setBranchId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const idem = useRef<{ sig: string; key: string } | null>(null);
   const cur = branches.find((x) => x.b.id === branchId) ?? branches[0];
   // Мекеме «қазір» тапсырысын қабылдамаса (acceptsPreorder=false) — тек жоспарлау (сервер no_preorder қайтарар еді)
   const cat = useCatalog();
   const vSlug = cat.data?.offers.find((o) => o.slug === pack?.offerSlug)?.venueSlug;
   const preorder = cat.data?.venues.find((v) => v.slug === vSlug)?.acceptsPreorder ?? true;
-  const open = (cur?.b.open ?? false) && preorder;
+  const closingSoon = Boolean(cur?.b.open && cur?.b.orderOpen === false);
+  const open = (cur?.b.open ?? false) && !closingSoon && preorder;
 
   const submit = () => {
-    if (!pack || !cur || !open) return;
+    if (!pack || !cur || !open || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    const key = newKey();
+    const sig = `${pack.id}|now|${cur.b.id}|${JSON.stringify(choices.value ?? null)}`;
+    const key = idem.current?.sig === sig ? idem.current.key : newKey();
+    idem.current = { sig, key };
     gate(async () => {
       const r = await placeOrder({ packId: pack.id, type: 'now', branchId: cur.b.id, idempotencyKey: key, choice: choices.value });
+      inFlight.current = false;
+      idem.current = null;
       haptic.success();
       void refresh();
       router.replace({ pathname: '/ticket/[id]', params: { id: r.order.id, fresh: '1' } });
-    }, (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
-    { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => setBusy(false) });
+    }, (e) => {
+      inFlight.current = false;
+      setBusy(false);
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) idem.current = null;
+      haptic.error();
+      void refresh();
+      toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error');
+    },
+    { title: t('Бірлікті жұмсау'), pill: vm ? { text: `${vm.name} · ${vm.venueName}`, photo: vm.photo } : undefined, onCancel: () => { inFlight.current = false; setBusy(false); } });
   };
   const toPlan = () => router.push({ pathname: '/plan/[pack]', params: { pack: packId, branch: cur?.b.id ?? '', choice: choices.value ? JSON.stringify(choices.value) : '' } });
 
   return (
     <Page title={t('Тапсырыс')} gap={20} testID="order" bottomGap={8}
       bottom={<>
-        <BigButton testID="order-submit" title={t('Тапсырыс беру')} onPress={submit} disabled={!open || !pack} busy={busy} />
+        <BigButton testID="order-submit" title={t('Тапсырыс беру')} onPress={submit} disabled={!open || !pack || busy} busy={busy} />
         <Text type="caption" color="ink3" align="center">{t('Кассада нөмір мен кодты айтсаңыз жеткілікті')}</Text>
       </>}>
       {vm && pack ? (
@@ -97,7 +112,7 @@ export default function OrderScreen() {
         <SectionHead title={t('Қашан аласыз')} />
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: z(8) }}>
           <When testID="order-now" on={open} icon="gBag20" title={t('Қазір')}
-            sub={open ? t('≈15 минутта дайын') : !preorder ? t('Мекеме тек алдын ала жоспарланған тапсырыс қабылдайды — күнін таңдаңыз') : t('Мекеме қазір жабық — күнін таңдап жоспарлаңыз')} />
+            sub={open ? t('≈15 минутта дайын') : !preorder ? t('Мекеме тек алдын ала жоспарланған тапсырыс қабылдайды — күнін таңдаңыз') : closingSoon ? t('Жабылуға аз қалды — күнін таңдап жоспарлаңыз') : t('Мекеме қазір жабық — күнін таңдап жоспарлаңыз')} />
           <When testID="order-plan" on={false} icon="gCal20" title={t('Басқа уақыт')} sub={t('күн мен сағат')} onPress={toPlan} />
         </View>
       </View>

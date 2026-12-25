@@ -249,7 +249,7 @@ export function LogoutSheet({ open, onClose, onConfirm, busy, relogin }: { open:
   );
 }
 
-export function DeleteSheet({ open, onClose, onConfirm, busy, lines }: { open: boolean; onClose: () => void; onConfirm: () => void; busy?: boolean; lines: string[] }) {
+export function DeleteSheet({ open, onClose, onConfirm, busy, lines, blocked, blockerLines }: { open: boolean; onClose: () => void; onConfirm: () => void; busy?: boolean; lines: string[]; blocked?: boolean; blockerLines?: string[] }) {
   const { c } = useTheme();
   const { t } = useT();
   return (
@@ -259,10 +259,19 @@ export function DeleteSheet({ open, onClose, onConfirm, busy, lines }: { open: b
         <View style={{ backgroundColor: c.redSoft, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 8 }}>
           {lines.map((x) => <Text key={x} size={14} weight="medium">{`• ${x}`}</Text>)}
         </View>
-        <Text size={13} color="ink2">{t('Алдымен пакеттерді қолданып немесе ақшасын қайтаруды сұраған дұрыс.')}</Text>
-        <HoldButton testID="delete-confirm" title={t('Ұстап тұрып жою')} confirmedTitle={t('Жойылуда…')} busy={busy} onConfirm={onConfirm} duration={2000} />
+        {blockerLines?.length ? (
+          <View testID="delete-blockers" style={{ backgroundColor: c.warningSoft, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 6 }}>
+            <Text size={14} weight="semibold" color="warning">{t('Жою әзірге мүмкін емес')}</Text>
+            {blockerLines.map((x) => <Text key={x} size={13} color="ink">{`• ${x}`}</Text>)}
+          </View>
+        ) : (
+          <Text size={13} color="ink2">{t('Алдымен пакеттерді қолданып немесе ақшасын қайтаруды сұраған дұрыс.')}</Text>
+        )}
+        {blocked ? null : (
+          <HoldButton testID="delete-confirm" title={t('Ұстап тұрып жою')} confirmedTitle={t('Жойылуда…')} busy={busy} onConfirm={onConfirm} duration={2000} />
+        )}
         <Pressable disabled={busy} onPress={onClose} style={[u.btn, { backgroundColor: c.dSurface, borderRadius: 16 }]} accessibilityRole="button">
-          <Text size={16} weight="semibold">{t('Бас тарту')}</Text>
+          <Text size={16} weight="semibold">{blocked ? t('Түсінікті') : t('Бас тарту')}</Text>
         </Pressable>
       </View>
     </Sheet>

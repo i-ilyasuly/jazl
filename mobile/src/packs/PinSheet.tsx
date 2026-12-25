@@ -27,16 +27,26 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 import { verifyPin } from './api';
-import { bioAvailable, enrollBio, hasBioSecret, tryBio } from './bio';
+import { bioAvailable, enrollBio, hasBioSecret, takeBioLockUntil, tryBio } from './bio';
+import { PinResetSheet } from './PinResetSheet';
+
+/** Қалған бұғатталу минутын есептеу */
+const lockMinutes = (until?: string) => {
+  if (!until) return null;
+  const ms = Date.parse(until) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? Math.max(1, Math.ceil(ms / 60_000)) : null;
+};
 
 /** Растау экранының мәтіні: title — H1 (мыс. «Бірлікті жұмсау»), pill — пакет белгісі, note — астыңғы түсіндірме;
  *  onCancel — клиент ✕ басып жапса (экран «жүктелуде» күйінде қалмас үшін) */
 export type PinCtx = { title?: string; pill?: { text: string; photo?: string | null }; note?: string; onCancel?: () => void };
 
 export function usePinGate() {
-  const { t } = useT();
+  const { t, tt } = useT();
   const [open, setOpen] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [ctx, setCtx] = useState<PinCtx | undefined>(undefined);
+  const [lockMsg, setLockMsg] = useState<string | null>(null);
   const retry = useRef<(() => void) | null>(null);
   /** action-ды орындайды; pin_required болса — PIN экраны ашылып, дұрыс PIN-нен кейін action қайта орындалады. Басқа қате — onError. */
   const gate = (action: () => Promise<void>, onError: (e: unknown) => void, context?: PinCtx) => {
@@ -45,20 +55,34 @@ export function usePinGate() {
       action().catch(async (e: unknown) => {
         if (!(e instanceof ApiError && e.code === 'pin_required')) return onError(e);
         retry.current = go;
-        if (!bioTried) { bioTried = true; if ((await tryBio(t('Бірлікті жұмсауды растау'), t('PIN-кодпен'))) === 'ok') return go(); }
+        if (!bioTried) {
+          bioTried = true;
+          const b = await tryBio(t('Бірлікті жұмсауды растау'), t('PIN-кодпен'));
+          if (b === 'ok') return go();
+          if (b === 'locked') {
+            const m = lockMinutes(takeBioLockUntil());
+            setLockMsg(m ? tt('PIN уақытша бұғатталды. {0} минуттан кейін қайталаңыз', [m]) : t('Тым көп қате. Біраз уақыттан кейін қайталаңыз'));
+          } else setLockMsg(null);
+        }
         setCtx(context);
         setOpen(true);
       });
     };
     go();
   };
-  const sheet = <PinPad open={open} ctx={ctx} onClose={() => { setOpen(false); ctx?.onCancel?.(); }} onOk={() => { setOpen(false); retry.current?.(); }} />;
+  const sheet = (
+    <>
+      <PinPad open={open} ctx={ctx} initErr={lockMsg} onClose={() => { setOpen(false); setLockMsg(null); ctx?.onCancel?.(); }} onOk={() => { setOpen(false); setLockMsg(null); retry.current?.(); }}
+        onForgot={() => { setOpen(false); setLockMsg(null); if (Platform.OS === 'ios') setTimeout(() => setForgot(true), 260); else setForgot(true); }} />
+      <PinResetSheet open={forgot} onClose={() => { setForgot(false); ctx?.onCancel?.(); }} onReset={() => { setForgot(false); retry.current?.(); }} />
+    </>
+  );
   return { gate, sheet };
 }
 
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['bio', '0', 'del']] as const;
 
-function PinPad({ open, ctx, onClose, onOk }: { open: boolean; ctx?: PinCtx; onClose: () => void; onOk: () => void }) {
+function PinPad({ open, ctx, initErr, onClose, onOk, onForgot }: { open: boolean; ctx?: PinCtx; initErr?: string | null; onClose: () => void; onOk: () => void; onForgot: () => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
@@ -79,20 +103,33 @@ function PinPad({ open, ctx, onClose, onOk }: { open: boolean; ctx?: PinCtx; onC
     void (async () => { const ok = (await hasBioSecret()) && (await bioAvailable()); if (live) setBio(ok); })();
     return () => { live = false; };
   }, [open]);
+  const displayErr = err ?? initErr ?? null;
+
+  const fmtLock = (until?: string) => {
+    const m = lockMinutes(until);
+    return m ? tt('PIN уақытша бұғатталды. {0} минуттан кейін қайталаңыз', [m]) : t('Тым көп қате. Біраз уақыттан кейін қайталаңыз');
+  };
 
   const submit = async (v: string) => {
     setBusy(true); setErr(null);
     try { await verifyPin(v); setPin(''); haptic.success(); void enrollBio(); onOk(); } catch (e) {
       haptic.error(); shake.run(); setPin('');
       const left = e instanceof ApiError ? (e.data as { left?: number } | undefined)?.left : undefined;
-      setErr(e instanceof ApiError && e.code === 'locked' ? t('Тым көп қате. Біраз уақыттан кейін қайталаңыз') : left != null ? tt('PIN қате. Қалған әрекет: {0}', [left]) : t('PIN қате'));
+      const until = e instanceof ApiError && typeof e.data?.until === 'string' ? e.data.until : undefined;
+      setErr(e instanceof ApiError && e.code === 'locked' ? fmtLock(until) : left != null ? tt('PIN қате. Қалған әрекет: {0}', [left]) : t('PIN қате'));
     } finally { setBusy(false); }
   };
   const put = (v: string) => { if (busy) return; setErr(null); setPin(v); if (v.length === 4) void submit(v); };
   const press = (key: (typeof KEYS)[number][number]) => {
     if (busy) return;
     if (key === 'del') { setPin((p) => p.slice(0, -1)); return; }
-    if (key === 'bio') { void tryBio(t('Бірлікті жұмсауды растау'), t('PIN-кодпен')).then((r) => { if (r === 'ok') { haptic.success(); onOk(); } }); return; }
+    if (key === 'bio') {
+      void tryBio(t('Бірлікті жұмсауды растау'), t('PIN-кодпен')).then((r) => {
+        if (r === 'ok') { haptic.success(); onOk(); }
+        else if (r === 'locked') { haptic.error(); setErr(fmtLock(takeBioLockUntil())); }
+      });
+      return;
+    }
     if (pin.length < 4) put(pin + key);
   };
 
@@ -141,7 +178,7 @@ function PinPad({ open, ctx, onClose, onOk }: { open: boolean; ctx?: PinCtx; onC
                   style={[StyleSheet.absoluteFill, { opacity: 0.02, color: 'transparent', fontFamily: fonts.regular }]} />
               ) : null}
             </View>
-            <Text type="caption" color={err ? 'dDanger' : 'ink3'} align="center" accessibilityLiveRegion="polite">{err ?? ctx?.note ?? ' '}</Text>
+            <Text type="caption" color={displayErr ? 'dDanger' : 'ink3'} align="center" accessibilityLiveRegion="polite">{displayErr ?? ctx?.note ?? ' '}</Text>
           </View>
 
           <View style={{ flex: 1, minHeight: z(24) }} />
@@ -168,6 +205,10 @@ function PinPad({ open, ctx, onClose, onOk }: { open: boolean; ctx?: PinCtx; onC
               ))}
             </View>
           </TextScale.Provider>
+          <Pressable testID="pin-forgot" accessibilityRole="button" hitSlop={8} onPress={onForgot}
+            style={{ alignSelf: 'center', marginTop: z(20) * kk, paddingVertical: z(8), paddingHorizontal: z(12) }}>
+            <Text type="body" color="accentInk">{t('PIN-кодты ұмыттым')}</Text>
+          </Pressable>
         </View>
       </TextScale.Provider>
     </Modal>

@@ -95,11 +95,18 @@ d("Филиал таңдау және франшиза", () => {
     expect(ps.payees.find((p: { id: string }) => p.id === main.id).isMain).toBe(true);
     expect(ps.branches.find((b: { id: string }) => b.id === B).payeeId).toBe(fr.id);
 
-    const g = await gj(`/v1/admin/venues/${venueId}/payouts`, ADMIN, ADM());
-    const gm = g.groups.find((x: { payee: { id: string } | null }) => x.payee?.id === main.id), gf = g.groups.find((x: { payee: { id: string } | null }) => x.payee?.id === fr.id);
+    let g = await gj(`/v1/admin/venues/${venueId}/payouts`, ADMIN, ADM());
+    let gm = g.groups.find((x: { payee: { id: string } | null }) => x.payee?.id === main.id), gf = g.groups.find((x: { payee: { id: string } | null }) => x.payee?.id === fr.id);
     expect(gf.branches.map((b: { id: string }) => b.id)).toEqual([B]);
     expect(gm.branches.map((b: { id: string }) => b.id)).toEqual(expect.arrayContaining([A, C]));
-    expect(gf.earned).toBeGreaterThan(0); expect(gm.earned).toBeGreaterThan(0); // B-да және A-да тапсырыстар болды
+    // #33.1 Option A: A филиалындағы sent күйіндегі болашақ жоспар табысқа кірмейді
+    expect(gf.earned).toBeGreaterThan(0);
+    expect(gm.earned).toBe(0);
+    // A филиалындағы жоспарды орындалды (done) деп белгілесек — табысқа енеді
+    await q("update app.orders set status = 'done', done_at = now() where branch_id = $1 and status = 'sent'", [A]);
+    g = await gj(`/v1/admin/venues/${venueId}/payouts`, ADMIN, ADM());
+    gm = g.groups.find((x: { payee: { id: string } | null }) => x.payee?.id === main.id); gf = g.groups.find((x: { payee: { id: string } | null }) => x.payee?.id === fr.id);
+    expect(gf.earned).toBeGreaterThan(0); expect(gm.earned).toBeGreaterThan(0);
     expect(gm.earned + gf.earned).toBe(g.balance.earned);
 
     const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);

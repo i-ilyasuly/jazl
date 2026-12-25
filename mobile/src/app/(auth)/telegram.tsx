@@ -16,8 +16,10 @@ import { TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { prefs } from '@/lib/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BigButton } from '@/profile/ui';
+import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
@@ -51,6 +53,7 @@ export default function TelegramLogin() {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const { signIn } = useAuth();
+  const toast = useToast();
   const cfg = useAppConfig();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [err, setErr] = useState<string | null>(null);
@@ -60,13 +63,15 @@ export default function TelegramLogin() {
 
   const tok = useRef<{ token: string; until: number } | null>(null);
   const done = useRef(false);
-  const finish = useCallback(async (r: { session: Parameters<typeof signIn>[0]; user: Parameters<typeof signIn>[1] }) => {
+  const finish = useCallback(async (r: { session: Parameters<typeof signIn>[0]; user: Parameters<typeof signIn>[1]; isNew?: boolean }) => {
     if (done.current) return;
     done.current = true;
+    const hadAccount = (await prefs.get('hadAccount')) === '1';
     haptic.success();
     await signIn(r.session, r.user);
     afterSignIn(next);
-  }, [next, signIn]);
+    if (r.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
+  }, [next, signIn, t, toast]);
 
   // Негізгі жол (2026-11-30): бот арқылы — Telegram қосымшасында @Mmedeo_bot ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll).
   const open = useCallback(async () => {

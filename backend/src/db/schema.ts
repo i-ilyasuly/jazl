@@ -12,7 +12,7 @@ const created = () => timestamp("created_at", { withTimezone: true }).notNull().
 export const kind = app.enum("kind", ["food", "coffee", "hair"]);
 export const venueStatus = app.enum("venue_status", ["draft", "review", "active", "paused", "closed"]);
 export const offerStatus = app.enum("offer_status", ["draft", "review", "active", "paused", "ended"]);
-export const packStatus = app.enum("pack_status", ["pending_payment", "active", "used", "expired", "refunded", "gifted"]);
+export const packStatus = app.enum("pack_status", ["pending_payment", "active", "used", "expired", "refunding", "refunded", "gifted"]);
 export const orderType = app.enum("order_type", ["now", "plan"]);
 export const orderStatus = app.enum("order_status", ["sent", "accepted", "ready", "done", "missed", "cancelled", "failed"]);
 export const paymentStatus = app.enum("payment_status", ["created", "pending", "paid", "failed", "refunded"]);
@@ -258,6 +258,8 @@ export const packs = app.table("packs", {
   valueTotal: integer("value_total"),
   /** Бос сағат жеңілдігімен алынған пакет: терезе сатып алған сәттегідей сақталады { days, from, to, pct } */
   offPeak: jsonb("off_peak"),
+  /** Сатып алған сәттегі ұсыныс ережелерінің көшірмесі (0064_pack_rules_snapshot, #32.2) */
+  offerSnapshot: jsonb("offer_snapshot"),
   /** Автожаңарту (клиент өзі қосады): пакет біткенде сақталған картадан сол көлем қайта алынады */
   autoRenew: boolean("auto_renew").notNull().default(false),
   autoRenewCard: uuid("auto_renew_card"),
@@ -472,6 +474,9 @@ export const qrSessions = app.table("qr_sessions", {
   code: text("code").notNull(),
   /** Ағымдағы QR суреті мен кодтың мерзімі (30 с); өткен соң кассир экраны жаңасын алады */
   codeExp: timestamp("code_exp", { withTimezone: true }).notNull().defaultNow(),
+  /** Алдыңғы 4 таңбалы код (ротациядан кейін 15 с буфер, #14) */
+  prevCode: text("prev_code"),
+  prevCodeExp: timestamp("prev_code_exp", { withTimezone: true }),
   branchId: uuid("branch_id").notNull().references(() => branches.id),
   offerId: uuid("offer_id").references(() => offers.id),
   units: smallint("units").notNull(),
@@ -533,6 +538,9 @@ export const complaints = app.table("complaints", {
 export const userInbox = app.table("user_inbox", {
   id: id(),
   userId: uuid("user_id").notNull().references(() => users.id),
+  /** Аудитория (#27): client (клиент жәшігі), venue (мекеме панелі), admin */
+  audience: text("audience").notNull().default("client"),
+  venueId: uuid("venue_id").references(() => venues.id, { onDelete: "cascade" }),
   textKk: text("text_kk").notNull(),
   textRu: text("text_ru").notNull(),
   /** Ағылшынша мәтін (0057): ескі жазбада бос — орысшасы көрсетіледі */
@@ -543,7 +551,10 @@ export const userInbox = app.table("user_inbox", {
   /** клиент жасырған (солға сырғытып «Алып тастау»): жәшікте көрінбейді, экспортта қалады */
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdAt: created(),
-}, (t) => [index("user_inbox_user_time").on(t.userId, t.createdAt)]);
+}, (t) => [
+  index("user_inbox_user_time").on(t.userId, t.createdAt),
+  index("user_inbox_user_audience_time").on(t.userId, t.audience, t.createdAt),
+]);
 
 /** Бот хабарламаларының журналы (notify.ts): кілт бойынша бір рет жіберу — күндік қорытынды, мерзім ескертуі, өтінім нәтижесі қайталанбайды. */
 export const notifyLog = app.table("notify_log", {

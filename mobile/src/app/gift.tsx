@@ -11,7 +11,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { api } from '@/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
-import { unitWord } from '@/catalog/model';
+import { isOfferSaleExpired, isOfferSoldOut, unitWord } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
 import { withFeature } from '@/lib/features';
@@ -107,7 +107,16 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
   }, [phone, want]);
   const look: Look = !want ? { state: 'idle' } : res?.phone === phone ? res.look : { state: 'busy' };
 
-  if (!raw || !vm || !size) return <Page title={t('Сыйлық жасау')}><View /></Page>;
+  if (!raw || !vm || !size || raw.status !== 'active' || isOfferSaleExpired(raw) || isOfferSoldOut(raw)) {
+    return (
+      <Page title={t('Сыйлық жасау')}>
+        <View style={{ paddingVertical: z(32), gap: z(8), alignItems: 'center' }} testID="gift-unavailable">
+          <Text type="h3" align="center">{t('Ұсыныс уақытша қолжетімсіз')}</Text>
+          <Text type="body" color="ink2" align="center">{t('Бұл пакетті дәл қазір сыйлау мүмкін емес.')}</Text>
+        </View>
+      </Page>
+    );
+  }
   const many = count > 1;
   const userOk = /^@?[A-Za-z0-9_]{4,32}$/.test(user);
   const toPhone = mode === 'phone' && !many && phone.length === 10 ? `+7${phone}` : undefined;

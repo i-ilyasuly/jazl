@@ -12,6 +12,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { ratePack, useHistory, usePacks } from '@/packs/api';
 import { HistoryTab } from '@/packs/tabs';
 import { dayMonth, monthName } from '@/packs/time';
@@ -60,7 +61,7 @@ export default function Purchases() {
       <Segmented<Tab> variant="rect" value={tab} onChange={setTab} items={[{ key: 'buy', label: t('Сатып алу') }, { key: 'use', label: t('Қолдану') }]} />
       <FadeSwap k={tab} style={{ gap: sc(14, k) }}>
       {tab === 'use' ? (
-        <HistoryTab all={all} items={hist.data} loading={hist.isLoading && !hist.data} onRate={(vm, n) => { void ratePack(vm.pack.id, n).then(() => toast(t('Рақмет! Бағаңыз мекемеге жетті'))).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); }} />
+        <HistoryTab all={all} items={hist.data} loading={hist.isLoading && !hist.data} onRate={(vm, n) => { void ratePack(vm.pack.id, n).then(() => { void packs.refetch(); void hist.refetch(); toast(t('Рақмет! Бағаңыз мекемеге жетті')); }).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); }} />
       ) : q.isLoading && !q.data ? (
         <><Skeleton height={sc(26, k)} width={sc(80, k)} radius={sc(8, k)} /><Skeleton height={sc(214, k)} radius={sc(24, k)} /></>
       ) : q.isError && !q.data ? (
@@ -90,11 +91,16 @@ function Row({ x }: { x: Purchase }) {
   const { t, lang } = useT();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
+  const bonusOn = useFeature('bonus');
   const refunded = x.status === 'refunded';
+  const refunding = x.status === 'refunding';
+  const refundFailed = x.status === 'refund_failed';
   const title = [x.title ?? t('Пакет'), x.units ? `${x.units} ${x.unitName ?? ''}`.trim() : null].filter(Boolean).join(' · ');
   const sub = [dayMonth(new Date(x.at), lang), x.label].filter(Boolean).join(' · ');
   const tag = refunded ? <StatusTag tone="grey" text={t('Қайтарылды')} />
-    : x.bonus > 0 ? <StatusTag tone="green" text={`−${money(x.bonus)} ${t('бонус')}`} />
+    : refunding ? <StatusTag tone="grey" text={t('Қайтару өңделуде')} />
+    : refundFailed ? <StatusTag tone="grey" text={t('Қайтаруда қате')} />
+    : bonusOn && x.bonus > 0 ? <StatusTag tone="green" text={`−${money(x.bonus)} ${t('бонус')}`} />
     : x.auto ? <StatusTag tone="grey" text={t('Автожаңарту')} /> : null;
   const rowStyle = [s.row, { paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12) }];
   const body = (

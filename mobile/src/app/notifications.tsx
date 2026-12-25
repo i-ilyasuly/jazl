@@ -68,7 +68,7 @@ export function parseInbox(text: string) {
 }
 
 const isOrder = (x: InboxItem) => /^🍽\s*(Тапсырыс|Заказ|Order|Your order)/u.test(x.text);
-const kindOf = (x: InboxItem): Filter => (isOrder(x) || x.start?.startsWith('or_') ? 'orders' : x.start?.startsWith('offer_') || x.start?.startsWith('v_') || /^(🔔|🆕)/u.test(x.text) ? 'offers' : 'packs');
+const kindOf = (x: InboxItem): Filter => (isOrder(x) || x.start?.startsWith('or_') ? 'orders' : x.start?.startsWith('offer_') || /^(🔔|🆕)/u.test(x.text) ? 'offers' : 'packs');
 const isRateAsk = (x: InboxItem) => /^⭐/u.test(x.text) && Boolean(x.start?.startsWith('pk_'));
 
 function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) => string, canExtend: boolean): { label: string; go: () => void } | null {
@@ -84,6 +84,7 @@ function action(x: InboxItem, p: ReturnType<typeof parseInbox>, t: (k: string) =
     const slug = s.slice(6);
     return { label: p.emoji === '🍽' ? t('Қайта алу') : t('Ұсынысты көру'), go: () => router.push({ pathname: '/offer/[slug]', params: { slug } }) };
   }
+  if (s.startsWith('venue_')) return { label: t('Мекемені ашу'), go: () => router.push({ pathname: '/venue/[slug]', params: { slug: s.slice(6) } }) };
   if (s.startsWith('gift_')) return { label: t('Сыйлықты ашу'), go: () => router.push({ pathname: '/gift-open/[code]', params: { code: s.slice(5) } }) };
   if (s.startsWith('rc_')) return { label: t('Чекті ашу'), go: () => router.push({ pathname: '/receipt/[no]', params: { no: s.slice(3) } }) };
   if (s === 'p_bonus') return { label: t('Бонусты көру'), go: () => router.push('/bonus') };

@@ -49,6 +49,10 @@ async function refresh(): Promise<boolean> {
   return refreshing;
 }
 
+let onForbiddenFn: (() => void) | null = null;
+let lastForbAt = 0;
+export const onForbidden = (f: (() => void) | null) => { onForbiddenFn = f; };
+
 export async function api<T>(path: string, init: RequestInit & { raw?: boolean } = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -65,6 +69,10 @@ export async function api<T>(path: string, init: RequestInit & { raw?: boolean }
   const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   if (r.status === 503 && body.error === "maintenance") { setSys({ kind: "maintenance", text: body.text as string | undefined }); throw new ApiError(503, "maintenance", body); }
   if (sys?.kind === "maintenance") setSys(null);
+  if (r.status === 403 && path.startsWith("/v1/venue/") && (body.error === "forbidden" || body.error === "not_staff")) {
+    const now = Date.now();
+    if (now - lastForbAt > 2000) { lastForbAt = now; onForbiddenFn?.(); }
+  }
   if (!r.ok || body.ok === false) throw new ApiError(r.status, (body.error as string) ?? "error", body);
   return body as T;
 }

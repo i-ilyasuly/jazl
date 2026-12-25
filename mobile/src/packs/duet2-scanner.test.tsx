@@ -15,6 +15,7 @@ import type { PackVM } from './view';
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/purchase/BuySheet', () => ({ Bang: () => null, Tick: () => null }));
 jest.mock('@/purchase/api', () => ({ useBonus: () => ({ data: { balance: 400, usable: 400 } }) }));
+jest.mock('@/lib/features', () => ({ useFeature: () => true }));
 const raw = { slug: 'toy', venueSlug: 'damdi', status: 'active', units: 4, price: 5600, regularUnitPrice: 2000, validDays: 30, sizes: [] };
 jest.mock('@/catalog/api', () => ({
   useCatalog: () => ({ data: { offers: [raw], venues: [] } }),

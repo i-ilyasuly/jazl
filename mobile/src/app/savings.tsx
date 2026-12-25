@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { nameOf } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import { decimal, money, useT } from '@/i18n';
@@ -25,6 +26,7 @@ import { useSavings, type Savings } from '@/profile/api';
 import { BigButton, Card, Page, st } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, roles, type ColorName } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
 import { Skeleton } from '@/ui/Feedback';
 import { Pressable } from '@/ui/Pressable';
 import { RollNumber } from '@/ui/RollNumber';
@@ -49,8 +51,19 @@ function short(n: number, t: (s: string) => string) {
 
 export default function SavingsScreen() {
   const { t, tt, lang } = useT();
+  const { status, requireAuth } = useAuth();
   const q = useSavings();
   const d = q.data;
+  if (status !== 'signedIn') {
+    return (
+      <Page title={t('Үнем')} top={16} gap={12} testID="savings-guest">
+        <View style={{ alignItems: 'center', paddingVertical: 40, gap: 12 }}>
+          <Text type="h2" align="center">{t('Көру үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} onPress={() => requireAuth('/savings')} />
+        </View>
+      </Page>
+    );
+  }
   const empty = d && d.months.every((m) => m.total === 0);
   const share = () => {
     if (!d) return;

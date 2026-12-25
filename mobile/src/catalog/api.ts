@@ -46,13 +46,15 @@ export function useCatalog() {
 }
 
 type Model = { offers: ReturnType<typeof buildOffers>; venues: ReturnType<typeof buildVenues> };
-let last: { data: Catalog; lang: string; coords: unknown; model: Model } | null = null;
+let last: { data: Catalog; lang: string; coords: unknown; bucket: number; model: Model } | null = null;
 function modelOf(data: Catalog | undefined, lang: string, coords: Parameters<typeof buildOffers>[2]): Model | null {
   if (!data) return null;
-  if (last && last.data === data && last.lang === lang && last.coords === coords) return last.model;
-  const offers = buildOffers(data, lang as Parameters<typeof buildOffers>[1], coords);
-  const model = { offers, venues: buildVenues(data, offers, coords) };
-  last = { data, lang, coords, model };
+  const now = new Date();
+  const bucket = Math.floor(now.getTime() / 60_000);
+  if (last && last.data === data && last.lang === lang && last.coords === coords && last.bucket === bucket) return last.model;
+  const offers = buildOffers(data, lang as Parameters<typeof buildOffers>[1], coords, now);
+  const model = { offers, venues: buildVenues(data, offers, coords, now) };
+  last = { data, lang, coords, bucket, model };
   return model;
 }
 
@@ -62,7 +64,7 @@ export function useCatalogModel() {
   const { lang } = useT();
   const { coords } = useLocation();
   // Жылдамдық (Патша, 2026-11-30): модель бүкіл қосымшаға бір рет есептеледі. Бұрын әр бет (ұсыныс, пакет, санат) ашылғанда
-  // каталогтағы барлық ұсынысты қайта құратын — басқаннан кейінгі «қысқа пауза» осыдан. Енді дерек/тіл/орын өзгермесе — дайыны.
+  // каталогтағы барлық ұсынысты қайта құратын — басқаннан кейінгі «қысқа пауза» осыдан. Енді дерек/тіл/орын/минут өзгермесе — дайыны.
   const model = useMemo(() => modelOf(q.data, lang, coords), [q.data, lang, coords]);
   return { ...q, model };
 }

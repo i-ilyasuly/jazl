@@ -36,7 +36,7 @@ export type ChargeResult =
   /** Бірден өтті (3-D Secure керек болмады не токенмен) */
   | { status: "paid"; externalId: string; card?: CardInfo }
   /** Банк растауы керек: клиент confirmUrl-ды ашады; нәтиже вебхукпен (не confirm сұрауымен) келеді */
-  | { status: "action_required"; externalId: string; /** null — сілтеме жоқ: клиент өз қосымшасында (Kaspi) растайды */ confirmUrl: string | null; /** QR төлемі: компьютерде көрсетілетін QR мәтіні */ qr?: string }
+  | { status: "action_required"; externalId: string; /** null — сілтеме жоқ: клиент өз қосымшасында (Kaspi) растайды */ confirmUrl: string | null; /** QR төлемі: компьютерде көрсетілетін QR мәтіні */ qr?: string; /** Банк AUTH/CHARGE беріп, статус кідіріп тұр — 3DS емес, сәтсіз де емес */ pending?: boolean }
   /** Өтпеді: себебі клиентке түсінікті мәтінге айналдырылады */
   | { status: "failed"; externalId?: string; reason: FailReason };
 

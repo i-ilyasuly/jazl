@@ -14,11 +14,11 @@ export function Home() {
   const q = useData(`dash:${vid}`, () => V.dashboard(vid));
   const counts = usePulse(vid);
   const u = me();
-  const h = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Almaty" }));
+  const h = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Almaty" })) % 24;
   const hello = h < 12 ? L("Қайырлы таң", "Доброе утро") : h < 18 ? L("Қайырлы күн", "Добрый день") : L("Қайырлы кеш", "Добрый вечер");
   const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86400_000));
   const wk = L("Дс Сс Ср Бс Жм Сб Жс", "Пн Вт Ср Чт Пт Сб Вс").split(" ");
-  const label = (d: Date) => wk[(Number(new Date(dayKey(d)).getDay()) + 6) % 7];
+  const label = (d: Date) => wk[(new Date(dayKey(d)).getUTCDay() + 6) % 7];
   const owner = cur.role === "owner";
   const cashier = cur.role === "cashier";
 

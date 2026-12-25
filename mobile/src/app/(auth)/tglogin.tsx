@@ -1,7 +1,7 @@
 // Telegram-нан оралу беті: https://app…-login.tg.dev/tglogin?code=… (+native-intent). Кодты id_token-ге ауыстырып, кіргізеді не байлайды.
 // Адам Telegram-да бас тартса — үнсіз кері қайтады; қате болса — себебі мен «Қайта көру».
 import { useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,9 +11,11 @@ import { linkTelegramOidc, otpError, telegramOidc } from '@/auth/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
+import { MergeSheet, type MergeInfo } from '@/auth/MergeSheet';
 import { finishTelegram, TgLoginError, useTelegram, type TgGoal } from '@/auth/telegramLogin';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
+import { prefs } from '@/lib/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
@@ -34,6 +36,7 @@ export default function TelegramReturn() {
   const toast = useToast();
   const qc = useQueryClient();
   const [err, setErr] = useState<string | null>(null);
+  const [merge, setMerge] = useState<MergeInfo | null>(null);
   const ran = useRef<string | null>(null);
   const goal = useRef<TgGoal>({});
 
@@ -50,11 +53,21 @@ export default function TelegramReturn() {
         return;
       }
       const s = await telegramOidc(r.idToken);
+      const hadAccount = (await prefs.get('hadAccount')) === '1';
       haptic.success();
       await signIn(s.session, s.user);
-      if (onboarded) afterSignIn(r.next); else { await finishOnboarding(); router.replace('/'); }
+      if (onboarded) afterSignIn(r.next);
+      else {
+        await finishOnboarding();
+        const validNext = r.next && r.next.startsWith('/') && !r.next.startsWith('//') ? (r.next as Href) : null;
+        router.replace(validNext ?? '/');
+      }
+      if (s.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
     } catch (e) {
       haptic.error();
+      if (e instanceof ApiError && e.code === 'identity_in_use') {
+        setMerge({ mergeable: Boolean(e.data?.mergeable), ticket: typeof e.data?.ticket === 'string' ? e.data.ticket : null });
+      }
       const m = e instanceof TgLoginError ? { key: e.code === 'expired' ? 'Кіру уақыты өтті. Қайта басып көріңіз' : 'Telegram арқылы кіру мүмкін болмады. Қайта көріңіз' }
         : e instanceof ApiError && e.code === 'identity_in_use' ? { key: 'Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді' } : otpError(e);
       setErr('vals' in m && m.vals ? tt(m.key, m.vals) : t(m.key));
@@ -77,6 +90,7 @@ export default function TelegramReturn() {
             <Button testID="tg-back" variant="ghost" title={t('Артқа')} onPress={back} />
           </View>
         ) : null}
+        <MergeSheet info={merge} onClose={() => setMerge(null)} onMerged={() => back()} />
       </View>
     </TextScale.Provider>
   );

@@ -57,7 +57,7 @@ d("Бот хабарламалары", () => {
     for (const tg of [OWNER, CASH]) {
       const m = to(tg).at(-1)!;
       expect(m.text).toMatch(/^🛒 Жаңа тапсырыс № \d+/);
-      expect(m.button).toEqual({ text: "Ашу", start: `vo_${o.order.id}` });
+      expect(m.button).toEqual({ text: "Ашу", start: `vo_${o.order.id}`, url: `https://medeo-panel.vercel.app/orders?o=${o.order.id}&v=${venueId}` });
     }
     expect(to(CLIENT).some((m) => m.text.startsWith("🛒"))).toBe(false);
     await post(`/v1/venue/orders/${o.order.id}/status`, { status: "ready" }, CASH);
@@ -90,7 +90,7 @@ d("Бот хабарламалары", () => {
     const cashBefore = to(CASH).length;
     const c = await json(post("/v1/complaints", { packId: p, reason: "Қате қолдану", text: "Мен бүгін келмедім" }, CLIENT));
     expect(to(OWNER).at(-1)?.text).toMatch(/^⚠️ Жаңа шағым: қате қолдану/);
-    expect(to(OWNER).at(-1)?.button).toEqual({ text: "Қарау", start: `vc_${c.complaint.id}` });
+    expect(to(OWNER).at(-1)?.button).toEqual({ text: "Қарау", start: `vc_${c.complaint.id}`, url: `https://medeo-panel.vercel.app/complaints?c=${c.complaint.id}&v=${venueId}` });
     expect(to(CASH).length).toBe(cashBefore);
     await post(`/v1/venue/${venueId}/complaints/${c.complaint.id}/resolve`, { action: "refund", reply: "Кешіріңіз" }, OWNER);
     expect(to(CLIENT).at(-1)?.text).toContain("1 дана пакетіңізге қайтарылды");

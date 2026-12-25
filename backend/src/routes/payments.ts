@@ -1,7 +1,7 @@
-// Карта төлемі (src/payments): сақталған карталар, төлем күйі, 3-D Secure (сынақта — қосымшадағы банк растауының үлгісі), провайдер вебхугы.
+// Карта төлемі (src/payments): сақталған карталар, төлем күйі, 3-D Secure, провайдер вебхугы, бас тарту және ескірген төлемдерді жабу (#18, #23).
 import { releaseBonus } from "../bonus.js";
 import { Hono } from "hono";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
 import { devToolsFor, type Config } from "../config.js";
@@ -12,6 +12,7 @@ import { PaymentError } from "../payments/types.js";
 import { finalizePurchase, paymentReply, saveCard } from "./purchases.js";
 import { finalizeExtend } from "./b4.js";
 import { kickFiscal, settleFiscal } from "../fiscal/index.js";
+import { finalizeRefund } from "../refund.js";
 
 /** Төлем түріне қарай аяқтау: сатып алу (пакет, сыйлық, қайта алу) не мерзімді ұзарту */
 const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferSelect) =>
@@ -20,44 +21,150 @@ const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferS
 // Мерзімі белгісіз карта (банк беті айтпайды, мысалы Halyk) — expMonth = 0: қосымша мерзімді көрсетпейді
 const cardDto = (x: typeof paymentCards.$inferSelect) => ({ id: x.id, brand: x.brand, last4: x.last4, exp: x.expMonth ? `${String(x.expMonth).padStart(2, "0")}/${String(x.expYear % 100).padStart(2, "0")}` : "", holder: x.holder });
 
-/** Провайдер оқиғасын төлемге қолдану (вебхук та, күту бетіндегі тексеру де осы арқылы): сома тексеріледі, карта сақталады, пакет беріледі. */
-async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: typeof payments.$inferSelect, ev: WebhookEvent): Promise<{ ok: true } | { ok: false; error: string; status: 409 }> {
+/** Провайдер оқиғасын төлемге қолдану (вебхук та, күту бетіндегі тексеру де, cron да осы арқылы). */
+export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: typeof payments.$inferSelect, ev: WebhookEvent): Promise<{ ok: true } | { ok: false; error: string; status: 409 }> {
   if (ev.status === "pending") return { ok: true };
-  // Банктегі транзакция басқа клиенттікі (нөмір сәйкес келіп қалса) — бұл төлемге қолданбаймыз
   if (ev.accountId && pay.userId && ev.accountId !== pay.userId) { console.error("payment account mismatch", pay.id); return { ok: false, error: "account_mismatch", status: 409 }; }
-  // Сома сәйкес келмесе — төлемді растамаймыз (қате не алаяқтық): Басқару қолмен қарайды
   if (ev.status === "paid" && ev.amount !== undefined && Number(ev.amount) !== Number(pay.amount)) {
     console.error("payment amount mismatch", pay.id, ev.amount, pay.amount);
     await db.update(payments).set({ meta: sql`coalesce(${payments.meta}, '{}'::jsonb) || ${JSON.stringify({ amountMismatch: ev.amount })}::jsonb` }).where(eq(payments.id, pay.id));
     return { ok: false, error: "amount_mismatch", status: 409 };
   }
-  // Біз «өтпеді» деп белгілеген төлемге кейін банктен «төленді» келсе: пакет берілмейді (бонус босатылған) — ақшаны клиентке
-  // автоматты қайтарамыз, Басқару көруі үшін белгі қоямыз. Ақша алынып, пакетсіз қалмауы тиіс.
+  // Біз «өтпеді» деп белгілеген төлемге кейін банктен «төленді» келсе — құлыппен бір рет автоматты қайтарамыз (#23)
   if (ev.status === "paid" && pay.status === "failed") {
+    const claimed = await db.transaction(async (tx) => {
+      const [lk] = (await tx.execute(sql`select id, status, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; status: string; amount: number; external_id: string | null; meta: { paidAfterFail?: boolean } | null }[];
+      if (!lk || lk.status !== "failed" || lk.meta?.paidAfterFail) return null;
+      await tx.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterFail: true, paidAfterFailAt: new Date() })}::jsonb where id = ${lk.id}`);
+      return lk;
+    });
+    if (!claimed) return { ok: true };
+    const sum = Number(ev.amount ?? claimed.amount);
     let refunded = false;
-    try { const rr = pay.externalId && p.refund ? await p.refund(pay.externalId, Number(ev.amount ?? pay.amount)) : null; refunded = Boolean(rr && (rr.ok || rr.pending)); } catch (e) { console.error("late paid refund", pay.id, (e as Error).message); }
+    let reason = "paid_after_fail";
+    try {
+      const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
+      refunded = Boolean(rr && (rr.ok || rr.pending));
+      if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
+    } catch (e) { console.error("late paid refund", pay.id, (e as Error).message); }
     console.error("payment paid after failed", pay.id, refunded ? "refunded" : "REFUND NEEDED");
-    await db.update(payments).set({ meta: sql`coalesce(${payments.meta}, '{}'::jsonb) || ${JSON.stringify({ paidAfterFail: true, autoRefunded: refunded })}::jsonb` }).where(eq(payments.id, pay.id));
+    if (refunded) {
+      await db.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+    } else {
+      await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
+        meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+    }
     return { ok: true };
   }
   if (ev.status === "paid") {
+    // #26: жойылған аккаунтқа кеш төлем келсе — карта сақтамай, пакет жасамай бір рет автоқайтарамыз
+    if (pay.userId) {
+      const [usr] = (await db.execute(sql`select deleted_at from app.users where id = ${pay.userId} limit 1`)).rows as { deleted_at: Date | null }[];
+      if (!usr || usr.deleted_at) {
+        const claimed = await db.transaction(async (tx) => {
+          const [lk] = (await tx.execute(sql`select id, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; amount: number; external_id: string | null; meta: { paidAfterDelete?: boolean } | null }[];
+          if (!lk || lk.meta?.paidAfterDelete) return null;
+          await tx.execute(sql`update app.payments set status = 'failed', failure = 'account_deleted', meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterDelete: true, paidAfterDeleteAt: new Date() })}::jsonb where id = ${lk.id}`);
+          return lk;
+        });
+        if (!claimed) return { ok: true };
+        const sum = Number(ev.amount ?? claimed.amount);
+        let refunded = false;
+        let reason = "account_deleted";
+        try {
+          const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
+          refunded = Boolean(rr && (rr.ok || rr.pending));
+          if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
+        } catch (e) { console.error("deleted account refund", pay.id, (e as Error).message); }
+        if (refunded) {
+          await db.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+        } else {
+          await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
+            meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+        }
+        return { ok: true };
+      }
+    }
     if (ev.card && pay.userId) await saveCard(db, p.name, pay.userId, ev.card);
     const out = await finalizePayment(db, cfg, pay);
-    if ("error" in out) { console.error("payment finalize", pay.id, out.error); return { ok: false, error: out.error, status: 409 }; }
-    kickFiscal(db, cfg); // фискалдық чек (re:Kassa қосулы болса)
-  } else if (pay.status !== "paid") { await db.update(payments).set({ status: "failed", failure: ev.reason ?? "declined" }).where(eq(payments.id, pay.id)); await releaseBonus(db, pay.id); }
+    if ("error" in out) {
+      console.error("payment finalize", pay.id, out.error);
+      if ((pay.meta as { kind?: string } | null)?.kind === "extend") {
+        const claimed = await db.transaction(async (tx) => {
+          const [lk] = (await tx.execute(sql`select id, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; amount: number; external_id: string | null; meta: { extendAutoRefunded?: boolean } | null }[];
+          if (!lk || lk.meta?.extendAutoRefunded !== undefined) return null;
+          await tx.execute(sql`update app.payments set status = 'failed', failure = ${out.error}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, extendAutoRefundAt: new Date() })}::jsonb where id = ${lk.id}`);
+          return lk;
+        });
+        if (claimed) {
+          const sum = Number(ev.amount ?? claimed.amount);
+          let refunded = false;
+          let reason = out.error;
+          try {
+            const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
+            refunded = Boolean(rr && (rr.ok || rr.pending));
+            if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
+          } catch (e) { console.error("extend finalize refund", pay.id, (e as Error).message); }
+          if (refunded) {
+            await db.execute(sql`update app.payments set refund_status = 'done', refunded = ${sum}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          } else {
+            await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          }
+        }
+      }
+      return { ok: false, error: out.error, status: 409 };
+    }
+    kickFiscal(db, cfg);
+  } else {
+    // paid/refunded күйінің үстінен failed жазылмайды, бонус тек нақты failed-ке өткенде қайтады (#23)
+    const [upd] = await db.update(payments).set({ status: "failed", failure: ev.reason ?? "declined" })
+      .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+    if (upd) await releaseBonus(db, pay.id);
+  }
   return { ok: true };
+}
+
+/** Жоспарлы жұмыс (/cron/tick): ескірген аяқталмаған төлемдерді жабу және бонусты қайтару (#18).
+ *  Жабар алдында міндетті түрде p.check() арқылы банктен тексереді — өткен төлемді жоғалтпайды. */
+export async function expireStalePayments(db: Db, cfg: Config): Promise<{ expired: number; paid: number }> {
+  const [{ ok }] = (await db.execute(sql`select pg_try_advisory_lock(hashtext('medeo-expire-payments')) as ok`)).rows as { ok: boolean }[];
+  if (!ok) return { expired: 0, paid: 0 };
+  let expired = 0; let paid = 0;
+  try {
+    const stale = await db.select().from(payments).where(sql`(
+      (${payments.status} = 'created' and ${payments.createdAt} < now() - interval '5 minutes')
+      or (${payments.status} = 'pending' and ${payments.provider} = 'xpayment' and ${payments.createdAt} < now() - interval '15 minutes')
+      or (${payments.status} = 'pending' and ${payments.provider} <> 'xpayment' and ${payments.createdAt} < now() - interval '30 minutes')
+    )`).orderBy(payments.createdAt).limit(50);
+    for (const pay of stale) {
+      const p = providerByName(cfg, pay.provider);
+      if (pay.externalId && p?.check) {
+        let ev: WebhookEvent | null = null;
+        try { ev = await p.check(pay.externalId); }
+        catch (e) { console.error("expire check", pay.id, (e as Error).message); continue; } // банк жауап бермесе — келесі tick-те қайта көреміз
+        if (ev && ev.status === "paid") {
+          const res = await applyEvent(db, cfg, p, pay, ev);
+          if (res.ok) paid++;
+          continue;
+        }
+      }
+      const [upd] = await db.update(payments).set({ status: "failed", failure: "expired" })
+        .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+      if (upd) { await releaseBonus(db, pay.id); expired++; }
+    }
+    return { expired, paid };
+  } finally {
+    await db.execute(sql`select pg_advisory_unlock(hashtext('medeo-expire-payments'))`).catch(() => null);
+  }
 }
 
 export function paymentRoutes(cfg: Config, db: Db) {
   const r = new Hono<Env>();
 
-  // Сақталған карталар (Figma «Төлем тәсілі / Тізім»)
   r.get("/cards", async (c) => {
     const rows = await db.select().from(paymentCards).where(and(eq(paymentCards.userId, c.get("user").id), isNull(paymentCards.removedAt))).orderBy(desc(paymentCards.createdAt));
     return c.json({ ok: true, cards: rows.map(cardDto) });
   });
-  // Карта қосу (Figma «Карта қосу (Telegram нативті)»): криптограмма → провайдер токені. Ақша алынбайды.
   r.post("/cards", async (c) => {
     const b = z.object({ cryptogram: z.string().min(8).max(4000) }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -72,11 +179,8 @@ export function paymentRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true });
   });
 
-  // Банк бетіндегі төлем тәсілдері (кілттері бапталған провайдерлер): қосымша «Банк картасы · Halyk» тәсілін осыдан біледі
-  r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr) })) }));
+  r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr), installment: p.name === "halyk" && cfg.HALYK_INSTALLMENT === "on" })) }));
 
-  // «Halyk арқылы төлеу»: компьютерде көрсетілген QR-ды клиент телефондағы қосымша сканерімен оқыса — сол клиенттің
-  // күтудегі төлемін QR мәтіні бойынша табамыз, қосымша Homebank-ті ашады (2026-11-24, Патша). Тек өз төлемі, 25 минут ішінде.
   r.post("/payments/qr-lookup", async (c) => {
     const b = z.object({ qr: z.string().min(10).max(1000) }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -86,8 +190,6 @@ export function paymentRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true, paymentId: row.id, confirmUrl: row.url });
   });
 
-  // Төлем күйі: 3-D Secure-ден / банк бетінен оралғанда қосымша осыны сұрайды.
-  // Төлем әлі «күтуде» болса және провайдер күйін айта алса — банктен өзіміз сұраймыз (хабарлама келмей қалса да төлем жоғалмайды)
   r.get("/payments/:id", async (c) => {
     let [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id))).limit(1);
     if (!pay) return c.json({ ok: false, error: "not_found" }, 404);
@@ -96,15 +198,35 @@ export function paymentRoutes(cfg: Config, db: Db) {
       try {
         const ev = await p.check(pay.externalId);
         if (ev && ev.status !== "pending") { await applyEvent(db, cfg, p, pay, ev); [pay] = await db.select().from(payments).where(eq(payments.id, pay.id)); }
-      } catch (e) { console.error("payment check", pay.id, (e as Error).message); } // банк жауап бермесе — келесі сұрауда қайта
+      } catch (e) { console.error("payment check", pay.id, (e as Error).message); }
     }
     return c.json(...(await paymentReply(db, c.get("user").id, pay)));
   });
 
-  // Сынақ провайдері ғана: қосымшадағы «банк растауы» беті (нақты провайдерде — банктің беті, нәтижесі вебхукпен)
+  // Аяқталмаған төлемді клиенттің өзі жабуы («Бас тарту» / «Басқа тәсіл») — алдымен банктен тексереді (#18)
+  r.post("/payments/:id/cancel", async (c) => {
+    const [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id))).limit(1);
+    if (!pay) return c.json({ ok: false, error: "not_found" }, 404);
+    if (pay.status !== "created" && pay.status !== "pending") return c.json(...(await paymentReply(db, c.get("user").id, pay)));
+    const p = providerByName(cfg, pay.provider);
+    if (pay.externalId && p?.check) {
+      let ev: WebhookEvent | null = null;
+      try { ev = await p.check(pay.externalId); }
+      catch { return c.json({ ok: false, error: "payment_check_failed" }, 409); }
+      if (ev && ev.status === "paid") {
+        await applyEvent(db, cfg, p, pay, ev);
+        const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
+        return c.json(...(await paymentReply(db, c.get("user").id, fresh)));
+      }
+    }
+    const [upd] = await db.update(payments).set({ status: "failed", failure: "cancelled" })
+      .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+    if (upd) { await releaseBonus(db, pay.id); return c.json({ ok: true, cancelled: true }); }
+    const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
+    return c.json(...(await paymentReply(db, c.get("user").id, fresh)));
+  });
+
   r.post("/payments/:id/test-3ds", async (c) => {
-    // Аудит 2026-11-25: тек сынақ провайдерінің төлемі және тек сынақ режимінде. Бұрын Halyk төлемін де осы жерден
-    // ақшасыз «төленді» етуге болатын (провайдер тексерілмейтін, нақты режимде де ашық еді).
     if (cfg.PAYMENTS_MODE === "live" || paymentProvider(cfg).name !== "test") return c.json({ ok: false, error: "not_found" }, 404);
     const b = z.object({ approve: z.boolean() }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -112,14 +234,16 @@ export function paymentRoutes(cfg: Config, db: Db) {
     if (!pay) return c.json({ ok: false, error: "not_found" }, 404);
     if (pay.status === "pending") {
       if (b.data.approve) { const out = await finalizePayment(db, cfg, pay); if ("error" in out) return c.json({ ok: false, error: out.error }, 409); }
-      else { await db.update(payments).set({ status: "failed", failure: "3ds_failed" }).where(eq(payments.id, pay.id)); await releaseBonus(db, pay.id); }
+      else {
+        const [upd] = await db.update(payments).set({ status: "failed", failure: "3ds_failed" })
+          .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+        if (upd) await releaseBonus(db, pay.id);
+      }
     }
     const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
     return c.json(...(await paymentReply(db, c.get("user").id, fresh)));
   });
 
-  // Kaspi сынақ ортасы (xapi_test_ кілті) ғана: нақты Kaspi қосымшасы жоқ, сондықтан төлемнің нәтижесін қолмен береміз (paid | declined | expired | failed).
-  // Тек сынақ режимінде және тек басқару иелеріне (devToolsFor) — нақты режимде бұл жол жабық.
   r.post("/payments/:id/kaspi-simulate", async (c) => {
     if (!devToolsFor(cfg, c.get("user").telegramId)) return c.json({ ok: false, error: "not_found" }, 404);
     const b = z.object({ outcome: z.enum(["paid", "declined", "expired", "failed"]) }).strict().safeParse(await c.req.json().catch(() => null));
@@ -133,12 +257,9 @@ export function paymentRoutes(cfg: Config, db: Db) {
   return r;
 }
 
-/** Ашық маршрут (кірусіз): провайдердің вебхугы. Қолтаңбаны провайдер адаптері тексереді; қайталанса — идемпотентті. */
-export function paymentWebhookRoutes(cfg: Config, db: Db) {
+export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../notify.js").Notifier) {
   const r = new Hono();
   r.post("/:provider", async (c) => {
-    // Вебхук өз провайдеріне: жаңа банкке ауысқаннан кейін де ескі төлемдердің хабары қабылданады
-    // Аудит 2026-11-21: нақты режимде сынақ провайдерінің вебхугы жабық
     if (cfg.PAYMENTS_MODE === "live" && c.req.param("provider") === "test") return c.json({ ok: false, error: "not_found" }, 404);
     const p = providerByName(cfg, c.req.param("provider"));
     if (!p) return c.json({ ok: false, error: "not_found" }, 404);
@@ -149,13 +270,24 @@ export function paymentWebhookRoutes(cfg: Config, db: Db) {
     const [pay] = ev.paymentId
       ? await db.select().from(payments).where(and(eq(payments.id, ev.paymentId), eq(payments.provider, p.name))).limit(1)
       : await db.select().from(payments).where(and(eq(payments.externalId, ev.externalId), eq(payments.provider, p.name))).limit(1);
-    if (!pay) return c.json({ ok: true, ignored: true }); // бізде жоқ төлем — 200, провайдер қайта жібермесін
+    if (!pay) return c.json({ ok: true, ignored: true });
     if (ev.refund) {
-      // Қайтарудың соңғы нәтижесі: тек біз бастаған қайтаруға (refund_status бар). «done» кейін «failed»-ке ауыспайды.
       const st = ev.refund.status;
-      await db.execute(sql`update app.payments set refund_status = ${st}, refund_failure = ${st === "failed" ? ev.refund.reason ?? "declined" : null}
-          where id = ${pay.id} and refund_status is not null and (refund_status <> 'done' or ${st} = 'done')`);
-      if (st === "done") await settleFiscal(db, cfg);
+      if (st === "done") {
+        // Екі фазалы қайтаруды (pendingRefund бар болса) вебхук арқылы аяқтау (#23 A)
+        if ((pay.meta as { pendingRefund?: unknown } | null)?.pendingRefund) {
+          await finalizeRefund(db, cfg, pay.id);
+        } else {
+          await db.execute(sql`update app.payments set refund_status = 'done', refund_failure = null
+            where id = ${pay.id} and refund_status is not null`);
+          await settleFiscal(db, cfg);
+        }
+        await notify?.refundResolved(pay.id, "done");
+      } else {
+        await db.execute(sql`update app.payments set refund_status = ${st}, refund_failure = ${ev.refund.reason ?? "declined"}
+          where id = ${pay.id} and refund_status is not null and refund_status <> 'done'`);
+        if (st === "failed") await notify?.refundResolved(pay.id, "failed");
+      }
       return c.json({ ok: true });
     }
     const res = await applyEvent(db, cfg, p, pay, ev);

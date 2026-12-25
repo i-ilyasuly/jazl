@@ -3,13 +3,13 @@ export type Kind = "food" | "coffee" | "hair";
 export type Pos = "iiko" | "r_keeper" | "poster" | "syrve" | "paloma" | "other" | "none";
 export interface Branch { address: string; open: string; close: string }
 export interface Data {
-  kind?: Kind; name?: string; about?: string; link?: string; bin?: string; legalName?: string; director?: string; regDate?: string; authorized?: boolean;
+  kind?: Kind; city?: string; name?: string; about?: string; link?: string; bin?: string; legalName?: string; director?: string; regDate?: string; authorized?: boolean;
   contactName?: string; phone?: string; email?: string; branches?: Branch[]; logoUrl?: string | null; coverUrl?: string | null; gallery?: string[];
   iban?: string; ownAccount?: boolean; agreeTerms?: boolean; agreePrivacy?: boolean; pos?: Pos; posOther?: string;
   opened?: string; rating2gis?: number; quietHours?: string; monthlyRevenue?: number; otherFinancing?: boolean;
 }
 export interface Doc { kind: string; fileName: string; size: number; mime: string }
-export interface Application { id: string; status: "draft" | "review" | "need_info" | "rejected" | "approved"; data: Data; note: string | null; submittedAt: string | null; docs: Doc[]; missing: string[] }
+export interface Application { id: string; status: "draft" | "review" | "need_info" | "rejected" | "approved"; data: Data; note: string | null; submittedAt: string | null; venueId?: string | null; docs: Doc[]; missing: string[] }
 export type Part = "about" | "legal" | "contact" | "branches" | "photos" | "bank" | "docs" | "terms";
 
 /** Серверге жіберілетін түрі: жарты жазылған филиал қосылмайды (сервер бүкіл сақтауды қайтарар еді) */

@@ -17,17 +17,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
+import { useCity } from '@/location/city';
+import { CityPick } from '@/location/CityPick';
+import { cityLabel } from '@/onboarding/cities';
 import { useCatalogModel } from '@/catalog/api';
 import { SORT_LABEL, SortSheet } from '@/catalog/Filters';
-import { sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
+import { inCity, sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { Banners, CategoryShelf, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
 import { activePacks, usePacks, type Pack } from '@/packs/api';
+import { usePackVMs } from '@/packs/view';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
 import { searchHint } from '@/ui/searchHint';
@@ -53,9 +58,13 @@ export default function Home() {
   const k = usePageScale();
   const reduce = useReducedMotion();
   const { status, requireAuth } = useAuth();
+  const [city, setCity] = useCity();
+  const [cityOpen, setCityOpen] = useState(false);
   const { model, isLoading, isError, error, refetch, isRefetching } = useCatalogModel();
+  const cityOffers = useMemo(() => inCity(model?.offers ?? [], city), [model, city]);
   const packsQ = usePacks();
   const mine = activePacks(packsQ.data);
+  const mineVms = usePackVMs(mine);
   const hasPacks = status === 'signedIn' && mine.length > 0;
   const [sheet, setSheet] = useState(false); // сұрыптау парағы
   const [sort, setSort] = useState<SortKey>('near');
@@ -73,9 +82,9 @@ export default function Home() {
 
   const counts = useMemo(() => {
     const r: Record<Kind, number> = { food: 0, coffee: 0, hair: 0 };
-    for (const o of model?.offers ?? []) r[o.kind]++;
+    for (const o of cityOffers) r[o.kind]++;
     return r;
-  }, [model]);
+  }, [cityOffers]);
   // 3.17: «Басты» табты қайта басқанда тізім жоғарыға оралады (туған қосымшалардағыдай)
   const listRef = useRef<FlatList<OfferVM>>(null);
   useScrollToTop(listRef);
@@ -90,17 +99,17 @@ export default function Home() {
   }, [to, model]);
   useEffect(() => { if (!model) return; const id = setTimeout(() => { entranceDone = true; }, 800); return () => clearTimeout(id); }, [model]);
   const feed = useMemo(() => {
-    const list = model ? spacePromos(sortOffers(model.offers, sort)) : [];
+    const list = model ? spacePromos(sortOffers(cityOffers, sort)) : [];
     // Демо/сынақ нұсқасы (Патша №14): ленивті жүктеуді тексеру үшін лента ~1000 карточкаға дейін қайталанады. Өнімде — нақты тізім.
     if (!__DEV__ || !list.length) return list;
     return Array.from({ length: Math.ceil(1000 / list.length) }, () => list).flat().slice(0, 1000);
-  }, [model, sort]);
+  }, [model, cityOffers, sort]);
   // Әзірлеу нұсқасында пакет жоқ болса — блок көрінуі үшін үлгі сақиналар (өнімде көрсетілмейді)
-  const demo: Pack[] = useMemo(() => (__DEV__ && model && !hasPacks ? model.offers.slice(0, 3).map((o, i) => ({
+  const demo: Pack[] = useMemo(() => (__DEV__ && model && !hasPacks ? cityOffers.slice(0, 3).map((o, i) => ({
     id: `demo-${i}`, offerSlug: o.slug, unitsTotal: [4, 12, 4][i], unitsLeft: [1, 8, 3][i], pricePaid: o.price,
     validUntil: new Date(BOOT + [3, 21, 24][i] * 86_400_000 - 3_600_000).toISOString(), status: 'active' as const, source: 'demo', createdAt: '',
-  })) : []), [model, hasPacks]);
-  const nameOf = (slug: string) => model?.offers.find((o) => o.slug === slug)?.name ?? t('Пакет');
+  })) : []), [model, cityOffers, hasPacks]);
+  const nameOf = (slug: string) => mineVms.find((x) => x.pack.offerSlug === slug)?.name ?? model?.offers.find((o) => o.slug === slug)?.name ?? t('Пакет');
 
   const header = (
     <View style={{ gap: sc(18, k), paddingBottom: sc(18, k), paddingHorizontal: sc(8, k) }}>
@@ -113,6 +122,16 @@ export default function Home() {
           <View onLayout={(e) => { offersY.current = e.nativeEvent.layout.y; }}>
           <SectionHead k={k} title={t('Ұсыныстар')} filter={{ on: sort !== 'near', onPress: () => setSheet(true), label: tt('Сұрыптау: {0}', [t(SORT_LABEL[sort].sheet)]), testID: 'home-sort' }} />
           </View>
+          {model && cityOffers.length === 0 ? (
+            <View testID="home-city-empty" style={{ backgroundColor: c.dSurface, borderRadius: sc(16, k), padding: sc(20, k), alignItems: 'center', gap: sc(10, k) }}>
+              <Icon name="pinLine" size={sc(32, k)} color="ink3" />
+              <Text type="h3" align="center">{tt('{0} қаласында ұсыныстар әлі жоқ', [t(cityLabel(city))])}</Text>
+              <Text type="caption" color="ink2" align="center">{t('Басқа қаланы таңдап көріңіз.')}</Text>
+              <View style={{ alignSelf: 'stretch', maxWidth: sc(220, k), marginTop: sc(4, k) }}>
+                <Button title={t('Қаланы ауыстыру')} onPress={() => setCityOpen(true)} testID="home-change-city" />
+              </View>
+            </View>
+          ) : null}
         </>
       )}
     </View>
@@ -150,7 +169,8 @@ export default function Home() {
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
       {model ? <MapFab k={k} bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" hide={fab.hide} /> : null}
-      <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => model?.offers.length ?? 0} />
+      <SortSheet open={sheet} onClose={() => setSheet(false)} keys={SORTS} value={sort} hints onApply={(k) => { if (k !== sort) pickSort(k); }} countFor={() => cityOffers.length} />
+      <CityPick open={cityOpen} value={city} onClose={() => setCityOpen(false)} onDone={(key) => { setCityOpen(false); void setCity(key); }} />
       {/* Іздеу жолағы (Duet 04): bg фонының үстінде surface іздеу өрісі (48, бұрыш 24) және elevated + line жиекті қоңырау (48), арасы 10.
           Тізім астынан өтеді: бет түсі өрістің төменгі шетіне дейін тұтас, сосын 16 нүктеде мөлдірге өшеді. */}
       <LinearGradient pointerEvents="none" colors={[c.dBg, c.dBg, `${c.dBg}00`]} locations={[0, (ins.top + sc(54, k)) / (ins.top + sc(70, k)), 1]} style={[s.fade, { height: ins.top + sc(6 + 48 + 16, k) }]} />

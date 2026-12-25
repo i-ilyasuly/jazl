@@ -15,11 +15,15 @@ import { Share, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { api } from '@/api';
+import { useAppConfig } from '@/auth/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { productName, unitWord } from '@/catalog/model';
 import { money, useT } from '@/i18n';
+import { SUPPORT_BOT } from '@/lib/links';
 import { isSafeUrl } from '@/lib/safeUrl';
 import { NavCircle, Page, st } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -31,17 +35,27 @@ type Rc = { id: string; no: string; kind: string; total: number; title?: string;
   seller?: { name?: string; address?: string | null }; item?: { title?: string; units?: number; unitName?: string }; payment?: { label?: string; ref?: string | null };
   order?: { no?: number; code?: string | null } | null; units?: number; packInfo?: { photo: string | null; unitsTotal: number } | null };
 
-const SUPPORT = 'https://t.me/Mmedeo_bot';
-
 export default function Receipt() {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const toast = useToast();
+  const { status, requireAuth } = useAuth();
+  const SUPPORT = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
   const { no } = useLocalSearchParams<{ no: string }>();
-  const q = useQuery({ queryKey: ['receipt', no], queryFn: () => api.get<{ receipt: Rc }>(`/v1/receipts/no/${encodeURIComponent(no)}`).then((r) => r.receipt), enabled: Boolean(no), retry: 1 });
+  const q = useQuery({ queryKey: ['receipt', no], queryFn: () => api.get<{ receipt: Rc }>(`/v1/receipts/no/${encodeURIComponent(no)}`).then((r) => r.receipt), enabled: status === 'signedIn' && Boolean(no), retry: 1 });
   const r = q.data;
+  if (status !== 'signedIn') {
+    return (
+      <Page title={t('Чек')} top={16} gap={12} testID="receipt-guest">
+        <View style={{ alignItems: 'center', paddingVertical: z(40), gap: z(12) }}>
+          <Text type="h2" align="center">{t('Көру үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} onPress={() => requireAuth(`/receipt/${encodeURIComponent(no ?? '')}`)} />
+        </View>
+      </Page>
+    );
+  }
   const pdf = async () => {
     if (!r) return;
     try { const l = await api.post<{ url: string }>(`/v1/receipts/${r.id}/link`, {}); if (!isSafeUrl(l.url)) throw new Error('unsafe_url'); await WebBrowser.openBrowserAsync(l.url); } catch { toast(t('Чек ашылмады. Қайталап көріңіз'), 'error'); }
