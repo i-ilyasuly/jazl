@@ -53,7 +53,7 @@ export const SOON_DAYS = 3;
  *  7 күннен көп — жасыл, 4–7 күн — сары, 3 күн не аз — қызыл */
 export const MID_DAYS = 7;
 export const ringTone = (days: number): 'ringOk' | 'ringMid' | 'ringLow' => (days <= SOON_DAYS ? 'ringLow' : days <= MID_DAYS ? 'ringMid' : 'ringOk');
-/** Басты беттегі пакет карточкасы сақинасының түсіне боялады: ашық фон + сол түстің қою жазуы (Патша, 2026-12-26) */
+/** Басты беттегі пакет карточкасы мен «Пакеттерімдегі» күн белгісі мерзімінің түсіне боялады: ашық фон + сол түстің қою жазуы (Патша, 2026-12-26) */
 export const RING_CARD = {
   ringOk: { bg: 'ringOkSoft', ink: 'success' },
   ringMid: { bg: 'ringMidSoft', ink: 'yellowInk' },

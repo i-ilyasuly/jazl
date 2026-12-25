@@ -1,7 +1,7 @@
 // «Пакеттерім» бөліктері — Duet (27-блок, 06 «Пакеттерім» v1-a 832:6762; 11 «Пакет беті»). Бәрі бет масштабымен k (TextScale).
 // • Units — бірліктер шкаласы: ≤ max бірлік — сегменттер (аралық 4), көп болса — тұтас жолақ; толық дөңгелек.
 //   Түсі: қалғаны — мерзіміне қарай жасыл / сары / қызыл (ringTone, басты беттегі сақинамен бірдей; Патша, 2026-12-25), жұмсалғаны — line.
-// • DaysPill — мерзім белгісі: толық дөңгелек, шегініс 4/10, Duet/Micro; жақын — dangerSoft / dDanger, қалыпты — surface2 / ink2.
+// • DaysPill — мерзім белгісі: толық дөңгелек, шегініс 4/10, Duet/Micro; түсі шкаламен бірдей — ашық қызыл / сары / жасыл фон + қою жазу (RING_CARD; Патша, 2026-12-26).
 // • PackCard — $surface, бұрыш 16, шегініс 16, аралық 14 (жақын болса — жиегі dangerSoft 1,5): фото 44 (бұрыш 12) + атауы Body strong +
 //   «өнім · мекеме» Caption ink2 + мерзім белгісі → «N» H1 + «/ M {бірлік} қалды» Body ink2 және «Қолдану» (accentSoft, QR белгісі, 40 биік) →
 //   шкала 6 → жақын болса accentSoft «Қазір қайта алсаңыз…» + «Қайта алу ›».
@@ -22,7 +22,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 import { goBack } from '@/lib/nav';
-import { daysLeft, packState, ringTone } from './api';
+import { daysLeft, packState, RING_CARD, ringTone } from './api';
 import { canRebuy, type PackVM } from './view';
 import { fixed } from '@/theme/tokens';
 
@@ -62,12 +62,13 @@ export function Units({ left, total, tone, max = 12, h = 8 }: { left: number; to
   );
 }
 
-export function DaysPill({ text, soon, muted }: { text: string; soon?: boolean; muted?: boolean }) {
+export function DaysPill({ text, days }: { text: string; days: number }) {
   const { c } = useTheme();
   const k = useContext(TextScale);
+  const tone = RING_CARD[ringTone(days)];
   return (
-    <View style={[u.pill, { paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: soon ? c.dangerSoft : c.surface2 }]}>
-      <Text type="micro" color={soon ? 'dDanger' : muted ? 'ink3' : 'ink2'} numberOfLines={1}>{text}</Text>
+    <View testID="days-pill" style={[u.pill, { paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: c[tone.bg] }]}>
+      <Text type="micro" color={tone.ink} numberOfLines={1}>{text}</Text>
     </View>
   );
 }
@@ -105,7 +106,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
           <Text type="bodyStrong" numberOfLines={1}>{vm.name}</Text>
           {sub ? <Text type="caption" color="ink2" numberOfLines={1}>{sub}</Text> : null}
         </View>
-        <DaysPill soon={soon} text={soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])} />
+        <DaysPill days={d} text={soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d])} />
       </View>
       <View style={[u.rowC, { gap: z(8), minHeight: z(40) }]}>
         <View style={[u.count, { gap: z(6) }]}>
