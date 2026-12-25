@@ -8,7 +8,7 @@ import { kickFiscal } from "../fiscal/index.js";
 import { randomUUID } from "node:crypto";
 import { kickReviewAi } from "../reviewAi.js";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import { and, avg, count, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, avg, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
@@ -17,7 +17,7 @@ import type { Notifier } from "../notify.js";
 import { maskPhone, normalizePhone } from "../auth/native.js";
 import { gifts, offers, packEvents, packs, paymentCards, payments, ratings, receipts, users, venues } from "../db/schema.js";
 import { CardBody, GIFT_DAYS, paymentReply, resolveCard, saveCard } from "./purchases.js";
-import { paymentProvider } from "../payments/index.js";
+import { paymentProvider, providerByName } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
 import { refundPack, RefundError } from "../refund.js";
 import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
@@ -101,10 +101,16 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
           card: { token: card.token, cryptogram: card.cryptogram, save: card.save, hosted: card.hosted, qr: card.qr }, returnUrl: payReturnUrl(cfg, pay.id, new URL(c.req.url).origin) });
       } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
       if (res.status === "failed") {
-        await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null }).where(eq(payments.id, pay.id));
+        await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null })
+          .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"])));
         return c.json({ ok: false, error: "payment_failed", reason: res.reason, paymentId: pay.id }, 402);
       }
-      await db.update(payments).set({ externalId: res.externalId, status: res.status === "paid" ? "created" : "pending" }).where(eq(payments.id, pay.id));
+      const [upd] = await db.update(payments).set({ externalId: res.externalId, status: res.status === "paid" ? "created" : "pending" })
+        .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+      if (!upd) {
+        const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
+        return c.json(...(await paymentReply(db, user.id, fresh, true)));
+      }
       if (res.status === "action_required") {
         await db.execute(sql`update app.payments set meta = meta || ${JSON.stringify({ confirmUrl: res.confirmUrl, ...(res.qr ? { qr: res.qr } : {}) })}::jsonb where id = ${pay.id}`);
         return c.json({ ok: true, status: "action_required", paymentId: pay.id, confirmUrl: res.confirmUrl, ...(res.qr ? { qr: res.qr } : {}) }, 202);
@@ -139,8 +145,10 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
     const b = Renew.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const user = c.get("user");
-    const [p] = await db.select().from(packs).where(and(eq(packs.id, c.req.param("id")), eq(packs.userId, user.id))).limit(1);
-    if (!p) return c.json({ ok: false, error: "not_found" }, 404);
+    const [row] = await db.select({ p: packs, o: offers, v: venues }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(venues, eq(offers.venueId, venues.id))
+      .where(and(eq(packs.id, c.req.param("id")), eq(packs.userId, user.id))).limit(1);
+    if (!row) return c.json({ ok: false, error: "not_found" }, 404);
+    const { p, o, v } = row;
     if (!b.data.on) {
       await db.update(packs).set({ autoRenew: false }).where(eq(packs.id, p.id));
       await db.insert(packEvents).values({ packId: p.id, type: "auto_renew_off", meta: {} });
@@ -149,9 +157,25 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
     if (!["active", "used", "expired"].includes(p.status) || p.renewedTo) return c.json({ ok: false, error: "pack_" + p.status }, 409);
     // Біткен пакетте қосуға болмайды (бірден ақша алынып кетер еді) — оны «Қайта алу» арқылы аласыз
     if (p.unitsLeft < 1 || p.validUntil.getTime() < Date.now()) return c.json({ ok: false, error: "pack_finished" }, 409);
+    // Ұсыныс пен мекеме белсенді, сатылым мерзімі өтпеген, көлем/баға/бос сағат жарамды (#21)
+    const rules = (o.rules ?? {}) as { saleUntil?: string | null; offPeak?: { pct: number }; planOnly?: boolean };
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
+    if (o.status !== "active" || v.status !== "active" || (rules.saleUntil && rules.saleUntil < today)) {
+      return c.json({ ok: false, error: "offer_unavailable" }, 409);
+    }
+    const [ci] = (await db.execute(sql`select coalesce(sum(units_delta), 0)::int as n from app.pack_events where pack_id = ${p.id} and type = 'carry_in'`)).rows as { n: number }[];
+    const boughtUnits = Number(p.unitsTotal) - Number(ci?.n ?? 0);
+    const sizes = (o.sizes as { units: number; price: number }[] | null) ?? [];
+    const size = boughtUnits === o.units ? { units: boughtUnits, price: o.price } : sizes.find((x) => x.units === boughtUnits);
+    if (!size) return c.json({ ok: false, error: "offer_unavailable" }, 409);
+    if (p.offPeak && (!rules.offPeak || !rules.planOnly)) return c.json({ ok: false, error: "offer_unavailable" }, 409);
+    const nextPrice = p.offPeak && rules.offPeak ? Math.round((size.price * (100 - rules.offPeak.pct)) / 100 / 10) * 10 : size.price;
+    if (nextPrice > p.pricePaid) return c.json({ ok: false, error: "price_changed", price: nextPrice }, 409);
     if (!b.data.cardId) return c.json({ ok: false, error: "card_required" }, 400);
     const [pc] = await db.select().from(paymentCards).where(and(eq(paymentCards.id, b.data.cardId), eq(paymentCards.userId, user.id), isNull(paymentCards.removedAt))).limit(1);
     if (!pc) return c.json({ ok: false, error: "card_not_found" }, 404);
+    const prov = providerByName(cfg, pc.provider);
+    if (!prov || (cfg.PAYMENTS_MODE === "live" && pc.provider === "test")) return c.json({ ok: false, error: "card_unavailable" }, 409);
     const at = new Date();
     await db.update(packs).set({ autoRenew: true, autoRenewCard: pc.id, autoRenewAt: at }).where(eq(packs.id, p.id));
     await db.insert(packEvents).values({ packId: p.id, type: "auto_renew_on", meta: { cardId: pc.id, at, ua: c.req.header("user-agent") ?? null } });
@@ -161,7 +185,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
   // ── Қайтару (толық, қолданылмаған пакет): карта бөлігі — провайдер арқылы, бонус бөлігі — бонусқа (src/refund.ts) ──
   r.post("/packs/:id/refund", async (c) => {
     try { return c.json({ ok: true, ...(await refundPack(db, cfg, c.get("user").id, c.req.param("id"))) }); }
-    catch (e) { if (e instanceof RefundError) return c.json({ ok: false, error: e.code }, e.status); throw e; }
+    catch (e) { if (e instanceof RefundError) return c.json({ ok: false, error: e.code, ...(e.reason ? { reason: e.reason } : {}) }, e.status); throw e; }
   });
 
   // ── Сыйлық ──
@@ -337,7 +361,7 @@ export async function finalizeExtend(db: Db, cfg: Config, paymentId: string): Pr
   return db.transaction(async (tx) => {
     const lk = (await tx.execute(sql`select id, status, pack_id, meta from app.payments where id = ${paymentId} for update`)).rows[0] as { id: string; status: string; pack_id: string; meta: { days: number; price: number } } | undefined;
     if (!lk) return { error: "not_found" };
-    if (lk.status === "failed") return { error: "payment_failed" };
+    if (lk.status === "failed" || lk.status === "refunded") return { error: "payment_" + lk.status };
     const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title from app.packs p join app.offers o on o.id = p.offer_id where p.id = ${lk.pack_id} for update of p`);
     const p = res.rows[0] as { id: string; valid_until: Date; free_extend_used: boolean; venueId: string; title: string };
     if (lk.status === "paid") return { validUntil: p.valid_until };

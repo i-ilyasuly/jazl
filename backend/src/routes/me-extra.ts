@@ -223,9 +223,9 @@ export function meExtraRoutes(db: Db) {
     const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 30));
     const beforeRaw = c.req.query("before");
     const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : null;
-    const list = await rows<{ id: string; at: Date; amount: number; status: string; method: string; refunded: number; meta: Record<string, unknown> | null; pack_id: string | null;
+    const list = await rows<{ id: string; at: Date; amount: number; status: string; method: string; refunded: number; refund_status: string | null; meta: Record<string, unknown> | null; pack_id: string | null;
       title: string | null; title_ru: string | null; title_en: string | null; units: number | null; unit_name: string | null; venue: string | null; kind: string | null; photo: string | null; brand: string | null; last4: string | null }>(sql`
-      select y.id, coalesce(y.paid_at, y.created_at) as at, y.amount, y.status, y.method, y.refunded, y.meta, y.pack_id,
+      select y.id, coalesce(y.paid_at, y.created_at) as at, y.amount, y.status, y.method, y.refunded, y.refund_status, y.meta, y.pack_id,
         f.title, f.title_ru, f.title_en, f.units, f.unit_name, v.name as venue, v.kind, f.photos[1] as photo, pc.brand, pc.last4
       from app.payments y left join app.packs p on p.id = y.pack_id left join app.offers f on f.id = p.offer_id left join app.venues v on v.id = f.venue_id
       left join app.payment_cards pc on pc.id = y.card_id
@@ -239,8 +239,15 @@ export function meExtraRoutes(db: Db) {
         const bonus = Number((m.bonus as { used?: number } | undefined)?.used ?? 0);
         const count = Number(m.count ?? 1);
         const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? "Medeo бонусы" : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
+        const status = x.status === "refunded" || (x.refund_status === "done" && x.refunded > 0 && x.refunded >= x.amount)
+          ? "refunded"
+          : x.refund_status === "pending"
+            ? "refunding"
+            : x.refund_status === "failed"
+              ? "refund_failed"
+              : "paid";
         return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + bonus, method: x.method, label, auto: Boolean(m.auto),
-          status: x.status === "refunded" || (x.refunded > 0 && x.refunded >= x.amount) ? "refunded" : "paid", refunded: x.refunded, count,
+          status, refundStatus: x.refund_status, refunded: x.refunded, count,
           title: x.title ? loc(langOf(u.lang), x.title, x.title_ru, x.title_en).split(" · ")[0] : null, units: x.units, unitName: x.unit_name, venue: x.venue, kind: x.kind, photo: x.photo, packId: x.pack_id };
       }),
       next: list.length > limit ? new Date(page[page.length - 1].at).toISOString() : null,

@@ -18,7 +18,7 @@ import LZString from "lz-string";
 import type { CardInfo, ChargeResult, FailReason, PaymentProvider, WebhookEvent } from "./types.js";
 import { PaymentError } from "./types.js";
 
-export interface HalykConfig { env: "test" | "prod"; clientId: string; clientSecret: string; terminalId: string; publicUrl?: string; qr?: boolean; hashKey: string; hashKeys?: string[]; fetch?: typeof fetch }
+export interface HalykConfig { env: "test" | "prod"; clientId: string; clientSecret: string; terminalId: string; publicUrl?: string; qr?: boolean; hashKey: string; hashKeys?: string[]; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> }
 const HOSTS = {
   test: { oauth: "https://test-epay-oauth.epayment.kz/oauth2/token", api: "https://test-epay-api.epayment.kz", page: "https://test-epay.epayment.kz/payform/" },
   prod: { oauth: "https://epay-oauth.homebank.kz/oauth2/token", api: "https://epay-api.homebank.kz", page: "https://epay.homebank.kz/payform/" },
@@ -115,17 +115,25 @@ export function halykProvider(c: HalykConfig): PaymentProvider {
       const invoiceId = c.env === "prod" ? String(i.orderNo) : String(Date.now()).slice(-9) + String(Math.floor(Math.random() * 1000)).padStart(3, "0");
       // Сақталған картамен — клиентсіз (автожаңарту, бір басумен сатып алу)
       if (i.card.token) {
-        const t = await oauth({ invoiceID: invoiceId, amount: String(i.amount), currency: "KZT" });
+        const sleep = c.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+        const t = await oauth({ invoiceID: invoiceId, amount: String(i.amount), currency: "KZT", secret_hash: hashOf(invoiceId) });
+        const cardHook = hook ? `${hook}?inv=${invoiceId}&h=${hashOf(invoiceId)}` : i.returnUrl;
         const r = await http(H.api + "/payments/cards/auth", { method: "POST", headers: { Authorization: "Bearer " + t.access_token, "Content-Type": "application/json" },
           body: JSON.stringify({ amount: i.amount, currency: "KZT", name: "MEDEO CLIENT", terminalId: c.terminalId, invoiceId, description: i.description.slice(0, 120), accountId: i.user.id,
-            backLink: i.returnUrl, failureBackLink: i.returnUrl, postLink: c.publicUrl ? c.publicUrl + "/payments/webhook/halyk" : i.returnUrl, failurePostLink: c.publicUrl ? c.publicUrl + "/payments/webhook/halyk" : i.returnUrl,
+            backLink: i.returnUrl, failureBackLink: i.returnUrl, postLink: cardHook, failurePostLink: cardHook,
             language: "rus", paymentType: "cardId", recurrent: true, cardId: { id: i.card.token } }) });
         if (r.status >= 500) throw new Error("halyk_" + r.status);
         const j = (await r.json().catch(() => ({}))) as { status?: string; code?: number };
         if (j.status === "3D") return { status: "failed", externalId: invoiceId, reason: "3ds_required" };
         if (j.status === "CHARGE" || j.status === "AUTH") {
-          const ev = await settle(invoiceId, await status(invoiceId));
-          if (ev.status === "paid") return { status: "paid", externalId: invoiceId };
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const ev = await settle(invoiceId, await status(invoiceId));
+            if (ev.status === "paid") return { status: "paid", externalId: invoiceId };
+            if (ev.status === "failed") return { status: "failed", externalId: invoiceId, reason: ev.reason ?? "declined" };
+            if (attempt < 2) await sleep(400);
+          }
+          // Банк AUTH/CHARGE беріп қойды, статус кідірді — ешқашан declined демейміз, pending күйінде қалдырамыз (#23)
+          return { status: "action_required", externalId: invoiceId, confirmUrl: null, pending: true };
         }
         return { status: "failed", externalId: invoiceId, reason: "declined" };
       }

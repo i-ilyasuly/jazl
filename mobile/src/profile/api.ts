@@ -22,7 +22,7 @@ export type BonusItem = { id: string; kind: string; amount: number; left: number
 export type Bonus = { balance: number; nextExpiry: string | null; items: BonusItem[] };
 export type Favorite = { slug: string; title: string; status: string; price: number; units: number; unitName: string; discountPct: number; photo: string | null; venue: { name: string; slug: string; kind: Kind }; addedAt: string };
 export type InboxItem = { id: string; text: string; start: string | null; url: string | null; read: boolean; createdAt: string };
-export type Purchase = { id: string; at: string; amount: number; bonus: number; total: number; method: string; label: string; auto: boolean; status: 'paid' | 'refunded'; refunded: number; count: number;
+export type Purchase = { id: string; at: string; amount: number; bonus: number; total: number; method: string; label: string; auto: boolean; status: 'paid' | 'refunded' | 'refunding' | 'refund_failed'; refundStatus?: string | null; refunded: number; count: number;
   title: string | null; units: number | null; unitName: string | null; venue: string | null; kind: Kind | null; photo: string | null; packId: string | null };
 export type Gift = { id: string; code: string; dir: 'sent' | 'got'; status: string; title: string; venue: string; from: string | null; message: string | null; expiresAt: string; createdAt: string };
 

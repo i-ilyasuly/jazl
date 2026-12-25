@@ -28,8 +28,9 @@ export type PackOfferMeta = {
 };
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
-  status: 'active' | 'used' | 'expired'; source: string; createdAt: string;
+  status: 'active' | 'used' | 'expired' | 'refunding'; source: string; createdAt: string;
   freeExtendUsed?: boolean; autoRenew?: boolean; extendLeft?: number;
+  carriedIn?: number; autoRenewCard?: { id: string; brand: string; last4: string } | null; autoRenewPrice?: number | null;
   receipt?: { id: string; no: string } | null; rated?: number | null; usedAt?: string | null;
   /** Мерзімі өткен бірлік не болады: none — күйеді, venue / any — Medeo бонусына айналады (сатып алғандағы шарт) */
   bonusScope?: 'none' | 'venue' | 'any'; /** күйген бірлік саны */ burned?: number; /** қайта алу дәл қазір жабық (ұсыныс жабылған, шегі толған) */ rebuyClosed?: boolean;
@@ -54,9 +55,10 @@ export const MID_DAYS = 7;
 export const ringTone = (days: number): 'ringOk' | 'ringMid' | 'ringLow' => (days <= SOON_DAYS ? 'ringLow' : days <= MID_DAYS ? 'ringMid' : 'ringOk');
 export const daysLeft = (validUntil: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(validUntil) - now) / 86_400_000));
 
-/** expired — мерзімі өтті, қалдығын көшіруге әлі болады; closed — көшіру мерзімі де өтті, пакет жабылды */
-export type PackState = 'active' | 'soon' | 'used' | 'expired' | 'closed';
+/** expired — мерзімі өтті, қалдығын көшіруге әлі болады; closed — көшіру мерзімі де өтті, пакет жабылды; refunding — банк қайтаруы өңделуде */
+export type PackState = 'active' | 'soon' | 'used' | 'expired' | 'closed' | 'refunding';
 export function packState(p: Pack, now = Date.now()): PackState {
+  if (p.status === 'refunding') return 'refunding';
   if (p.status === 'expired' || Date.parse(p.validUntil) <= now) {
     if (p.unitsLeft > 0) return carryOpen(p, now) ? 'expired' : 'closed';
     return p.status === 'expired' ? 'closed' : 'used'; // толық қолданылған пакет — «used» күйінде
@@ -67,11 +69,10 @@ export function packState(p: Pack, now = Date.now()): PackState {
 /** Ақшаны қайтару (Figma 11 К4): бірде-бір бірлік жұмсалмаса, сатып алғаннан 14 күн ішінде */
 export const canRefund = (p: Pack, now = Date.now()) => p.status === 'active' && p.unitsLeft === p.unitsTotal && p.source !== 'gift' && now - Date.parse(p.createdAt) < 14 * 86_400_000;
 /** Мерзімі өткен пакеттің қалдығы 3 күн ішінде қайта алғанда жаңасына көшеді (CARRY_DAYS) */
-export const carryOpen = (p: Pack, now = Date.now()) => p.unitsLeft > 0 && now - Date.parse(p.validUntil) <= 3 * 86_400_000;
-/** Қайта алса, жаңа пакетке көшетін бірлік (сервердің ережесі): таңдалған пакет (белсенді болса да) және сол ұсыныстың
- *  мерзімі өткеніне 3 күн болмаған пакеттерінің бәрі */
-export const carryUnits = (list: Pack[] | undefined, offerSlug: string, fromPackId?: string, now = Date.now()) => (list ?? [])
-  .filter((p) => p.offerSlug === offerSlug && carryOpen(p, now) && (p.id === fromPackId || Date.parse(p.validUntil) <= now))
+export const carryOpen = (p: Pack, now = Date.now()) => p.status !== 'refunding' && p.unitsLeft > 0 && now - Date.parse(p.validUntil) <= 3 * 86_400_000;
+/** Қайта алса, жаңа пакетке көшетін бірлік (сервердің ережесі): тек бірдей бос-сағат режимінде (#22c) */
+export const carryUnits = (list: Pack[] | undefined, offerSlug: string, fromPackId?: string, now = Date.now(), targetOffPeak = false) => (list ?? [])
+  .filter((p) => p.offerSlug === offerSlug && carryOpen(p, now) && Boolean(p.offPeak) === Boolean(targetOffPeak) && (p.id === fromPackId || Date.parse(p.validUntil) <= now))
   .reduce((a, p) => a + p.unitsLeft, 0);
 /** Күйген бірлік: сервер жазғаны не жабылған, бірақ серверде әлі есептелмеген қалдық (шарты «күйеді» болса) */
 export const burnedUnits = (p: Pack) => p.burned || (p.bonusScope === 'none' ? p.unitsLeft : 0);
@@ -169,7 +170,7 @@ export type OrderOut = { order: Order; left: number; receipt: { id: string; no: 
 export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?: string; scheduledAt?: string; moveFrom?: string; idempotencyKey: string; choice?: Record<string, string> }) => api.post<OrderOut>('/v1/orders', b, { headers: pinHeaders() });
 export const cancelOrder = (id: string) => api.post<{ returned: number }>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {}, { headers: pinHeaders() });
 export const ratePack = (packId: string, stars: number, tags: string[] = [], text?: string) => api.post('/v1/ratings', { packId, stars, tags, ...(text?.trim() ? { text: text.trim() } : {}) });
-export const refundPack = (id: string) => api.post<{ refunded?: number }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
+export const refundPack = (id: string) => api.post<{ refunded?: number; refundStatus?: 'done' | 'pending' | 'failed' }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
 export const extendPack = (id: string, days: 7 | 14 | 30) => api.post(`/v1/packs/${encodeURIComponent(id)}/extend`, { days, idempotencyKey: newKey() });
 
 /** Жұмсау не тапсырыстан кейін: пакеттер, тапсырыстар, тарих, басты бет сақиналары және каталог бірге жаңарады */
@@ -208,6 +209,11 @@ export function actionError(code: string | undefined): string {
     case 'off_peak_slot': return 'Бұл пакет тек мекеменің бос сағаттарында жарамды';
     case 'amount_mismatch': return 'Терминалдағы сома бір бірлік бағасына сай емес';
     case 'units_used': return 'Пакеттен бірлік жұмсалған — ақша қайтарылмайды';
+    case 'refund_min_amount': return 'Банк арқылы 10 ₸-ден аз сома қайтарылмайды. Қолдауға жазыңыз';
+    case 'refund_failed': return 'Банк қайтаруды қабылдамады. Кейінірек қайталап көріңіз';
+    case 'pack_refunding': return 'Қайтару өңделуде — банк жауабын күтіңіз';
+    case 'offer_unavailable': return 'Бұл ұсыныс қазір қолжетімсіз';
+    case 'card_unavailable': return 'Бұл картамен автожаңарту қосылмайды. Басқа картаны таңдаңыз';
     case 'pin_required': return 'PIN-кодпен растаңыз';
     default: return 'Әрекет орындалмады. Қайталап көріңіз';
   }

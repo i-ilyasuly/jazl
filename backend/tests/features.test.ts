@@ -72,6 +72,7 @@ d("Жаңа мүмкіндіктер", () => {
     const cat = await (await app.request("/v1/catalog")).json();
     expect(cat.offers.find((o: { slug: string }) => o.slug === "doner").rules.offPeak).toMatchObject({ from: "10:00", to: "12:00", pct: 10 });
     // Бос сағат пакетін қайта алса — жаңасы да бос сағатпен (арзан бірлік шектеусіз пакетке өтпейді)
+    await q("update app.orders set status = 'done' where pack_id=$1", [r.pack.id]);
     await q("update app.packs set units_left = 2 where id=$1", [r.pack.id]);
     const rb = await buy({ fromPackId: r.pack.id });
     expect((await q("select price_paid, off_peak->>'pct' pct, units_total from app.packs where id=$1", [rb.pack.id]))[0]).toEqual({ price_paid: 5400, pct: "10", units_total: 6 });

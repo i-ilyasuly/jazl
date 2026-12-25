@@ -89,7 +89,8 @@ export async function creditBreakage(db: Db, now = new Date(), defFee = 10) {
       where p.status = 'active' and p.units_left > 0
         and p.valid_until < ${now}::timestamptz - make_interval(days => case when p.bonus_scope = 'none' then ${Math.max(s.graceDays, CARRY_DAYS)}::int else ${s.graceDays}::int end)
         and (p.bonus_scope = 'none' or (p.value_total > 0 and not exists (select 1 from app.bonuses b where b.pack_id = p.id)))
-        and not exists (select 1 from app.packs q where q.user_id = p.user_id and q.offer_id = p.offer_id and q.status = 'pending_payment' and q.created_at > now() - interval '2 hours')
+        and not exists (select 1 from app.packs q where q.user_id = p.user_id and q.offer_id = p.offer_id and q.status = 'pending_payment' and q.created_at > now() - interval '2 hours'
+          and exists (select 1 from app.payments y where (y.pack_id = q.id or (y.meta->'packIds') @> to_jsonb(q.id::text)) and y.status in ('created','pending')))
       order by p.valid_until limit 500 for update of p skip locked`);
     const burned = due.filter((p) => p.scope === "none");
     const closed = await rebuyClosed(tx, s, burned.map((p) => ({ id: p.id, offerId: p.offer_id, userId: p.user_id })));

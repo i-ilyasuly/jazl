@@ -28,7 +28,7 @@ import { b4Routes, returnPendingGifts } from "./routes/b4.js";
 import { venueRoutes } from "./routes/venue.js";
 import { applyRoutes } from "./routes/apply.js";
 import { complaintRoutes } from "./routes/complaints.js";
-import { paymentRoutes, paymentWebhookRoutes } from "./routes/payments.js";
+import { expireStalePayments, paymentRoutes, paymentWebhookRoutes } from "./routes/payments.js";
 import { iikoRoutes, iikoWebhookRoutes } from "./iiko/routes.js";
 import { iikoTick } from "./iiko/index.js";
 import { closeStaleOrders } from "./orders.js";
@@ -132,19 +132,20 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     if (!cfg.CRON_KEY || !safeEqual(c.req.header("X-Cron-Key") ?? "", cfg.CRON_KEY)) return c.json({ ok: false, error: "not_found" }, 404);
     await returnPendingGifts(db).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
     await keepHiddenBonus(db).catch((e) => { console.error("keepHiddenBonus", e); return 0; }); // бонус өшірулі болса — жазылған бонус мерзімі бітіп кетпейді
+    const expiredPay = await expireStalePayments(db, cfg).catch((e) => { console.error("expireStalePayments", e); return null; }); // ескірген аяқталмаған төлемдер (#18)
     const stale = await closeStaleOrders(db, cfg, notify).catch((e) => { console.error("closeStaleOrders", e); return null; }); // бір тәулік жабылмаған тапсырыс, жоспар
     // Бот баптауы (мәзір, командалар, сипаттама) өзгерсе — сервер жаңарған соң бір рет өзі орнатылады
     if (cfg.NODE_ENV === "production") await setupOnce(db, cfg).catch((e) => console.error("botSetup", (e as Error).message));
+    const renewed = await autoRenewTick(db, cfg, notify).catch((e) => { console.error("autoRenew", e); return 0; }); // автожаңарту — creditBreakage-тен бұрын (#21)
     const sent = await notify.tick();
     await refreshVenueScores(db, cfg, notify).catch((e) => console.error("venueScore", e)); // сенімділік, комиссия деңгейі
-    const renewed = await autoRenewTick(db, cfg, notify).catch((e) => { console.error("autoRenew", e); return 0; }); // автожаңарту
     const cardsDone = await cards?.sweep().catch((e) => { console.error("packCards", e); return null; }); // пакет карталары: жаңалары және өзгерген күйлер
     await snapshot(db).catch((e) => console.error("metrics snapshot", e)); // күндік сурет (метрикалар)
     const fiscal = await fiscalTick(db, cfg).catch((e) => { console.error("fiscal", e); return null; }); // фискалдық чектер (re:Kassa)
     const iiko = await iikoTick(db, cfg, undefined, notify).catch((e) => { console.error("iiko", e); return null; }); // iiko кассасына тапсырыстар
     const reviewAi = await moderatePending(db, cfg).catch((e) => { console.error("review ai", e); return null; }); // пікірлердің Gemini тексерісі
     await setSetting(db, "lastTick", new Date().toISOString()).catch(() => null);
-    return c.json({ ok: true, sent, stale, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
+    return c.json({ ok: true, sent, stale, expiredPay, renewed, cards: cardsDone ?? null, fiscal, reviewAi, iiko });
   });
   // IP тақырыбын тексеру (аудит 2026-11-25): Cloud Run X-Forwarded-For-ды қалай құратынын көру үшін. Тек CRON_KEY-мен.
   app.get("/cron/ip", (c) => {

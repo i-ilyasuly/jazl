@@ -80,7 +80,9 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeleteResul
     await tx.execute(sql`update app.gifts set status = 'cancelled' where from_user_id = ${userId} and status = 'sent'`);
     // Пакеттер: белсенді, төлем күтуде, сыйлыққа жіберілген — өшеді, ақша қайтарылмайды
     const gone = await rows<{ id: string; units_left: number }>(tx, sql`
-      select id, units_left from app.packs where user_id = ${userId} and (status in ('active', 'pending_payment') or (status = 'gifted' and units_left > 0)) for update`);
+      select id, units_left from app.packs p where p.user_id = ${userId} and (p.status = 'active'
+        or (p.status = 'pending_payment' and exists (select 1 from app.payments y where (y.pack_id = p.id or (y.meta->'packIds') @> to_jsonb(p.id::text)) and y.status in ('created','pending')))
+        or (p.status = 'gifted' and p.units_left > 0)) for update`);
     for (const p of gone) {
       await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'account_deleted', ${-p.units_left}, ${JSON.stringify({ refund: false })}::jsonb)`);
     }

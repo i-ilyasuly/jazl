@@ -98,8 +98,12 @@ function PackPage({ k }: { k: number }) {
   // Автожаңарту (сервер: POST /v1/packs/:id/auto-renew; src/autoRenew.ts): пакет біткенде сақталған картадан сол көлем қайта алынады.
   // Қосу үшін сақталған карта керек; өшірсе — бір сұрақ (себеп, міндетті емес: /v1/feedback renew_off).
   const renewOn = renewSet ?? Boolean(pack.autoRenew);
+  const offerActive = !pack.offer || (pack.offer.status === 'active' && (!pack.offer.venueStatus || pack.offer.venueStatus === 'active'));
   const card = cards.data?.[0];
+  const renewCard = renewOn ? (pack.autoRenewCard ?? card) : card;
+  const renewPrice = pack.autoRenewPrice ?? vm.price;
   const toggleRenew = async (on: boolean) => {
+    if (on && !offerActive) { toast(t('Бұл ұсыныс қазір жабық — автожаңартуды қосу мүмкін емес'), 'error'); return; }
     if (on && !card) { toast(t('Алдымен картаны сақтаңыз')); router.push('/cards'); return; }
     setRenew(on);
     try {
@@ -109,7 +113,11 @@ function PackPage({ k }: { k: number }) {
       if (!on) setSheet('why');
     } catch (e) {
       setRenew(!on); haptic.error();
-      toast(e instanceof ApiError && e.code === 'pack_finished' ? t('Біткен пакетте қосылмайды — «Қайта алу» арқылы алыңыз') : t('Сақталмады. Қайталап көріңіз'), 'error');
+      const msg = e instanceof ApiError && e.code === 'pack_finished' ? t('Біткен пакетте қосылмайды — «Қайта алу» арқылы алыңыз')
+        : e instanceof ApiError && (e.code === 'offer_unavailable' || e.code === 'card_unavailable') ? t(actionError(e.code))
+          : e instanceof ApiError && e.code === 'price_changed' ? t('Баға өзгерген — «Қайта алу» арқылы жаңа бағаны көріңіз')
+            : t('Сақталмады. Қайталап көріңіз');
+      toast(msg, 'error');
     }
   };
   const why = (reason: 'price' | 'inconvenient' | 'quality' | 'other') => {
@@ -128,9 +136,20 @@ function PackPage({ k }: { k: number }) {
   };
   const doRefund = () => {
     setBusy(true);
-    gate(async () => { await refundPack(pack.id); setSheet(null); setBusy(false); haptic.success(); toast(t('Ақша қайтарылды')); await refresh(); goBack(); },
-      (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
-      { title: t('Ақшаны қайтару'), onCancel: () => setBusy(false) });
+    gate(async () => {
+      const res = await refundPack(pack.id);
+      setSheet(null); setBusy(false); haptic.success();
+      if (res.refundStatus === 'pending') {
+        toast(t('Қайтару өңделуде — банк растаған соң ақша түседі'));
+        await refresh();
+      } else {
+        toast(t('Ақша қайтарылды'));
+        await refresh();
+        goBack();
+      }
+    },
+    (e) => { setBusy(false); haptic.error(); toast(t(actionError(e instanceof ApiError ? e.code : undefined)), 'error'); },
+    { title: t('Ақшаны қайтару'), onCancel: () => setBusy(false) });
   };
   const doExtend = async () => {
     setBusy(true);
@@ -140,11 +159,12 @@ function PackPage({ k }: { k: number }) {
   };
 
   // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — қызыл (≤ 3 күн, басты бетпен бірдей; Патша, 2026-12-25), өткен/біткен — сұр.
-  const pill: [string, ColorName, ColorName] = st === 'soon' ? [tt('{0} күн қалды', [d]), 'dangerSoft', 'dDanger']
-    : st === 'expired' ? [t('Мерзімі өтті'), 'surface2', 'ink2']
-      : st === 'closed' ? [t('Жабылды'), 'surface2', 'ink2']
-        : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
-          : [t('Белсенді'), 'successSoft', 'success'];
+  const pill: [string, ColorName, ColorName] = st === 'refunding' ? [t('Қайтару өңделуде'), 'warningSoft', 'warning']
+    : st === 'soon' ? [tt('{0} күн қалды', [d]), 'dangerSoft', 'dDanger']
+      : st === 'expired' ? [t('Мерзімі өтті'), 'surface2', 'ink2']
+        : st === 'closed' ? [t('Жабылды'), 'surface2', 'ink2']
+          : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
+            : [t('Белсенді'), 'successSoft', 'success'];
   // Мерзімі өткен пакеттің түсіндірмесі. Бұрынғы шартпен (bonusScope venue / any) сатылған пакетте «күйді» демейміз
   const units = st === 'closed' ? 0 : pack.unitsLeft;
   const burned = burnedUnits(pack);
@@ -200,7 +220,11 @@ function PackPage({ k }: { k: number }) {
             <Text exact size={13} weight="medium" color={st === 'soon' ? 'dDanger' : 'ink2'}>
               {st === 'expired' || st === 'closed' ? tt('{0} аяқталды', [ddmm(until)]) : `${tt('{0} дейін', [ddmm(until)])} · ${tt('{0} күн қалды', [d])}`}
             </Text>
-            {st === 'active' ? (
+            {st === 'refunding' ? (
+              <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.warningSoft }} testID="pack-refunding-note">
+                <Text exact size={13} lineHeight={19}>{t('Қайтару өңделуде — банк растаған соң ақша картаңызға түседі')}</Text>
+              </View>
+            ) : st === 'active' ? (
               <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.accentSoft }}>
                 <Text exact size={13} lineHeight={19} color="ink2">{vm.planOnly ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Кассада «Medeo бойынша» деп айтып, QR-ды сканерлеңіз. Ақша төленбейді, бірлік пакеттен шегеріледі.')}</Text>
               </View>
@@ -248,14 +272,16 @@ function PackPage({ k }: { k: number }) {
               ) : null}
             </View>
             {/* Автожаңарту (Figma «Автожаңарту»): тақырып 17 Bold + Duet ауыстырғышы, астында 13/19 ink2 түсіндірме */}
-            <View style={[card16, { gap: z(12) }]}>
+            <View style={[card16, { gap: z(12) }]} testID="pack-renew-card">
               <View style={[s.row, { gap: z(12) }]}>
                 <Text exact size={17} weight="bold" style={{ flex: 1 }}>{t('Автожаңарту')}</Text>
                 <Toggle testID="pack-renew" label={t('Автожаңарту')} value={renewOn} onChange={(v) => void toggleRenew(v)} />
               </View>
               <Text exact size={13} lineHeight={19} color="ink2">{renewOn
-                ? tt('Пакет біткенде {0} арқылы {1} алынады. Қалған бірлік жаңасына көшеді.', [card ? `${card.brand} •• ${card.last4}` : t('сақталған карта'), money(vm.price)])
-                : t('Ешқашан толық баға төлемейсіз: пакет біткенде сол жеңілдікпен өзі жаңарады. Кез келген уақытта өшіресіз.')}</Text>
+                ? tt('Пакет біткенде {0} арқылы {1} алынады. Қалған бірлік жаңасына көшеді.', [renewCard ? `${renewCard.brand} •• ${renewCard.last4}` : t('сақталған карта'), money(renewPrice)])
+                : !offerActive
+                  ? t('Ұсыныс қазір жабық — автожаңарту қолжетімсіз')
+                  : t('Ешқашан толық баға төлемейсіз: пакет біткенде сол жеңілдікпен өзі жаңарады. Кез келген уақытта өшіресіз.')}</Text>
             </View>
             {/* Көмек: Figma-дағы «Достыңызға сыйлау» әзірге жоқ — қалған бірлікті басқа адамға беру серверде әлі жасалмаған */}
             <View style={[card16, { paddingVertical: z(4) }]}>
@@ -271,7 +297,7 @@ function PackPage({ k }: { k: number }) {
       </ScrollView>
 
       {/* Төменгі жолақ (Figma «Төменгі батырмалар»): elevated, үстінде сызық, бір негізгі батырма. Біткен/өткен пакетте — «Қайта алу · баға». */}
-      {st === 'used' || st === 'expired' || st === 'closed' ? (rebuy ? (
+      {st === 'refunding' ? null : st === 'used' || st === 'expired' || st === 'closed' ? (rebuy ? (
         <View style={[s.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
           <Button testID="pack-rebuy" title={tt('Қайта алу · {0}', [money(vm.price)])} onPress={again} />
         </View>

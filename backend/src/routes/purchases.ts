@@ -25,6 +25,9 @@ import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
 import { CARRY_DAYS, rebuyClosed } from "../rebuy.js";
 import { offPeakPrice, type OffPeakT } from "../offpeak.js";
 import { checkLimits, checkVenueCap } from "../limits.js";
+import { applyEvent } from "./payments.js";
+
+const pgCode = (e: unknown): string | undefined => ((e as { code?: string; cause?: { code?: string } } | null)?.code ?? (e as { cause?: { code?: string } } | null)?.cause?.code);
 
 /** Карта: сақталған (id), жаңа картаның криптограммасы (сынақ провайдері) не банктің қорғалған беті (hosted — Halyk т.б.). save — картаны сақтау */
 export const CardBody = z.object({ id: z.string().uuid().optional(), cryptogram: z.string().min(8).max(4000).optional(), save: z.boolean().optional(),
@@ -87,6 +90,8 @@ const Buy = z.object({
   useBonus: z.boolean().optional(),
   /** Kaspi Pay: клиенттің Kaspi.kz нөмірі — шот тікелей Kaspi қосымшасына жіберіледі. Берілмесе — төлем сілтемесі (xPayment қосулы болса) */
   kaspiPhone: z.string().max(24).optional(),
+  /** Клиент экранда көрген баға (жалпы, бонусқа дейін): баға өсіп кетсе 409 price_changed (#20) */
+  expectedPrice: z.number().int().nonnegative().optional(),
 }).strict();
 
 export { CARRY_DAYS };
@@ -158,23 +163,32 @@ export function purchaseRoutes(cfg: Config, db: Db) {
   r.get("/packs", async (c) => {
     const user = c.get("user");
     const rows = await db.select({ p: packs, o: offers, v: venues }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(venues, eq(offers.venueId, venues.id))
-      .where(and(eq(packs.userId, user.id), inArray(packs.status, ["active", "used", "expired"]))).orderBy(desc(packs.createdAt));
+      .where(and(eq(packs.userId, user.id), inArray(packs.status, ["active", "used", "expired", "refunding"]))).orderBy(desc(packs.createdAt));
     const ids = rows.map((x) => x.p.id);
     const rcs = ids.length ? await db.select({ id: receipts.id, no: receipts.no, packId: receipts.packId }).from(receipts).where(and(inArray(receipts.packId, ids), eq(receipts.kind, "purchase"))) : [];
-    // Ұзарту шегінен қалған күн (қосымша ұзарту парағында тек осыған сыятын нұсқаларды ұсынады)
     const ext = ids.length ? (await db.execute(sql`select pack_id, coalesce(sum((meta->>'days')::int), 0)::int as d from app.pack_events where type = 'extend' and meta->>'via' is null and pack_id in ${ids} group by pack_id`)).rows as { pack_id: string; d: number }[] : [];
+    const carriedRows = ids.length ? (await db.execute(sql`select pack_id, coalesce(sum(units_delta), 0)::int as n from app.pack_events where type = 'carry_in' and pack_id in ${ids} group by pack_id`)).rows as { pack_id: string; n: number }[] : [];
+    const cardIds = [...new Set(rows.map((x) => x.p.autoRenewCard).filter((x): x is string => Boolean(x)))];
+    const cardRows = cardIds.length ? await db.select({ id: paymentCards.id, brand: paymentCards.brand, last4: paymentCards.last4 }).from(paymentCards).where(and(inArray(paymentCards.id, cardIds), eq(paymentCards.userId, user.id), isNull(paymentCards.removedAt))) : [];
     const s = await getSettings(db); const maxDays = s.extendMaxDays;
-    // Күйген бірлік саны (пакет бетінде «Пакет жабылды. Пайдаланылмаған … күйді»)
     const burns = ids.length ? (await db.execute(sql`select pack_id, -sum(units_delta)::int as n from app.pack_events where type = 'burn' and pack_id in ${ids} group by pack_id`)).rows as { pack_id: string; n: number }[] : [];
-    // Дәл қазір қайта алу жабық пакеттер: қосымша оларға «қайта алсаңыз, көшеді» деп жазбайды
     const closed = await rebuyClosed(db, s, rows.filter((x) => x.p.status === "active" && x.p.unitsLeft > 0).map((x) => ({ id: x.p.id, offerId: x.p.offerId, userId: user.id })));
-    // Бағалау күйі (Патша, 2026-11-26): бір пакетке бір рет. used — қызмет алынды (баға сұрауға болады), rated — қойған жұлдызы
     const rate = ids.length ? (await db.execute(sql`select p.id as pack_id, (select stars::int from app.ratings r where r.pack_id = p.id and r.user_id = ${user.id} limit 1) as stars,
         (select max(at) from (select created_at as at from app.redemptions where pack_id = p.id and cancelled_at is null union all select created_at from app.orders where pack_id = p.id and status = 'done') u) as used_at
       from app.packs p where p.id in ${ids}`)).rows as { pack_id: string; stars: number | null; used_at: Date | string | null }[] : [];
-    return c.json({ ok: true, packs: rows.map(({ p, o, v }) => { const rt = rate.find((x) => x.pack_id === p.id);
-      return { ...packDto(p, o, v, rcs.find((x) => x.packId === p.id)), extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null,
-        burned: Number(burns.find((x) => x.pack_id === p.id)?.n ?? 0), rebuyClosed: closed.has(p.id) }; }) });
+    return c.json({ ok: true, packs: rows.map(({ p, o, v }) => {
+      const rt = rate.find((x) => x.pack_id === p.id);
+      const carriedIn = Number(carriedRows.find((x) => x.pack_id === p.id)?.n ?? 0);
+      const boughtUnits = Math.max(1, Number(p.unitsTotal) - carriedIn);
+      const size = boughtUnits === o.units ? { units: boughtUnits, price: o.price } : ((o.sizes as Sizes) ?? []).find((x) => x.units === boughtUnits);
+      const rules = (o.rules ?? {}) as { offPeak?: OffPeakT; planOnly?: boolean };
+      const offPeak = p.offPeak ? rules.offPeak : undefined;
+      const autoRenewPrice = size ? (offPeak && rules.planOnly ? offPeakPrice(size.price, offPeak.pct) : size.price) : null;
+      const autoRenewCard = p.autoRenewCard ? cardRows.find((cd) => cd.id === p.autoRenewCard) ?? null : null;
+      return { ...packDto(p, o, v, rcs.find((x) => x.packId === p.id)), carriedIn, autoRenewCard, autoRenewPrice,
+        extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null,
+        burned: Number(burns.find((x) => x.pack_id === p.id)?.n ?? 0), rebuyClosed: closed.has(p.id) };
+    }) });
   });
 
   // Пакет беті (нативті қосымша, Figma 11 «Пайдалану тарихы»): пакеттің оқиғалары — сатып алу, қолдану, тапсырыс, жоспар, бас тарту, ұзарту.
@@ -302,8 +316,16 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   if (body.fromPackId) {
     const [old] = await db.select().from(packs).where(and(eq(packs.id, body.fromPackId), eq(packs.userId, user.id))).limit(1);
     if (!old || old.offerId !== o.id) return err("bad_from_pack");
-    // Бос сағат пакетін қайта алса — жаңасы да бос сағатпен (мекеме әлі ұсынса): арзан бірліктер шектеусіз пакетке өтіп кетпейді
-    if (old.offPeak && rules.offPeak && rules.planOnly && !offPeak) { offPeak = rules.offPeak; price = offPeakPrice(size.price, offPeak.pct); }
+    // Белсенді тапсырысы бар пакетті көшірмейміз — әйтпесе жоспардан бас тартқанда ескі пакет тіріледі (#22b)
+    const [liveOrd] = (await db.execute(sql`select 1 from app.orders where pack_id = ${old.id} and status in ('sent','accepted','ready') limit 1`)).rows;
+    if (liveOrd) return err("active_orders");
+    // Бос сағат сәйкестігі (#22c): off-peak → off-peak (ұсыныс әлі қолдаса авто-қосылады), кәдімгі ↔ off-peak араластырмаймыз
+    if (old.offPeak) {
+      if (rules.offPeak && rules.planOnly && !offPeak) { offPeak = rules.offPeak; price = offPeakPrice(size.price, offPeak.pct); }
+      else if (!offPeak) return err("off_peak_mismatch");
+    } else if (body.offPeak) {
+      return err("off_peak_mismatch");
+    }
   }
   // Карта: сақталған карта (id) не жаңа картаның криптограммасы. Карта нөмірі серверге келмейді.
   let provider = paymentProvider(cfg);
@@ -322,13 +344,37 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   }
   if (opts.background && !card?.token) return err("card_required");
   // Нақты режим: ақша тек банк арқылы (Kaspi/сынақ «төленді» жолы жабық). Толық бонуспен төлеу — рұқсат (тексеріс транзакцияда)
-  if (cfg.PAYMENTS_MODE === "live" && !card && !body.useBonus) return err("payment_method_unavailable", 400); // автожаңарту тек сақталған картамен, ешқашан сынақ «төленді» жолымен емес
+  if (cfg.PAYMENTS_MODE === "live" && !card && !body.useBonus) return err("payment_method_unavailable", 400);
   const methodLabel = card?.label ?? body.methodLabel ?? { kaspi: "Kaspi Pay", card: "Банк картасы", test: "Сынақ төлемі" }[body.method];
   const total = price * count;
+  // Клиент көрген бағадан қымбаттап кетсе — үнсіз шешпейміз (#20). Арзандаса / offPeak жеңілдігі түссе бұғаттамаймыз.
+  if (body.expectedPrice !== undefined && total > body.expectedPrice) return err("price_changed", 409, { price: total, unitPrice: price });
   const meta = { body, units, price, count, offPeak, methodLabel, card: card?.id ? { id: card.id, label: card.label } : null, client, ...(opts.background ? { kind: "purchase", auto: true } : {}) };
+
+  // Қолмен сатып алғанда бұрынғы аяқталмаған төлемдерді тексеріп жабамыз — Halyk+Kaspi қос төлеміне жол бермейміз (#18)
+  if (!opts.background) {
+    const priors = await db.select().from(payments).where(and(eq(payments.userId, user.id), inArray(payments.status, ["created", "pending"]))).limit(10);
+    for (const oldPay of priors) {
+      if (oldPay.idempotencyKey === body.idempotencyKey) continue;
+      const oldP = providerByName(cfg, oldPay.provider);
+      if (oldPay.externalId && oldP?.check) {
+        try {
+          const ev = await oldP.check(oldPay.externalId);
+          if (ev && ev.status === "paid") { await applyEvent(db, cfg, oldP, oldPay, ev); continue; }
+        } catch { return err("payment_in_progress", 409); }
+      }
+      const [sup] = await db.update(payments).set({ status: "failed", failure: "superseded" })
+        .where(and(eq(payments.id, oldPay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+      if (sup) await releaseBonus(db, oldPay.id);
+    }
+  }
 
   // Транзакция ішіндегі бас тарту (нақты режимде банксіз төлем) — бәрі кері қайтады (бонус ұсталмайды)
   const created = await db.transaction(async (tx) => {
+    // Қатар келген бірдей idempotencyKey сұраныстары кезекке тұрады (#21)
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${body.idempotencyKey}))`);
+    const [prevTx] = await tx.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, body.idempotencyKey))).limit(1);
+    if (prevTx) return { repeated: prevTx } as const;
     // Сату лимиті (айлық және бір адамға): ұсыныс жолы құлыпталады — соңғы орынды екі адам бір мезетте ала алмайды
     await tx.execute(sql`select id from app.offers where id = ${o.id} for update`);
     const lim = await checkLimits(tx, o, user.id, count);
@@ -353,7 +399,15 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
     }
     await tx.update(payments).set({ packId: ids[0], ...(count > 1 ? { meta: sql`${payments.meta} || ${JSON.stringify({ packIds: ids })}::jsonb` } : {}) }).where(eq(payments.id, pay.id));
     return { ...pay, packId: ids[0], viaProvider };
-  }).catch((e) => { if (e instanceof PurchaseError && e.code === "payment_method_unavailable") return { refused: e.code } as const; throw e; });
+  }).catch(async (e) => {
+    if (e instanceof PurchaseError && e.code === "payment_method_unavailable") return { refused: e.code } as const;
+    if (pgCode(e) === "23505") {
+      const [again] = await db.select().from(payments).where(and(eq(payments.userId, user.id), eq(payments.idempotencyKey, body.idempotencyKey))).limit(1);
+      if (again) return { repeated: again } as const;
+    }
+    throw e;
+  });
+  if ("repeated" in created && created.repeated) return { type: "repeated", pay: created.repeated };
   if ("refused" in created) return err(created.refused, 400);
 
   if ("limit" in created && created.limit) return err(created.limit.code, 409, created.limit.extra);
@@ -370,13 +424,23 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
       card: { token: card!.token, cryptogram: card!.cryptogram, save: card!.save, hosted: card!.hosted, qr: card!.qr },
       ...(features.installment && cfg.HALYK_INSTALLMENT === "on" && card!.hosted && !card!.qr && rules.installment?.length ? { installment: rules.installment, preferInstallment: Boolean(card!.installment) } : {}), returnUrl: payReturnUrl(cfg, created.id, opts.base ?? DEFAULT_BASE) });
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
-  if (res.status === "action_required" && opts.background) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
+  if (res.status === "action_required" && opts.background && !res.pending) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
   if (res.status === "failed") {
-    await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null }).where(eq(payments.id, created.id));
-    await releaseBonus(db, created.id);
-    return { type: "failed", paymentId: created.id, reason: res.reason };
+    const [upd] = await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null })
+      .where(and(eq(payments.id, created.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+    if (upd) {
+      await releaseBonus(db, created.id);
+      return { type: "failed", paymentId: created.id, reason: res.reason };
+    }
+    const [fresh] = await db.select().from(payments).where(eq(payments.id, created.id));
+    return { type: "repeated", pay: fresh };
   }
-  await db.update(payments).set({ externalId: res.externalId, status: res.status === "paid" ? "created" : "pending" }).where(eq(payments.id, created.id));
+  const [upd] = await db.update(payments).set({ externalId: res.externalId, status: res.status === "paid" ? "created" : "pending" })
+    .where(and(eq(payments.id, created.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+  if (!upd) {
+    const [fresh] = await db.select().from(payments).where(eq(payments.id, created.id));
+    return { type: "repeated", pay: fresh };
+  }
   if (res.status === "action_required") {
     await db.execute(sql`update app.payments set meta = meta || ${JSON.stringify({ confirmUrl: res.confirmUrl, ...(res.qr ? { qr: res.qr } : {}) })}::jsonb where id = ${created.id}`);
     return { type: "action", paymentId: created.id, confirmUrl: res.confirmUrl, qr: res.qr };
@@ -410,11 +474,13 @@ function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: nu
     } };
 }
 
-async function packAndReceipt(db: Db, userId: string, packId: string) {
+async function packAndReceipt(db: Db, userId: string, packId: string, paymentId?: string, kind?: string) {
   const [row] = await db.select({ p: packs, o: offers, v: venues }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(venues, eq(offers.venueId, venues.id)).where(and(eq(packs.id, packId), eq(packs.userId, userId))).limit(1);
-  const [rc] = await db.select().from(receipts).where(and(eq(receipts.packId, packId), eq(receipts.kind, "purchase"))).limit(1);
+  const [rc] = kind === "extend" && paymentId
+    ? await db.select().from(receipts).where(and(eq(receipts.paymentId, paymentId), eq(receipts.kind, "extend"))).limit(1)
+    : await db.select().from(receipts).where(and(eq(receipts.packId, packId), eq(receipts.kind, "purchase"))).limit(1);
   return {
-    pack: packDto(row.p, row.o, row.v, rc ? { id: rc.id, no: rc.no } : undefined),
+    pack: row ? packDto(row.p, row.o, row.v, rc ? { id: rc.id, no: rc.no } : undefined) : null,
     receipt: rc ? { id: rc.id, no: receiptNo(rc.no), kind: rc.kind, total: rc.total, currency: rc.currency, createdAt: rc.createdAt, ...(rc.public as object) } : null,
   };
 }
@@ -422,12 +488,14 @@ async function packAndReceipt(db: Db, userId: string, packId: string) {
 /** Төлемнің күйі бойынша жауап (қайталанған сұрау мен GET /payments/:id үшін ортақ) */
 export async function paymentReply(db: Db, userId: string, pay: typeof payments.$inferSelect, repeated = false): Promise<[object, 200 | 202 | 402]> {
   if (pay.status === "paid" && pay.packId) {
-    const ids = (pay.meta as { packIds?: string[] } | null)?.packIds ?? [pay.packId];
+    const pm = (pay.meta as { packIds?: string[]; kind?: string; days?: number; price?: number } | null) ?? {};
+    const ids = pm.packIds ?? [pay.packId];
     const gs = await db.select({ code: gifts.code, packId: gifts.packId, expiresAt: gifts.expiresAt }).from(gifts).where(inArray(gifts.packId, ids));
     const g = gs.find((x) => x.packId === pay.packId);
-    const kind = (pay.meta as { kind?: string } | null)?.kind ?? "purchase";
+    const kind = pm.kind ?? "purchase";
     const giftList = ids.length > 1 ? gs.map((x) => ({ code: x.code, expiresAt: x.expiresAt })) : undefined;
-    return [{ ok: true, repeated, status: "paid", paymentId: pay.id, kind, gift: g ? { code: g.code } : null, ...(giftList ? { gifts: giftList } : {}), ...(await packAndReceipt(db, userId, pay.packId)) }, 200];
+    const extend = kind === "extend" ? { days: Number(pm.days ?? 0), price: Number(pm.price ?? pay.amount) } : undefined;
+    return [{ ok: true, repeated, status: "paid", paymentId: pay.id, kind, ...(extend ? { extend } : {}), gift: g ? { code: g.code } : null, ...(giftList ? { gifts: giftList } : {}), ...(await packAndReceipt(db, userId, pay.packId, pay.id, kind)) }, 200];
   }
   if (pay.status === "failed") return [{ ok: false, repeated, error: "payment_failed", reason: pay.failure, paymentId: pay.id }, 402];
   const m = pay.meta as { confirmUrl?: string; qr?: string } | null;
@@ -452,7 +520,7 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
       const [rc] = await tx.select({ id: receipts.id }).from(receipts).where(and(eq(receipts.packId, lk.pack_id), eq(receipts.kind, "purchase"))).limit(1);
       return { packId: lk.pack_id, receiptId: rc?.id ?? null, gift: null, gifts: [], carried: 0 };
     }
-    if (lk.status === "failed") throw new PurchaseError("payment_failed");
+    if (lk.status === "failed" || lk.status === "refunded") throw new PurchaseError("payment_" + lk.status);
     const [pay] = await tx.select().from(payments).where(eq(payments.id, paymentId));
     const m = pay.meta as { body: z.infer<typeof Buy>; units: number; price: number; count?: number; packIds?: string[]; offPeak?: OffPeakT | null; methodLabel: string; card: { id: string; label: string } | null; client: Record<string, unknown>; bonus?: { used: number } };
     const body = m.body; const units = m.units; const size = { units, price: m.price }; const methodLabel = m.methodLabel;
@@ -477,11 +545,11 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
     for (const [i, packId] of ids.entries()) {
       await tx.update(packs).set({ validUntil }).where(eq(packs.id, packId));
       const pack = { id: packId, validUntil };
-      // B4 · көшіру (тек жалғыз пакетте): ескі пакетті бұғаттап, қалған бірлігін жаңасына қосамыз. Барлық мекемеге міндетті.
-      // Екі жол: (1) fromPackId — клиент таңдаған пакет (белсенді болса да); (2) өзіне алса — сол ұсыныстың мерзімі өткеніне 3 күн болмаған,
-      // бірлігі қалған барлық пакеті. Мерзім төлем басталған сәтпен есептеледі: банк растауы кешіксе де, төлем парағында айтылған бірлік көшеді.
+      // B4 · көшіру (тек жалғыз пакетте): белсенді тапсырысы бар пакетке тимейміз (#22b), off-peak пен кәдімгіні араластырмаймыз (#22c)
       if (!bulk && (body.fromPackId || !body.gift)) {
         const res = await tx.execute(sql`select * from app.packs where user_id = ${user.id} and offer_id = ${o.id} and id <> ${pack.id}
+            and not exists (select 1 from app.orders ord where ord.pack_id = app.packs.id and ord.status in ('sent','accepted','ready'))
+            and (off_peak is not null) = ${Boolean(m.offPeak)}::boolean
             and (id = ${body.fromPackId ?? null}::uuid or (${!body.gift}::boolean and status in ('active', 'expired') and units_left > 0
               and valid_until < now() and valid_until >= ${pay.createdAt}::timestamptz - make_interval(days => ${CARRY_DAYS})))
           order by valid_until, id for update`);

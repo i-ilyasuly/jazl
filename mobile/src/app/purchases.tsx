@@ -91,9 +91,13 @@ function Row({ x }: { x: Purchase }) {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const refunded = x.status === 'refunded';
+  const refunding = x.status === 'refunding';
+  const refundFailed = x.status === 'refund_failed';
   const title = [x.title ?? t('Пакет'), x.units ? `${x.units} ${x.unitName ?? ''}`.trim() : null].filter(Boolean).join(' · ');
   const sub = [dayMonth(new Date(x.at), lang), x.label].filter(Boolean).join(' · ');
   const tag = refunded ? <StatusTag tone="grey" text={t('Қайтарылды')} />
+    : refunding ? <StatusTag tone="grey" text={t('Қайтару өңделуде')} />
+    : refundFailed ? <StatusTag tone="grey" text={t('Қайтаруда қате')} />
     : x.bonus > 0 ? <StatusTag tone="green" text={`−${money(x.bonus)} ${t('бонус')}`} />
     : x.auto ? <StatusTag tone="grey" text={t('Автожаңарту')} /> : null;
   const rowStyle = [s.row, { paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12) }];
