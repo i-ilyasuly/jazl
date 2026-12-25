@@ -4,24 +4,33 @@ import { useEffect, useState } from 'react';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { prefs } from '@/lib/prefs';
+import { cityKey } from '@/onboarding/cities';
 import { useRefetchLocalized } from '@/profile/api';
 
 const DEFAULT = 'karaganda';
 let local: string | null = null;
 const subs = new Set<(v: string) => void>();
-void prefs.get('city').then((v) => { if (v) { local = v; subs.forEach((f) => f(v)); } }).catch(() => undefined);
+void prefs.get('city').then((v) => { if (v) { local = cityKey(v); subs.forEach((f) => f(local!)); } }).catch(() => undefined);
+
+export function syncLocalCity(key: string) {
+  const k = cityKey(key);
+  local = k;
+  subs.forEach((f) => f(k));
+}
 
 export function useCity(): [string, (key: string) => Promise<boolean>] {
   const { status, user, updateMe } = useAuth();
   const relocalize = useRefetchLocalized();
   const [mine, setMine] = useState(local);
   useEffect(() => { subs.add(setMine); return () => { subs.delete(setMine); }; }, []);
-  const city = (status === 'signedIn' ? user?.city : null) ?? mine ?? DEFAULT;
+  const city = cityKey((status === 'signedIn' ? user?.city : null) ?? mine ?? DEFAULT);
   const set = async (key: string) => {
-    local = key; subs.forEach((f) => f(key));
-    await prefs.set('city', key);
+    const k = cityKey(key);
+    syncLocalCity(k);
+    await prefs.set('city', k);
+    await prefs.set('cityChosen', '1');
     if (status !== 'signedIn') { relocalize(); return true; }
-    try { await updateMe({ city: key }); relocalize(); return true; } catch { return false; }
+    try { await updateMe({ city: k }); void prefs.remove('cityChosen'); relocalize(); return true; } catch { return false; }
   };
   return [city, set];
 }

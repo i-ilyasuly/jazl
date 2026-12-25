@@ -83,7 +83,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
   // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек
-  app.use("/v1/auth/*", lim([{ name: "auth", max: 60, windowSec: 60, by: "ip" }]));
+  const authLim = lim([{ name: "auth", max: 60, windowSec: 60, by: "ip" }]);
+  app.use("/v1/auth/*", (c, next) => (c.req.path === "/v1/auth/telegram/link/poll" ? next() : authLim(c, next)));
+  app.use("/v1/auth/telegram/link/poll", lim([{ name: "tgpoll", max: 600, windowSec: 60, by: "ip" }]));
   app.use("/v1/catalog/search", lim([{ name: "search", max: 120, windowSec: 60, by: "ip" }])); // ашық іздеу — теру кезінде жиі сұралады
   app.use("/v1/catalog/map", lim([{ name: "map", max: 120, windowSec: 60, by: "ip" }]));
   app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау

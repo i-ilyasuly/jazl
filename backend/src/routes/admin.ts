@@ -962,14 +962,17 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true });
   });
   r.get("/admin/complaints/:id", async (c) => {
-    const [x] = await rows<Row>(sql`select c.*, u.first_name, u.last_name, o.title, v.name as venue, r.created_at as used_at, r.units as used_units, cu.first_name as cashier, cu.last_name as cashier_last,
+    const [x] = await rows<Row>(sql`select c.*, u.first_name, u.last_name, o.title, v.name as venue,
+        coalesce(r.created_at, od.done_at, od.scheduled_at, od.created_at) as used_at,
+        coalesce(r.units, case when od.id is not null then 1 else null end) as used_units,
+        cu.first_name as cashier, cu.last_name as cashier_last,
         (select count(*) from app.packs p2 where p2.user_id = c.user_id and p2.status <> 'pending_payment')::int as client_packs,
         (select count(*) from app.complaints c3 where c3.user_id = c.user_id)::int as client_complaints,
         (select count(*) from app.complaints c2 where c2.created_at <= c.created_at)::int as no,
         exists (select 1 from app.admins a where a.user_id = c.decided_by) as by_admin,
-        round(p.value_total::numeric / p.units_total)::int as unit_price
+        coalesce(r.amount / greatest(r.units, 1), od.amount, round(p.value_total::numeric / p.units_total))::int as unit_price
       from app.complaints c join app.users u on u.id = c.user_id join app.packs p on p.id = c.pack_id join app.offers o on o.id = p.offer_id join app.venues v on v.id = c.venue_id
-      left join app.redemptions r on r.id = c.redemption_id left join app.users cu on cu.id = r.cashier_id where c.id = ${c.req.param("id")}`);
+      left join app.redemptions r on r.id = c.redemption_id left join app.orders od on od.id = c.order_id left join app.users cu on cu.id = r.cashier_id where c.id = ${c.req.param("id")}`);
     if (!x) return c.json({ ok: false, error: "not_found" }, 404);
     return c.json({ ok: true, complaint: { id: x.id, no: x.no, status: x.status, reason: x.reason, text: x.text, reply: x.reply, byAdmin: x.by_admin, at: x.created_at, decidedAt: x.decided_at,
       customer: short(String(x.first_name), x.last_name as string | null), userId: x.user_id, clientPacks: x.client_packs, firstComplaint: Number(x.client_complaints) <= 1, packId: x.pack_id,

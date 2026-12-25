@@ -106,7 +106,7 @@ export default function TelegramLogin() {
         if (e instanceof ApiError && e.code === 'expired') { tok.current = null; if (alive) { setSent(false); setLeft(0); setErr(t('Растау уақыты өтті. «Telegram-ды ашу» басыңыз')); } }
       }
     };
-    const id = setInterval(() => void check(), 1500);
+    const id = setInterval(() => void check(), 2000);
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void check(); });
     return () => { alive = false; clearInterval(id); sub.remove(); };
   }, [finish, t]);

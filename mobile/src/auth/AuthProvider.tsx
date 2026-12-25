@@ -11,6 +11,8 @@ import { api, ApiError, NetworkError, onSignedOut } from '@/api';
 import type { Tokens } from '@/api/tokens';
 import { useT, type Lang } from '@/i18n';
 import { prefs } from '@/lib/prefs';
+import { syncLocalCity } from '@/location/city';
+import { cityKey } from '@/onboarding/cities';
 import { clearPacks } from '@/packs/cache';
 
 export type Notify = { expiry: boolean; rating: boolean; offers: boolean; promo: boolean };
@@ -80,12 +82,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     qc.clear();
     setUser(u);
     setStatus('signedIn');
-    // Сәлемдесуде таңдалған тіл мен қаланы аккаунтқа жазамыз (сәтсіз болса — келесі кіргенде қайталанады)
-    const city = await prefs.get('city');
+    // Сәлемдесуде таңдалған тіл мен қаланы аккаунтқа жазамыз (ескі аккаунт қаласын онбординг әдепкісі өшірмейді — 47-құжат №18)
+    const [city, chosen] = await Promise.all([prefs.get('city'), prefs.get('cityChosen')]);
     const patch: Record<string, string> = {};
     if (u.lang !== lang) patch.lang = lang;
-    if (city && u.city !== city) patch.city = city;
-    if (Object.keys(patch).length) api.request<{ user: User }>('/v1/me', { method: 'PATCH', body: patch }).then((r) => setUser(r.user)).catch(() => undefined);
+    if (u.city && chosen !== '1') {
+      const k = cityKey(u.city);
+      syncLocalCity(k);
+      void prefs.set('city', k);
+    } else if (city && cityKey(u.city) !== cityKey(city)) {
+      patch.city = cityKey(city);
+    }
+    if (Object.keys(patch).length) {
+      api.request<{ user: User }>('/v1/me', { method: 'PATCH', body: patch })
+        .then((r) => { setUser(r.user); if (chosen === '1') void prefs.remove('cityChosen'); })
+        .catch(() => undefined);
+    } else if (chosen === '1') {
+      void prefs.remove('cityChosen');
+    }
   }, [qc, lang]);
 
   const signOut = useCallback(async () => { await api.logout(); }, []);

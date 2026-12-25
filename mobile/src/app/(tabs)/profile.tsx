@@ -8,16 +8,16 @@
 // Қонақта: аватар орнында белгіше, «Кіру» батырмасы; баптаулар мен көмек қалады.
 import { Image } from 'expo-image';
 import { router, useScrollToTop } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { APP_VERSION } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { byLang, money, useT, type Lang } from '@/i18n';
-import { CITIES } from '@/onboarding/cities';
+import { useCity } from '@/location/city';
+import { cityKey, cityLabel as cityLabelOf } from '@/onboarding/cities';
 import { useFeature } from '@/lib/features';
-import { prefs } from '@/lib/prefs';
 import { useBonus, useRefetchLocalized, useSavings, useUnread } from '@/profile/api';
 import { CitySheet, LangSheet, LogoutSheet, ThemeSheet } from '@/profile/sheets';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -54,11 +54,9 @@ export default function Profile() {
   const relocalize = useRefetchLocalized();
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [busy, setBusy] = useState(false);
-  const [cityPref, setCityPref] = useState<string | null>(null);
-  useEffect(() => { void prefs.get('city').then((v) => setCityPref(v ?? 'karaganda')); }, []);
+  const [city, setCity] = useCity();
 
-  const city = user?.city ?? cityPref ?? 'karaganda';
-  const cityLabel = t(CITIES.find((x) => x.key === city)?.label ?? 'Қарағанды');
+  const cityLabel = t(cityLabelOf(city));
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || t('Medeo клиенті');
   const initial = (user?.firstName || name).trim().charAt(0).toUpperCase();
   const contact = user?.phone ? maskPhone(user.phone) : user?.username ? `@${user.username}` : null;
@@ -78,10 +76,8 @@ export default function Profile() {
   };
   const pickCity = (key: string) => {
     setSheet(null);
-    if (key === city) return;
-    void prefs.set('city', key);
-    setCityPref(key);
-    if (signed) void updateMe({ city: key }).then(relocalize).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error'));
+    if (cityKey(key) === cityKey(city)) return;
+    void setCity(key).then((ok) => { if (!ok) toast(t('Сақталмады. Қайталап көріңіз'), 'error'); });
   };
   const logout = async () => { setBusy(true); try { await signOut(); } finally { setBusy(false); setSheet(null); } };
 

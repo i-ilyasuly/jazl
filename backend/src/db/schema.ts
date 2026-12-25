@@ -525,6 +525,7 @@ export const complaints = app.table("complaints", {
   venueId: uuid("venue_id").notNull().references(() => venues.id),
   packId: uuid("pack_id").notNull().references(() => packs.id),
   redemptionId: uuid("redemption_id").references(() => redemptions.id),
+  orderId: uuid("order_id").references(() => orders.id),
   reason: text("reason"),
   text: text("text").notNull(),
   status: text("status").notNull().default("new"),

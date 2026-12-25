@@ -17,7 +17,7 @@ import { langOf as langOfValue, loc, MON_EN, MONTH_EN, moneyIn, unitEn, type Lan
 export interface Msg { chatId: number; text: string; button?: { text: string; start?: string; url?: string };
   /** Бір қатар callback батырмалары (бот өзі өңдейді: bot/handler.ts) — мысалы, пилот сұрағы «pv:<пакет>:n» */
   choices?: { text: string; data: string }[] }
-export type Sender = (m: Msg) => Promise<void>;
+export type Sender = (m: Msg) => Promise<boolean | void>;
 
 /** Telegram Bot API арқылы жіберу. Токен журналға ешқашан жазылмайды. */
 export function telegramSender(cfg: Config): Sender {
@@ -31,7 +31,11 @@ export function telegramSender(cfg: Config): Sender {
         : m.button ? { reply_markup: { inline_keyboard: [[{ text: m.button.text, url: m.button.url ?? startUrl(cfg, m.button.start ?? ""), style: "primary" }]] } } : {}),
     };
     const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
-    if (!r.ok) console.warn(`notify: telegram ${r.status} ${(await r.text().catch(() => "")).slice(0, 160)}`);
+    if (!r.ok) {
+      console.warn(`notify: telegram ${r.status} ${(await r.text().catch(() => "")).slice(0, 160)}`);
+      return false;
+    }
+    return true;
   };
 }
 export const noopSender: Sender = async () => {};
@@ -116,9 +120,9 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
       let tgOk = false;
       if (m.chatId) {
         try {
-          await rawSend({ chatId: m.chatId, text: pick(m.text, l), ...(m.button ? { button: { text: pick(m.button.text, l), start: m.button.start, ...(btnUrl ? { url: btnUrl } : {}) } } : {}),
+          const ok = await rawSend({ chatId: m.chatId, text: pick(m.text, l), ...(m.button ? { button: { text: pick(m.button.text, l), start: m.button.start, ...(btnUrl ? { url: btnUrl } : {}) } } : {}),
             ...(m.choices ? { choices: m.choices.map((c) => ({ text: pick(c.text, l), data: c.data })) } : {}) });
-          tgOk = true;
+          tgOk = ok !== false;
         } catch (e) { console.warn(`notify venue tg: ${(e as Error).message}`); }
       }
       if (!tgOk && m.userId && opts.push && !m.choices?.length && await opts.push.has(m.userId).catch(() => false)) {
@@ -374,7 +378,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     /** ⚠️ Жаңа шағым → иесі мен басқарушы (24 сағат ішінде жауап) */
     complaint: (id: string) => safe("complaint", async () => {
       const [x] = await rows<{ venue_id: string; reason: string | null; created_at: Date; used_at: Date | null }>(sql`
-        select c.venue_id, c.reason, c.created_at, r.created_at as used_at from app.complaints c left join app.redemptions r on r.id = c.redemption_id where c.id = ${id}`);
+        select c.venue_id, c.reason, c.created_at, coalesce(r.created_at, od.done_at, od.scheduled_at, od.created_at) as used_at
+        from app.complaints c left join app.redemptions r on r.id = c.redemption_id left join app.orders od on od.id = c.order_id where c.id = ${id}`);
       if (!x) return;
       const reason = x.reason === "refused" ? { kk: "мекеме қабылдамады", ru: "заведение не приняло" } : { kk: (x.reason ?? "шағым").toLowerCase(), ru: (x.reason ?? "жалоба").toLowerCase() };
       const used = x.used_at ? whenL(new Date(x.used_at)) : null;

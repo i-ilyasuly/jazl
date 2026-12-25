@@ -6,10 +6,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 
+import { useCatalog } from '@/catalog/api';
 import { byLang, useT, type Lang } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { useLocation } from '@/location/LocationProvider';
-import { CITIES, nearestCity, type City } from '@/onboarding/cities';
+import { CITIES, cityKey, isCityOpen, nearestCity, type City } from '@/onboarding/cities';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
 import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
@@ -92,6 +93,7 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
   const { c } = useTheme();
   const { t, tt } = useT();
   const k = usePageScale();
+  const cat = useCatalog();
   const { request, coords } = useLocation();
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
   if (locating && coords) {
     setLocating(false);
     const near = nearestCity(coords);
-    if (near.open) setFound(near);
+    if (isCityOpen(near.key, cat.data?.venues)) setFound(near);
     else setNote(tt('{0} қаласында жуырда ашыламыз. Әзірге басқа қаланы таңдаңыз.', [t(near.label)]));
   }
   if (!open && (note || found || locating)) { setNote(null); setFound(null); setLocating(false); }
@@ -119,7 +121,7 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
     setLocating(true);
     timer.current = setTimeout(() => { setLocating(false); setNote(fail); }, 8000);
   };
-  const current = value ?? 'karaganda';
+  const current = cityKey(value ?? 'karaganda');
   return (
     <Sheet open={open} onClose={onClose} padX={16}>
       <View style={{ gap: sc(14, k) }} testID="city-sheet">
@@ -134,9 +136,10 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
         </View>
         <Group>
           {CITIES.map((x, i) => {
-            const on = x.open && current === x.key;
+            const isOpen = isCityOpen(x.key, cat.data?.venues);
+            const on = isOpen && current === x.key;
             const line = i < CITIES.length - 1 ? { borderBottomWidth: 1, borderBottomColor: c.line } : null;
-            return x.open ? (
+            return isOpen ? (
               <Pressable key={x.key} testID={`city-${x.key}`} onPress={() => onPick(x.key)} scaleTo={0.99} accessibilityRole="radio" accessibilityState={{ selected: on }}
                 style={[u.row, { gap: sc(12, k), padding: sc(14, k) }, line]}>
                 <View style={{ flex: 1, gap: sc(2, k) }}>

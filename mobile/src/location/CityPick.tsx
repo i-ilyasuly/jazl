@@ -9,7 +9,7 @@ import { useCatalog } from '@/catalog/api';
 import { norm } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
-import { CITIES, isCityOpen } from '@/onboarding/cities';
+import { CITIES, cityKey, isCityOpen } from '@/onboarding/cities';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -33,11 +33,11 @@ export function CityBody({ value, onDone }: { value: string; onDone: (key: strin
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const cat = useCatalog();
-  const [pick, setPick] = useState(value);
+  const [pick, setPick] = useState(() => cityKey(value));
   const [q, setQ] = useState('');
   const count = useMemo(() => {
     const m = new Map<string, number>();
-    for (const v of cat.data?.venues ?? []) m.set(v.city, (m.get(v.city) ?? 0) + 1);
+    for (const v of cat.data?.venues ?? []) { const ck = cityKey(v.city); m.set(ck, (m.get(ck) ?? 0) + 1); }
     return m;
   }, [cat.data]);
   const list = CITIES.filter((x) => !q.trim() || norm(t(x.label)).includes(norm(q).trim()) || norm(x.label).includes(norm(q).trim()));
