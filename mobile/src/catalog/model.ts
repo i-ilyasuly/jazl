@@ -1,5 +1,5 @@
 // Каталог → экран деректері (Figma 02 «Басты + Дүкен», 03 «Карточкалар», 14 «Іздеу», 21 «Карта»). Таза функциялар — тестіленеді.
-// Ережелер mini app-тан көшірілді (catalog.ts offerPatch, search.ts, i18n locTitle/locUnit, backend hours.ts):
+// Ережелер (жұмыс уақыты — backend hours.ts-пен бірдей):
 // • Карточка атауы — пакет атауы (details.packName; орысшасы packNameRu, ағылшыншасы packNameEn; жоқ болса i18n content() ережесімен). Пакет атауы жоқ болса — өнім атауы.
 // • Өнім жолы — «Тауық донері · 4 дана» (орысшада titleRu не өнім сөздігі + орысша бірлік: «Куриный донер · 4 шт.»; ағылшыншада titleEn не сөздік: «Chicken doner · 4 items»).
 // • Ескі баға = бір бірліктің қалыпты бағасы × бірлік саны; жеңілдік % және бір бірлік бағасы осыдан.
@@ -21,7 +21,7 @@ export type OfferVM = {
   /** «4 донер», «10 американо» (орысшада көпше түрімен) — Duet 16 «Сізге ұнауы мүмкін» жолы */
   unitsText: string;
   price: number; oldPrice: number; discount: number; unitPrice: number;
-  /** sold — барлық сатылған пакет («48 адам алды»); active — қазір белсенді пакеттер (карточкадағы 👥 белгісі, mini app activeOf) */
+  /** sold — барлық сатылған пакет («48 адам алды»); active — қазір белсенді пакеттер (карточкадағы 👥 белгісі) */
   promo: Promo; photo: string | null; sold: number; active: number; km: number | null; createdAt: string; order: number; validDays: number;
   /** Айлық лимиттен қалғаны (null — лимитсіз) және бөліп төлеу айлары (Figma 03 1Б/2Б белгілері, Патша 2026-12-01) */
   left: number | null; monthly: number | null; installment: number[] | null;
@@ -153,7 +153,7 @@ export function buildVenues(cat: Catalog, offers: OfferVM[], here: LatLng | null
   }).filter((v) => v.offers > 0);
 }
 
-// ── Іздеу (mini app search.ts) ──
+// ── Іздеу ──
 const MAP: Record<string, string> = Object.fromEntries(LETTERS.split(' ').map((p) => [p[0], p[1]]));
 export function norm(s: string) {
   let out = '';

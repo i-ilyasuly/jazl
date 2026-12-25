@@ -101,7 +101,7 @@ export default function Search() {
   }, [matched, venue]);
   const filtered = filter.open || filter.deal || filter.courier || filter.dist > 0;
 
-  // Іздеу сұранысы серверге (мини-қосымшадағыдай): 1,5 с тоқтағанда, табылған санымен — Басқарудағы «таппады» есебі үшін
+  // Іздеу сұранысы серверге 1,5 с тоқтағанда, табылған санымен — Басқарудағы «таппады» есебі үшін
   useEffect(() => { if (query.length < 2) return; const id = setTimeout(() => track('search', query.slice(0, 40), { n: matched.length }), 1500); return () => clearTimeout(id); }, [query, matched.length]);
 
   const remember = (v: string) => {

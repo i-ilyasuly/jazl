@@ -12,10 +12,10 @@ export const LEGAL = {
   offer: '/docs/offer', // Жария оферта
 } as const;
 
-/** Мекеме өтінімі: сайттағы мекемелер бетінің форма бөлімі (Патша, 2026-12-02: KYC мини аппта қалады, қосымшадан — сайтқа) */
+/** Мекеме өтінімі: сайттағы мекемелер бетінің форма бөлімі (Патша, 2026-12-02: қосымшадан — сайтқа). Толық өтінім (құжаттар, банк) — мекеме панелінде: medeo-panel.vercel.app/apply */
 export const VENUE_APPLY = '/venues#apply';
-/** Қолдау (Telegram бот): «Қолдауға жазу», «Нөмірді ауыстыру керек пе?» */
-export const SUPPORT_BOT = 'https://t.me/Mmedeo_bot';
+/** Қолдау (Telegram бот): «Қолдауға жазу», «Нөмірді ауыстыру керек пе?». Бот хабарды командаға жеткізеді, жауап сол чатқа келеді (backend bot/support.ts) */
+export const SUPPORT_BOT = 'https://t.me/Mmedeo_bot?start=support';
 
 /** Сайт тілі: қазақша — түбір, орысша — /ru, ағылшынша — /en (заң мәтінінің ағылшыншасы анықтама үшін, site/) */
 export const siteUrl = (lang: Lang, path: string) => `${SITE}${byLang(lang, { kk: '', ru: '/ru', en: '/en' })}${path}`;

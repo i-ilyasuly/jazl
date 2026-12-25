@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api } from '@/api';
+import { api, API_BASE } from '@/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
 import { nameOf, unitWord } from '@/catalog/model';
@@ -26,7 +26,8 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-export const giftLink = (code: string) => `https://t.me/Mmedeo_bot?startapp=gift_${code}`;
+/** Сыйлық беті: суреті мен атауы көрінеді, «Сыйлықты ашу» қосымшаны ашады (backend routes/share.ts) */
+export const giftLink = (code: string) => `${API_BASE}/gift/${code}`;
 
 export default withFeature('gifts', GiftSent);
 

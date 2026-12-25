@@ -5,8 +5,8 @@
 // • GET /v1/me/history — қолданулар тарихы (Figma 05 «Тарих»)
 // • POST /v1/qr/resolve → /v1/redeem (кассадағы QR), /v1/qr/code (4 таңбалы код), /v1/orders (қазір / жоспар), /v1/orders/:id/cancel
 // • POST /v1/ratings, /v1/packs/:id/refund, /v1/packs/:id/extend
-// PIN: мини апп-та PIN қойған клиентте жұмсау әрекеттері X-Pin-Token сұрайды (pin_required) — PinSheet арқылы /v1/me/pin/verify.
-// Мерзімі жақын (≤ 3 күн) — mini app packState «soon» ережесі.
+// PIN: PIN қойған клиентте жұмсау әрекеттері X-Pin-Token сұрайды (pin_required) — PinSheet арқылы /v1/me/pin/verify.
+// Мерзімі жақын (≤ 3 күн) — «soon».
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, NetworkError } from '@/api';
@@ -127,7 +127,7 @@ export function usePackBranches(id: string | undefined, move?: string) {
   return useQuery({ queryKey: ['pack-branches', id, move ?? ''], queryFn: () => api.get<{ branches: Branch[] }>(`/v1/packs/${encodeURIComponent(id!)}/branches${move ? `?move=${encodeURIComponent(move)}` : ''}`).then((r) => r.branches), enabled: status === 'signedIn' && Boolean(id), staleTime: 60_000 });
 }
 
-// ── PIN токені (мини апп-та PIN қойылған болса) ──
+// ── PIN токені ──
 let pinToken: { v: string; at: number } | null = null;
 export const setPinToken = (v: string) => { pinToken = { v, at: Date.now() }; };
 export const clearPinToken = () => { pinToken = null; };

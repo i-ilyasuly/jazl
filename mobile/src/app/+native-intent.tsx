@@ -1,4 +1,4 @@
-// Сыртқы сілтемелер (Expo Router «native intent»): medeo://open?start=gift_…, medeo://s/pk_…, t.me/Mmedeo_bot?startapp=… —
+// Сыртқы сілтемелер (Expo Router «native intent»): medeo://open?start=gift_…, medeo://s/pk_… —
 // бот пен push кілттері қосымша бетіне айналады (lib/start.ts). Басқа жолдар (medeo://pay/<id>, medeo://auth/telegram) өзгеріссіз.
 import { pathForStart, startFromUrl, tgReturnPath } from '@/lib/start';
 

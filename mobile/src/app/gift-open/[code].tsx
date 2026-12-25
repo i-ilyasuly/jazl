@@ -1,7 +1,7 @@
 // Duet 2 · 18 «Алушы көретін бет» (Figma 883:16843, түнгі 883:17065): аватар (64, жіберушінің бас әрпі), «Ерлан сізге сыйлық жіберді» (H2),
 // «Әсем, сізге арналған»; көк сыйлық карточкасы «Сізге · Dämdi Doner»; «Қалай қолданамын» — 3 қадам; төменде «Сыйлықты қабылдау»,
 // «Рақмет айту» (жіберушіге хабар барады, бір рет) және «21 желтоқсанға дейін қабылдай аласыз».
-// Сілтеме: medeo://gift-open/<код> не t.me/…?startapp=gift_<код> (+native-intent.tsx). Қонақ болса — алдымен кіру.
+// Сілтеме: medeo://gift-open/<код> не medeo://open?start=gift_<код> (+native-intent.tsx). Қонақ болса — алдымен кіру.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';

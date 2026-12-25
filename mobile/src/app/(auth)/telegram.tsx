@@ -1,11 +1,9 @@
 // Duet 2 · 31 v3-u «Telegram растауын күту» (Figma 916:7701; түнгісі 916:7470 қатарында): accentSoft сақина 112 ішінде ресми Telegram белгісі 84,
 // «Telegram-да растаңыз» 28 bold + түсіндірме 15/22 (ортада), 3 қадам (surface r18 p16 gap14: ✓ жіберілді → 2 «Иә, кіремін» басу → 3 өзі кіресіз),
 // «Растауды күтіп тұрмыз · 4:51» (surface2 пилюля, сілтеменің 5 минуттық мерзімі), төменде «Telegram-ды ашу» және «SMS арқылы кіру».
-// Жол: бот арқылы — Telegram қосымшасында @бот ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll). Сервер ескі болса (404) —
-// бұрынғы Login Widget беті (браузерде): medeo://auth/telegram?id=…&hash=… → POST /v1/auth/telegram (сервер HMAC-пен тексереді).
+// Жол: бот арқылы — Telegram қосымшасында @бот ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll).
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,8 +11,7 @@ import { goBack } from '@/lib/nav';
 
 import { ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { otpError, telegramLinkPoll, telegramLinkStart, telegramSignIn, useAppConfig } from '@/auth/api';
-import { parseTgReturn, TG_LOGIN_PAGE } from '@/auth/telegram';
+import { otpError, telegramLinkPoll, telegramLinkStart, useAppConfig } from '@/auth/api';
 import { TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
 import { useT } from '@/i18n';
@@ -57,7 +54,6 @@ export default function TelegramLogin() {
   const cfg = useAppConfig();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false); // бот хабарламасы жіберілді (Telegram ашылды)
   const [left, setLeft] = useState(0); // сілтеменің қалған уақыты, с
   const opened = useRef(false);
@@ -73,7 +69,6 @@ export default function TelegramLogin() {
   }, [next, signIn]);
 
   // Негізгі жол (2026-11-30): бот арқылы — Telegram қосымшасында @Mmedeo_bot ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll).
-  // Сервер ескі болса (404) — бұрынғы Login Widget беті (браузерде).
   const open = useCallback(async () => {
     setErr(null);
     try {
@@ -88,19 +83,9 @@ export default function TelegramLogin() {
       setSent(true);
       return;
     } catch (e) {
-      if (!(e instanceof ApiError && e.status === 404)) { const m = otpError(e); setErr(m.vals ? tt(m.key, m.vals) : t(m.key)); haptic.error(); return; }
-    }
-    const back = Linking.createURL('auth/telegram');
-    const url = `${TG_LOGIN_PAGE}?r=${encodeURIComponent(back)}`;
-    const res = await WebBrowser.openAuthSessionAsync(url, back, { preferEphemeralSession: false }).catch(() => null);
-    if (!res || res.type !== 'success') return; // жабылды — экранда қалады, қайта ашуға болады
-    const data = parseTgReturn(res.url);
-    if (!data) { setErr(t('Растау өтпеді. Қайта көріңіз')); haptic.error(); return; }
-    setBusy(true);
-    try { await finish(await telegramSignIn(data)); } catch (e) {
       const m = otpError(e); setErr(m.vals ? tt(m.key, m.vals) : t(m.key)); haptic.error();
-    } finally { setBusy(false); }
-  }, [finish, t, tt]);
+    }
+  }, [t, tt]);
   const linkUrl = useRef<{ app: string; web: string } | null>(null);
 
   // Растауды күту: 1,5 с сайын және қосымшаға оралған сәтте
@@ -167,7 +152,7 @@ export default function TelegramLogin() {
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ paddingHorizontal: z(20), gap: z(8) }}>
-        <BigButton testID="tg-reopen" title={t('Telegram-ды ашу')} busy={busy} onPress={() => void open()} />
+        <BigButton testID="tg-reopen" title={t('Telegram-ды ашу')} onPress={() => void open()} />
         {phoneOn ? <BigButton testID="tg-sms" tone="clear" title={t('SMS арқылы кіру')} onPress={() => router.replace({ pathname: '/phone', params: next ? { next } : {} })} /> : null}
       </View>
     </View>

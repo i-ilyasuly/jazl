@@ -22,7 +22,7 @@ export type SrvOffer = {
 };
 export type Catalog = { venues: SrvVenue[]; offers: SrvOffer[] };
 
-/** Сипаттама сегменттері (mini app OfferDetails): мәтін, { g } — жасыл (артықшылық), { b } — көк (маңызды) */
+/** Сипаттама сегменттері: мәтін, { g } — жасыл (артықшылық), { b } — көк (маңызды) */
 export type Seg = string | { g: string } | { b: string };
 export type OfferDetails = {
   packName?: string | null; packNameRu?: string | null; packNameEn?: string | null; promo?: 'hot' | 'top' | null; keywords?: string[] | null;

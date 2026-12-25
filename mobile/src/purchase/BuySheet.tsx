@@ -86,7 +86,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
   const ways: PayWay[] = [
     { key: 'kaspi', id: 'kaspi', title: 'Kaspi Pay', sub: kaspiPhone ? tt('Шот {0} нөміріне', [mask(kaspiPhone)]) : t('Kaspi.kz қосымшасында растайсыз') },
     ...(cards.data ?? []).map((x) => ({ key: `saved:${x.id}`, id: 'card' as const, cardId: x.id, title: `${x.brand} •• ${x.last4}`, sub: t('Сақталған карта') })),
-    // «Halyk арқылы төлеу» (mini app-тағыдай, 2026-11-24): Homebank қосымшасы ашылады, клиент сонда растайды — карта енгізілмейді
+    // «Halyk арқылы төлеу» (2026-11-24): Homebank қосымшасы ашылады, клиент сонда растайды — карта енгізілмейді
     ...(cfg.data?.hosted.some((h) => h.id === 'halyk' && h.qr) ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
     ...(halyk ? [{ key: 'card', id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
     ...(instOn && halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
@@ -162,7 +162,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     // Банк жауабы кешікті: ақша алынуы мүмкін, сондықтан «Ақша алынған жоқ» демейміз
     setStage({ k: 'form', err: { title: t('Төлем әлі расталмады'), sub: t('«Пакеттерім»-де тексеріңіз — ақша алынса, пакет сонда пайда болады') } });
   };
-  // Kaspi (mini app ағыны, Figma 08 «Kaspi · шот күтілуде»): нөмір (бір рет, сақталады) → шот жіберіледі → 3 қадам → пакет қосылады
+  // Kaspi (Figma 08 «Kaspi · шот күтілуде»): нөмір (бір рет, сақталады) → шот жіберіледі → 3 қадам → пакет қосылады
   const kaspiSend = async (num: string) => {
     if (num.length !== 11) { haptic.error(); return; }
     if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
@@ -247,7 +247,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
                 </Pressable>
               );
             })}
-            {/* «Карта қосу» (mini app-тағыдай): жаңа банк картасы — төлегенде Halyk бетінде енгізіледі және сақталады */}
+            {/* «Карта қосу»: жаңа банк картасы — төлегенде Halyk бетінде енгізіледі және сақталады */}
             <Pressable testID="method-add-card" onPress={() => { if (ways.some((w) => w.key === 'card')) { setMethod('card'); setSaveCard(true); setStage({ k: 'form' }); } else { onClose(); router.push('/cards'); } }}
               style={[s.row, card]}>
               <View style={[s.center, { width: z(36), height: z(36), borderRadius: z(12), backgroundColor: c.elevated, borderWidth: 1, borderColor: c.line }]}><Icon name="plus" size={z(18)} color="accentInk" /></View>

@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { api, ApiError } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
@@ -73,6 +74,7 @@ export default function Scanner() {
   const reduce = useReducedMotion();
   const [perm, ask] = useCameraPermissions();
   const packsQ = usePacks();
+  const auth = useAuth();
   const vms = usePackVMs(activePacks(packsQ.data));
   // Таусылған пакеттер (v3-k): осы мекемеде белсенді пакет жоқ, бірақ жақында таусылғаны бар — «Сол пакетті қайта алу»
   const usedVms = usePackVMs(packsQ.data?.filter((p) => p.unitsLeft === 0));
@@ -93,6 +95,8 @@ export default function Scanner() {
   useEffect(() => { if (perm && !perm.granted && perm.canAskAgain) void ask(); }, [perm?.granted, perm?.canAskAgain]); // eslint-disable-line react-hooks/exhaustive-deps
   // Сынақ/терең сілтеме: ?qr=… — сканерлегендей
   useEffect(() => { if (qrParam && packsQ.data) void onQr(qrParam); }, [qrParam, Boolean(packsQ.data)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Жапсырманы телефон камерасымен сканерлеп, қосымшаға кірмеген күйі келді: алдымен кіру, сосын осы бет қайта ашылады
+  useEffect(() => { if (qrParam && auth.status === 'guest') { goBack(); auth.requireAuth(`/scanner?qr=${encodeURIComponent(qrParam)}`); } }, [qrParam, auth.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fail = (title: string, text: string, icon?: IconName, tips?: boolean) => { haptic.error(); setStage({ k: 'error', title, text, icon, tips }); };
   const again = () => { lock.current = false; setStage({ k: 'scan' }); };

@@ -59,18 +59,12 @@ export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/ide
 export const telegramOidc = (idToken: string) => api.post<SignedIn>('/v1/auth/telegram/oidc', { idToken, client: clientInfo() }, { auth: false });
 export const linkTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken });
 
-/** Telegram Login деректері (backend TgData — 7 өріс, strict) */
-export type TgLogin = { id: number; first_name: string; last_name?: string; username?: string; photo_url?: string; auth_date: number; hash: string };
 /** Telegram арқылы кіру — бот арқылы: кілт + t.me сілтемесі; растауды poll арқылы күтеміз (202 — әлі растамады, 410 — мерзімі өтті) */
 export const telegramLinkStart = () => api.post<{ token: string; url: string; app: string; expiresIn: number }>('/v1/auth/telegram/link', {}, { auth: false });
 export const telegramLinkPoll = (token: string) => api.post<SignedIn | { ok: false; error: 'pending' }>('/v1/auth/telegram/link/poll', { token, client: clientInfo() }, { auth: false });
 
 /** Telegram-ды аккаунтқа байлау (кірген клиент): кілт — telegramLinkStart, растауды күту; басқа аккаунтта болса — 409 identity_in_use */
 export const telegramLinkConfirm = (token: string) => api.post<{ ok: true } | { ok: false; error: 'pending' }>('/v1/me/identities/telegram/poll', { token });
-
-export function telegramSignIn(data: TgLogin) {
-  return api.post<SignedIn>('/v1/auth/telegram', { data, client: clientInfo() }, { auth: false });
-}
 
 /** Сервер қатесінің кілті: қазақша мәтін (t арқылы аударылады). retryIn/left — үлгіде қолданылады. */
 export function otpError(e: unknown): { key: string; vals?: unknown[] } {

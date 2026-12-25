@@ -69,7 +69,7 @@ export default function PayResultScreen() {
   const saved = offer ? Math.max(0, Math.round((offer.oldPrice / offer.units) * units) - paid.pack.pricePaid) : 0;
   const receipt = async () => {
     if (!paid.receipt) return;
-    // Чек алдымен экранда ашылады (mini app-тағыдай), PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
+    // Чек алдымен экранда ашылады, PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
     router.push({ pathname: '/receipt/[no]', params: { no: paid.receipt.no } });
   };
   return (

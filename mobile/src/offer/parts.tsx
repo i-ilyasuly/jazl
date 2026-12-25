@@ -1,5 +1,5 @@
 // Ұсыныс бетінің бөліктері (Figma 04; Duet 2 · 05 v2-a бөлімдері — offer/v2.tsx). Өлшемдер Figma-дан (393 ені).
-// Сипаттама ережелері mini app-тан (Offer.tsx, ui/Rich.tsx): сегменттер { g } — жасыл, { b } — көк; «• » басталған жол — тізім;
+// Сипаттама ережелері: сегменттер { g } — жасыл, { b } — көк; «• » басталған жол — тізім;
 // мекеме жазған мәтінде *жасыл*, _көк_, «> » — ақпарат жолы.
 import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -24,7 +24,7 @@ export function Segs({ list, base }: { list: Seg[]; base?: Partial<TxtProps> }) 
   );
 }
 
-/** Мекеме жазған мәтін: *жасыл*, _көк_ (mini app Rich) */
+/** Мекеме жазған мәтін: *жасыл*, _көк_ */
 function inline(t: string): Seg[] {
   return t.split(/(\*[^*]+\*|_[^_]+_)/g).filter(Boolean).map((p) =>
     p.startsWith('*') && p.endsWith('*') && p.length > 2 ? { g: p.slice(1, -1) } : p.startsWith('_') && p.endsWith('_') && p.length > 2 ? { b: p.slice(1, -1) } : p);

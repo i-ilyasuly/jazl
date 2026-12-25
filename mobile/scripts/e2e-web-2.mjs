@@ -72,7 +72,7 @@ async function run({ scheme, lang, full }) {
   // санат → іздеу (Тағам сүзгісімен)
   await page.goto('http://localhost:8090/', { waitUntil: 'networkidle' });
   await page.getByTestId('cat-food').locator('visible=true').first().click();
-  ok(await vis(page.getByTestId('category')) && (await page.getByTestId('category').locator('[data-testid^="offer-"][role="button"]').count()) >= Math.min(nFood, 5), `[${tag}] Тағам ұяшығы → санат беті (mini app логикасы), ұсыныстар`);
+  ok(await vis(page.getByTestId('category')) && (await page.getByTestId('category').locator('[data-testid^="offer-"][role="button"]').count()) >= Math.min(nFood, 5), `[${tag}] Тағам ұяшығы → санат беті, ұсыныстар`);
   await page.getByTestId('sub-донер').locator('visible=true').first().click();
   ok(await vis(page.getByTestId('category').getByTestId('offer-doner')), `[${tag}] санат: «Донер» ішкі санаты сүзеді`);
   await page.getByTestId('cat-filter').locator('visible=true').first().click();

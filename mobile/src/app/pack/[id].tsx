@@ -117,7 +117,7 @@ function PackPage({ k }: { k: number }) {
   };
   const receipt = () => {
     if (!pack.receipt) return;
-    // Чек алдымен экранда ашылады (mini app-тағыдай), PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
+    // Чек алдымен экранда ашылады, PDF — сол беттегі «Чекті жүктеу» батырмасымен (Патша, 2026-12-04)
     router.push({ pathname: '/receipt/[no]', params: { no: pack.receipt.no } });
   };
   const rate = async (n: number) => {
