@@ -73,7 +73,7 @@ export function shareRoutes(cfg: Config, db: Db) {
     // Android: қосымша орнатулы болса — басусыз ашылады, болмаса бет орнында қалады. iPhone-да схеманы өздігінен ашу қате терезесін шығарады — тек батырма
     return c.html(page({ title: `${x.t[0]} · ${x.t[1]}`, desc: `${x.m[0]} · ${x.m[1]}`, url: c.req.url, noindex: true, body: `<div class="card"><div class="in">
       <h1>${x.t[0]}</h1><p class="m">${x.t[1]}</p><p style="margin:14px 0 0">${x.m[0]}</p><p class="m">${x.m[1]}</p>${open(to)}</div></div>
-<script>if(/Android/i.test(navigator.userAgent))location.href=document.getElementById("open").href</script>` }));
+<script>if(/Android/i.test(navigator.userAgent))addEventListener("load",function(){setTimeout(function(){location.href=document.getElementById("open").href},60)})</script>` }));
   });
 
   r.get("/o/:slug", async (c) => {
