@@ -21,7 +21,7 @@ import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
 import { isSafeUrl } from '@/lib/safeUrl';
-import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, ringTone, usePackEvents, usePacks, useRefreshPacks, type ExtendCard, type PackEvent } from '@/packs/api';
+import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, RING_CARD, ringTone, usePackEvents, usePacks, useRefreshPacks, type ExtendCard, type PackEvent } from '@/packs/api';
 import { Stars, Thumb, Units } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { dayMonth, ddmm, wall, when } from '@/packs/time';
@@ -226,13 +226,15 @@ function PackPage({ k }: { k: number }) {
     } finally { setBusy(false); }
   };
 
-  // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — қызыл (≤ 3 күн, басты бетпен бірдей; Патша, 2026-12-25), өткен/біткен — сұр.
+  // Күй белгісі (бұрыш 8, шегініс 5/10, 12 SemiBold). Белсенді пакетте мерзімінің түсінде — қызыл / сары / жасыл, астындағы шкаламен,
+  // басты бетпен және «Пакеттеріммен» бірдей (RING_CARD; Патша, 2026-12-26); өткен/біткен — ақ фон, сұр жазу.
+  const tone = RING_CARD[ringTone(d)];
   const pill: [string, ColorName, ColorName] = st === 'refunding' ? [t('Қайтару өңделуде'), 'warningSoft', 'warning']
-    : st === 'soon' ? [tt('{0} күн қалды', [d]), 'dangerSoft', 'dDanger']
+    : st === 'soon' ? [tt('{0} күн қалды', [d]), tone.bg, tone.ink]
       : st === 'expired' ? [t('Мерзімі өтті'), 'surface2', 'ink2']
         : st === 'closed' ? [t('Жабылды'), 'surface2', 'ink2']
           : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
-            : [t('Белсенді'), 'successSoft', 'success'];
+            : [t('Белсенді|ctx:pack'), tone.bg, tone.ink]; // контекстсіз кілт — қойынды, оның орысшасы көпше («Активные»)
   // Мерзімі өткен пакеттің түсіндірмесі. Бұрынғы шартпен (bonusScope venue / any) сатылған пакетте «күйді» демейміз
   const units = st === 'closed' ? 0 : pack.unitsLeft;
   const burned = burnedUnits(pack);

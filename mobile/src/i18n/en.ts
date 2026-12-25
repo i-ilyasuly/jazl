@@ -433,6 +433,7 @@ export const EN: Record<string, string> = {
   'Бағасы': 'Price',
   'Бағаңыз үшін рақмет!': 'Thanks for your rating!',
   'Белсенді': 'Active',
+  'Белсенді|ctx:pack': 'Active',
   'Белсенді пакет жоқ': 'No active packs',
   'Белсенді тапсырыс жоқ': 'No active orders',
   'Бір рет тегін, кейін ақылы': 'Once at no cost, then paid',

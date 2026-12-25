@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -104,6 +105,9 @@ const { ApiError, NetworkError } = jest.requireMock('@/api') as {
   ApiError: new (s: number, k: string, d?: Record<string, unknown>) => Error;
   NetworkError: new () => Error;
 };
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS файл
+const light = (require('../theme/colors') as { theme: { light: Record<string, string> } }).theme.light;
 
 const wrap = (ui: ReactElement, lang: Lang = 'kk', qc?: QueryClient) => {
   const client = qc ?? new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -225,5 +229,25 @@ describe('3-кезең · mobile регрессиясы', () => {
     expect(await screen.findByTestId('pack-refunding-note')).toBeTruthy();
     expect(screen.getByText('Қайтару өңделуде')).toBeTruthy();
     expect(screen.queryByTestId('pack-use')).toBeNull();
+  });
+
+  // Патша, 2026-12-26: пакет бетіндегі күй белгісі мерзімінің түсінде; орысшасы жекеше («Активен»)
+  it.each([
+    [2, 'kk', '2 күн қалды', 'ringLowSoft', 'dDanger'],
+    [6, 'kk', 'Белсенді', 'ringMidSoft', 'yellowInk'],
+    [6, 'ru', 'Активен', 'ringMidSoft', 'yellowInk'],
+    [20, 'kk', 'Белсенді', 'ringOkSoft', 'success'],
+  ] as const)('пакет беті, %i күн (%s): «%s» белгісі өз түсінде', async (days, lang, text, bg, ink) => {
+    mockParams.value = { id: 'p-tone' };
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/v1/packs') return { packs: [basePack({ id: 'p-tone', validUntil: new Date(Date.now() + days * 86_400_000 - 60_000).toISOString() })] };
+      if (url === '/v1/cards') return { cards: [] };
+      if (url.includes('/events')) return { events: [] };
+      if (url.includes('/purchases')) return { items: [], next: null };
+      return {};
+    });
+    await wrap(<PackScreen />, lang);
+    expect(StyleSheet.flatten((await screen.findByTestId('pack-state')).props.style).backgroundColor).toBe(light[bg]);
+    expect(StyleSheet.flatten(screen.getByText(text).props.style).color).toBe(light[ink]);
   });
 });
