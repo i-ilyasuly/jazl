@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 
 const st = vi.hoisted(() => ({ lang: "kk", data: {} as Record<string, unknown> }));
 vi.mock("./i18n", () => { const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk); return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c }; });
-vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, sysState: () => null }));
+vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null }));
 vi.mock("./venue", async (orig) => ({ ...(await orig<typeof import("./venue")>()),
   useCurrent: () => ({ role: "owner", venue: { id: "v1", name: "Arabica" }, branches: [] }),
   useData: (key: string) => ({ data: st.data[key] ?? null, error: null, loading: false, reload: async () => {}, set: () => {} }) }));

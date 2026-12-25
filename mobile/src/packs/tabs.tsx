@@ -163,9 +163,10 @@ export function HistoryTab({ all, items, loading, onRate, bg = 'dSurface' }: { a
   const rows: Row[] = [];
   for (const h of items ?? []) {
     if (h.cancelled) continue;
-    const off = cat.data?.offers.find((o) => o.title === h.title || o.titleRu === h.title);
-    const vm = all.filter((x) => x.pack.offerSlug === off?.slug).sort((a, b) => Date.parse(b.pack.createdAt) - Date.parse(a.pack.createdAt))[0];
-    rows.push({ key: h.id, rc: h.receiptNo, at: Date.parse(h.at), vm, kind: h.kind, slug: off?.slug, title: tt('{0} қолданылды', [nameOf(h, lang)]),
+    const off = h.offerSlug ? cat.data?.offers.find((o) => o.slug === h.offerSlug) : cat.data?.offers.find((o) => o.title === h.title || o.titleRu === h.title || o.titleEn === h.title);
+    const vm = (h.packId ? all.find((x) => x.pack.id === h.packId) : undefined)
+      ?? all.filter((x) => x.pack.offerSlug === (h.offerSlug ?? off?.slug)).sort((a, b) => Date.parse(b.pack.createdAt) - Date.parse(a.pack.createdAt))[0];
+    rows.push({ key: h.id, rc: h.receiptNo, at: Date.parse(h.at), vm, kind: h.kind, slug: h.offerSlug ?? vm?.pack.offerSlug ?? off?.slug, title: tt('{0} қолданылды', [nameOf(h, lang)]),
       sub: [vm?.name, when(h.at, lang, t)].filter(Boolean).join(' · '), right: vm ? (vm.pack.rated != null ? { stars: vm.pack.rated } : 'rate') : null });
   }
   for (const vm of all) {

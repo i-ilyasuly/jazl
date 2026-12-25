@@ -40,8 +40,8 @@ function ProfileForm({ vid, p, onSaved }: { vid: string; p: Profile; onSaved: ()
   const [gallery, setGallery] = useState(p.gallery ?? []);
   const [tags, setTags] = useState((p.tags ?? []).join(", "));
   const { busy, run } = useAction();
-  const up = async (f: File, kind: "logo" | "cover" | "offer") => run(() => V.media(vid, f, kind));
-  const pick = (kind: "logo" | "cover" | "offer", done: (u: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void up(f, kind).then((u) => u && done(u)); };
+  const up = async (f: File, kind: "logo" | "cover" | "gallery") => run(() => V.media(vid, f, kind));
+  const pick = (kind: "logo" | "cover" | "gallery", done: (u: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void up(f, kind).then((u) => u && done(u)); };
   const save = () => run(async () => { await V.saveProfile(vid, { about: about.trim(), logoUrl: logo, coverUrl: cover, gallery, tags: tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 6).map((t) => t.slice(0, 20)) }); onSaved(); await loadStaff().catch(() => null); }, L("Профиль сақталды", "Профиль сохранён"));
   const box = { width: 72, height: 72, borderRadius: 14, border: "1px dashed var(--border-strong)", display: "grid", placeItems: "center", cursor: "pointer", color: "var(--text-3)", overflow: "hidden", position: "relative" as const };
   return (
@@ -57,7 +57,7 @@ function ProfileForm({ vid, p, onSaved }: { vid: string; p: Profile; onSaved: ()
       <div className="col" style={{ gap: 6 }}><span className="t-s c2">{L("Галерея", "Галерея")} · {gallery.length}/9</span>
         <div className="row wrap" style={{ gap: 8 }}>
           {gallery.map((g, i) => <div key={g} style={{ ...box, border: "1px solid var(--border)" }}><img src={g} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /><button className="iconbtn" style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22 }} onClick={() => setGallery(gallery.filter((_, j) => j !== i))} aria-label={L("Өшіру", "Удалить")}><X size={12} /></button></div>)}
-          {gallery.length < 9 && <label style={box}><ImagePlus size={18} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick("offer", (u) => setGallery((g) => [...g, u].slice(0, 9)))} /></label>}
+          {gallery.length < 9 && <label style={box}><ImagePlus size={18} /><input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick("gallery", (u) => setGallery((g) => [...g, u].slice(0, 9)))} /></label>}
         </div>
       </div>
       <button className="btn primary" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={save}>{L("Сақтау", "Сохранить")}</button>
@@ -109,7 +109,7 @@ function PauseCard({ vid }: { vid: string }) {
   const L = useL();
   // Тоқтату ұсыныстарға әсер етеді (мекеме күйіне емес): сатылуда ешбірі жоқ, тоқтатылғаны бар — тоқтаулы
   const offers = useData(`offers:${vid}`, () => V.offers(vid));
-  const paused = !!offers.data && offers.data.some((o) => o.status === "paused") && !offers.data.some((o) => o.status === "active");
+  const paused = !!offers.data && offers.data.some((o) => o.status === "paused" && !o.stoppedByAdmin) && !offers.data.some((o) => o.status === "active");
   const [ask, setAsk] = useState(false);
   const { busy, run } = useAction();
   const go = async () => { const r = await run(() => V.pause(vid, !paused), !paused ? L("Мекеме тоқтатылды", "Заведение на паузе") : L("Сатылым қайта қосылды", "Продажи снова включены")); if (r) { setAsk(false); await offers.reload(); } };

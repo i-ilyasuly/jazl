@@ -145,12 +145,17 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // ── 02 · Пульс ──────────────────────────────────────────────────
   const feeExpr = sql.raw(`coalesce(v.fee_pct, v.auto_fee_pct, ${Number(cfg.MEDEO_FEE_PCT)})`);
   const salesIn = async (from: Date, to: Date) => (await rows<{ sales: number; fee: number; packs: number }>(sql`
-    select coalesce(sum(p.price_paid), 0)::int as sales, coalesce(sum(round(p.price_paid * ${feeExpr} / 100.0)), 0)::int as fee, count(*)::int as packs
+    select coalesce(sum(p.price_paid), 0)::int as sales,
+      coalesce(sum(coalesce(
+        (select (rc.internal->'money'->>'medeoFee')::int from app.receipts rc where rc.pack_id = p.id and rc.kind = 'purchase' order by rc.created_at limit 1),
+        round(p.price_paid * ${feeExpr} / 100.0)
+      )), 0)::int as fee,
+      count(*)::int as packs
     from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id
     where p.status <> 'pending_payment' and p.source <> 'carry' and p.price_paid > 0 and p.created_at >= ${from} and p.created_at < ${to}`))[0];
   const usedIn = async (from: Date, to: Date) => (await rows<{ units: number }>(sql`
     select (coalesce((select sum(units) from app.redemptions where cancelled_at is null and created_at >= ${from} and created_at < ${to}), 0)
-      + (select count(*) from app.orders where status not in ('cancelled','failed') and created_at >= ${from} and created_at < ${to}))::int as units`))[0].units;
+      + (select count(*) from app.orders where status in ('done','missed') and coalesce(done_at, scheduled_at, created_at) >= ${from} and coalesce(done_at, scheduled_at, created_at) < ${to}))::int as units`))[0].units;
   const attention = async () => {
     const s = await getSettings(db);
     const [x] = await rows<{ apps: number; oldest: Date | null; offers_new: number; offers_changed: number; complaints: number; photos: number; due_today: number; failed: number; grace: number; sold: number; refund_failed: number; app_errors: number; fiscal_problems: number }>(sql`select
@@ -333,9 +338,13 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const id = c.req.param("id");
     const [v] = await rows<Row & { fee_pct: number | null }>(sql`select v.*, v.reviews_count as reviews from app.venues v where v.id = ${id}`);
     if (!v) return c.json({ ok: false, error: "not_found" }, 404);
-    const [s] = await rows<{ sales30: number; prev30: number; uses30: number; complaints30: number; branches: number; offers: number; team: number; complaints: number; notes: number; active_packs: number }>(sql`select
+    const [s] = await rows<{ sales30: number; prev30: number; fee30: number; uses30: number; complaints30: number; branches: number; offers: number; team: number; complaints: number; notes: number; active_packs: number }>(sql`select
       coalesce((select sum(p.price_paid) from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.created_at > now() - interval '30 days'), 0)::int as sales30,
       coalesce((select sum(p.price_paid) from app.packs p join app.offers o on o.id = p.offer_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.created_at between now() - interval '60 days' and now() - interval '30 days'), 0)::int as prev30,
+      coalesce((select sum(coalesce(
+        (select (rc.internal->'money'->>'medeoFee')::int from app.receipts rc where rc.pack_id = p.id and rc.kind = 'purchase' order by rc.created_at limit 1),
+        round(p.price_paid * ${feeExpr} / 100.0)
+      )) from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where o.venue_id = ${id} and p.status <> 'pending_payment' and p.created_at > now() - interval '30 days'), 0)::int as fee30,
       ((select count(*) from app.redemptions r join app.branches b on b.id = r.branch_id where b.venue_id = ${id} and r.cancelled_at is null and r.created_at > now() - interval '30 days')
         + (select count(*) from app.orders o join app.branches b on b.id = o.branch_id where b.venue_id = ${id} and o.status = 'done' and o.created_at > now() - interval '30 days'))::int as uses30,
       (select count(*) from app.complaints c join app.packs p on p.id = c.pack_id where c.venue_id = ${id} and p.status in ('active','used','expired') and c.created_at > now() - interval '30 days' and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by)))::int as complaints30,
@@ -359,7 +368,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const fee = (v.fee_pct ?? (v.auto_fee_pct as number | null) ?? cfg.MEDEO_FEE_PCT);
     const complaintShare = s.uses30 ? Math.round((s.complaints30 / s.uses30) * 1000) / 10 : (s.complaints30 > 0 ? 100 : 0);
     return c.json({ ok: true, venue: { id: v.id, name: v.name, kind: v.kind, kindName: kindName[v.kind as string], city: v.city, status: v.status, statusNote: v.status_note, createdAt: v.created_at, rating: v.rating, reviews: v.reviews,
-      feePct: fee, autoFeePct: (v.auto_fee_pct as number | null) ?? null, feeCustom: v.fee_pct !== null, sales30: s.sales30, salesGrowth: growth(s.sales30, s.prev30), fee30: Math.round((s.sales30 * fee) / 100), complaintShare,
+      feePct: fee, autoFeePct: (v.auto_fee_pct as number | null) ?? null, feeCustom: v.fee_pct !== null, sales30: s.sales30, salesGrowth: growth(s.sales30, s.prev30), fee30: s.fee30, complaintShare,
       branches: s.branches, offers: s.offers, team: s.team, complaints: s.complaints, notes: s.notes, activePacks: s.active_packs,
       burnShare: pct(g.burned, g.sold), burnAvg: pct(g.burned_all, g.sold_all), refused30: g.refused,
       eligible8: Number(v.rating ?? 0) >= 4.7 && Number(uniqueRaters) >= 20 && complaintShare < 2,
@@ -666,9 +675,21 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const bad = await danger(c, b.data.pin); if (bad) return bad;
     const [x] = await rows<{ title: string; venue: string }>(sql`select o.title, v.name as venue from app.offers o join app.venues v on v.id = o.venue_id where o.id = ${c.req.param("id")}`);
     if (!x) return c.json({ ok: false, error: "not_found" }, 404);
-    await db.execute(sql`update app.offers set status = 'paused', review_note = ${JSON.stringify({ text: b.data.reason, field: "stopped", at: new Date() })}::jsonb where id = ${c.req.param("id")}`);
+    await db.execute(sql`update app.offers set status = 'paused', rules = coalesce(rules, '{}'::jsonb) - 'pausedByVenue' || '{"pausedByAdmin": true}'::jsonb, review_note = ${JSON.stringify({ text: b.data.reason, field: "stopped", at: new Date() })}::jsonb where id = ${c.req.param("id")}`);
     await log(c, "Ұсыныс тоқтатылды", `${head(x.title)} · ${x.venue}`, { offerId: c.req.param("id"), reason: b.data.reason });
     await notify?.offerReviewed(c.req.param("id"), "stopped", b.data.reason);
+    return c.json({ ok: true });
+  });
+  r.post("/admin/offers/:id/resume", async (c) => {
+    const b = z.object({ pin: z.string() }).safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const bad = await danger(c, b.data.pin); if (bad) return bad;
+    const [x] = await rows<{ title: string; venue: string; status: string }>(sql`select o.title, v.name as venue, o.status from app.offers o join app.venues v on v.id = o.venue_id where o.id = ${c.req.param("id")}`);
+    if (!x) return c.json({ ok: false, error: "not_found" }, 404);
+    if (x.status !== "paused") return c.json({ ok: false, error: "not_paused" }, 409);
+    await db.execute(sql`update app.offers set status = 'active', rules = coalesce(rules, '{}'::jsonb) - 'pausedByAdmin' - 'pausedByVenue', review_note = null where id = ${c.req.param("id")}`);
+    await log(c, "Ұсыныс қайта қосылды", `${head(x.title)} · ${x.venue}`, { offerId: c.req.param("id") });
+    await notify?.offerReviewed(c.req.param("id"), "approved");
     return c.json({ ok: true });
   });
 
@@ -693,12 +714,21 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
   r.get("/admin/packs/:id", async (c) => {
     const id = c.req.param("id");
-    const [p] = await rows<Row>(sql`select p.*, o.title, o.unit_name, v.name as venue, v.id as venue_id, coalesce(v.fee_pct, v.auto_fee_pct, ${cfg.MEDEO_FEE_PCT})::int as fee_pct, u.id as user_id, (u.pin_hash is not null) as has_pin, u.first_name, u.last_name, ${packRef} as ref
+    const [p] = await rows<Row>(sql`select p.*, o.title, coalesce(p.offer_snapshot->>'unitName', o.unit_name) as unit_name, v.name as venue, v.id as venue_id, coalesce(v.fee_pct, v.auto_fee_pct, ${cfg.MEDEO_FEE_PCT})::int as fee_pct, u.id as user_id, (u.pin_hash is not null) as has_pin, u.first_name, u.last_name, ${packRef} as ref
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id where p.id = ${id}`);
     if (!p) return c.json({ ok: false, error: "not_found" }, 404);
     const unitPrice = Math.round(Number(p.value_total ?? p.price_paid) / Number(p.units_total));
-    const ev = await rows<Row>(sql`select e.type, e.units_delta, e.meta, e.created_at, b.address, cu.first_name as cashier, r.cancelled_at
-      from app.pack_events e left join app.redemptions r on r.id = (e.meta->>'redemptionId')::uuid left join app.branches b on b.id = r.branch_id left join app.users cu on cu.id = r.cashier_id
+    const ev = await rows<Row>(sql`select e.type, e.units_delta, e.meta, e.created_at,
+        coalesce(b.address, ob.address) as address, coalesce(cu.first_name, ocu.first_name) as cashier,
+        r.cancelled_at, r.amount as r_amount, r.fee_pct as r_fee_pct,
+        od.amount as o_amount, od.fee_pct as o_fee_pct, od.status as o_status
+      from app.pack_events e
+      left join app.redemptions r on r.id = (e.meta->>'redemptionId')::uuid
+      left join app.branches b on b.id = r.branch_id
+      left join app.users cu on cu.id = r.cashier_id
+      left join app.orders od on od.id = (e.meta->>'orderId')::uuid
+      left join app.branches ob on ob.id = od.branch_id
+      left join app.users ocu on ocu.id = od.done_by
       where e.pack_id = ${id} order by e.created_at desc`);
     const pay = await rows<{ method: string; amount: number }>(sql`select method, amount from app.payments where pack_id = ${id} order by created_at limit 1`);
     const fee = Number(p.fee_pct);
@@ -706,9 +736,13 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       userId: p.user_id, hasPin: Boolean(p.has_pin), customer: short(String(p.first_name), p.last_name as string | null), venue: p.venue, venueId: p.venue_id, unitPrice, pricePaid: p.price_paid, createdAt: p.created_at, method: pay[0]?.method ?? null,
       timeline: ev.map((e) => {
         const units = Math.abs(Number(e.units_delta)); const m = (e.meta ?? {}) as Record<string, unknown>;
-        const venueAmt = Math.round((unitPrice * units * (100 - fee)) / 100);
+        const isUse = e.type === "use";
+        const isPayableOrder = (e.type === "order" || e.type === "plan") && (e.o_status === "done" || e.o_status === "missed");
+        const amt = isUse ? Number(e.r_amount ?? unitPrice * units) : isPayableOrder ? Number(e.o_amount ?? unitPrice * units) : null;
+        const useFee = isUse ? Number(e.r_fee_pct ?? fee) : isPayableOrder ? Number(e.o_fee_pct ?? fee) : fee;
+        const venueAmt = amt !== null ? Math.round((amt * (100 - useFee)) / 100) : null;
         return { type: e.type, at: e.created_at, units, redemptionId: m.redemptionId ?? null, cancelled: Boolean(e.cancelled_at), address: e.address ?? null, cashier: e.cashier ?? null,
-          venueAmount: e.type === "use" ? venueAmt : null, fee: e.type === "use" ? unitPrice * units - venueAmt : null, days: m.days ?? null };
+          venueAmount: venueAmt, fee: amt !== null && venueAmt !== null ? amt - venueAmt : null, feePct: amt !== null ? useFee : null, days: m.days ?? null };
       }) } });
   });
   // Клиент PIN-кодын тастау (PIN-мен, журналға жазылады, клиентке хабар барады)
@@ -786,7 +820,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [now, prev] = await Promise.all([salesIn(p.from, p.to), salesIn(p.prevFrom, p.prevTo)]);
     const [m] = await rows<{ venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; burned: number }>(sql`select
       (coalesce((select sum(round(r.amount * (100 - r.fee_pct) / 100.0)) from app.redemptions r where r.cancelled_at is null and r.created_at >= ${p.from}), 0)
-        + coalesce((select sum(round(o.amount * (100 - o.fee_pct) / 100.0)) from app.orders o where o.status in ${PAYABLE} and o.created_at >= ${p.from}), 0))::int as venue,
+        + coalesce((select sum(round(o.amount * (100 - o.fee_pct) / 100.0)) from app.orders o where o.status in ${PAYABLE} and coalesce(o.done_at, o.scheduled_at, o.created_at) >= ${p.from}), 0))::int as venue,
       (select count(*) from app.redemptions where cancelled_at is null and created_at >= ${p.from})::int as uses,
       coalesce((select sum(${leftValueSql("packs")}) from app.packs where status = 'active' and units_left > 0 and valid_until > now()), 0)::int as balance,
       (select count(*) from app.payments where status = 'paid' and created_at >= ${p.from})::int as payments,
@@ -807,13 +841,16 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
   // Есеп айырысу (Figma «Мекемелермен есеп»): айлар бойынша — ақша әр қолданған сайын мекемеге өтеді
   const settlements = async (month: string) => {
-    const from = new Date(`${month}-01T00:00:00+05:00`); const to = new Date(from); to.setMonth(to.getMonth() + 1);
+    const [y, mo] = month.split("-").map(Number);
+    const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
+    const from = new Date(`${month}-01T00:00:00+05:00`);
+    const to = new Date(`${ny}-${String(nm).padStart(2, "0")}-01T00:00:00+05:00`);
     // Мекемеге төленетін қызмет: кассадағы қолдану (бас тартылмаған) + тапсырыс/жоспар (орындалған не клиент келмеген — бірлік жұмсалды)
     return rows<{ id: string; name: string; status: string; fee: number; uses: number; amount: number; gross: number }>(sql`
       with u as (
         select b.venue_id, r.units, r.amount, r.fee_pct from app.redemptions r join app.branches b on b.id = r.branch_id where r.cancelled_at is null and r.created_at >= ${from} and r.created_at < ${to}
         union all
-        select b.venue_id, 1, o.amount, o.fee_pct from app.orders o join app.branches b on b.id = o.branch_id where o.status in ${PAYABLE} and o.created_at >= ${from} and o.created_at < ${to})
+        select b.venue_id, 1, o.amount, o.fee_pct from app.orders o join app.branches b on b.id = o.branch_id where o.status in ${PAYABLE} and coalesce(o.done_at, o.scheduled_at, o.created_at) >= ${from} and coalesce(o.done_at, o.scheduled_at, o.created_at) < ${to})
       select v.id, v.name, v.status, coalesce(v.fee_pct, v.auto_fee_pct, ${cfg.MEDEO_FEE_PCT})::int as fee,
         coalesce(sum(u.units), 0)::int as uses, coalesce(sum(u.amount), 0)::int as gross,
         coalesce(sum(round(u.amount * (100 - u.fee_pct) / 100.0)), 0)::int as amount

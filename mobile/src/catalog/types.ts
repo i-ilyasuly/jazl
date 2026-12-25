@@ -4,8 +4,9 @@ export const KINDS: Kind[] = ['food', 'coffee', 'hair'];
 
 export type Day = { on: boolean; open: string; close: string };
 export type Hours = { daily?: [string, string]; days?: Day[] } | null;
+export type Holiday = { name: string; from: string; to: string; closed: boolean; open?: string; close?: string };
 
-export type SrvBranch = { id: string; address: string; lat: number | null; lng: number | null; hours: Hours; allowsCourier: boolean; phone?: string | null };
+export type SrvBranch = { id: string; address: string; lat: number | null; lng: number | null; hours: Hours; is247?: boolean; closedUntil?: string | null; closedReason?: string | null; holidays?: Holiday[]; allowsCourier: boolean; phone?: string | null };
 export type SrvVenue = {
   slug: string; name: string; kind: Kind; city: string; rating: number | null; reviewsCount: number;
   acceptsPreorder: boolean; about: string | null; aboutRu?: string | null; aboutEn?: string | null; trust: number | null; branches: SrvBranch[]; logoUrl?: string | null; coverUrl?: string | null;
@@ -15,7 +16,7 @@ export type SrvOffer = {
   unitName: string; units: number; price: number; regularUnitPrice: number; validDays: number;
   sizes: { units: number; price: number }[] | null;
   details: OfferDetails | null;
-  rules: { planOnly?: boolean; /** false — мекеме алдын ала тапсырысты өшірген: тек кассадағы QR */ preorder?: boolean; installment?: number[]; offPeak?: { days: number[]; from: string; to: string; pct: number } } | null;
+  rules: { planOnly?: boolean; /** false — мекеме алдын ала тапсырысты өшірген: тек кассадағы QR */ preorder?: boolean; installment?: number[]; branches?: string[] | null; offPeak?: { days: number[]; from: string; to: string; pct: number } } | null;
   limit: { monthly: number | null; left: number | null; perUser: number | null } | null;
   photos: string[]; promoted: boolean; status: 'active' | 'ended';
   stats: { sold: number; active: number }; saleUntil: string | null; createdAt: string;

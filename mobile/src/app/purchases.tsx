@@ -60,7 +60,7 @@ export default function Purchases() {
       <Segmented<Tab> variant="rect" value={tab} onChange={setTab} items={[{ key: 'buy', label: t('Сатып алу') }, { key: 'use', label: t('Қолдану') }]} />
       <FadeSwap k={tab} style={{ gap: sc(14, k) }}>
       {tab === 'use' ? (
-        <HistoryTab all={all} items={hist.data} loading={hist.isLoading && !hist.data} onRate={(vm, n) => { void ratePack(vm.pack.id, n).then(() => toast(t('Рақмет! Бағаңыз мекемеге жетті'))).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); }} />
+        <HistoryTab all={all} items={hist.data} loading={hist.isLoading && !hist.data} onRate={(vm, n) => { void ratePack(vm.pack.id, n).then(() => { void packs.refetch(); void hist.refetch(); toast(t('Рақмет! Бағаңыз мекемеге жетті')); }).catch(() => toast(t('Сақталмады. Қайталап көріңіз'), 'error')); }} />
       ) : q.isLoading && !q.data ? (
         <><Skeleton height={sc(26, k)} width={sc(80, k)} radius={sc(8, k)} /><Skeleton height={sc(214, k)} radius={sc(24, k)} /></>
       ) : q.isError && !q.data ? (

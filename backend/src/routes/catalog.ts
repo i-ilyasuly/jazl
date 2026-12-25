@@ -9,12 +9,14 @@ import { limitsOf, soldThisMonth } from "../limits.js";
 import { SITE_MIN_CONFIDENCE } from "../reviewAi.js";
 
 /** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі; «Алдын ала тапсырыс» өшірулі болса — preorder: false (қалғаны — ішкі) */
-const rulesOut = (r: unknown, installmentOn: boolean) => {
-  const x = (r ?? {}) as { planOnly?: boolean; preorder?: boolean; offPeak?: unknown; installment?: number[] | null };
+const rulesOut = (r: unknown, installmentOn: boolean, activeBranchIds?: Set<string>) => {
+  const x = (r ?? {}) as { planOnly?: boolean; preorder?: boolean; offPeak?: unknown; installment?: number[] | null; branches?: unknown };
   // Бөліп төлеу — қосымша мүмкіндік (settings.features.installment): өшірулі кезде мекеменің сақталған айлары клиентке берілмейді.
   // Төлем бетіне жіберу үшін оған қоса HALYK_INSTALLMENT=on керек (purchases.ts).
   const inst = installmentOn && x.installment?.length ? { installment: x.installment } : {};
-  const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : x.preorder === false ? { preorder: false } : {}), ...inst };
+  const rawBr = Array.isArray(x.branches) ? x.branches.filter((id): id is string => typeof id === "string" && (!activeBranchIds || activeBranchIds.has(id))) : [];
+  const br = rawBr.length > 0 && (!activeBranchIds || rawBr.length < activeBranchIds.size) ? { branches: rawBr } : {};
+  const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : x.preorder === false ? { preorder: false } : {}), ...inst, ...br };
   return Object.keys(out).length ? out : null;
 };
 
@@ -57,6 +59,13 @@ export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
       db.select().from(offers).where(and(inArray(offers.venueId, vIds), inArray(offers.status, ["active", "ended"]))).orderBy(desc(offers.promoted), asc(offers.createdAt)),
     ]) : [[], []];
     const slugOf = new Map(vs.map((v) => [v.id, v.slug]));
+    const activeByVenue = new Map<string, Set<string>>();
+    for (const b of bs) {
+      let set = activeByVenue.get(b.venueId);
+      if (!set) { set = new Set(); activeByVenue.set(b.venueId, set); }
+      set.add(b.id);
+    }
+    const todayAlmaty = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
     // Әлеуметтік дәлел (Патша, 2026-11-24): осы уақытқа дейін сатылған пакет саны және қазір белсенді пакеттер (бірлігі бар, мерзімі өтпеген)
     const counts = new Map<string, { sold: number; active: number }>();
     if (os.length) for (const x of (await db.execute(sql`select offer_id, count(*) filter (where status not in ('pending_payment','refunded') and source <> 'carry')::int as sold,
@@ -74,9 +83,13 @@ export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
       ok: true,
       // logoUrl/coverUrl/phone — нативті қосымшаның мекеме беті мен «Байланыс» батырмасы үшін (2026-11-30)
       venues: vs.map((v) => ({ slug: v.slug, name: v.name, kind: v.kind, city: v.city, rating: v.rating, reviewsCount: v.reviewsCount, acceptsPreorder: v.acceptsPreorder, about: v.about, aboutEn: v.aboutEn ?? null, trust: trust(v), logoUrl: v.logoUrl ?? null, coverUrl: v.coverUrl ?? null,
-        branches: bs.filter((b) => b.venueId === v.id).map((b) => ({ id: b.id, address: b.address, lat: b.lat, lng: b.lng, hours: b.hours, allowsCourier: b.allowsCourier, phone: b.phone ?? null })) })),
-      offers: os.map((o) => ({ slug: o.slug, venueSlug: slugOf.get(o.venueId), title: o.title, titleRu: o.titleRu, titleEn: o.titleEn ?? null, category: o.category, kind: o.kind, unitName: o.unitName, units: o.units, price: o.price,
-        regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status: o.status, rules: rulesOut(o.rules, st.features.installment), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil: (o.rules as { saleUntil?: string | null } | null)?.saleUntil ?? null, createdAt: o.createdAt })),
+        branches: bs.filter((b) => b.venueId === v.id).map((b) => ({ id: b.id, address: b.address, lat: b.lat, lng: b.lng, hours: b.hours, is247: b.is247, closedUntil: b.closedUntil, closedReason: b.closedReason ?? null, holidays: b.holidays ?? [], allowsCourier: b.allowsCourier, phone: b.phone ?? null })) })),
+      offers: os.map((o) => {
+        const saleUntil = (o.rules as { saleUntil?: string | null } | null)?.saleUntil ?? null;
+        const status = o.status === "active" && saleUntil && saleUntil < todayAlmaty ? "ended" : o.status;
+        return { slug: o.slug, venueSlug: slugOf.get(o.venueId), title: o.title, titleRu: o.titleRu, titleEn: o.titleEn ?? null, category: o.category, kind: o.kind, unitName: o.unitName, units: o.units, price: o.price,
+          regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status, rules: rulesOut(o.rules, st.features.installment, activeByVenue.get(o.venueId)), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil, createdAt: o.createdAt };
+      }),
     });
   });
   return r;

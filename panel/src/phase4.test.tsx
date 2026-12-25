@@ -12,7 +12,7 @@ vi.mock("./i18n", () => {
 vi.mock("./theme", () => ({ useTheme: () => "light", toggleTheme: () => {} }));
 vi.mock("./api", () => ({
   API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "",
-  read: () => null, write: () => {}, onSys: () => () => {}, sysState: () => null, me: () => ({ firstName: "Асан", phone: "+77010000000" }),
+  read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null, me: () => ({ firstName: "Асан", phone: "+77010000000" }),
   signOut: () => {},
 }));
 vi.mock("./ui", async (orig) => ({

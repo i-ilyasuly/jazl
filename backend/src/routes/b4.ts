@@ -264,8 +264,9 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         }
         if (g.status !== "sent") throw new B4Error("gift_" + g.status);
         if (new Date(g.expires_at).getTime() < Date.now()) throw new B4Error("gift_expired");
-        const [o] = await tx.select({ d: offers.validDays }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
-        const until = new Date(Date.now() + o.d * 86400_000); // мерзім алушы қабылдаған сәттен
+        const [o] = await tx.select({ d: offers.validDays, snap: packs.offerSnapshot }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
+        const days = Number((o.snap as { validDays?: number } | null)?.validDays ?? o.d);
+        const until = new Date(Date.now() + days * 86400_000); // мерзім алушы қабылдаған сәттен
         await tx.update(gifts).set({ status: "accepted", toUserId: u.id }).where(eq(gifts.id, g.id));
         await tx.update(packs).set({ userId: u.id, status: "active", validUntil: until, source: "gift" }).where(eq(packs.id, g.pack_id));
         await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_accepted", meta: { giftId: g.id, from: g.from_user_id, to: u.id } });
@@ -309,9 +310,10 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         const g = res.rows[0] as { id: string; status: string; pack_id: string } | undefined;
         if (!g) throw new B4Error("not_found", 404);
         if (g.status !== "sent") throw new B4Error("gift_" + g.status);
-        const [o] = await tx.select({ d: offers.validDays }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
+        const [o] = await tx.select({ d: offers.validDays, snap: packs.offerSnapshot }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
+        const days = Number((o.snap as { validDays?: number } | null)?.validDays ?? o.d);
         await tx.update(gifts).set({ status: "cancelled" }).where(eq(gifts.id, g.id));
-        await tx.update(packs).set({ status: "active", validUntil: new Date(Date.now() + o.d * 86400_000) }).where(eq(packs.id, g.pack_id));
+        await tx.update(packs).set({ status: "active", validUntil: new Date(Date.now() + days * 86400_000) }).where(eq(packs.id, g.pack_id));
         await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_cancelled", meta: { giftId: g.id } });
       });
       return c.json({ ok: true });
@@ -330,8 +332,9 @@ async function returnGift(db: Db, id: string, force = false, notify?: Notifier) 
     const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string } | undefined;
     if (!g || g.status !== "sent" || (!force && new Date(g.expires_at).getTime() > Date.now())) return false;
     await tx.update(gifts).set({ status: "returned" }).where(eq(gifts.id, g.id));
-    const [o] = await tx.select({ d: offers.validDays }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
-    await tx.update(packs).set({ status: "active", validUntil: new Date(Date.now() + o.d * 86400_000) }).where(eq(packs.id, g.pack_id));
+    const [o] = await tx.select({ d: offers.validDays, snap: packs.offerSnapshot }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
+    const days = Number((o.snap as { validDays?: number } | null)?.validDays ?? o.d);
+    await tx.update(packs).set({ status: "active", validUntil: new Date(Date.now() + days * 86400_000) }).where(eq(packs.id, g.pack_id));
     await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_returned", meta: { giftId: g.id } });
     return true;
   });

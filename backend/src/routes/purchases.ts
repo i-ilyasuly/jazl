@@ -23,6 +23,7 @@ import { leftValue } from "../value.js";
 import { onPackChanged } from "../bot/packCard.js";
 import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
 import { CARRY_DAYS, rebuyClosed } from "../rebuy.js";
+import { snapshotOffer, type OfferSnapshot } from "../packSnapshot.js";
 import { offPeakPrice, type OffPeakT } from "../offpeak.js";
 import { checkLimits, checkVenueCap } from "../limits.js";
 import { applyEvent } from "./payments.js";
@@ -214,9 +215,9 @@ export function purchaseRoutes(cfg: Config, db: Db) {
   // Жүктеу сілтемесі: 1 сағат жарамды, қолтаңбалы (Telegram downloadFile тақырып жібере алмайды, сондықтан кіру — сілтемедегі қолтаңбамен)
   r.post("/receipts/:id/link", async (c) => {
     const id = c.req.param("id");
-    const [rc] = await db.select({ id: receipts.id, no: receipts.no, userId: receipts.userId, venueId: receipts.venueId }).from(receipts).where(eq(receipts.id, id)).limit(1);
+    const [rc] = await db.select({ id: receipts.id, no: receipts.no, userId: receipts.userId, venueId: receipts.venueId, branchId: receipts.branchId }).from(receipts).where(eq(receipts.id, id)).limit(1);
     const staff = rc && rc.userId !== c.get("user").id && rc.venueId
-      ? (await db.execute(sql`select 1 from app.venue_staff where venue_id = ${rc.venueId} and user_id = ${c.get("user").id} and status = 'active'`)).rows.length > 0 : false;
+      ? (await db.execute(sql`select 1 from app.venue_staff where venue_id = ${rc.venueId} and user_id = ${c.get("user").id} and status = 'active' and (role = 'owner' or branch_id is null or ${rc.branchId}::uuid is null or branch_id = ${rc.branchId})`)).rows.length > 0 : false;
     if (!rc || (rc.userId !== c.get("user").id && !staff)) return c.json({ ok: false, error: "not_found" }, 404);
     const e = Math.floor(Date.now() / 1000) + 3600;
     const base = cfg.PUBLIC_URL ?? `https://${c.req.header("host")}`;
@@ -227,9 +228,9 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const id = c.req.param("id");
     if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ ok: false, error: "not_found" }, 404);
     const [rc] = await db.select().from(receipts).where(eq(receipts.id, id)).limit(1);
-    // Клиенттің өзі немесе сол мекеменің белсенді қызметкері (Figma «Төлем өтті» → «Чек»)
+    // Клиенттің өзі немесе сол мекеменің (және сол филиалдың) белсенді қызметкері (#32.7)
     const staff = rc && rc.userId !== c.get("user").id && rc.venueId
-      ? (await db.execute(sql`select 1 from app.venue_staff where venue_id = ${rc.venueId} and user_id = ${c.get("user").id} and status = 'active'`)).rows.length > 0 : false;
+      ? (await db.execute(sql`select 1 from app.venue_staff where venue_id = ${rc.venueId} and user_id = ${c.get("user").id} and status = 'active' and (role = 'owner' or branch_id is null or ${rc.branchId}::uuid is null or branch_id = ${rc.branchId})`)).rows.length > 0 : false;
     if (!rc || (rc.userId !== c.get("user").id && !staff)) return c.json({ ok: false, error: "not_found" }, 404);
     return c.json({ ok: true, receipt: { ...publicReceipt(rc, cfg), fiscal: await fiscalForReceipt(db, rc), packInfo: await receiptPack(db, rc) } });
   });
@@ -393,6 +394,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
     const ids: string[] = [];
     for (let i = 0; i < count; i++) {
       const [pack] = await tx.insert(packs).values({ userId: user.id, offerId: o.id, unitsTotal: units, unitsLeft: units, pricePaid: price, offPeak,
+        offerSnapshot: snapshotOffer(o),
         validUntil: new Date(Date.now() + o.validDays * 86400_000), status: "pending_payment", source: "purchase",
         bonusScope: features.bonus ? "venue" : "none" }).returning();
       ids.push(pack.id);
@@ -458,18 +460,22 @@ type VenueRow = typeof venues.$inferSelect;
 function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: number }) {
   const d = (o.details ?? {}) as { packName?: string | null; packNameRu?: string | null; packNameEn?: string | null; choices?: unknown; portion?: unknown };
   const r = (o.rules ?? {}) as { planOnly?: boolean; preorder?: boolean };
+  const snap = (p.offerSnapshot ?? null) as Partial<OfferSnapshot> | null;
+  const choices = snap?.choices !== undefined ? snap.choices : d.choices;
+  const portion = snap?.portion !== undefined ? snap.portion : d.portion;
   return { id: p.id, offerSlug: o.slug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
     /** Мерзімі өткен бірлікпен не болады: none — күйеді, venue | any — құны бонусқа жазылады (сатылғандағы шарт) */
     bonusScope: p.bonusScope,
     receipt: rc ? { id: rc.id, no: receiptNo(rc.no) } : null,
-    /** Мекеме/ұсыныс паузада не жабылған болса да бұрын сатылған пакет өз атауымен, мекемесімен және ережесімен жұмыс істейді */
+    /** Мекеме/ұсыныс паузада не жабылған болса да, ереже өзгерсе де бұрын сатылған пакет өз snapshot шартымен жұмыс істейді (#32.2) */
     offer: {
       title: o.title, titleRu: o.titleRu ?? null, titleEn: o.titleEn ?? null,
       packName: d.packName ?? null, packNameRu: d.packNameRu ?? null, packNameEn: d.packNameEn ?? null,
-      ...(Array.isArray(d.choices) ? { choices: d.choices } : {}),
-      ...(d.portion ? { portion: d.portion } : {}),
-      kind: o.kind, unitName: o.unitName, photo: o.photos?.[0] ?? null, price: o.price, regularUnitPrice: o.regularUnitPrice,
-      status: o.status, planOnly: Boolean(r.planOnly), preorder: r.preorder !== false,
+      ...(Array.isArray(choices) ? { choices } : {}),
+      ...(portion ? { portion } : {}),
+      kind: o.kind, unitName: snap?.unitName ?? o.unitName, photo: o.photos?.[0] ?? null, price: o.price, regularUnitPrice: snap?.regularUnitPrice ?? o.regularUnitPrice,
+      status: o.status, planOnly: snap?.planOnly !== undefined ? Boolean(snap.planOnly) : Boolean(r.planOnly), preorder: r.preorder !== false,
+      ...(snap?.branches?.length ? { branches: snap.branches } : {}),
       venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status,
     } };
 }

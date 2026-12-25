@@ -1,7 +1,7 @@
 // Ұсынысты тексеру (Figma 35:512): тексеру парағы, клиент көретін мәтін мен фото, бекіту / түзету сұрау / қайтару / тоқтату (PIN).
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Check, CircleHelp, Pause, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CircleHelp, Pause, Play, X } from "lucide-react";
 import { useL } from "../i18n";
 import { ApiError } from "../api";
 import { Adm, type OfferFull } from "../adm";
@@ -22,7 +22,7 @@ export default function OfferPage() {
 
 function View({ o, reload }: { o: OfferFull; reload: () => void }) {
   const L = useL(); const nav = useNavigate(); const toast = useToast();
-  const [dlg, setDlg] = useState<null | "fix" | "stop">(null);
+  const [dlg, setDlg] = useState<null | "fix" | "stop" | "resume">(null);
   const { busy, run } = useAction();
   const approve = () => run(async () => { await Adm.approveOffer(o.id); await reload(); nav("/offers"); }, L("Ұсыныс бекітілді", "Предложение одобрено"));
   const fails = o.checks.filter((c) => c.s === "fail").length;
@@ -33,6 +33,7 @@ function View({ o, reload }: { o: OfferFull; reload: () => void }) {
         <div className="row wrap">
           {o.status === "review" && <><button className="btn secondary" onClick={() => setDlg("fix")}>{L("Түзету сұрау", "Запросить правку")}</button><button className="btn primary" disabled={busy} onClick={approve}><Check size={15} />{L("Бекіту", "Одобрить")}</button></>}
           {o.status === "active" && <button className="btn danger" onClick={() => setDlg("stop")}><Pause size={15} />{L("Тоқтату", "Остановить")}</button>}
+          {o.status === "paused" && <button className="btn primary" onClick={() => setDlg("resume")}><Play size={15} />{L("Қайта қосу", "Возобновить")}</button>}
         </div>
       </div>
       {o.reviewNote && <div className="banner amber t-s"><AlertTriangle size={16} />{L("Соңғы ескерту", "Последнее замечание")}: {o.reviewNote.text}</div>}
@@ -56,6 +57,7 @@ function View({ o, reload }: { o: OfferFull; reload: () => void }) {
       </div>
       {dlg === "fix" && <FixDlg o={o} onClose={() => setDlg(null)} onDone={() => { setDlg(null); void reload(); nav("/offers"); }} />}
       {dlg === "stop" && <StopDlg o={o} onClose={() => setDlg(null)} onDone={() => { setDlg(null); toast(L("Ұсыныс тоқтатылды", "Предложение остановлено")); void reload(); }} />}
+      {dlg === "resume" && <ResumeDlg o={o} onClose={() => setDlg(null)} onDone={() => { setDlg(null); toast(L("Ұсыныс қайта қосылды", "Предложение возобновлено")); void reload(); }} />}
     </>
   );
 }
@@ -83,5 +85,12 @@ function StopDlg({ o, onClose, onDone }: { o: OfferFull; onClose: () => void; on
       onConfirm={async (pin) => { if (reason.trim().length < 3) throw new ApiError(400, "reason_required"); await Adm.stopOffer(o.id, reason.trim(), pin); onDone(); }}>
       <Field label={L("Себебі", "Причина")}><input maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
     </PinConfirm>
+  );
+}
+function ResumeDlg({ o, onClose, onDone }: { o: OfferFull; onClose: () => void; onDone: () => void }) {
+  const L = useL();
+  return (
+    <PinConfirm title={L("Ұсынысты қайта қосу", "Возобновить предложение")} cta={L("Қайта қосу", "Возобновить")} text={L("Ұсыныс каталогқа қайта оралады және сатылым ашылады.", "Предложение вернётся в каталог и продажи откроются.")} onClose={onClose}
+      onConfirm={async (pin) => { await Adm.resumeOffer(o.id, pin); onDone(); }} />
   );
 }

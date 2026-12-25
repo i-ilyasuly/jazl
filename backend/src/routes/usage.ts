@@ -36,10 +36,15 @@ class UseError extends Error { constructor(public code: string, public status: 4
 /** Пакеттен n бірлік алады (жолды бұғаттап). Қате болса UseError. check — бұғаттан кейінгі қосымша тексеру (мекеме, сома).
  *  amount — осы бірліктердің құны (value.ts: көшірілген құн ескеріледі, қалдық тиын соңғы бірлікке), feePct — сол сәттегі Medeo комиссиясы. */
 async function takeUnit(tx: Tx, packId: string, userId: string, n: number, defFee: number, check?: (p: { venueId: string; offerId: string; unitPrice: number; units_left: number; planOnly: boolean; preorder: boolean; offPeak: OffPeakT | null; details: unknown }) => void) {
-  const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.unit_name as "unitName", o.slug, coalesce((o.rules->>'planOnly')::boolean, false) as "planOnly", coalesce((o.rules->>'preorder')::boolean, true) as "preorder", o.details, o.rules->'branches' as "onlyBranches",
+  const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title,
+      coalesce(p.offer_snapshot->>'unitName', o.unit_name) as "unitName", o.slug,
+      coalesce((p.offer_snapshot->>'planOnly')::boolean, (o.rules->>'planOnly')::boolean, false) as "planOnly",
+      coalesce((o.rules->>'preorder')::boolean, true) as "preorder",
+      case when p.offer_snapshot is not null then jsonb_strip_nulls(jsonb_build_object('choices', p.offer_snapshot->'choices', 'portion', p.offer_snapshot->'portion', 'prepMin', p.offer_snapshot->'prepMin')) else o.details end as details,
+      case when p.offer_snapshot is not null then p.offer_snapshot->'branches' else o.rules->'branches' end as "onlyBranches",
       coalesce(v.fee_pct, v.auto_fee_pct, ${defFee})::int as "feePct"
     from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${packId} and p.user_id = ${userId} for update of p`);
-  const p = res.rows[0] as { id: string; offer_id: string; units_left: number; units_total: number; price_paid: number; value_total: number; off_peak: OffPeakT | null; valid_until: Date; status: string; venueId: string; title: string; unitName: string; slug: string; planOnly: boolean; preorder: boolean; details: unknown; feePct: number; onlyBranches: string[] | null } | undefined;
+  const p = res.rows[0] as { id: string; offer_id: string; units_left: number; units_total: number; price_paid: number; value_total: number; off_peak: OffPeakT | null; valid_until: Date; status: string; venueId: string; title: string; unitName: string; slug: string; planOnly: boolean; preorder: boolean; details: unknown; feePct: number; onlyBranches: string[] | null; offer_snapshot: unknown } | undefined;
   if (!p) throw new UseError("pack_not_found", 404);
   if (p.status !== "active") throw new UseError("pack_" + p.status);
   if (new Date(p.valid_until).getTime() < Date.now()) throw new UseError("pack_expired");
@@ -54,10 +59,11 @@ async function takeUnit(tx: Tx, packId: string, userId: string, n: number, defFe
 }
 
 /** Көп филиал (2026-11-18, Тұран шешімі): ұсыныс тек таңдалған филиалдарда жүрсе (rules.branches), басқа филиалда қолданылмайды.
- *  Қате ішінде клиентке жарамды филиалдардың мекенжайлары беріледі. Транзакция ішінде шақырылады — қате болса бірлік қайтады. */
+ *  Егер шектелген барлық филиал өшірілген болса — клиент қамалмауы үшін қалған белсенді филиалдарға рұқсат беріледі (#32.3). */
 async function assertBranch(tx: Tx, only: string[] | null, branchId: string) {
   if (!Array.isArray(only) || !only.length || only.includes(branchId)) return;
   const rows = await tx.select({ address: branches.address }).from(branches).where(and(inArray(branches.id, only), eq(branches.active, true))).orderBy(branches.createdAt);
+  if (!rows.length) return;
   throw new UseError("other_branch", 409, { branches: rows.map((r) => r.address) });
 }
 
@@ -299,8 +305,8 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         // Таңдау тек ұсыныстағы нұсқалардан (екі тілдегі атауы да қабылданады); артық кілт — қате
         let choice: Record<string, string> | null = null;
         if (d.choice && Object.keys(d.choice).length) {
-          const [of] = await tx.select({ details: offers.details }).from(offers).where(eq(offers.id, p.offer_id));
-          const opts = ((of?.details as { choices?: { key: string; items: string[]; itemsRu?: string[] }[] } | null)?.choices ?? []);
+          const snapChoices = (p.details as { choices?: { key: string; items: string[]; itemsRu?: string[] }[] } | null)?.choices;
+          const opts = Array.isArray(snapChoices) ? snapChoices : (((await tx.select({ details: offers.details }).from(offers).where(eq(offers.id, p.offer_id)))[0]?.details as { choices?: { key: string; items: string[]; itemsRu?: string[] }[] } | null)?.choices ?? []);
           choice = {};
           for (const [k, v] of Object.entries(d.choice)) {
             const o = opts.find((x) => x.key === k);
@@ -315,8 +321,9 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         const refAt = at ?? new Date();
         const durMs = orderDurMs(d.type, p.details);
         // Патша (2026-11-23): клиент филиалды өзі таңдайды (әдепкі — ең жақын ашығы). Таңдамаса (ескі нұсқа) — ашық тұрған біріншісі
+        const restricted = only ? await tx.select().from(branches).where(and(eq(branches.venueId, v.id), eq(branches.active, true), inArray(branches.id, only))).orderBy(branches.createdAt) : [];
         const cand = d.branchId ? await tx.select().from(branches).where(and(eq(branches.id, d.branchId), eq(branches.venueId, v.id), eq(branches.active, true)))
-          : await tx.select().from(branches).where(and(eq(branches.venueId, v.id), eq(branches.active, true), only ? inArray(branches.id, only) : undefined)).orderBy(branches.createdAt);
+          : (restricted.length ? restricted : await tx.select().from(branches).where(and(eq(branches.venueId, v.id), eq(branches.active, true))).orderBy(branches.createdAt));
         const br = d.branchId ? cand[0] : cand.find((x) => branchOpenFor(x, refAt, durMs)) ?? cand[0];
         if (!br) throw new UseError("branch_not_found", 404);
         await assertBranch(tx, only, br.id);
@@ -361,10 +368,15 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // Қашықтықты клиент өзі есептейді (орналасу телефоннан шықпайды).
   // busy — орын қалмаған уақыттар (ISO), closedUntil — уақытша жабық болса. ?move=<тапсырыс> — ауыстырылып жатқан жоспар өз орнын «бос емес» қылмайды.
   r.get("/packs/:id/branches", async (c) => {
-    const [row] = (await db.execute(sql`select o.venue_id, o.details, v.kind, o.rules->'branches' as only from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${c.req.param("id")} and p.user_id = ${c.get("user").id}`)).rows as { venue_id: string; details: unknown; kind: string; only: string[] | null }[];
+    const [row] = (await db.execute(sql`select o.venue_id,
+      case when p.offer_snapshot is not null then jsonb_strip_nulls(jsonb_build_object('choices', p.offer_snapshot->'choices', 'portion', p.offer_snapshot->'portion', 'prepMin', p.offer_snapshot->'prepMin')) else o.details end as details,
+      v.kind,
+      case when p.offer_snapshot is not null then p.offer_snapshot->'branches' else o.rules->'branches' end as only
+      from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${c.req.param("id")} and p.user_id = ${c.get("user").id}`)).rows as { venue_id: string; details: unknown; kind: string; only: string[] | null }[];
     if (!row) return c.json({ ok: false, error: "pack_not_found" }, 404);
     const only = Array.isArray(row.only) && row.only.length ? row.only : null;
-    const bs = await db.select().from(branches).where(and(eq(branches.venueId, row.venue_id), eq(branches.active, true), only ? inArray(branches.id, only) : undefined)).orderBy(branches.createdAt);
+    const restricted = only ? await db.select().from(branches).where(and(eq(branches.venueId, row.venue_id), eq(branches.active, true), inArray(branches.id, only))).orderBy(branches.createdAt) : [];
+    const bs = restricted.length ? restricted : await db.select().from(branches).where(and(eq(branches.venueId, row.venue_id), eq(branches.active, true))).orderBy(branches.createdAt);
     const mv = c.req.query("move"); const move = mv && /^[0-9a-f-]{36}$/i.test(mv) ? mv : undefined;
     const durMs = serviceMs(row.details);
     const nowDurMs = orderDurMs("now", row.details);
@@ -417,11 +429,13 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const sc = await staffScope(c.get("user").id);
     if (!sc) return c.json({ ok: false, error: "not_staff" }, 403);
     const only = c.req.query("branch"); // иесінің сүзгісі
+    const venueQ = c.req.query("venue");
+    const venueId = venueQ && /^[0-9a-f-]{36}$/i.test(venueQ) ? venueQ : undefined;
     // Жоспардың уақыты жоспарланған сәтпен саналады: 12 күн бұрын жазылған, ертең келетін клиент те көрінеді. 7 күннен ескірген ашық тапсырыс — жоқ.
     const when = sql`coalesce(${orders.scheduledAt}, ${orders.createdAt})`;
     const rows = await db.select({ o: orders, off: offers, u: users, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
       .innerJoin(users, eq(orders.userId, users.id)).innerJoin(branches, eq(orders.branchId, branches.id))
-      .where(and(sc.cond, only ? eq(branches.id, only) : undefined, inArray(orders.status, [...LIVE]), gt(when, new Date(Date.now() - 7 * 86400_000)))).orderBy(when, orders.createdAt);
+      .where(and(sc.cond, venueId ? eq(branches.venueId, venueId) : undefined, only ? eq(branches.id, only) : undefined, inArray(orders.status, [...LIVE]), gt(when, new Date(Date.now() - 7 * 86400_000)))).orderBy(when, orders.createdAt);
     // Figma «Тапсырыстар» (14010:8161): мекеме тапсырыс кодын көреді — клиент айтқан кодпен салыстырады
     return c.json({ ok: true, orders: rows.map((x) => ({ id: x.o.id, no: x.o.no, type: x.o.type, status: x.o.status, scheduledAt: x.o.scheduledAt, courier: x.o.courier, title: x.off.title, customer: x.u.firstName, username: x.u.username, branch: x.b.address, branchId: x.b.id, createdAt: x.o.createdAt, code: x.o.code, slug: x.off.slug, doneAt: x.o.doneAt, choice: x.o.choice ?? null })) });
   });
@@ -457,7 +471,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // Кассир клиент айтқан 4 таңбалы кодты енгізеді → тапсырыс беріледі (done)
-  const Verify = z.object({ code: z.string().regex(/^\d{4}$/) }).strict();
+  const Verify = z.object({ code: z.string().regex(/^\d{4}$/), venueId: z.string().uuid().optional() }).strict();
   r.post("/venue/orders/verify", async (c) => {
     const b = Verify.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -466,7 +480,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!sc) return c.json({ ok: false, error: "not_staff" }, 403);
     const [row] = await db.select({ o: orders, off: offers, u: users }).from(orders).innerJoin(branches, eq(orders.branchId, branches.id)).innerJoin(packs, eq(orders.packId, packs.id))
       .innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(users, eq(orders.userId, users.id))
-      .where(and(sc.cond, eq(orders.code, b.data.code), inArray(orders.status, [...LIVE]))).orderBy(sql`abs(extract(epoch from coalesce(${orders.scheduledAt}, ${orders.createdAt}) - now()))`).limit(1); // код мекеме ішінде қайталанбайды; бірнеше мекеменің кассиріне — уақыты жақыны
+      .where(and(sc.cond, b.data.venueId ? eq(branches.venueId, b.data.venueId) : undefined, eq(orders.code, b.data.code), inArray(orders.status, [...LIVE]))).orderBy(sql`abs(extract(epoch from coalesce(${orders.scheduledAt}, ${orders.createdAt}) - now()))`).limit(1); // код мекеме ішінде қайталанбайды; бірнеше мекеменің кассиріне — уақыты жақыны
     if (!row) return c.json({ ok: false, error: "code_not_found" }, 404);
     // Клиент дәл осы сәтте бас тартса (бірлігі қайтып кетсе) — берілмейді
     const [up] = await db.update(orders).set({ status: "done", doneAt: new Date(), doneBy: staff.id }).where(and(eq(orders.id, row.o.id), inArray(orders.status, [...LIVE]))).returning({ id: orders.id });
@@ -512,9 +526,9 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
 
   // Филиалдың касса QR-ы (басып шығаруға): тек осы мекеменің персоналына
   r.get("/venue/branches/:id/qr", async (c) => {
-    const vs = await staffVenues(c.get("user").id);
+    const sc = await staffScope(c.get("user").id);
     const [br] = await db.select().from(branches).where(eq(branches.id, c.req.param("id"))).limit(1);
-    if (!br || !vs.includes(br.venueId)) return c.json({ ok: false, error: "not_found" }, 404);
+    if (!br || !sc?.allows(br)) return c.json({ ok: false, error: "not_found" }, 404);
     // Жапсырма (Патша, 2026-11-22): тұрақты қысқа сілтеме — мекеме режимі қосулы болса ғана басып шығаруға береміз
     const [v] = await db.select({ en: venues.stickerEnabled }).from(venues).where(eq(venues.id, br.venueId)).limit(1);
     return c.json({ ok: true, qr: branchQr(br.id), address: br.address, sticker: v?.en && br.stickerCode ? stickerUrl(cfg, br.stickerCode) : null });

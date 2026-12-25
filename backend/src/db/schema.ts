@@ -258,6 +258,8 @@ export const packs = app.table("packs", {
   valueTotal: integer("value_total"),
   /** Бос сағат жеңілдігімен алынған пакет: терезе сатып алған сәттегідей сақталады { days, from, to, pct } */
   offPeak: jsonb("off_peak"),
+  /** Сатып алған сәттегі ұсыныс ережелерінің көшірмесі (0064_pack_rules_snapshot, #32.2) */
+  offerSnapshot: jsonb("offer_snapshot"),
   /** Автожаңарту (клиент өзі қосады): пакет біткенде сақталған картадан сол көлем қайта алынады */
   autoRenew: boolean("auto_renew").notNull().default(false),
   autoRenewCard: uuid("auto_renew_card"),

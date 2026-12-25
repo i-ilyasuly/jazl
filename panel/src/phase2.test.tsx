@@ -10,7 +10,7 @@ vi.mock("./i18n", () => {
 });
 vi.mock("./api", () => ({
   API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "",
-  read: () => null, write: () => {}, onSys: () => () => {}, sysState: () => null, me: () => ({ firstName: "Асан" }),
+  read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null, me: () => ({ firstName: "Асан" }),
 }));
 vi.mock("./venue", async (orig) => ({
   ...(await orig<typeof import("./venue")>()),

@@ -44,7 +44,7 @@ export type Order = {
   title?: string; titleRu?: string | null; titleEn?: string | null; offerSlug?: string; venue?: string; venueSlug?: string; kind?: string; address?: string; choice?: Record<string, string> | null;
   /** Мекеме жоспарланған уақытты жауып тастады: 2 сағат ережесінсіз тегін ауыстыруға не бас тартуға болады */ closed?: boolean;
 };
-export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null };
+export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null; packId?: string; offerSlug?: string };
 export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; orderOpen?: boolean; durationMin?: number; kind: string; until: string | null; today: string | null; hours: unknown;
   /** Жоспарлауға: мереке күндері, уақытша жабық болса — қашанға дейін, орын қалмаған уақыттар (ISO) */ holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null };
 

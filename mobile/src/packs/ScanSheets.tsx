@@ -14,6 +14,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useCatalog, useCatalogModel } from '@/catalog/api';
+import { isOfferSaleExpired, isOfferSoldOut } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
@@ -208,7 +209,7 @@ export function EmptyBody({ vm, onBuy, onSkip }: { vm: PackVM; onBuy: (size: Off
   const usable = size ? Math.min(bonus.data?.usable ?? 0, size.price) : 0;
   const total = vm.pack.unitsTotal;
   const saved = raw ? raw.regularUnitPrice * total - vm.pack.pricePaid : 0;
-  const can = Boolean(raw && raw.status === 'active' && size);
+  const can = Boolean(raw && raw.status === 'active' && !isOfferSaleExpired(raw) && !isOfferSoldOut(raw) && size);
   const sub = [tt('{0} {1} бәрін алдыңыз.', [total, vm.unitWord(total)]), saved > 0 ? tt('Бөлек алғаннан {0} үнемдедіңіз.', [money(saved)]) : null].filter(Boolean).join(' ');
   return (
     <View style={{ gap: z(16) }} testID="scan-empty">

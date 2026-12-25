@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { CheckCircle2, Clock, Minus, Plus, QrCode, RotateCcw, X } from "lucide-react";
+import { ApiError } from "../api";
 import { useL } from "../i18n";
 import { Card, Empty, Load, PageHead, Skeleton, useAction } from "../ui";
-import { dayMonth, hm, money, useCurrent, useData, V, type Paid, type QrState, type VOffer } from "../venue";
+import { clearCache, dayMonth, hm, loadStaff, money, useCurrent, useData, V, type Paid, type QrState, type VOffer } from "../venue";
 
 type Sess = { id: string; offer: VOffer; units: number; extra: number; branchId: string };
 
@@ -39,7 +40,7 @@ export default function Cashier() {
             )}
             <div className="field"><span>{L("Клиенттің пакеті", "Пакет клиента")}</span>
               <Load q={offers} skeleton={<Skeleton rows={3} />}>{(list) => {
-                const act = list.filter((o) => o.status === "active" || o.status === "paused" || (o.status === "ended" && (o.activePacks ?? 0) > 0));
+                const act = list.filter((o) => (o.status === "active" || o.status === "paused" || (o.status === "ended" && (o.activePacks ?? 0) > 0)) && (!o.branches?.length || !branchId || o.branches.includes(branchId)));
                 return act.length ? (
                   <div className="col" style={{ gap: 8 }}>{act.map((o) => (
                     <button key={o.id} disabled={!!sess} onClick={() => setOffer(o.id)} className="row" style={{ padding: 12, borderRadius: 12, textAlign: "left", background: offerId === o.id ? "var(--blue-soft)" : "var(--bg-surface)", border: `1px solid ${offerId === o.id ? "var(--blue)" : "var(--border)"}` }}>
@@ -86,10 +87,16 @@ function QrView({ s, onPaid, onCancel, onAgain }: { s: Sess; onPaid: (p: Paid) =
           shown.current = { code: r.code, exp: r.exp };
           setSvg(await QRCode.toString(r.payload, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } }));
         }
-      } catch { /* келесі айналым */ }
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
+          dead = true;
+          onCancel();
+          if (e.status === 403) { clearCache(); void loadStaff().catch(() => null); }
+        }
+      }
     };
     void poll();
-    const t = setInterval(() => { if (document.visibilityState === "visible") void poll(); }, 2000);
+    const t = setInterval(() => { if (!dead && document.visibilityState === "visible") void poll(); }, 2000);
     const c = setInterval(() => setNow(Date.now()), 1000);
     return () => { dead = true; clearInterval(t); clearInterval(c); };
   }, [s.id]); // eslint-disable-line react-hooks/exhaustive-deps

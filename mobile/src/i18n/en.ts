@@ -1550,4 +1550,11 @@ export const EN: Record<string, string> = {
   'Көру үшін кіріңіз': 'Sign in to view',
   'Тапсырыс табылмады': 'Order not found',
   'Қате': 'Error',
+  'Тек осы филиалда жарамды: {0}': 'Valid only at: {0}',
+  'Тек {0} филиалда жарамды': 'Valid only at {0} branches',
+  'Жарамды филиалдар: {0}': 'Valid branches: {0}',
+  'Тек 1 филиалда': '1 branch only',
+  '{0} филиалда': 'At {0} branches',
+  'Бұл пакетті дәл қазір сыйлау мүмкін емес.': 'This pack cannot be gifted right now.',
+  'Уақытша жабық': 'Temporarily closed',
 };

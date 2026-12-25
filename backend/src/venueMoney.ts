@@ -15,7 +15,9 @@ export async function accrued(db: Db, venueId: string, from?: Date | null, to?: 
        where b.venue_id = ${venueId} ${only} and r.cancelled_at is null and r.created_at >= ${f} and r.created_at < ${t}), 0)
     + coalesce((
       select sum(round(od.amount::numeric * (100 - od.fee_pct) / 100)) from app.orders od join app.branches b on b.id = od.branch_id
-       where b.venue_id = ${venueId} ${only} and od.status not in ('cancelled','failed') and od.created_at >= ${f} and od.created_at < ${t}), 0) as v`)).rows[0] as { v: string | number };
+       where b.venue_id = ${venueId} ${only} and od.status in ('done','missed')
+         and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${f}
+         and coalesce(od.done_at, od.scheduled_at, od.created_at) < ${t}), 0) as v`)).rows[0] as { v: string | number };
   return Math.round(Number(r.v));
 }
 
@@ -44,19 +46,21 @@ export async function payeesOf(db: Db, venueId: string): Promise<Payee[]> {
     where venue_id = ${venueId} order by is_main desc, created_at`)).rows as unknown as Payee[];
 }
 
-/** Алушы топтары: әр алушыға қай филиалдар тиесілі. Алушы тіркелмеген мекемеде — бір топ (payee: null), барлық филиал. */
+/** Алушы топтары: әр алушыға қай филиалдар тиесілі (өшірілген филиалдың бұрынғы табысы жоғалмас үшін олар да сақталады, #33.2). */
 export async function payeeGroups(db: Db, venueId: string) {
   const [ps, bs] = await Promise.all([
     payeesOf(db, venueId),
-    db.execute(sql`select id, address, payee_id as "payeeId" from app.branches where venue_id = ${venueId} and active order by created_at`),
+    db.execute(sql`select id, address, payee_id as "payeeId", active from app.branches b
+      where b.venue_id = ${venueId} and (b.active or exists (select 1 from app.redemptions r where r.branch_id = b.id and r.cancelled_at is null) or exists (select 1 from app.orders od where od.branch_id = b.id and od.status in ('done','missed')))
+      order by b.created_at`),
   ]);
   const main = ps.find((p) => p.isMain) ?? null;
-  const brs = bs.rows as { id: string; address: string; payeeId: string | null }[];
+  const brs = bs.rows as { id: string; address: string; payeeId: string | null; active: boolean }[];
   const keyOf = (pid: string | null) => (pid && ps.some((p) => p.id === pid) ? pid : main?.id ?? null);
-  const groups = (ps.length ? ps : [null]).map((p) => ({ payee: p, branches: brs.filter((b) => keyOf(b.payeeId) === (p?.id ?? null)).map(({ id, address }) => ({ id, address })) }));
+  const groups = (ps.length ? ps : [null]).map((p) => ({ payee: p, branches: brs.filter((b) => keyOf(b.payeeId) === (p?.id ?? null)).map(({ id, address, active }) => ({ id, address, active })) }));
   // Негізгі алушы жоқ, бірақ алушысы жоқ филиал бар — «Белгіленбеген» тобы
   const lost = brs.filter((b) => keyOf(b.payeeId) === null);
-  if (ps.length && lost.length) groups.push({ payee: null, branches: lost.map(({ id, address }) => ({ id, address })) });
+  if (ps.length && lost.length) groups.push({ payee: null, branches: lost.map(({ id, address, active }) => ({ id, address, active })) });
   return groups;
 }
 

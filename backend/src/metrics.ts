@@ -50,7 +50,7 @@ export async function metricsReport(db: Db, defaultFee: number, days: number) {
   const earned = (a: ReturnType<typeof sql>, b: ReturnType<typeof sql>) => one<{ revenue: number; units: number; value: number }>(sql`
     select coalesce(sum(round(x.amount * x.fee_pct / 100.0)), 0)::int as revenue, coalesce(sum(x.units), 0)::int as units, coalesce(sum(x.amount), 0)::int as value from (
       select coalesce(amount, 0) as amount, coalesce(fee_pct, 0) as fee_pct, units::int as units from app.redemptions where cancelled_at is null and created_at >= ${a} and created_at < ${b}
-      union all select coalesce(amount, 0), coalesce(fee_pct, 0), 1 from app.orders where status not in ('cancelled','failed') and created_at >= ${a} and created_at < ${b}) x`);
+      union all select coalesce(amount, 0), coalesce(fee_pct, 0), 1 from app.orders where status in ('done','missed') and coalesce(done_at, scheduled_at, created_at) >= ${a} and coalesce(done_at, scheduled_at, created_at) < ${b}) x`);
   const newBuyers = (a: ReturnType<typeof sql>, b: ReturnType<typeof sql>) => one<{ n: number }>(sql`
     select count(*)::int as n from (select user_id, min(created_at) as f from app.packs p where ${SOLD} and p.source = 'purchase' group by user_id) t where f >= ${a} and f < ${b}`);
   const newUsers = (a: ReturnType<typeof sql>, b: ReturnType<typeof sql>) => one<{ n: number }>(sql`select count(*)::int as n from app.users where created_at >= ${a} and created_at < ${b}`);
@@ -70,7 +70,7 @@ export async function metricsReport(db: Db, defaultFee: number, days: number) {
       (select count(distinct user_id) from app.client_events ce where ce.kind = 'open' and (ce.created_at at time zone ${TZ})::date = g.d)::int as dau,
       (select coalesce(sum(p.price_paid), 0) from app.packs p where ${SOLD} and (p.created_at at time zone ${TZ})::date = g.d)::int as gmv,
       ((select coalesce(sum(units), 0) from app.redemptions r where r.cancelled_at is null and (r.created_at at time zone ${TZ})::date = g.d)
-        + (select count(*) from app.orders od where od.status not in ('cancelled','failed') and (od.created_at at time zone ${TZ})::date = g.d))::int as units,
+        + (select count(*) from app.orders od where od.status in ('done','missed') and (coalesce(od.done_at, od.scheduled_at, od.created_at) at time zone ${TZ})::date = g.d))::int as units,
       (select count(*) from app.users u where (u.created_at at time zone ${TZ})::date = g.d)::int as users
     from g order by g.d`);
 
@@ -102,7 +102,7 @@ export async function metricsReport(db: Db, defaultFee: number, days: number) {
   // ── Unit economics: LTV, CAC, LTV/CAC, қайтарылу мерзімі ──
   const life = await one<{ gmv: number; revenue: number; buyers: number }>(sql`select
     (select coalesce(sum(p.price_paid), 0) from app.packs p where ${SOLD})::int as gmv,
-    (select coalesce(sum(round(x.amount * x.fee_pct / 100.0)), 0) from (select coalesce(amount,0) as amount, coalesce(fee_pct,0) as fee_pct from app.redemptions where cancelled_at is null union all select coalesce(amount,0), coalesce(fee_pct,0) from app.orders where status not in ('cancelled','failed')) x)::int as revenue,
+    (select coalesce(sum(round(x.amount * x.fee_pct / 100.0)), 0) from (select coalesce(amount,0) as amount, coalesce(fee_pct,0) as fee_pct from app.redemptions where cancelled_at is null union all select coalesce(amount,0), coalesce(fee_pct,0) from app.orders where status in ('done','missed')) x)::int as revenue,
     (select count(distinct user_id) from app.packs p where ${SOLD} and p.source = 'purchase')::int as buyers`);
   const fin = await one<{ mkt: number; mkt_prev: number; cost: number; cost30: number; mkt30: number; cash: number | null; cash_day: string | null }>(sql`select
     (select coalesce(sum(amount), 0) from app.finance_entries where kind = 'marketing' and day >= ${fromDay})::int as mkt,
@@ -188,11 +188,11 @@ export async function metricsReport(db: Db, defaultFee: number, days: number) {
   const hours = await rows<{ h: number; n: number }>(sql`
     select extract(hour from created_at at time zone ${TZ})::int as h, sum(n)::int as n from (
       select created_at, units::int as n from app.redemptions where cancelled_at is null and created_at >= ${from}
-      union all select created_at, 1 from app.orders where status not in ('cancelled','failed') and created_at >= ${from}) x group by 1 order by 1`);
+      union all select coalesce(done_at, scheduled_at, created_at), 1 from app.orders where status in ('done','missed') and coalesce(done_at, scheduled_at, created_at) >= ${from}) x group by 1 order by 1`);
   const weekdays = await rows<{ d: number; n: number }>(sql`
     select extract(isodow from created_at at time zone ${TZ})::int as d, sum(n)::int as n from (
       select created_at, units::int as n from app.redemptions where cancelled_at is null and created_at >= ${from}
-      union all select created_at, 1 from app.orders where status not in ('cancelled','failed') and created_at >= ${from}) x group by 1 order by 1`);
+      union all select coalesce(done_at, scheduled_at, created_at), 1 from app.orders where status in ('done','missed') and coalesce(done_at, scheduled_at, created_at) >= ${from}) x group by 1 order by 1`);
 
   // ── Сұраныс: не іздейді, нені таппайды ──
   const searches = await rows<{ q: string; n: number; users: number; zero: number }>(sql`

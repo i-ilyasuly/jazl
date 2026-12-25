@@ -113,7 +113,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
         daysLeft: Math.max(0, Math.ceil((graceEnd - now) / 86400_000)), amount: x.bonus_amount ?? x.left_value };
     });
     // Күйгендері — бөлек тізімде (burned): бұрынғы беттер items ішінен тек waiting, bonus, carried күйлерін таниды, беймәлім күй келсе бет ашылмай қалар еді
-    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    const month = new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 7)}-01T00:00:00+05:00`);
     const waiting = items.filter((x) => x.state === "waiting");
     const since = (st: string) => items.filter((x) => x.state === st && new Date(x.expiredAt).getTime() + grace * 86400_000 >= month.getTime());
     const bonus = since("bonus"), burned = since("burned");

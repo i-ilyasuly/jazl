@@ -37,7 +37,7 @@ export const orderDurMs = (type: "now" | "plan", details?: unknown): number => {
 export interface Booking { from: number; to: number }
 /** Филиалдың алдағы жазылулары. except — ауыстырылып жатқан жоспар (өз орнын «бос емес» деп санамаймыз) */
 export async function bookingsOf(db: Q, branchId: string, except?: string): Promise<Booking[]> {
-  const list = await rows<{ at: Date; details: unknown }>(db, sql`select o.scheduled_at as at, f.details from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
+  const list = await rows<{ at: Date; details: unknown }>(db, sql`select o.scheduled_at as at, case when p.offer_snapshot ? 'portion' then p.offer_snapshot else f.details end as details from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
     where o.branch_id = ${branchId} and o.type = 'plan' and o.status in ('sent','accepted','ready') and o.scheduled_at > now() - interval '8 hours' ${except ? sql`and o.id <> ${except}` : sql``}`);
   return list.map((x) => { const from = new Date(x.at).getTime(); return { from, to: from + serviceMs(x.details) }; });
 }
@@ -105,7 +105,7 @@ export const isEverClosed = async (db: Q, id: string) => (await rows(db, sql`sel
 /** Тапсырыс/жоспар дәл қазір филиалдың жабық уақытына түсіп тұр ма (нақты кесте бойынша) */
 export async function isOrderClosedNow(db: Q, o: { id: string; type: string; scheduled_at: Date | null; pack_id: string; branch_id?: string }): Promise<boolean> {
   const [x] = await rows<{ active: boolean; hours: unknown; is_247: boolean; closed_until: Date | null; closed_reason: string | null; holidays: unknown; details: unknown }>(db, sql`
-    select b.active, b.hours, b.is_247, b.closed_until, b.closed_reason, b.holidays, f.details
+    select b.active, b.hours, b.is_247, b.closed_until, b.closed_reason, b.holidays, case when p.offer_snapshot ? 'portion' then p.offer_snapshot else f.details end as details
     from app.orders o join app.branches b on b.id = o.branch_id join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
     where o.id = ${o.id} limit 1`);
   if (!x) return false;
@@ -120,11 +120,12 @@ export async function markClosedPlans(db: Db, branchId: string, notify?: Notifie
   const [br] = await db.select().from(branches).where(eq(branches.id, branchId)).limit(1);
   if (!br) return 0;
   let n = 0;
+  // Филиал біржола өшірілсе (!br.active), уақыты келіп қалған тірі жоспарларды да қамтимыз (#32.3)
   const list = await rows<{ id: string; type: string; at: Date | null; details: unknown }>(db, sql`
-    select o.id, o.type, o.scheduled_at as at, f.details
+    select o.id, o.type, o.scheduled_at as at, case when p.offer_snapshot ? 'portion' then p.offer_snapshot else f.details end as details
     from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
     where o.branch_id = ${branchId} and o.status in ('sent','accepted','ready')
-      and ((o.type = 'plan' and o.scheduled_at > now()) or o.type = 'now')
+      ${br.active ? sql`and ((o.type = 'plan' and o.scheduled_at > now()) or o.type = 'now')` : sql``}
     order by coalesce(o.scheduled_at, o.created_at)`);
   for (const o of list) {
     const open = br.active && (o.type === "plan" && o.at ? branchOpenFor(br, new Date(o.at), serviceMs(o.details)) : branchStatus(br).open);
@@ -145,7 +146,7 @@ export async function syncReopenedOrders(db: Db, branchId: string, notify?: Noti
   if (!br || !br.active) return 0;
   let n = 0;
   const list = await rows<{ id: string; type: string; at: Date | null; details: unknown }>(db, sql`
-    select o.id, o.type, o.scheduled_at as at, f.details
+    select o.id, o.type, o.scheduled_at as at, case when p.offer_snapshot ? 'portion' then p.offer_snapshot else f.details end as details
     from app.orders o join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
     where o.branch_id = ${branchId} and o.status in ('sent','accepted','ready')
       and exists (select 1 from app.notify_log l where l.key = ${closedKey("")} || o.id::text)

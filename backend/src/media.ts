@@ -10,11 +10,12 @@ import type { Config } from "./config.js";
 import type { Kind } from "./categories.js";
 import { MAX_BYTES as PHOTO_MAX_BYTES, askGemini, decide, inspect, technicalWarnings, type PhotoCode, type PhotoResult } from "./photoCheck.js";
 
-export type MediaKind = "offer" | "logo" | "cover";
+export type MediaKind = "offer" | "logo" | "cover" | "gallery";
 const SIZES: Record<MediaKind, { w: number; h: number; fit: "cover" | "inside" }> = {
   offer: { w: 1600, h: 1200, fit: "cover" }, // 4:3 (Figma «Негізгі фото»)
   logo: { w: 512, h: 512, fit: "cover" },
   cover: { w: 1600, h: 640, fit: "cover" },
+  gallery: { w: 1600, h: 1200, fit: "inside" },
 };
 export const MAX_BYTES = PHOTO_MAX_BYTES; // 10 МБ (Патша, 2026-12-06): телефон суреттері 5 МБ-тан асады
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);

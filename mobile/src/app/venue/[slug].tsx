@@ -22,9 +22,9 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useAppConfig } from '@/auth/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { closedText, fmtKm, isOpen, type OfferVM } from '@/catalog/model';
+import { almaty, branchOpenStatus, closedText, fmtKm, isOpen, type OfferVM } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
-import type { Hours, SrvBranch } from '@/catalog/types';
+import type { SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
 import { content, decimal, money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
@@ -49,15 +49,24 @@ const LOGO_BG = fixed.venueLogoBg; // Figma: логотипі жоқ мекем�
 type Tab = 'offers' | 'about' | 'reviews';
 type Review = { name: string; stars: number; text: string | null; at: string };
 
-function hoursText(h: Hours, t: (k: string) => string): { schedule: string | null; closes: string | null } {
-  if (!h) return { schedule: null, closes: null };
-  if (Array.isArray(h.daily)) return { schedule: `${t('Күн сайын')} ${h.daily[0]}–${h.daily[1]}`, closes: h.daily[1] };
-  if (Array.isArray(h.days) && h.days.length === 7) {
-    const dow = (new Date().getDay() + 6) % 7, d = h.days[dow];
-    const same = h.days.every((x) => x.on && x.open === h.days![0].open && x.close === h.days![0].close);
-    return { schedule: same ? `${t('Күн сайын')} ${d.open}–${d.close}` : d.on ? `${t('Бүгін')} ${d.open}–${d.close}` : t('Бүгін жабық'), closes: d.on ? d.close : null };
+function branchHoursText(b: SrvBranch | null, t: (k: string) => string, now = new Date()): { schedule: string | null; closes: string | null; is247: boolean } {
+  if (!b) return { schedule: null, closes: null, is247: false };
+  const st = branchOpenStatus(b, now);
+  const p = almaty(now);
+  const hol = (b.holidays ?? []).find((x) => x.from <= p.date && p.date <= x.to);
+  if (hol) {
+    return { schedule: hol.closed || !hol.open || !hol.close ? t('Бүгін жабық') : `${t('Бүгін')} ${hol.open}–${hol.close}`, closes: st.closes ?? null, is247: false };
   }
-  return { schedule: null, closes: null };
+  if (b.is247) return { schedule: '24/7', closes: null, is247: true };
+  const h = b.hours;
+  if (!h) return { schedule: null, closes: null, is247: false };
+  if (Array.isArray(h.daily)) return { schedule: `${t('Күн сайын')} ${h.daily[0]}–${h.daily[1]}`, closes: st.closes ?? null, is247: false };
+  if (Array.isArray(h.days) && h.days.length === 7) {
+    const d = h.days[p.dow];
+    const same = h.days.every((x) => x.on && x.open === h.days![0].open && x.close === h.days![0].close);
+    return { schedule: same ? `${t('Күн сайын')} ${d.open}–${d.close}` : d.on ? `${t('Бүгін')} ${d.open}–${d.close}` : t('Бүгін жабық'), closes: st.closes ?? null, is247: false };
+  }
+  return { schedule: null, closes: null, is247: false };
 }
 
 export default function VenueScreen() {
@@ -113,8 +122,8 @@ export default function VenueScreen() {
     );
   }
   const branch = vm?.branch ?? v.branches[0] ?? null;
-  const open = branch ? isOpen(branch.hours) : null;
-  const ht = hoursText(branch?.hours ?? null, t);
+  const open = branch ? isOpen(branch) : null;
+  const ht = branchHoursText(branch, t);
   const cover = v.coverUrl ?? offers[0]?.photo ?? null;
   const phone = v.branches.find((b) => b.phone)?.phone ?? null;
   const directions = (b: SrvBranch | null = branch) => {
@@ -187,8 +196,8 @@ export default function VenueScreen() {
             <View style={S.meta} testID="venue-meta">
               {v.rating ? <Text type="bodyStrong">{`★ ${decimal(v.rating)}`}</Text> : null}
               {v.rating || meta.length ? <Text type="caption" color="ink2">{[v.rating ? `(${v.reviewsCount})` : null, ...meta].filter(Boolean).join(' · ') + (open != null ? ' ·' : '')}</Text> : null}
-              {open != null ? <Text type="caption" color={open ? 'success' : 'dDanger'}>{open ? t('Ашық') : (closedText(branch!.hours, lang) ?? t('Жабық'))}</Text> : null}
-              {open && ht.closes ? <Text type="caption" color="ink2">{tt('{0}-ге дейін', [ht.closes])}</Text> : null}
+              {open != null ? <Text type="caption" color={open ? 'success' : 'dDanger'}>{open ? t('Ашық') : (closedText(branch!, lang) ?? t('Жабық'))}</Text> : null}
+              {open && ht.is247 ? <Text type="caption" color="ink2">24/7</Text> : open && ht.closes ? <Text type="caption" color="ink2">{tt('{0}-ге дейін', [ht.closes])}</Text> : null}
             </View>
           </View>
 
@@ -220,8 +229,8 @@ export default function VenueScreen() {
 
           {tab === 'offers' ? (
             <>
-              {offers.map((o) => <VenueOffer key={o.slug} o={o} top={o.slug === top} />)}
-              {v.branches.length > 1 ? (
+              {offers.map((o) => <VenueOffer key={o.slug} o={o} top={o.slug === top} totalBranches={v.branches.length} />)}
+              {v.branches.length > 1 && offers.every((o) => !o.branches?.length || o.branches.length >= v.branches.length) ? (
                 <Pressable testID="venue-branches" onPress={() => setTab('about')} accessibilityRole="button" scaleTo={0.98} style={[S.note, { backgroundColor: c.dSurface }]}>
                   <Text type="caption" style={{ flex: 1 }}>{v.branches.length === 2 ? t('Пакет екі филиалда да жарамды') : tt('Пакет барлық {0} филиалда жарамды', [v.branches.length])}</Text>
                   <Text type="caption" color="accentInk">{`${t('Филиалдар')} ›`}</Text>
@@ -310,7 +319,7 @@ export default function VenueScreen() {
 }
 
 /** Ұсыныс карточкасы (Figma «Ұсыныс · Тойымды»): surface, бұрыш 16, шегініс 12, аралығы 14; фото 96 (бұрыш 12); мәтін бағаны аралығы 4 */
-function VenueOffer({ o, top }: { o: OfferVM; top: boolean }) {
+function VenueOffer({ o, top, totalBranches }: { o: OfferVM; top: boolean; totalBranches: number }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const k = usePageScale();
@@ -318,6 +327,7 @@ function VenueOffer({ o, top }: { o: OfferVM; top: boolean }) {
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const fav = favs.has(o.slug);
+  const brLim = o.branches?.length && totalBranches > 1 && o.branches.length < totalBranches ? o.branches.length : null;
   return (
     <Pressable testID={`venue-offer-${o.slug}`} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} scaleTo={0.98} accessibilityRole="button"
       accessibilityLabel={`${o.name}, ${money(o.price)}`} style={[S.card, { backgroundColor: c.dSurface }]}>
@@ -339,7 +349,7 @@ function VenueOffer({ o, top }: { o: OfferVM; top: boolean }) {
           {o.oldPrice > o.price ? <View><Strike type="caption">{money(o.oldPrice)}</Strike></View> : null}
           {o.discount > 0 ? <View style={[S.pill, { alignSelf: 'center', backgroundColor: c.successSoft }]}><Text type="micro" color="success">{`−${o.discount}%`}</Text></View> : null}
         </View>
-        <Text type="micro" color="ink3" numberOfLines={1}>{[`${money(o.unitPrice)} / ${o.unitWord}`, o.sold > 0 ? tt('{0} адам алды', [o.sold]) : null].filter(Boolean).join(' · ')}</Text>
+        <Text type="micro" color="ink3" numberOfLines={1}>{[`${money(o.unitPrice)} / ${o.unitWord}`, o.sold > 0 ? tt('{0} адам алды', [o.sold]) : null, brLim ? (brLim === 1 ? t('Тек 1 филиалда') : tt('{0} филиалда', [brLim])) : null].filter(Boolean).join(' · ')}</Text>
       </View>
     </Pressable>
   );

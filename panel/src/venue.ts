@@ -1,6 +1,6 @@
 // Мекеме деректері: түрлер (сервер: backend/src/routes/venue.ts), сұраулар, таңдалған мекеме, пішімдеу.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, post, put, API_BASE, session } from "./api";
+import { api, ApiError, onForbidden, post, put, API_BASE, session } from "./api";
 import { getLang, L } from "./i18n";
 
 export type Role = "owner" | "manager" | "cashier";
@@ -14,7 +14,7 @@ export interface Use { id: string; kind: "scan" | "order"; at: string; units: nu
 export interface Dashboard { total?: number; record?: number; offers?: number; cashiers?: number; complaints?: number; today: number; yesterday: number; series: number[]; revenueToday: number; revenueYesterday: number; cashierToday: number; cashierRevenue: number; activePacks: number; unitsLeft: number; recent: Use[] }
 export interface VOrder { id: string; no: number; type: "now" | "plan"; status: string; scheduledAt: string | null; courier: boolean; title: string; customer: string; branch: string; branchId: string; createdAt: string; code: string; slug: string; doneAt: string | null; choice?: Record<string, string> | null }
 export type OfferStatus = "active" | "paused" | "draft" | "review" | "ended";
-export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; activePacks?: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number }
+export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; activePacks?: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number; stoppedByAdmin?: boolean; branches?: string[] | null }
 /** Қосымша мүмкіндіктер (сервердегі settings.features). Мән келмесе — өшірулі */
 export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree" | "installment", boolean>>;
 /** carry мен extend — серверде сақталған мән: өңдегенде өзгермей қайтады */
@@ -22,7 +22,7 @@ export interface OfferRules { carry: boolean; extend: boolean; preorder: boolean
 /** Клиент тапсырыста таңдайтын нәрсе (соус, сусын, сүт): топ пен нұсқалары. Орысша нұсқалар саны қазақшасымен тең */
 export interface Choice { key: string; title: string; titleRu?: string | null; titleEn?: string | null; items: string[]; itemsRu?: string[] | null; itemsEn?: string[] | null }
 export interface OfferFull {
-  id: string; slug: string; title: string; titleRu: string | null; titleEn?: string | null; kind: string; status: OfferStatus; reviewNote: string | null; category: string | null; about: string; aboutRu: string | null;
+  id: string; slug: string; title: string; titleRu: string | null; titleEn?: string | null; kind: string; status: OfferStatus; stoppedByAdmin?: boolean; reviewNote: string | { text: string; field?: string; at?: string } | null; category: string | null; about: string; aboutRu: string | null;
   packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string[]; composition: string; compositionRu: string;
   aboutEn?: unknown; compositionEn?: string; packNameEn?: string; bonusEn?: string; perkEn?: string; portion: { value: number; unit: string } | null; choices?: Choice[] | null;
   soldMonth: number; regularUnitPrice: number; validDays: number; photos: string[]; rules: OfferRules; sizes: { units: number; price: number; sold: number }[];
@@ -93,10 +93,10 @@ export const V = {
     const r = await api<Response>(`/v1/venue/${vid}/history.csv${q({ days, branch })}`, { raw: true });
     const blob = await r.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `medeo-history-${days}d.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
-  orders: () => api<{ orders: VOrder[] }>("/v1/venue/orders").then((r) => r.orders),
+  orders: (vid?: string) => api<{ orders: VOrder[] }>(`/v1/venue/orders${q({ venue: vid })}`).then((r) => r.orders),
   order: (vid: string, id: string) => api<{ order: VOrder & { amount: number; venueAmount: number } }>(`/v1/venue/${vid}/orders/${id}`).then((r) => r.order),
   setOrderStatus: (id: string, status: "accepted" | "ready" | "missed") => post(`/v1/venue/orders/${id}/status`, { status }),
-  verify: (code: string) => post<{ order: { no: number; title: string; customer: string } }>("/v1/venue/orders/verify", { code }),
+  verify: (code: string, vid?: string) => post<{ order: { no: number; title: string; customer: string } }>("/v1/venue/orders/verify", { code, ...(vid ? { venueId: vid } : {}) }),
   offers: (vid: string) => api<{ offers: VOffer[] }>(`/v1/venue/${vid}/offers`).then((r) => r.offers),
   offer: (vid: string, id: string) => api<{ offer: OfferFull }>(`/v1/venue/${vid}/offers/${id}`).then((r) => r.offer),
   createOffer: (vid: string, body: object) => post<{ offer: { id: string; status: OfferStatus } }>(`/v1/venue/${vid}/offers`, body).then((r) => r.offer),
@@ -104,7 +104,7 @@ export const V = {
   offerStatus: (vid: string, id: string, status: "active" | "paused") => post(`/v1/venue/${vid}/offers/${id}/status`, { status }),
   offerPrice: (vid: string, id: string, units: number, price: number, confirmDrop?: boolean) => post(`/v1/venue/${vid}/offers/${id}/price`, { units, price, ...(confirmDrop ? { confirmDrop } : {}) }),
   offerRemove: (vid: string, id: string) => post(`/v1/venue/${vid}/offers/${id}/remove`),
-  media: async (vid: string, file: File, kind: "offer" | "logo" | "cover") => {
+  media: async (vid: string, file: File, kind: "offer" | "logo" | "cover" | "gallery") => {
     const r = await api<{ url: string }>(`/v1/venue/${vid}/media?kind=${kind}`, { method: "POST", body: file, headers: { "Content-Type": file.type } });
     return r.url;
   },
@@ -166,7 +166,7 @@ export function useData<T>(key: string | null, fetcher: () => Promise<T>): { dat
     const k = keyRef.current; if (!k) return;
     setLoading(true);
     try { const v = await fRef.current(); cache.set(k, v); if (keyRef.current === k) { setData(v); setError(null); } }
-    catch (e) { if (keyRef.current === k) setError(e); }
+    catch (e) { if (keyRef.current === k) { if (e instanceof ApiError && e.status === 403) { cache.delete(k); setData(null); } setError(e); } }
     finally { if (keyRef.current === k) setLoading(false); }
   }, []);
   const set = useCallback((v: T) => { if (keyRef.current) cache.set(keyRef.current, v); setData(v); }, []);
@@ -174,6 +174,7 @@ export function useData<T>(key: string | null, fetcher: () => Promise<T>): { dat
   return { data, error, loading, reload, set };
 }
 export const clearCache = () => cache.clear();
+onForbidden(() => { clearCache(); void loadStaff().catch(() => null); });
 
 // ── Пішімдеу (Алматы уақыты) ──
 const tz = { timeZone: "Asia/Almaty" } as const;

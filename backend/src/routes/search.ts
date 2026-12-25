@@ -7,9 +7,21 @@
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
+import { branchDisplayStatus } from "../hours.js";
 
 const num = (v: string | undefined, min: number, max: number) => { const n = Number(v); return v !== undefined && v !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null; };
 const KINDS = new Set(["food", "coffee", "hair"]);
+const MONTH = sql`(date_trunc('month', now() at time zone 'Asia/Almaty') at time zone 'Asia/Almaty')`;
+const HOLDS = sql`p.status <> 'refunded' and p.source <> 'carry' and p.created_at >= ${MONTH}
+  and (p.status <> 'pending_payment' or (p.created_at > now() - interval '2 hours'
+    and exists (select 1 from app.payments y where (y.pack_id = p.id or (y.meta->'packIds') @> to_jsonb(p.id::text)) and y.status in ('created','pending'))))`;
+const SELLABLE = sql`f.status = 'active'
+  and (f.rules->>'saleUntil' is null or (f.rules->>'saleUntil')::date >= (now() at time zone 'Asia/Almaty')::date)
+  and (case when jsonb_typeof(f.rules->'monthlyLimit') = 'number' and (f.rules->>'monthlyLimit')::int > 0
+       then (select count(*) from app.packs p where p.offer_id = f.id and ${HOLDS}) < (f.rules->>'monthlyLimit')::int
+       else true end)`;
+const BRANCH_ALLOWED = sql`(case when jsonb_typeof(f.rules->'branches') = 'array' and jsonb_array_length(f.rules->'branches') > 0
+  then (f.rules->'branches') @> to_jsonb(b.id::text) else true end)`;
 
 export function searchRoutes(db: Db) {
   const r = new Hono();
@@ -20,6 +32,7 @@ export function searchRoutes(db: Db) {
     const kind = c.req.query("kind"); const k = kind && KINDS.has(kind) ? kind : null;
     const cityQ = (c.req.query("city") ?? "").trim().toLowerCase();
     const city = /^[a-z0-9_-]{2,40}$/.test(cityQ) ? cityQ : null;
+    const openNow = c.req.query("openNow") === "1" || c.req.query("open") === "1";
     const lat = num(c.req.query("lat"), -90, 90), lng = num(c.req.query("lng"), -180, 180);
     const geo = lat !== null && lng !== null;
     const sortQ = c.req.query("sort") ?? (geo ? "distance" : "popular");
@@ -28,25 +41,41 @@ export function searchRoutes(db: Db) {
     const like = `%${q.replace(/[%_\\]/g, (m) => "\\" + m)}%`;
     const dist = geo ? sql`(6371 * 2 * asin(sqrt(power(sin(radians(b.lat - ${lat}) / 2), 2) + cos(radians(${lat})) * cos(radians(b.lat)) * power(sin(radians(b.lng - ${lng}) / 2), 2))))` : sql`null::float`;
     const order = { distance: sql`distance_km asc nulls last`, price: sql`price asc`, discount: sql`discount_pct desc`, new: sql`created_at desc`, popular: sql`promoted desc, sold desc` }[sort as "popular"];
-    const list = await rows<{ slug: string; title: string; title_ru: string | null; kind: string; category: string | null; price: number; units: number; unit_name: string; discount_pct: number;
-      photo: string | null; promoted: boolean; status: string; created_at: Date; sold: number; v_slug: string; v_name: string; rating: number | null; reviews: number;
-      distance_km: number | null; branch_id: string | null; address: string | null; blat: number | null; blng: number | null; total: number }>(sql`
+    const now = new Date();
+    const rawList = await rows<{ id: string; slug: string; title: string; title_ru: string | null; kind: string; category: string | null; price: number; units: number; unit_name: string; discount_pct: number;
+      photo: string | null; promoted: boolean; status: string; created_at: Date; sold: number; v_id: string; v_slug: string; v_name: string; rating: number | null; reviews: number;
+      distance_km: number | null; branch_id: string | null; address: string | null; blat: number | null; blng: number | null; only_branches: string[] | null }>(sql`
       with base as (
-        select f.slug, f.title, f.title_ru, f.kind, f.category, f.price, f.units, f.unit_name, f.photos[1] as photo, f.promoted, f.status, f.created_at,
+        select f.id, f.slug, f.title, f.title_ru, f.kind, f.category, f.price, f.units, f.unit_name, f.photos[1] as photo, f.promoted, f.status, f.created_at,
+          f.rules->'branches' as only_branches,
           greatest(0, round((1 - f.price::numeric / nullif(f.regular_unit_price * f.units, 0)) * 100))::int as discount_pct,
           (select count(*) from app.packs p where p.offer_id = f.id and p.status not in ('pending_payment', 'refunded') and p.source <> 'carry')::int as sold,
-          v.slug as v_slug, v.name as v_name, v.rating, v.reviews_count as reviews,
+          v.id as v_id, v.slug as v_slug, v.name as v_name, v.rating, v.reviews_count as reviews,
           nb.id as branch_id, nb.address, nb.lat as blat, nb.lng as blng, nb.d as distance_km
         from app.offers f join app.venues v on v.id = f.venue_id
         left join lateral (select b.id, b.address, b.lat, b.lng, ${dist} as d from app.branches b
-          where b.venue_id = v.id and b.active and b.lat is not null order by d asc nulls last limit 1) nb on true
-        where f.status = 'active' and v.status = 'active'
+          where b.venue_id = v.id and b.active and ${BRANCH_ALLOWED} and b.lat is not null order by d asc nulls last limit 1) nb on true
+        where ${SELLABLE} and v.status = 'active'
           ${city ? sql`and v.city = ${city}` : sql``}
           ${k ? sql`and f.kind = ${k}` : sql``}
           ${q ? sql`and (lower(f.title) like ${like} or lower(coalesce(f.title_ru, '')) like ${like} or lower(coalesce(f.category, '')) like ${like} or lower(v.name) like ${like})` : sql``}
       )
-      select *, count(*) over ()::int as total from base order by ${order}, slug limit ${limit} offset ${offset}`);
-    const total = list[0]?.total ?? 0;
+      select * from base order by ${order}, slug`);
+    let filtered = rawList;
+    if (openNow && rawList.length) {
+      const vIds = [...new Set(rawList.map((x) => x.v_id))];
+      const brRows = await rows<{ id: string; venue_id: string; hours: unknown; is_247: boolean; closed_until: Date | null; closed_reason: string | null; holidays: unknown }>(sql`
+        select id, venue_id, hours, is_247, closed_until, closed_reason, holidays from app.branches where active and venue_id in (${sql.join(vIds.map((id) => sql`${id}`), sql`, `)})`);
+      const openSet = new Set(brRows.filter((b) => branchDisplayStatus({ hours: b.hours, is247: b.is_247, closedUntil: b.closed_until ? new Date(b.closed_until) : null, closedReason: b.closed_reason, holidays: b.holidays }, now).open).map((b) => b.id));
+      const byVenue = new Map<string, string[]>();
+      for (const b of brRows) { const arr = byVenue.get(b.venue_id) ?? []; arr.push(b.id); byVenue.set(b.venue_id, arr); }
+      filtered = rawList.filter((x) => {
+        const allow = Array.isArray(x.only_branches) && x.only_branches.length ? x.only_branches : (byVenue.get(x.v_id) ?? []);
+        return allow.some((id) => openSet.has(id));
+      });
+    }
+    const total = filtered.length;
+    const list = filtered.slice(offset, offset + limit);
     return c.json({
       ok: true, sort, total, next: offset + list.length < total ? offset + list.length : null,
       items: list.map((x) => ({ slug: x.slug, title: x.title, titleRu: x.title_ru, kind: x.kind, category: x.category, price: x.price, units: x.units, unitName: x.unit_name,
@@ -65,16 +94,22 @@ export function searchRoutes(db: Db) {
     const kind = c.req.query("kind"); const k = kind && KINDS.has(kind) ? kind : null;
     const cityQ = (c.req.query("city") ?? "").trim().toLowerCase();
     const city = /^[a-z0-9_-]{2,40}$/.test(cityQ) ? cityQ : null;
-    const pins = await rows<{ branch_id: string; lat: number; lng: number; address: string; slug: string; name: string; kind: string; logo_url: string | null; offers: number; from_price: number | null; max_discount: number | null }>(sql`
-      select b.id as branch_id, b.lat, b.lng, b.address, v.slug, v.name, v.kind, v.logo_url,
+    const openNow = c.req.query("openNow") === "1" || c.req.query("open") === "1";
+    const pins = await rows<{ branch_id: string; lat: number; lng: number; address: string; slug: string; name: string; kind: string; logo_url: string | null; offers: number; from_price: number | null; max_discount: number | null;
+      hours: unknown; is_247: boolean; closed_until: Date | null; closed_reason: string | null; holidays: unknown }>(sql`
+      select b.id as branch_id, b.lat, b.lng, b.address, b.hours, b.is_247, b.closed_until, b.closed_reason, b.holidays, v.slug, v.name, v.kind, v.logo_url,
         count(f.id)::int as offers, min(f.price)::int as from_price,
         max(greatest(0, round((1 - f.price::numeric / nullif(f.regular_unit_price * f.units, 0)) * 100)))::int as max_discount
-      from app.branches b join app.venues v on v.id = b.venue_id join app.offers f on f.venue_id = v.id and f.status = 'active'
+      from app.branches b join app.venues v on v.id = b.venue_id join app.offers f on f.venue_id = v.id and ${SELLABLE} and ${BRANCH_ALLOWED}
       where b.active and v.status = 'active' and b.lat between ${minLat} and ${maxLat} and b.lng between ${minLng} and ${maxLng} ${city ? sql`and v.city = ${city}` : sql``} ${k ? sql`and v.kind = ${k}` : sql``}
       group by b.id, v.id limit 500`);
-    return c.json({ ok: true, pins: pins.map((p) => ({ branchId: p.branch_id, lat: p.lat, lng: p.lng, address: p.address,
-      venue: { slug: p.slug, name: p.name, kind: p.kind, logoUrl: p.logo_url }, offers: p.offers, fromPrice: p.from_price, maxDiscount: p.max_discount })) },
-      200, { "Cache-Control": "public, max-age=60" });
+    const now = new Date();
+    const mapped = pins.map((p) => ({
+      open: branchDisplayStatus({ hours: p.hours, is247: p.is_247, closedUntil: p.closed_until ? new Date(p.closed_until) : null, closedReason: p.closed_reason, holidays: p.holidays }, now).open,
+      branchId: p.branch_id, lat: p.lat, lng: p.lng, address: p.address,
+      venue: { slug: p.slug, name: p.name, kind: p.kind, logoUrl: p.logo_url }, offers: p.offers, fromPrice: p.from_price, maxDiscount: p.max_discount,
+    }));
+    return c.json({ ok: true, pins: openNow ? mapped.filter((p) => p.open) : mapped }, 200, { "Cache-Control": "public, max-age=60" });
   });
   return r;
 }

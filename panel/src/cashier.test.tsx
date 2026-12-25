@@ -8,7 +8,7 @@ vi.mock("./i18n", () => {
   const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk);
   return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c };
 });
-vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, sysState: () => null }));
+vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null }));
 vi.mock("./venue", async (orig) => ({
   ...(await orig<typeof import("./venue")>()),
   useCurrent: () => ({ role: "cashier", branchId: "b1", venue: { id: "v1", name: "Dämdi" }, branches: [{ id: "b1", address: "Ерубаев 12" }] }),

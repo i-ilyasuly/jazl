@@ -113,6 +113,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   const [uploading, setUploading] = useState(false);
   const upload = async (file: File) => {
     if (!own) { setNotes([{ code: "declare_needed", text: L("Алдымен «Сурет менікі, шындыққа сай» белгісін қойыңыз.", "Сначала отметьте «Фото моё и соответствует действительности».") }]); return; }
+    if (hair && !consent) { setNotes([{ code: "consent_needed", text: L("Шаштараз суретінде адам болса, оның келісімін растаңыз.", "Для барбершопа подтвердите согласие человека на фото.") }]); return; }
     setNotes([]); setUploading(true);
     try {
       const r = await V.offerPhoto(vid, file, { consent, cover: f.photos.length === 0, title: f.title.trim() || undefined });
@@ -126,17 +127,19 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
       setNotes([{ code: errCode(e), text: m ? L(m.kk, m.ru) : errText(errCode(e)) }]);
     } finally { setUploading(false); }
   };
+  const reviewText = typeof offer?.reviewNote === "string" ? offer.reviewNote : offer?.reviewNote?.text ?? "";
 
   return (
     <>
       <Link to="/offers" className="btn ghost s" style={{ alignSelf: "flex-start", marginLeft: -8 }}><ArrowLeft size={14} />{L("Ұсыныстар", "Предложения")}</Link>
       <PageHead title={offer ? offer.title : L("Жаңа ұсыныс", "Новое предложение")} sub={offer ? offerChip(offer.status, L) : L("Клиент екі тілде көреді — орысшасын да толтырыңыз.", "Клиент видит на двух языках — заполните и русскую версию.")}>
         {offer && offer.status !== "ended" && <button className="btn danger" onClick={() => setDel(true)}><Trash2 size={16} />{draft ? L("Өшіру", "Удалить") : L("Аяқтау", "Завершить")}</button>}
-        {offer && (offer.status === "active" || offer.status === "paused") && <button className="btn secondary" disabled={busy} onClick={() => run(async () => { await V.offerStatus(vid, offer.id, offer.status === "active" ? "paused" : "active"); await reload?.(); })}>{offer.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}</button>}
+        {offer && (offer.status === "active" || (offer.status === "paused" && !offer.stoppedByAdmin)) && <button className="btn secondary" disabled={busy} onClick={() => run(async () => { await V.offerStatus(vid, offer.id, offer.status === "active" ? "paused" : "active"); await reload?.(); })}>{offer.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}</button>}
         {draft && <button className="btn secondary" disabled={busy || f.title.trim().length < 2} onClick={() => run(() => save(false))}>{L("Жобаны сақтау", "Сохранить черновик")}</button>}
         <button className="btn primary" disabled={busy || problems.length > 0} onClick={() => run(() => save(draft))}>{draft ? L("Жариялау", "Опубликовать") : L("Сақтау", "Сохранить")}</button>
       </PageHead>
-      {offer?.reviewNote && <div className="banner amber t-s"><b>{L("Модератор ескертпесі:", "Замечание модератора:")}</b> {offer.reviewNote}</div>}
+      {offer?.stoppedByAdmin && <div className="banner red t-s"><b>{L("Medeo модерациясы тоқтатты:", "Остановлено модерацией Medeo:")}</b> {reviewText || L("Қайта қосу үшін қолдау қызметіне жазыңыз.", "Чтобы возобновить, напишите в поддержку.")}</div>}
+      {!offer?.stoppedByAdmin && reviewText && <div className="banner amber t-s"><b>{L("Модератор ескертпесі:", "Замечание модератора:")}</b> {reviewText}</div>}
       {err && <div className="banner red t-s" role="alert">{err}</div>}
 
       <div className="grid side-r-wide">

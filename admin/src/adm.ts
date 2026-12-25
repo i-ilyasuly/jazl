@@ -87,6 +87,7 @@ export const Adm = {
   approveOffer: (id: string) => post(`/offers/${id}/approve`),
   fixOffer: (id: string, field: string, text: string, reject?: boolean) => post(`/offers/${id}/fix`, { field, text, reject }),
   stopOffer: (id: string, reason: string, pin: string) => post(`/offers/${id}/stop`, { reason, pin }),
+  resumeOffer: (id: string, pin: string) => post(`/offers/${id}/resume`, { pin }),
 
   packs: (tab: string, q = "") => A<{ counts: { active: number; expiring: number; grace: number }; packs: PackRow[] }>(`/packs?tab=${tab}&q=${encodeURIComponent(q)}`),
   pack: (id: string) => A<{ pack: PackFull }>(`/packs/${id}`).then((r) => r.pack),
