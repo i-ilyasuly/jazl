@@ -16,21 +16,21 @@ export const DOC_UI: Record<Lang, { home: string; docs: string; updated: string;
     filterAll: "Барлығы", filters: { coffee: "Кофе", food: "Тағам", barber: "Шаштараз" },
     demoNote: "Үлгі деректер: серіктестермен шарт жасалған соң нақты мекемелер шығады.",
     empty: "Серіктес мекемелердің тізімі шарттар жасалған соң осы жерде жарияланады. Әзірге толық тізімді Medeo қосымшасынан көре аласыз.",
-    emptyCta: "Telegram-да ашу",
+    emptyCta: "Medeo қосымшасы",
   },
   ru: {
     home: "Главная", docs: "Документы", updated: "Обновлено", date: "27.11.2026",
     filterAll: "Все", filters: { coffee: "Кофе", food: "Еда", barber: "Стрижка" },
     demoNote: "Пример данных: реальные заведения появятся после подписания договоров с партнёрами.",
     empty: "Список заведений-партнёров будет опубликован здесь после подписания договоров. Пока полный список доступен в приложении Medeo.",
-    emptyCta: "Открыть в Telegram",
+    emptyCta: "Приложение Medeo",
   },
   en: {
     home: "Home", docs: "Documents", updated: "Last updated", date: "Nov 27, 2026",
     filterAll: "All", filters: { coffee: "Coffee", food: "Food", barber: "Haircuts" },
     demoNote: "Sample data: real places will appear once agreements with partners are signed.",
-    empty: "The list of partner places will be published here once agreements are signed. For now, you can see the full list in the Medeo app in Telegram.",
-    emptyCta: "Open in Telegram",
+    empty: "The list of partner places will be published here once agreements are signed. For now, you can see the full list in the Medeo app.",
+    emptyCta: "The Medeo app",
   },
 };
 
@@ -42,7 +42,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       sections: [
         { h: "Төлем тәсілдері", items: ["Visa және Mastercard — кез келген банктің картасы.", "Halyk QR — Homebank қосымшасы арқылы.", "Карта деректерін Medeo көрмейді және сақтамайды: оларды банктің қорғалған төлем беті қабылдайды."] },
         { h: "Баға және комиссия", items: ["Баға теңгемен көрсетіледі, барлық салықтарды қоса.", "Клиенттен қосымша комиссия алынбайды.", "Пакеттің толық бағасы төлем алдында көрсетіледі."] },
-        { h: "Түбіртек", items: ["Төлем сәтті өткен соң түбіртек қосымшада және Telegram-да бірден шығады."] },
+        { h: "Түбіртек", items: ["Төлем сәтті өткен соң түбіртек қосымшада бірден шығады."] },
         { h: "Қайтару шарттары", items: ["Пакеттен бірде-бір бірлік қолданылмаса — сатып алғаннан кейін 14 күн ішінде толық қайтарылады.", "Мекеме қызмет көрсете алмаса (жабылса, бас тартса) — пайдаланылмаған бірліктердің құны қайтарылады.", "Мерзімі өткен соң 3 күн ішінде пакетті қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе күйеді, олардың ақшасы қайтарылмайды.", "Бұрын сатып алынған пакеттерге сатып алу сәтіндегі ереже қолданылады."] },
         { h: "Қайтаруды қалай сұрауға болады", items: ["Medeo → Пакеттерім → пакет → «Ақшаны қайтару».", "Немесе қолдау қызметіне жазыңыз: Telegram, күн сайын 09:00–23:00."] },
         { h: "Ақша қашан түседі", items: ["Halyk Bank картасына — сол күні.", "Қазақстанның басқа банктерінің карталарына — 3–5 жұмыс күні.", "Шетелдік банктердің карталарына — банк ережесіне байланысты ұзағырақ."] },
@@ -50,9 +50,9 @@ export const DOCS: Record<Lang, DocPage[]> = {
     },
     {
       key: "buy", title: "Қалай сатып алуға болады",
-      lead: "Пакетті сатып алу — алты қадам, бәрі Telegram ішінде, жүктеусіз.",
+      lead: "Пакетті сатып алу — алты қадам, бәрі Medeo қосымшасында.",
       sections: [
-        { h: "1. Medeo-ны ашыңыз", items: ["Telegram-да @Mmedeo_bot → «Ашу». Қосымшаны жүктеудің қажеті жоқ."] },
+        { h: "1. Medeo-ны ашыңыз", items: ["Телефоныңызда Medeo қосымшасын ашыңыз. Телефон нөмірі, Google, Apple не Telegram арқылы кіресіз."] },
         { h: "2. Ұсынысты таңдаңыз", items: ["Мекеме, пакет көлемі, бағасы, мерзімі және қай филиалда жұмыс істейтіні көрсетілген."] },
         { h: "3. «Төлеу» батырмасын басыңыз", items: ["Тәсілді таңдаңыз: банк картасы (Visa, Mastercard) немесе Halyk QR."] },
         { h: "4. Банк бетінде растаңыз", items: ["Төлем 3-D Secure арқылы расталады: банк SMS немесе қосымша арқылы сұрайды."] },
@@ -89,7 +89,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       key: "personal", title: "Жеке деректерді қорғау",
       lead: "Дербес деректерді жинау және өңдеу туралы келісім — Қазақстан Республикасының «Дербес деректер және оларды қорғау туралы» Заңына сәйкес.",
       sections: [
-        { h: "Қандай деректер жиналады", items: ["Telegram аты мен ID; телефон нөмірі (өзіңіз берсеңіз).", "Сатып алулар, қолданулар және төлемдер тарихы."] },
+        { h: "Қандай деректер жиналады", items: ["Аты-жөніңіз және кіру деректері: телефон нөмірі, e-mail (Google, Apple) не Telegram аты мен ID.", "Сатып алулар, қолданулар және төлемдер тарихы."] },
         { h: "Не үшін", items: ["Пакетті сату және есебін жүргізу, түбіртек беру, мекемеде қолдану.", "Қолдау қызметі, шағымдарды қарау, заң талаптарын орындау."] },
         { h: "Кімге беріледі", items: ["Мекемеге — тапсырысты орындауға қажеттісі ғана.", "Банкке — төлемді өңдеу үшін.", "Мемлекеттік органдарға — заң талап еткенде ғана."] },
         { h: "Сақтау және жою", items: ["Деректер қызмет көрсетуге қажетті мерзімге сақталады.", "Жою: Medeo → Профиль → Қолданба туралы → «Деректерді жою»."] },
@@ -109,7 +109,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       sections: [
         { h: "Способы оплаты", items: ["Visa и Mastercard — карта любого банка.", "Halyk QR — через приложение Homebank.", "Medeo не видит и не хранит данные карты: их принимает защищённая платёжная страница банка."] },
         { h: "Цена и комиссия", items: ["Цены указаны в тенге, все налоги включены.", "Дополнительная комиссия с покупателя не взимается.", "Полная стоимость пакета показывается до оплаты."] },
-        { h: "Чек", items: ["После успешной оплаты чек сразу появляется в приложении и в Telegram."] },
+        { h: "Чек", items: ["После успешной оплаты чек сразу появляется в приложении."] },
         { h: "Условия возврата", items: ["Если из пакета не использовано ни одной единицы — полный возврат в течение 14 дней с момента покупки.", "Если заведение не может оказать услугу (закрылось, отказало) — возвращается стоимость неиспользованных единиц.", "Если в течение 3 дней после окончания срока купить пакет снова, оставшиеся единицы перейдут в новый пакет. Иначе они сгорят, деньги за них не возвращаются.", "К пакетам, купленным ранее, применяются правила, действовавшие на момент покупки."] },
         { h: "Как запросить возврат", items: ["Medeo → Мои пакеты → пакет → «Вернуть деньги».", "Или напишите в поддержку: Telegram, ежедневно 09:00–23:00."] },
         { h: "Когда поступят деньги", items: ["На карту Halyk Bank — в тот же день.", "На карты других банков Казахстана — 3–5 рабочих дней.", "На карты зарубежных банков — дольше, по правилам банка."] },
@@ -117,9 +117,9 @@ export const DOCS: Record<Lang, DocPage[]> = {
     },
     {
       key: "buy", title: "Как купить",
-      lead: "Покупка пакета — шесть шагов, всё внутри Telegram, без установки.",
+      lead: "Покупка пакета — шесть шагов, всё в приложении Medeo.",
       sections: [
-        { h: "1. Откройте Medeo", items: ["В Telegram: @Mmedeo_bot → «Открыть». Устанавливать приложение не нужно."] },
+        { h: "1. Откройте Medeo", items: ["Откройте приложение Medeo на телефоне. Войти можно по номеру телефона, через Google, Apple или Telegram."] },
         { h: "2. Выберите предложение", items: ["Указаны заведение, объём пакета, цена, срок и филиалы, где он действует."] },
         { h: "3. Нажмите «Оплатить»", items: ["Выберите способ: банковская карта (Visa, Mastercard) или Halyk QR."] },
         { h: "4. Подтвердите в банке", items: ["Платёж подтверждается через 3-D Secure: банк запросит SMS или подтверждение в приложении."] },
@@ -156,7 +156,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       key: "personal", title: "Защита персональных данных",
       lead: "Согласие на сбор и обработку персональных данных — в соответствии с Законом Республики Казахстан «О персональных данных и их защите».",
       sections: [
-        { h: "Какие данные собираются", items: ["Имя и ID в Telegram; номер телефона (если вы его укажете).", "История покупок, использований и платежей."] },
+        { h: "Какие данные собираются", items: ["Имя и данные для входа: номер телефона, e-mail (Google, Apple) либо имя и ID в Telegram.", "История покупок, использований и платежей."] },
         { h: "Для чего", items: ["Продажа и учёт пакетов, выдача чеков, использование в заведении.", "Поддержка, рассмотрение жалоб, выполнение требований закона."] },
         { h: "Кому передаются", items: ["Заведению — только то, что нужно для выполнения заказа.", "Банку — для обработки платежа.", "Государственным органам — только по требованию закона."] },
         { h: "Хранение и удаление", items: ["Данные хранятся столько, сколько нужно для оказания услуг.", "Удалить: Medeo → Профиль → О приложении → «Удалить данные»."] },
@@ -176,7 +176,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       sections: [
         { h: "Ways to pay", items: ["Visa and Mastercard: a card from any bank.", "Halyk QR: through the Homebank app.", "Medeo doesn't see or store your card data: it's taken by the bank's secure payment page."] },
         { h: "Price and fees", items: ["Prices are in tenge, all taxes included.", "Buyers pay no extra fee.", "The full price of the pack is shown before you pay."] },
-        { h: "Receipt", items: ["After a successful payment, the receipt appears in the app and in Telegram right away."] },
+        { h: "Receipt", items: ["After a successful payment, the receipt appears in the app right away."] },
         { h: "Refund terms", items: ["If you haven't used anything from the pack, you get a full refund within 14 days of purchase.", "If the place can't provide the service (it closed or refused), the value of the unused uses is refunded.", "If you buy the pack again within 3 days after it expires, the remaining uses move to the new pack. Otherwise they expire, and the money for them isn't refunded.", "Packs bought earlier follow the rules in effect at the time of purchase."] },
         { h: "How to request a refund", items: ["Medeo → My packs → the pack → “Refund”.", "Or write to support: Telegram, every day 09:00–23:00."] },
         { h: "When the money arrives", items: ["To a Halyk Bank card: the same day.", "To cards of other banks in Kazakhstan: 3–5 business days.", "To cards of foreign banks: longer, according to the bank's rules."] },
@@ -184,9 +184,9 @@ export const DOCS: Record<Lang, DocPage[]> = {
     },
     {
       key: "buy", title: "How to buy",
-      lead: "Buying a pack takes six steps, all inside Telegram, with nothing to install.",
+      lead: "Buying a pack takes six steps, all in the Medeo app.",
       sections: [
-        { h: "1. Open Medeo", items: ["In Telegram: @Mmedeo_bot → “Open”. There's no app to install."] },
+        { h: "1. Open Medeo", items: ["Open the Medeo app on your phone. You can sign in with your phone number, Google, Apple or Telegram."] },
         { h: "2. Choose an offer", items: ["You'll see the place, the pack size, the price, the validity period and the branches where it works."] },
         { h: "3. Tap “Pay”", items: ["Choose how to pay: bank card (Visa, Mastercard) or Halyk QR."] },
         { h: "4. Confirm with your bank", items: ["The payment is confirmed through 3-D Secure: the bank asks for an SMS code or confirmation in its app."] },
@@ -223,7 +223,7 @@ export const DOCS: Record<Lang, DocPage[]> = {
       key: "personal", title: "Personal data protection",
       lead: "Consent to the collection and processing of personal data, in accordance with the Law of the Republic of Kazakhstan “On Personal Data and Their Protection”.",
       sections: [
-        { h: "What data is collected", items: ["Your name and Telegram ID; your phone number (if you provide it).", "Your history of purchases, uses and payments."] },
+        { h: "What data is collected", items: ["Your name and sign-in data: phone number, email (Google, Apple) or Telegram name and ID.", "Your history of purchases, uses and payments."] },
         { h: "What for", items: ["Selling and keeping records of packs, issuing receipts, using packs at places.", "Support, reviewing complaints, meeting legal requirements."] },
         { h: "Who it's shared with", items: ["The place: only what's needed to fulfill the order.", "The bank: to process the payment.", "Government authorities: only when required by law."] },
         { h: "Storage and deletion", items: ["Data is kept as long as needed to provide the services.", "To delete it: Medeo → Profile → About the app → “Delete data”."] },

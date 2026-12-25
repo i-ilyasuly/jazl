@@ -1,4 +1,4 @@
-// Ұсыныстар каталогы (мини апппен бір API: GET /v1/catalog). Сайт құрастырылғанда алынады (беттің HTML-і толық болуы үшін),
+// Ұсыныстар каталогы (қосымшамен бір API: GET /v1/catalog). Сайт құрастырылғанда алынады (беттің HTML-і толық болуы үшін),
 // бет ашылғанда браузер қайта сұрап жаңартады (CORS: ALLOWED_ORIGINS-та сайт домені болса).
 import { API_URL } from "./config";
 
@@ -48,5 +48,16 @@ export async function loadOffers(): Promise<SiteOffer[]> {
     return toSiteOffers(await r.json());
   } catch {
     return [];
+  }
+}
+
+/** Дүкен сілтемелері: сервердің баптауы (APP_STORE_URL, PLAY_STORE_URL). Шыққанша — null, бет «жақында» дейді */
+export async function loadStores(): Promise<{ ios: string | null; android: string | null }> {
+  try {
+    const r = await fetch(`${API_URL}/v1/app/config`, { signal: AbortSignal.timeout(10_000) });
+    const u = r.ok ? ((await r.json()) as { storeUrls?: { ios?: string | null; android?: string | null } }).storeUrls : null;
+    return { ios: u?.ios ?? null, android: u?.android ?? null };
+  } catch {
+    return { ios: null, android: null };
   }
 }

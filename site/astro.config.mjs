@@ -1,4 +1,4 @@
-// Medeo сайты (28-құжат): дайын беттер (Astro), мини апптан бөлек. Тілдер: / — қазақша, /ru/ — орысша.
+// Medeo сайты (28-құжат): дайын беттер (Astro). Тілдер: / — қазақша, /ru/ — орысша.
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 

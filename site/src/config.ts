@@ -3,10 +3,9 @@
 
 export const BOT = "Mmedeo_bot";
 export const BOT_URL = `https://t.me/${BOT}`;
-/** Мини аппты ашу. startapp=site — мини апп бетті ауыстырмайды (main.tsx), бірақ «Көздер» есебінде сайттан келгені көрінеді */
-export const APP_URL = `https://t.me/${BOT}?startapp=site`;
-/** Мекеме тіркелуі: мини апптағы бар ағын (startapp=v_new → /v/apply). Кейін сайттағы формаға ауысады */
-export const VENUE_APPLY_URL = `https://t.me/${BOT}?startapp=v_new`;
+/** Мекеме панелі (panel/): кабинет және толық өтінім. «Medeo қосымшасы» беті — routes.ts href(lang, "app") */
+export const PANEL_URL = "https://medeo-panel.vercel.app";
+export const VENUE_APPLY_URL = `${PANEL_URL}/apply`;
 
 /** Halyk ePay талабы: логотип epayment.kz сайтына апарады */
 export const EPAY_URL = "https://epayment.kz";
@@ -49,7 +48,7 @@ export function co(lang: string, f: CoField | "iik"): string {
  *  «пилот басталғалы жатыр» бұйрығымен өшіріледі (PUBLIC_DEMO=0 не осы мәнді false). Нақты пікір болса — үлгінің орнына сол шығады. */
 export const DEMO = import.meta.env.PUBLIC_DEMO !== "0";
 
-/** Medeo API (мини апппен бірдей). Сайттағы нақты пікірлер: GET /v1/catalog/site-reviews (CORS: ALLOWED_ORIGINS-та сайт домені болуы керек) */
+/** Medeo API (қосымшамен бірдей). Сайттағы нақты пікірлер: GET /v1/catalog/site-reviews (CORS: ALLOWED_ORIGINS-та сайт домені болуы керек) */
 export const API_URL = import.meta.env.PUBLIC_API_URL ?? "https://medeo-api-595435045772.europe-west3.run.app";
 
 /** [тік жақшадағы] мән — әлі толтырылмаған */

@@ -4,12 +4,12 @@
 type Lang = "kk" | "ru" | "en";
 
 const kk = {
-  meta: { title: "Мекемелерге — Medeo", description: "Ақша — алдын ала, қонақ — қайта-қайта. Medeo арқылы мекемеңіздің пакеттерін Telegram-да сатыңыз. Алғашқы 3 айда комиссия 5%, қосылу тегін." },
+  meta: { title: "Мекемелерге — Medeo", description: "Ақша — алдын ала, қонақ — қайта-қайта. Medeo арқылы мекемеңіздің пакеттерін қосымшада сатыңыз. Алғашқы 3 айда комиссия 5%, қосылу тегін." },
   hero: {
     badge: "Мекемелерге · Medeo серіктестері",
     line1: "Ақша — алдын ала.",
     line2: "Қонақ — қайта-қайта.",
-    lead: "Қонақтар Telegram-дағы Medeo арқылы мекемеңізден жеңілдікпен пакет сатып алады — «10 кофе», «5 түскі ас» — сосын қайта келіп пайдаланады. Кассаны ауыстыру қажет емес.",
+    lead: "Қонақтар Medeo қосымшасы арқылы мекемеңізден жеңілдікпен пакет сатып алады — «10 кофе», «5 түскі ас» — сосын қайта келіп пайдаланады. Кассаны ауыстыру қажет емес.",
     apply: "Өтінім қалдыру",
     demo: "15 минуттық демо",
     stats: [["5%", "комиссия, алғашқы 3 ай"], ["0 ₸", "қосылу"], ["10 мин", "кассирді үйрету"]],
@@ -78,7 +78,7 @@ const kk = {
     consentA: "Құпиялылық саясатымен", consentB: " келісемін",
     submit: "Өтінім жіберу",
     sending: "Жіберіліп жатыр…",
-    or: "Немесе Telegram-да толық тіркеліңіз:",
+    or: "Немесе толық өтінімді бірден өзіңіз толтырыңыз:", orLink: "өтінім беті",
     ok: "Рахмет! Өтінім қабылданды. Жақын арада хабарласамыз.",
     okNo: "Өтінім №{no}",
     err: "Жіберілмеді. Өрістерді тексеріп, қайта көріңіз немесе Telegram-да жазыңыз.",
@@ -89,12 +89,12 @@ const kk = {
 export type VenuesDict = typeof kk;
 
 const ru: VenuesDict = {
-  meta: { title: "Заведениям — Medeo", description: "Деньги — заранее, гость — снова и снова. Продавайте пакеты своего заведения через Medeo в Telegram. Первые 3 месяца комиссия 5%, подключение бесплатно." },
+  meta: { title: "Заведениям — Medeo", description: "Деньги — заранее, гость — снова и снова. Продавайте пакеты своего заведения в приложении Medeo. Первые 3 месяца комиссия 5%, подключение бесплатно." },
   hero: {
     badge: "Заведениям · партнёры Medeo",
     line1: "Деньги — заранее.",
     line2: "Гость — снова и снова.",
-    lead: "Гости покупают у вас пакеты со скидкой через Medeo в Telegram — «10 кофе», «5 обедов» — и возвращаются, чтобы их использовать. Менять кассу не нужно.",
+    lead: "Гости покупают у вас пакеты со скидкой через приложение Medeo — «10 кофе», «5 обедов» — и возвращаются, чтобы их использовать. Менять кассу не нужно.",
     apply: "Оставить заявку",
     demo: "Демо за 15 минут",
     stats: [["5%", "комиссия, первые 3 месяца"], ["0 ₸", "подключение"], ["10 мин", "обучение кассира"]],
@@ -163,7 +163,7 @@ const ru: VenuesDict = {
     consentA: "Согласен с политикой конфиденциальности", consentB: "",
     submit: "Отправить заявку",
     sending: "Отправляем…",
-    or: "Или зарегистрируйтесь в Telegram:",
+    or: "Или сразу заполните полную заявку сами:", orLink: "страница заявки",
     ok: "Спасибо! Заявка принята. Скоро свяжемся.",
     okNo: "Заявка №{no}",
     err: "Не отправилось. Проверьте поля и попробуйте ещё раз или напишите в Telegram.",
@@ -172,12 +172,12 @@ const ru: VenuesDict = {
 };
 
 const en: VenuesDict = {
-  meta: { title: "For places · Medeo", description: "Money upfront, guests coming back again and again. Sell your place's packs through Medeo in Telegram. 5% commission for the first 3 months, free to join." },
+  meta: { title: "For places · Medeo", description: "Money upfront, guests coming back again and again. Sell your place's packs in the Medeo app. 5% commission for the first 3 months, free to join." },
   hero: {
     badge: "For places · Medeo partners",
     line1: "Money upfront.",
     line2: "Guests, again and again.",
-    lead: "Guests buy discounted packs from you through Medeo in Telegram, like “10 coffees” or “5 lunches”, and come back to use them. No need to change your POS.",
+    lead: "Guests buy discounted packs from you in the Medeo app, like “10 coffees” or “5 lunches”, and come back to use them. No need to change your POS.",
     apply: "Apply",
     demo: "15-minute demo",
     stats: [["5%", "commission, first 3 months"], ["0 ₸", "to join"], ["10 min", "cashier training"]],
@@ -246,7 +246,7 @@ const en: VenuesDict = {
     consentA: "I agree to the Privacy Policy", consentB: "",
     submit: "Send application",
     sending: "Sending…",
-    or: "Or sign up in Telegram:",
+    or: "Or fill out the full application yourself:", orLink: "application page",
     ok: "Thank you! We've received your application and will be in touch soon.",
     okNo: "Application #{no}",
     err: "It didn't send. Check the fields and try again, or message us in Telegram.",

@@ -1,8 +1,8 @@
 ---
-// «Ұсыныстар» беті: каталогтағы белсенді пакеттер (санат сүзгісі), «Telegram-да алу» → t.me/<бот>?startapp=offer_<slug>.
+// «Ұсыныстар» беті: каталогтағы белсенді пакеттер (санат сүзгісі), «Қосымшада алу» → <API>/o/<slug> (қосымшаны ашатын бет, backend routes/share.ts).
 import type { Dict } from "../i18n/kk";
 import { PAGES } from "../i18n/pages";
-import { API_URL, BOT_URL } from "../config";
+import { API_URL } from "../config";
 import { href } from "../routes";
 import { offerTitle, type SiteOffer } from "../catalog";
 import Icon from "./Icon.astro";
@@ -21,7 +21,7 @@ const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lila
   <p class="t-body-l soft">{p.lead}</p>
 </section>
 
-<section class="o-body" data-offers data-api={`${API_URL}/v1/catalog`} data-lang={L} data-bot={BOT_URL}
+<section class="o-body" data-offers data-api={`${API_URL}/v1/catalog`} data-lang={L} data-open={`${API_URL}/o/`}
   data-t={JSON.stringify({ valid: p.valid, buy: p.buy, unitsSuffix: p.unitsSuffix, kinds: p.kinds })}>
   <div class="chips" role="group" aria-label={p.title}>
     <button type="button" aria-pressed="true" data-kind="all">{p.all}</button>
@@ -40,12 +40,12 @@ const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lila
           <h2 class="t-heading-s">{titleOf(o)}</h2>
           <p class="t-body-s soft">{unitsOf(o)} · {p.valid.replace("{d}", String(o.validDays))}</p>
           <div class="price"><b>{fmt(o.price)}</b>{o.oldPrice && <s>{fmt(o.oldPrice)}</s>}</div>
-          <a class="btn btn-primary" href={`${BOT_URL}?startapp=offer_${o.slug}`}><Icon name="telegram" size={18} />{p.buy}</a>
+          <a class="btn btn-primary" href={`${API_URL}/o/${o.slug}`}><Icon name="phone" size={18} />{p.buy}</a>
         </div>
       </li>
     ))}
   </ul>
-  <p class="card empty t-body-m soft" data-empty hidden={offers.length > 0}>{p.empty} <a class="link" href={`${BOT_URL}?startapp=site`}>@Mmedeo_bot</a></p>
+  <p class="card empty t-body-m soft" data-empty hidden={offers.length > 0}>{p.empty} <a class="link" href={href(L, "app")}>{t.nav.open}</a></p>
   <p class="t-body-s muted note">{p.note} <a class="link" href={href(L, "buy")}>{p.howLink}</a></p>
 </section>
 
@@ -66,14 +66,14 @@ const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lila
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     const fmt = (n: number) => (en ? n.toLocaleString("en-US") : n.toLocaleString("ru-RU").replace(/ /g, " ")) + " ₸";
     const tone: Record<string, string> = { coffee: "ice", food: "peach", hair: "lilac" };
-    const TG = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.9 10.7c-1.2.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.9.8.9.5 0 .7-.2 1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.2-15.2c.3-1.3-.5-1.9-1.9-1.5Z" fill="currentColor"/></svg>';
+    const PHONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>';
     const card = (o: SiteOffer) => `<li class="offer card" data-kind="${esc(o.kind)}">
       <div class="ph tone-${tone[o.kind] ?? "ice"}">${o.photo ? `<img src="${esc(o.photo)}" alt="" loading="lazy" decoding="async">` : ""}${o.off > 0 ? `<span class="discount">▼ ${o.off}%</span>` : ""}</div>
       <div class="in"><p class="t-label-s muted v">${esc(o.venue)} · ${esc(T.kinds[o.kind] ?? "")}</p>
       <h2 class="t-heading-s">${esc(offerTitle(o, lang))}</h2>
       <p class="t-body-s soft">${esc(en ? o.unitsEn : ru ? `${o.units}${T.unitsSuffix}` : `${o.units} ${o.unitName}`)} · ${esc(T.valid.replace("{d}", String(o.validDays)))}</p>
       <div class="price"><b>${fmt(o.price)}</b>${o.oldPrice ? `<s>${fmt(o.oldPrice)}</s>` : ""}</div>
-      <a class="btn btn-primary" href="${esc(box.dataset.bot!)}?startapp=offer_${encodeURIComponent(o.slug)}">${TG}${esc(T.buy)}</a></div></li>`;
+      <a class="btn btn-primary" href="${esc(box.dataset.open!)}${encodeURIComponent(o.slug)}">${PHONE}${esc(T.buy)}</a></div></li>`;
     fetch(box.dataset.api!).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j?.offers) return;
       const list = toSiteOffers(j);

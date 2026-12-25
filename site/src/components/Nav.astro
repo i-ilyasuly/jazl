@@ -1,7 +1,7 @@
 ---
-// Жоғарғы мәзір (Figma Nav 10:418; мобиль 28:737): логотип, сілтемелер, тіл, тақырып, Telegram.
+// Жоғарғы мәзір (Figma Nav 10:418; мобиль 28:737): логотип, сілтемелер, тіл, тақырып, «Medeo қосымшасы».
 import type { Dict } from "../i18n/kk";
-import { APP_URL, href, langPath } from "../routes";
+import { href, langPath } from "../routes";
 import Icon from "./Icon.astro";
 interface Props { t: Dict; active?: "offers" | "how" | "venues" | "about" }
 const { t, active } = Astro.props;
@@ -34,7 +34,7 @@ const enHref = langPath(path, "en");
         <Icon name="sun" size={16} class="sun" />
         <Icon name="moon" size={16} class="moon" />
       </button>
-      <a class="btn btn-primary cta" href={APP_URL}><Icon name="telegram" size={20} />{t.nav.open}<Icon name="arrowUpRight" size={16} /></a>
+      <a class="btn btn-primary cta" href={href(t.lang, "app")}><Icon name="phone" size={20} />{t.nav.open}<Icon name="arrowUpRight" size={16} /></a>
       <button class="burger" type="button" aria-expanded="false" aria-controls="m-menu" aria-label={t.nav.menu} data-menu-open><Icon name="menu" size={22} /></button>
     </div>
   </nav>
@@ -48,7 +48,7 @@ const enHref = langPath(path, "en");
       <a href={ruHref} hreflang="ru" lang="ru" aria-current={L === "ru" ? "true" : undefined}>Русский</a>
       <a href={enHref} hreflang="en" lang="en" aria-current={L === "en" ? "true" : undefined}>English</a>
     </div>
-    <a class="btn btn-primary" href={APP_URL}><Icon name="telegram" size={20} />{t.nav.open}<Icon name="arrowUpRight" size={16} /></a>
+    <a class="btn btn-primary" href={href(t.lang, "app")}><Icon name="phone" size={20} />{t.nav.open}<Icon name="arrowUpRight" size={16} /></a>
   </div>
 </header>
 
@@ -109,8 +109,18 @@ const enHref = langPath(path, "en");
   .sheet li a { display: block; padding: 14px 8px; font-weight: 500; font-size: 18px; border-bottom: 1px solid var(--gray-200); }
   .sheet .lang { margin-bottom: 12px; }
   .sheet .lang a { flex: 1; text-align: center; }
-  @media (min-width: 1101px) { .sheet { display: none; } }
-  @media (max-width: 1100px) {
+  @media (min-width: 1201px) { .sheet { display: none; } }
+  /* 1201–1480 px: мәзір бір жолда қалсын (батырманың жебесі жасырылады, аралығы тарылады) */
+  .links a { white-space: nowrap; }
+  @media (max-width: 1480px) {
+    .links { gap: 20px; }
+    .cta :global(svg:last-child) { display: none; }
+  }
+  @media (max-width: 1240px) {
+    .links { gap: 14px; }
+    .links a { font-size: 15px; }
+  }
+  @media (max-width: 1200px) {
     .links, .lang, .cta { display: none; }
     .sheet .lang { display: flex; }
     .burger { display: inline-flex; }

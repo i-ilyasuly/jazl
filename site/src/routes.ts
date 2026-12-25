@@ -1,5 +1,5 @@
 // Сайт беттерінің мекенжайлары. Орысшасы — /ru/..., ағылшыншасы — /en/... Келесі кезеңде жасалатын беттер де осында тұр (сілтемелер бір жерден).
-import { APP_URL, BOT_URL, VENUE_APPLY_URL } from "./config";
+import { PANEL_URL } from "./config";
 
 const PATHS = {
   home: "/",
@@ -7,6 +7,7 @@ const PATHS = {
   how: "/#how",
   venues: "/venues",
   about: "/about",
+  app: "/app", // «Medeo қосымшасы»: дүкен сілтемелері
   buy: "/how-to-buy",
   places: "/places",
   faq: "/#faq",
@@ -28,7 +29,7 @@ const PATHS = {
 export type PageKey = keyof typeof PATHS | "cabinet";
 
 export function href(lang: string, key: PageKey): string {
-  if (key === "cabinet") return BOT_URL;
+  if (key === "cabinet") return PANEL_URL;
   const p: string = PATHS[key];
   if (lang !== "ru" && lang !== "en") return p;
   const pre = "/" + lang;
@@ -49,5 +50,3 @@ export function langPath(path: string, to: string): string {
 export function otherLang(path: string, lang: string): string {
   return langPath(path, lang === "kk" ? "ru" : "kk");
 }
-
-export { APP_URL, VENUE_APPLY_URL };

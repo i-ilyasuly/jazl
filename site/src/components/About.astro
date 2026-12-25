@@ -2,7 +2,7 @@
 // «Біз туралы» (28-құжат: атаудың мәні, миссия). Деректемелер — config.ts COMPANY (толтырылмағандары [тік жақшада]).
 import type { Dict } from "../i18n/kk";
 import { PAGES } from "../i18n/pages";
-import { APP_URL, BOT_URL, COMPANY, co, isBlank } from "../config";
+import { BOT_URL, COMPANY, co, isBlank } from "../config";
 import { href } from "../routes";
 import Icon from "./Icon.astro";
 import Pass from "./Pass.astro";
@@ -28,7 +28,7 @@ const req: [string, string][] = [
   <h1 id="ab-title" class="t-display-xl">{a.title}</h1>
   <p class="t-body-l soft lead">{a.lead}</p>
   <div class="btns">
-    <a class="btn btn-primary" href={APP_URL}><Icon name="telegram" size={20} />{a.cta}<Icon name="arrowUpRight" size={16} /></a>
+    <a class="btn btn-primary" href={href(L, "app")}><Icon name="phone" size={20} />{a.cta}<Icon name="arrowUpRight" size={16} /></a>
     <a class="btn btn-ghost" href={href(L, "venues")}>{a.ctaVenue}</a>
   </div>
 </section>

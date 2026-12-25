@@ -1,0 +1,7 @@
+---
+import Base from "../layouts/Base.astro";
+import App from "../components/App.astro";
+import { kk } from "../i18n/kk";
+import { PAGES } from "../i18n/pages";
+---
+<Base t={kk} title={PAGES.kk.app.meta.title} description={PAGES.kk.app.meta.description}><App t={kk} /></Base>

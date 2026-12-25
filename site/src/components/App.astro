@@ -1,0 +1,72 @@
+---
+// «Medeo қосымшасы» беті (/app): жоғарғы мәзірдің басты батырмасы, QR және сұрақ-жауап осында әкеледі. Дүкен сілтемелері серверден
+// алынады: сайт құрастырылғанда және бет ашылғанда (қосымша дүкенге шыққанда сайтты қайта жинамай-ақ батырмалар шығады).
+import type { Dict } from "../i18n/kk";
+import { PAGES } from "../i18n/pages";
+import { API_URL, BOT_URL, COMPANY } from "../config";
+import { loadStores } from "../catalog";
+import { href } from "../routes";
+import Icon from "./Icon.astro";
+import Pass from "./Pass.astro";
+import Contour from "./Contour.astro";
+interface Props { t: Dict }
+const { t } = Astro.props;
+const L = t.lang as "kk" | "ru" | "en";
+const a = PAGES[L].app;
+const s = await loadStores();
+const any = Boolean(s.ios || s.android);
+---
+<section class="app-row" aria-labelledby="app-title" data-stores={`${API_URL}/v1/app/config`}>
+  <div class="card app-main">
+    <Contour class="app-contour" />
+    <h1 id="app-title" class="t-display-xl">{a.title}</h1>
+    <p class="t-body-l soft lead">{a.lead}</p>
+    <div data-ready hidden={!any}>
+      <h2 class="t-heading-s">{a.get}</h2>
+      <div class="btns">
+        <a class="btn btn-primary" data-ios href={s.ios ?? "#"} hidden={!s.ios}>App Store<Icon name="arrowUpRight" size={16} /></a>
+        <a class="btn btn-primary" data-android href={s.android ?? "#"} hidden={!s.android}>Google Play<Icon name="arrowUpRight" size={16} /></a>
+      </div>
+    </div>
+    <div data-soon hidden={any}>
+      <h2 class="t-heading-s">{a.soon}</h2>
+      <p class="t-body-m soft">{a.soonText}</p>
+      <div class="btns"><a class="btn btn-primary" href={href(L, "offers")}>{a.offers}<Icon name="arrowRight" size={16} /></a></div>
+    </div>
+    <div class="have"><span class="t-body-m soft">{a.have}</span><a class="btn btn-ghost" href="medeo://open">{a.open}</a></div>
+    <p class="t-body-m soft foot">{a.ask} <a class="link" href={BOT_URL}>{COMPANY.support}</a></p>
+  </div>
+  <div class="app-pass" aria-hidden="true"><div class="tilt"><Pass t={t} /></div></div>
+</section>
+
+<script>
+  const box = document.querySelector<HTMLElement>("[data-stores]");
+  if (box) fetch(box.dataset.stores!).then((r) => (r.ok ? r.json() : null)).then((j: { storeUrls?: Record<string, string | null> } | null) => {
+    const u = j?.storeUrls ?? {};
+    let any = false;
+    for (const k of ["ios", "android"]) {
+      const el = box.querySelector<HTMLAnchorElement>(`[data-${k}]`)!, url = u[k];
+      const ok = Boolean(url && /^https:\/\/(apps\.apple\.com|play\.google\.com)\//.test(url));
+      if (ok) { el.href = url!; any = true; }
+      el.hidden = !ok;
+    }
+    box.querySelector<HTMLElement>("[data-ready]")!.hidden = !any;
+    box.querySelector<HTMLElement>("[data-soon]")!.hidden = any;
+  }).catch(() => undefined);
+</script>
+
+<style>
+  .app-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  .app-main { position: relative; overflow: hidden; padding: 48px; display: grid; gap: 24px; align-content: center; }
+  .app-main > *:not(:global(.app-contour)) { position: relative; }
+  :global(.app-contour) { position: absolute; right: -40px; top: -50px; width: 360px; color: var(--ink); }
+  :global(.app-contour circle) { display: none; }
+  .have { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .app-main .lead { max-width: 560px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  .btns [hidden] { display: none; }
+  .foot { margin: 0; }
+  .app-pass { display: flex; align-items: center; justify-content: center; border-radius: 32px; background: var(--ice); min-height: 380px; min-width: 0; padding: 32px; box-sizing: border-box; overflow: hidden; }
+  .tilt { transform: rotate(-4deg); width: 100%; max-width: 440px; }
+  @media (max-width: 860px) { .app-row { grid-template-columns: minmax(0, 1fr); } .app-main { padding: 28px 20px; } .app-pass { min-height: 0; padding: 32px 16px; border-radius: 24px; } }
+</style>

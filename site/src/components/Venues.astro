@@ -164,7 +164,7 @@ const maxH = Math.max(...HOURS_CHART.map((x) => x[1]));
     <label class="consent t-body-s"><input type="checkbox" name="consent" required /><span><a href={href(L, "personal")} target="_blank">{f.consentA}</a>{f.consentB}</span></label>
     <p class="msg t-body-s" role="status" aria-live="polite" hidden></p>
     <button class="btn btn-primary" type="submit">{f.submit}</button>
-    <p class="t-body-s muted or">{f.or} <a class="link" href={VENUE_APPLY_URL}>@Mmedeo_bot</a></p>
+    <p class="t-body-s muted or">{f.or} <a class="link" href={VENUE_APPLY_URL}>{f.orLink}</a></p>
   </form>
 </section>
 

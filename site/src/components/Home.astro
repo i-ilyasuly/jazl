@@ -2,7 +2,7 @@
 // Басты бет (Figma: десктоп 10:417 / 42:826, мобиль 28:736 / 42:1550). Бір DOM, екі макет — CSS арқылы.
 // Үлгі бөлімдер (танымал ұсыныстар, пікірлер) тек DEMO режимінде: нақты деректер келгенде API-ден толтырылады.
 import type { Dict } from "../i18n/kk";
-import { API_URL, APP_URL, BOT_URL, DEMO } from "../config";
+import { API_URL, BOT_URL, DEMO } from "../config";
 import { href } from "../routes";
 import Icon from "./Icon.astro";
 import Pass from "./Pass.astro";
@@ -39,11 +39,11 @@ const first = sv.tabs[0];
     </div>
     <div class="hero-actions">
       <div class="btns">
-        <a class="btn btn-primary" href={APP_URL}><Icon name="telegram" size={20} />{t.nav.open}<Icon name="arrowUpRight" size={16} /></a>
+        <a class="btn btn-primary" href={href(L, "app")}><Icon name="phone" size={20} />{t.nav.open}<Icon name="arrowUpRight" size={16} /></a>
         <a class="btn btn-ghost" href={href(L, "venues")}>{t.hero.venues}</a>
       </div>
       <div class="scan">
-        <Qr url={APP_URL} size={60} label={t.hero.scan} />
+        <Qr url={new URL(href(L, "app"), Astro.site).href} size={60} label={t.hero.scan} />
         <span class="t-body-s">{t.hero.scan}</span>
       </div>
     </div>
@@ -82,7 +82,7 @@ const first = sv.tabs[0];
     <ul class="offers">
       {t.popular.items.map((o) => (
         <li class:list={["offer", o.tone === "lime" && "day"]}>
-          <a href={APP_URL}>
+          <a href={href(L, "app")}>
             <div class={`top tone-${o.tone}`}>
               <p class="t-label-s v">{o.venue} <Icon name="verified" size={16} class="ok" /></p>
               <p class="t-heading-s">{o.title}</p>
@@ -127,7 +127,7 @@ const first = sv.tabs[0];
   </div>
 </section>
 
-<!-- ── 5. Пікірлер: мини апптағы нақты пікірлер (4–5 жұлдыз, мәтіні бар), жоқ болса — үлгі (DEMO). Карталар кезекпен ауысады ── -->
+<!-- ── 5. Пікірлер: қосымшадағы нақты пікірлер (4–5 жұлдыз, мәтіні бар), жоқ болса — үлгі (DEMO). Карталар кезекпен ауысады ── -->
 <section class="reviews" aria-labelledby="r-title" data-reviews hidden={!DEMO}
   data-api={`${API_URL}/v1/catalog/site-reviews`} data-demo={DEMO ? JSON.stringify(t.reviews.items) : "[]"}
   data-kinds={JSON.stringify(t.reviews.kinds)} data-count-tpl={t.reviews.countTpl}>
@@ -148,7 +148,7 @@ const first = sv.tabs[0];
     <h2 id="r-title" class="t-display-l">{t.reviews.title}</h2>
     <p class="t-body-l soft">{t.reviews.lead}</p>
     <div class="avg"><span class="t-number-xl" data-f="avg">{t.reviews.avg}</span><span><span class="stars">★★★★★</span><span class="t-body-s soft" data-f="count">{t.reviews.count}</span></span></div>
-    <a class="t-label-m link" href={APP_URL}>{t.reviews.all}</a>
+    <a class="t-label-m link" href={href(L, "app")}>{t.reviews.all}</a>
   </div>
 </section>
 

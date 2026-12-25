@@ -2,7 +2,7 @@
 // Банк талап ететін бет (Figma 69:2232 …): нан үгіндісі, тақырып, мазмұн тізімі (сол жақта / мобильде чиптер), бөлім карточкалары.
 import type { Dict } from "../i18n/kk";
 import { DOCS, DOC_ORDER, DOC_UI, DEMO_PLACES, type DocPage } from "../i18n/docs";
-import { APP_URL, DEMO } from "../config";
+import { DEMO } from "../config";
 import { href } from "../routes";
 import Icon from "./Icon.astro";
 interface Props { t: Dict; page: DocPage }
@@ -64,7 +64,7 @@ const cats = [...new Set(places.map((p) => p.cat))];
     ) : (
       <section class="card sec empty">
         <p class="t-body-m soft">{ui.empty}</p>
-        <a class="btn btn-primary inline" href={APP_URL}><Icon name="telegram" size={20} />{ui.emptyCta}</a>
+        <a class="btn btn-primary inline" href={href(L, "app")}><Icon name="phone" size={20} />{ui.emptyCta}</a>
       </section>
     ))}
   </div>

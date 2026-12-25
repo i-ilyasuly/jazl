@@ -7,14 +7,14 @@ export const en: Dict = {
   htmlLang: "en",
   meta: {
     title: "Medeo: packs for your favorite places",
-    description: "Coffee, lunches, haircuts: pay for several in advance and save up to 30%. Almaty. Right in Telegram.",
+    description: "Coffee, lunches, haircuts: pay for several in advance and save up to 30%. Almaty.",
   },
   nav: {
     offers: "Offers",
     how: "How it works",
     venues: "For places",
     about: "About us",
-    open: "Open in Telegram",
+    open: "The Medeo app",
     menu: "Menu",
     close: "Close",
     themeLight: "Light theme",
@@ -39,7 +39,7 @@ export const en: Dict = {
   },
   steps: {
     title: "Three steps, no lines",
-    lead: "The app opens in Telegram, so there's nothing to download.",
+    lead: "It all happens in the Medeo app on your phone.",
     items: [
       { t: "Choose a pack", d: "Pick a place and a size, and pay by card once." },
       { t: "Scan at the counter", d: "Scan the QR at the counter, and one use comes off right away." },
@@ -111,7 +111,7 @@ export const en: Dict = {
       ["What is a pack?", "Several services from one place (for example, 10 coffees), bought in advance at a discount."],
       ["What happens when it expires?", "If you buy the pack again within 3 days after it expires, the remaining uses move to the new pack. Otherwise they expire. We'll remind you before that."],
       ["Can I get a refund?", "Yes. If you haven't used anything, you get a full refund within 14 days of purchase. If the place can't provide the service, the value of the unused uses is refunded."],
-      ["Where do I find the app?", "Medeo is an app inside Telegram: open the @Mmedeo_bot bot and tap “Open”. There's nothing to download."],
+      ["Where do I find the app?", "Medeo is a phone app. Download links are on “The Medeo app” page: they'll appear there as soon as it's out on the App Store and Google Play."],
       ["Which cities is it in?", "Almaty for now. We'll post here when new cities open."],
     ],
   },
@@ -124,8 +124,8 @@ export const en: Dict = {
     ],
     about: "Packs for cafes, coffee shops and barbers in Almaty. Pay in advance and pay less.",
     aboutShort: "Packs for your favorite places in Almaty.",
-    tgTitle: "Medeo in Telegram",
-    tgSub: "@Mmedeo_bot · nothing to install",
+    tgTitle: "Support in Telegram",
+    tgSub: "@Mmedeo_bot · ask a question",
     cols: {
       clients: "For customers",
       venues: "For places",
