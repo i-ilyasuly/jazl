@@ -14,7 +14,9 @@ const BRAND = {
 /** Көк — негізгі түс емес (Патша, 2026-12-25): тек «ТОП» белгісі (ақылы орын) мен картадағы «мен» нүктесі, суреттер */
 const BLUE = { main: '#1D4ED8', soft: '#E6EDFF', on: '#FFFFFF', night: '#7AA2FF', nightSoft: '#16203D', nightOn: '#06142E' };
 /** Пакеттің қалған мерзімі: басты беттегі сақина, «Пакеттерім» мен пакет бетіндегі шкала (Патша, 2026-12-25): қалған уақытына қарай жасыл → сары → қызыл. Шектері — packs/api.ts (MID_DAYS, SOON_DAYS) */
-const RING = { ok: '#1A9E4B', mid: '#E6A700', low: '#E0281F', nightOk: '#3DD68C', nightMid: '#F5C842', nightLow: '#FF5A5A' };
+const RING = { ok: '#1A9E4B', mid: '#E6A700', low: '#E0281F', nightOk: '#3DD68C', nightMid: '#F5C842', nightLow: '#FF5A5A',
+  // Басты беттегі пакет карточкасының фоны — сақинаның ашық реңкі (қызылы — RED.soft). Үшеуі бетте бірдей байқалады (≈1,14; түнде ≈1,2)
+  okSoft: '#E3F5EA', midSoft: '#FCF0C9', nightOkSoft: '#0F2A1B', nightMidSoft: '#2C2510' };
 /** Жалғыз қызыл (Патша таңдаған Қ3): жою, қате, «Соңғы N». Суреттердегі ашық қызыл (art.red) бөлек */
 const RED = { main: '#D70015', soft: '#FDECEC', night: '#FF5A5A', nightSoft: '#3A1C1C' };
 /** Екінші түс (сары): белгінің өзегі, ★, бөліп төлеу */
@@ -47,7 +49,7 @@ const theme = {
     accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
     promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі көк қалды
-    ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low,
+    ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low, ringOkSoft: RING.okSoft, ringMidSoft: RING.midSoft, ringLowSoft: RED.soft,
     banner: CELL, // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
@@ -96,7 +98,7 @@ const theme = {
     accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, 
     successOnAccent: '#0F7A3D',
     promoTop: BLUE.night, promoTopSoft: BLUE.nightSoft, onPromoTop: BLUE.nightOn,
-    ringOk: RING.nightOk, ringMid: RING.nightMid, ringLow: RING.nightLow,
+    ringOk: RING.nightOk, ringMid: RING.nightMid, ringLow: RING.nightLow, ringOkSoft: RING.nightOkSoft, ringMidSoft: RING.nightMidSoft, ringLowSoft: RED.nightSoft,
     banner: NIGHT.tile,
     photoTile: NIGHT.tile, // бұрын қоңыр (warningSoft) — көмір сұрының үстінде лас көрінетін
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',

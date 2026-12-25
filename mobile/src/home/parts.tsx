@@ -23,7 +23,7 @@ import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
-import { daysLeft, ringTone, SOON_DAYS, type Pack } from '@/packs/api';
+import { daysLeft, RING_CARD, ringTone, SOON_DAYS, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
@@ -139,17 +139,17 @@ export function PackRings({ packs, nameOf, k }: { packs: Pack[]; nameOf: (slug: 
       {/* Figma: чиптер блок жиегінен 8 (экраннан 16); айналдыру аймағы экран жиегіне дейін */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: sc(8, k), paddingLeft: sc(16, k), paddingRight: sc(16, k) }} style={{ marginHorizontal: -sc(8, k) }}>
         {shown.map((p) => {
-          const d = daysLeft(p.validUntil), soon = d <= SOON_DAYS;
+          const d = daysLeft(p.validUntil), soon = d <= SOON_DAYS, tone = ringTone(d), card = RING_CARD[tone];
           const name = nameOf(p.offerSlug);
           const meta = soon ? tt('{0} күн қалды', [d]) : tt('{0} күн', [d]);
           return (
             <Pressable key={p.id} testID={`ring-${p.id}`} accessibilityLabel={`${name}. ${tt('Қалды: {0} / {1}', [p.unitsLeft, p.unitsTotal])}. ${tt('{0} күн қалды', [d])}`}
               onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-              style={[s.ringCard, { height: sc(60, k), borderRadius: sc(16, k), gap: sc(10, k), paddingLeft: sc(10, k), paddingRight: sc(14, k), backgroundColor: soon ? c.dangerSoft : c.dSurface }]}>
-              <Ring left={p.unitsLeft} total={p.unitsTotal} tone={ringTone(d)} k={k} />
+              style={[s.ringCard, { height: sc(60, k), borderRadius: sc(16, k), gap: sc(10, k), paddingLeft: sc(10, k), paddingRight: sc(14, k), backgroundColor: c[card.bg] }]}>
+              <Ring left={p.unitsLeft} total={p.unitsTotal} tone={tone} k={k} />
               <View>
                 <Text type="caption" numberOfLines={1} style={{ maxWidth: sc(140, k) }}>{name}</Text>
-                <Text type="micro" color={soon ? 'dDanger' : 'ink3'} numberOfLines={1}>{meta}</Text>
+                <Text type="micro" color={card.ink} numberOfLines={1}>{meta}</Text>
               </View>
             </Pressable>
           );
