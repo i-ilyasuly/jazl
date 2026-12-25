@@ -10,7 +10,7 @@ export function TopBar({ exit = true }: { exit?: boolean }) {
   const L = useL(); const lang = useLang(); const theme = useTheme();
   return (
     <div className="row" style={{ padding: "16px 20px", justifyContent: "space-between" }}>
-      <a href="/" className="row" style={{ color: "inherit", textDecoration: "none" }}><div className="sb-logo">M</div><b>Medeo Бизнес</b></a>
+      <a href="/" className="row" style={{ color: "inherit", textDecoration: "none" }}><img className="brand-mark" src="/mark.svg" alt="" width={32} height={32} /><b>Medeo Бизнес</b></a>
       <div className="row">
         <div className="seg"><button className={lang === "kk" ? "on" : ""} onClick={() => setLang("kk")}>ҚАЗ</button><button className={lang === "ru" ? "on" : ""} onClick={() => setLang("ru")}>РУС</button></div>
         <button className="iconbtn" onClick={toggleTheme} aria-label={L("Тақырып", "Тема")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
