@@ -86,7 +86,7 @@ export function Thumb({ vm, size = 56, r = 12 }: { vm: PackVM; size?: number; r?
 export const toneOf = (st: PackState): ColorName => (st === 'soon' ? 'warning' : 'accent');
 
 // Пакет карточкасы — Duet 06 v1-a (Figma 832:6762 «Пакет карточкасы»): мерзімі жақын (≤ 3 күн) — жиегі warningSoft, белгісі мен шкаласы warning
-// (Duet: шұғылдық — тек сары), қалғаны — accent. «Қолдану» — accentSoft батырма; «Қайта алу» — тек мерзімі жақын, ұсыныс әлі сатылса.
+// (Duet: шұғылдық — тек сары), қалғаны — accent. «Қолдану» — accent батырма (4-нұсқа, 2026-12-25: ең керек әрекет бірден көрінсін); «Қайта алу» — тек мерзімі жақын, ұсыныс әлі сатылса.
 export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUse: (vm: PackVM) => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
@@ -116,14 +116,14 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
           <Text type="body" color="ink2" numberOfLines={2} style={{ flexShrink: 1 }}>{tt('/ {0} {1} қалды', [p.unitsTotal, vm.unitWord(p.unitsTotal)])}</Text>
         </View>
         <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану')} onPress={() => onUse(vm)}
-          style={[u.rowC, { backgroundColor: c.accentSoft, borderRadius: 999, height: z(40), paddingLeft: z(16), paddingRight: z(18), gap: z(6) }]}>
-          <Icon name="qr" size={z(18)} color="accentInk" />
-          <Text type="button" color="accentInk">{t('Қолдану')}</Text>
+          style={[u.rowC, { backgroundColor: c.accent, borderRadius: 999, height: z(40), paddingLeft: z(16), paddingRight: z(18), gap: z(6) }]}>
+          <Icon name="qr" size={z(18)} color="dOnAccent" />
+          <Text type="button" color="dOnAccent">{t('Қолдану')}</Text>
         </Pressable>
       </View>
       <Units left={p.unitsLeft} total={p.unitsTotal} tone={soon ? 'warning' : 'accent'} max={20} h={z(6)} />
       {soon && canRebuy(vm) ? (
-        <View style={[u.rowC, { backgroundColor: c.accentSoft, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
+        <View style={[u.rowC, { backgroundColor: c.dBg, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
           <Text type="caption" style={{ flex: 1 }}>{tt('Қазір қайта алсаңыз, қалған {0} {1} жаңа пакетке қосылады', [p.unitsLeft, vm.unitWord(p.unitsLeft)])}</Text>
           <Pressable testID={`again-${p.id}`} hitSlop={8} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })}>
             <Text type="bodyStrong" color="accentInk">{`${t('Қайта алу')} ›`}</Text>

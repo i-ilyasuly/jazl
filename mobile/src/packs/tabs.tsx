@@ -190,7 +190,7 @@ export function HistoryTab({ all, items, loading, onRate, bg = 'dSurface' }: { a
               <Text type="caption" color="ink2" numberOfLines={1}>{r.sub}</Text>
             </View>
             {r.right === 'rate' ? (
-              <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[small, { backgroundColor: bg === 'surface' ? c.dSurface : c.elevated }]}><Text type="caption" weight="semibold">{t('Бағалау')}</Text></Pressable>
+              <Pressable testID={`hist-rate-${i}`} onPress={() => setRating(rating === r.key ? null : r.key)} style={[small, { backgroundColor: c.surface2 }]}><Text type="caption" weight="semibold">{t('Бағалау')}</Text></Pressable>
             ) : r.right === 'again' ? (
               <Pressable onPress={() => (carryOpen(r.vm!.pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: r.vm!.pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } }))} style={[small, { backgroundColor: c.accentSoft }]}><Text type="caption" weight="semibold" color="accentInk">{t('Қайта алу')}</Text></Pressable>
             ) : r.right ? (

@@ -35,8 +35,8 @@ export function VerifiedBadge({ size = 18, testID }: { size?: number; testID?: s
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} scaleTo={0.9} feedback="selection" onPress={() => toast(label, 'info')}>
       <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
         <Svg width={size} height={size} viewBox="0 0 24 24">
-          <Path d={SEAL} fill={c.blue} stroke={c.blue} strokeWidth={1.2} strokeLinejoin="round" />
-          <Path d="M7.6 12.3 10.6 15.2 16.6 9" stroke={fixed.white} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Path d={SEAL} fill={c.accent} stroke={c.accent} strokeWidth={1.2} strokeLinejoin="round" />
+          <Path d="M7.6 12.3 10.6 15.2 16.6 9" stroke={c.dOnAccent} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </Svg>
         {reduce ? null : (
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: -size * 0.3, bottom: -size * 0.3, width: size * 0.45 }, band]}>

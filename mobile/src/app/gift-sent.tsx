@@ -127,7 +127,7 @@ function GiftSent() {
           ))}
         </View>
       </ScrollView>
-      <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(10), backgroundColor: c.elevated, borderTopWidth: 1, borderTopColor: c.line }}>
+      <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(10), backgroundColor: c.sheet, borderTopWidth: 1, borderTopColor: c.line }}>
         <BigButton testID="gift-done" title={t('Дайын')} onPress={() => router.navigate('/')} />
         <Pressable testID="gift-close" onPress={() => router.navigate('/gifts')} accessibilityRole="button" style={{ height: z(52), borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}>
           <Text type="button">{t('Сыйлықтарым')}</Text>

@@ -300,7 +300,7 @@ export default function Scanner() {
                 return (
                   <Pressable key={x.pack.id} testID={`pick-${x.pack.id}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.98}
                     onPress={() => { setChosenId(x.pack.id); again(); }}
-                    style={[s.pickRow, { backgroundColor: on ? c.accentSoft : c.dSurface, borderRadius: sc(16, k), padding: sc(12, k), gap: sc(12, k) }]}>
+                    style={[s.pickRow, { backgroundColor: c.dSurface, borderWidth: 1.5, borderColor: on ? c.accent : 'transparent', borderRadius: sc(16, k), padding: sc(12, k), gap: sc(12, k) }]}>
                     <Thumb vm={x} size={sc(44, k)} r={sc(12, k)} />
                     <View style={{ flex: 1, gap: sc(2, k) }}>
                       <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{x.name}</Text>
@@ -370,13 +370,12 @@ function Corners({ found, size, k }: { found: boolean; size: number; k: number }
 
 // Сканер сызығы (Figma): рамка ішінде шеттен 20, биіктігі 2, бренд көк + көк жарқыл (10, 80%); 1,6 с жоғары↕төмен
 function ScanLine({ run, size, k }: { run: boolean; size: number; k: number }) {
-  const { c } = useTheme();
   const y = useSharedValue(0);
   useEffect(() => { if (run) y.set(withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.quad) }), -1, true)); }, [run, y]);
   const pad = sc(24, k);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: pad + y.get() * (size - 2 * pad) }] }));
   if (!run) return null;
-  return <Animated.View testID="scan-line" style={[s.line, { left: sc(20, k), right: sc(20, k), backgroundColor: c.accent, boxShadow: `0 0 10px ${alpha(fixed.scanGlow, 0.8)}` }, st]} />;
+  return <Animated.View testID="scan-line" style={[s.line, { left: sc(20, k), right: sc(20, k), backgroundColor: fixed.scanLine, boxShadow: `0 0 10px ${alpha(fixed.scanGlow, 0.8)}` }, st]} />;
 }
 
 // Әрекет (Figma): дөңгелек 56, ақ 16% + артындағы бұлдыр 16 (iOS), белгіше 24; астында 12 Medium, аралығы 6

@@ -128,7 +128,7 @@ export default function Search() {
 
   return (
     <TextScale.Provider value={k}>
-    <View style={{ flex: 1, backgroundColor: c.dSurface }} testID="search">
+    <View style={{ flex: 1, backgroundColor: c.dBg }} testID="search">
       <View style={[S.bar, { marginTop: ins.top + z(4) }]}>
         <View style={[S.field, { backgroundColor: c.elevated, borderColor: focus ? c.ink : c.line }]}>
           <Icon name="search" size={z(20)} color="ink3" strokePx={1.67} />

@@ -162,9 +162,8 @@ export function CitySheet({ open, onClose, value, onPick }: { open: boolean; onC
 }
 
 /** Тақырыптың кішкене көрінісі (Figma «Көрініс»): 110 биік, бұрышы 12; ішінде 8/14 шегініспен 3 жолақ 14 (бұрышы 5, аралық 8),
- *  12-ден кейін accent жолақ 16 (бұрышы 8). Жарық: #f5f7fa + ақ жолақ; түнгі: #12141a + #333842; жүйе: оң жартысы түнгі, жолақтар ақ 85%. */
+ *  12-ден кейін батырма-жолақ 16 (бұрышы 8): жарықта қара, түнде ақ. Түстері — colors.js preview*; жүйе: оң жартысы түнгі, жолақтар ақ 85%. */
 function Preview({ mode }: { mode: ThemeChoice }) {
-  const { c } = useTheme();
   const k = usePageScale();
   const dark = mode === 'dark';
   const bar = dark ? fixed.previewDarkBar : fixed.white;
@@ -172,7 +171,10 @@ function Preview({ mode }: { mode: ThemeChoice }) {
     <View style={{ height: sc(110, k), borderRadius: sc(12, k), overflow: 'hidden', backgroundColor: dark ? fixed.previewDark : fixed.previewLight, paddingHorizontal: sc(8, k), paddingTop: sc(14, k) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {mode === 'system' ? <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '50.5%', backgroundColor: fixed.previewDark }} /> : null}
       {[0, 1, 2].map((i) => <View key={i} style={{ height: sc(14, k), borderRadius: sc(5, k), backgroundColor: bar, opacity: mode === 'system' ? 0.85 : 1, marginBottom: sc(8, k) }} />)}
-      <View style={{ height: sc(16, k), borderRadius: sc(8, k), backgroundColor: c.accent, marginTop: sc(4, k) }} />
+      <View style={{ flexDirection: 'row', height: sc(16, k), borderRadius: sc(8, k), overflow: 'hidden', marginTop: sc(4, k) }}>
+        <View style={{ flex: 1, backgroundColor: dark ? fixed.previewDarkBtn : fixed.previewBtn }} />
+        {mode === 'system' ? <View style={{ flex: 1, backgroundColor: fixed.previewDarkBtn }} /> : null}
+      </View>
     </View>
   );
 }
@@ -259,7 +261,7 @@ export function DeleteSheet({ open, onClose, onConfirm, busy, lines }: { open: b
         </View>
         <Text size={13} color="ink2">{t('Алдымен пакеттерді қолданып немесе ақшасын қайтаруды сұраған дұрыс.')}</Text>
         <HoldButton testID="delete-confirm" title={t('Ұстап тұрып жою')} confirmedTitle={t('Жойылуда…')} busy={busy} onConfirm={onConfirm} duration={2000} />
-        <Pressable disabled={busy} onPress={onClose} style={[u.btn, { backgroundColor: c.fill, borderRadius: 16 }]} accessibilityRole="button">
+        <Pressable disabled={busy} onPress={onClose} style={[u.btn, { backgroundColor: c.dSurface, borderRadius: 16 }]} accessibilityRole="button">
           <Text size={16} weight="semibold">{t('Бас тарту')}</Text>
         </Pressable>
       </View>

@@ -240,7 +240,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
               const on = m.key === cur.key;
               return (
                 <Pressable key={m.key} testID={`method-${m.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { setMethod(m.key); setStage({ k: 'form' }); }}
-                  style={[s.row, card, on ? { backgroundColor: c.accentSoft } : null]}>
+                  style={[s.row, card, { borderWidth: 1.5, borderColor: on ? c.accent : 'transparent' }]}>
                   <MethodLogo id={m.id} brand={m.cardId ? m.title : undefined} z={z} />
                   <View style={{ flex: 1 }}><Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{m.title}</Text><Text type="caption" color={on ? 'accentInk' : 'ink3'} numberOfLines={1}>{m.sub}</Text></View>
                   {on ? <Icon name="checkBold" size={z(20)} color="accent" /> : null}
@@ -329,7 +329,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
             <Pressable testID="pay-method" onPress={() => setStage({ k: 'methods' })} scaleTo={0.99} style={[s.row, card]}>
               <MethodLogo id={cur.id} brand={cur.cardId ? cur.title : undefined} z={z} />
               <View style={{ flex: 1 }}><Text type="bodyStrong" numberOfLines={1}>{cur.title}</Text><Text type="caption" color="ink3" numberOfLines={1}>{cur.sub}</Text></View>
-              <Text type="bodyStrong" color="accentInk">{stage.k === 'form' && stage.err ? t('Басқа тәсіл') : t('Өзгерту')}</Text>
+              <Text type="bodyStrong" color="accentInk">{stage.k === 'form' && stage.err ? t('Басқа тәсіл') : t('Өзгерту')} ›</Text>
             </Pressable>
             {cur.key === 'card' ? (
               <Check testID="pay-save-card" on={saveCard} set={setSaveCard} z={z}>
@@ -339,9 +339,9 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
             {/* Келісім — белгісіз мәтін (Duet): «Төлеу»-ді басу — оферта мен қайтару ережесін қабылдау */}
             <Text type="caption" color="ink3" testID="pay-agree">
               {t('Төлей отырып, ')}
-              <Text type="caption" color="accentInk" onPress={() => openLegal(lang, 'offer')} accessibilityRole="link">{t('жария оферта')}</Text>
+              <Text type="caption" color="accentInk" style={s.link} onPress={() => openLegal(lang, 'offer')} accessibilityRole="link">{t('жария оферта')}</Text>
               {t(' мен ')}
-              <Text type="caption" color="accentInk" onPress={() => openLegal(lang, 'refund')} accessibilityRole="link">{t('қайтару ережесін')}</Text>
+              <Text type="caption" color="accentInk" style={s.link} onPress={() => openLegal(lang, 'refund')} accessibilityRole="link">{t('қайтару ережесін')}</Text>
               {t(' қабылдайсыз')}
             </Text>
             <View style={{ gap: z(8) }}>
@@ -471,7 +471,7 @@ function PaidView({ r, name, word, z, onReceipt, onUse, onLater }: { r: Paid; na
       {r.receipt ? (
         <Pressable testID="pay-paid-receipt" onPress={() => onReceipt(r.receipt!.no)} scaleTo={0.99} accessibilityRole="button" style={[s.row, { gap: z(8), minHeight: z(22) }]}>
           <Text exact size={14} tracking={0} color="ink2" style={{ flex: 1 }}>{tt('Чек және растау № {0}', [r.receipt.no])}</Text>
-          <Text exact size={14} weight="semibold" tracking={0} color="accent">{t('Ашу')}</Text>
+          <Text exact size={14} weight="semibold" tracking={0} color="accent">{`${t('Ашу')} ›`}</Text>
         </Pressable>
       ) : null}
       <BigButton title={t('Кассада қазір қолдану')} onPress={onUse} testID="pay-paid-use" />
@@ -588,6 +588,7 @@ function KaspiFail({ z, total, height, top, timeout, onClose, onRetry, onOther, 
 }
 
 const s = StyleSheet.create({
+  link: { textDecorationLine: 'underline' }, // көксіз түсте сілтеме астын сызумен танылады (4-нұсқа, 2026-12-25)
   row: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   logos: { flexDirection: 'row', gap: 4 },

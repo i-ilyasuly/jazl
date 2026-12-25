@@ -136,15 +136,15 @@ describe('Duet 2 · 17', () => {
     expect(screen.getByText('Бүгін')).toBeTruthy();
     expect(screen.getAllByText('Кеше').length).toBeGreaterThan(0);
     expect(screen.getByText('Бәрін оқылды')).toBeTruthy();
-    expect(screen.getByText('Чекті ашу')).toBeTruthy();
-    expect(screen.getByText('Кодты көру')).toBeTruthy();
-    expect(screen.getByText('Қайта алу')).toBeTruthy();
-    expect(screen.getByText('Ұсынысты көру')).toBeTruthy();
+    expect(screen.getByText('Чекті ашу ›')).toBeTruthy();
+    expect(screen.getByText('Кодты көру ›')).toBeTruthy();
+    expect(screen.getByText('Қайта алу ›')).toBeTruthy();
+    expect(screen.getByText('Ұсынысты көру ›')).toBeTruthy();
     expect(screen.getByTestId('inbox-dot-u1')).toBeTruthy();
     expect(screen.queryByTestId('inbox-dot-u4')).toBeNull();
     await fireEvent.press(screen.getByTestId('inbox-f-orders'));
-    expect(screen.queryByText('Чекті ашу')).toBeNull();
-    expect(screen.getByText('Кодты көру')).toBeTruthy();
+    expect(screen.queryByText('Чекті ашу ›')).toBeNull();
+    expect(screen.getByText('Кодты көру ›')).toBeTruthy();
   });
 
   it('Хабарламалар: бос күй — баптаулар қысқаша', async () => {
@@ -159,7 +159,7 @@ describe('Duet 2 · 17', () => {
   it('Хабарламалар: орысша', async () => {
     await wrap(<Notifications />, 'ru');
     expect(screen.getByText('Все · 3 новых')).toBeTruthy();
-    expect(screen.getByText('Открыть чек')).toBeTruthy();
+    expect(screen.getByText('Открыть чек ›')).toBeTruthy();
   });
 
   it('Чек: пакеттен алынды, қалдық, мәліметтер', async () => {

@@ -40,7 +40,7 @@ export function DChip({ label, on, onPress, testID }: { label: string; on: boole
   const k = usePageScale();
   return (
     <Pressable testID={testID} accessibilityRole="radio" aria-checked={on} aria-selected={on} accessibilityState={{ selected: on }} onPress={onPress} hitSlop={{ top: 4, bottom: 4 }}
-      style={{ paddingVertical: sc(9, k), paddingHorizontal: sc(14, k), borderRadius: 999, backgroundColor: on ? c.accentSoft : c.dBg, borderWidth: on ? 1.5 : 1, borderColor: on ? c.accent : c.line }}>
+      style={{ paddingVertical: sc(9, k), paddingHorizontal: sc(14, k), borderRadius: 999, backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 1.5 : 1, borderColor: on ? c.accent : c.line }}>
       <Text type="body" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{label}</Text>
     </Pressable>
   );

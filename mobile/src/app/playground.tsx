@@ -18,7 +18,7 @@ import { Sheet } from '@/ui/Sheet';
 import { Card, IconButton, Screen } from '@/ui/Surface';
 import { Text } from '@/ui/Text';
 
-const SWATCHES: ColorName[] = ['bg', 'surface', 'ink', 'ink2', 'ink3', 'line', 'fill', 'green', 'greenSoft', 'orange', 'orangeSoft', 'violet', 'violetSoft', 'blue', 'yellow', 'yellowSoft', 'red', 'redSoft', 'danger', 'teal'];
+const SWATCHES: ColorName[] = ['bg', 'surface', 'ink', 'ink2', 'ink3', 'line', 'fill', 'green', 'greenSoft', 'orange', 'orangeSoft', 'violet', 'violetSoft', 'promoTop', 'yellow', 'yellowSoft', 'red', 'redSoft', 'danger', 'teal'];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

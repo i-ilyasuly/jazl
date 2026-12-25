@@ -151,7 +151,7 @@ export default function Security() {
           {row('gDoc', t('Деректерімді жүктеу'), t('Барлық дерек бір файлда'), chev, () => void exportData(), 'sec-export')}
         </Card>
       </View>
-      <View style={{ backgroundColor: c.infoSoft, borderRadius: z(16), padding: z(14) }}>
+      <View style={{ backgroundColor: c.dSurface, borderRadius: z(16), padding: z(14) }}>
         <Text type="body">{t('Қосымшаны ашқанда PIN сұралмайды. Ол тек пакеттен бірлік алғанда ғана керек.')}</Text>
       </View>
       <Pressable testID="row-delete" onPress={del.open} scaleTo={0.99} accessibilityRole="button"

@@ -66,7 +66,7 @@ export function Page({ title, lead, right, action, children, bottom, bottomGap =
               keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" {...rest}>{children}</Animated.ScrollView>
           ) : <View style={[body, { flex: 1 }]}>{children}</View>}
           {bottom ? (
-            <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(bottomGap), backgroundColor: c.elevated, borderTopWidth: 1, borderTopColor: c.line }}>{bottom}</View>
+            <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(bottomGap), backgroundColor: c.sheet, borderTopWidth: 1, borderTopColor: c.line }}>{bottom}</View>
           ) : null}
         </KeyboardAvoidingView>
       </View>
@@ -115,10 +115,10 @@ export function Note({ icon = 'gLock', children, bg = 'dSurface', tone }: { icon
 }
 
 /** Күй белгісі (Figma «Расталған», «Осы құрылғы», «−400 ₸ бонус», «Автожаңарту», «Қайтарылды»): бұрыш 999, шегініс 3/8, Duet/Micro */
-export function StatusTag({ text, tone, icon, style }: { text: string; tone: 'green' | 'grey' | 'yellow' | 'blue' | 'violet'; icon?: IconName; style?: StyleProp<ViewStyle> }) {
+export function StatusTag({ text, tone, icon, style }: { text: string; tone: 'green' | 'grey' | 'yellow' | 'violet'; icon?: IconName; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
   const k = usePageScale();
-  const map = { green: [c.successSoft, 'success'], grey: [c.surface2, 'ink2'], yellow: [c.warningSoft, 'warning'], blue: [c.infoSoft, 'info'], violet: [c.violetSoft, 'violetInk'] } as const;
+  const map = { green: [c.successSoft, 'success'], grey: [c.surface2, 'ink2'], yellow: [c.warningSoft, 'warning'], violet: [c.violetSoft, 'violetInk'] } as const;
   const [bg, fg] = map[tone];
   return (
     <View style={[st.tag, { backgroundColor: bg, paddingVertical: sc(3, k), paddingHorizontal: sc(8, k), gap: sc(4, k) }, style]}>

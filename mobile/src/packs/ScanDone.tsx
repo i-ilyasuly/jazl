@@ -40,8 +40,8 @@ import type { PackVM } from './view';
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Конфетти (Figma: x, y, өлшем, түс) — 393 × 852 жақтауда */
 const CONFETTI: [number, number, number, ColorName][] = [
-  [40, 140, 10, 'accent'], [330, 120, 8, 'warning'], [70, 300, 6, 'success'], [340, 330, 12, 'info'], [180, 96, 6, 'warning'],
-  [24, 220, 8, 'success'], [356, 200, 6, 'accent'], [260, 330, 8, 'warning'], [120, 350, 6, 'info'],
+  [40, 140, 10, 'accent'], [330, 120, 8, 'warning'], [70, 300, 6, 'success'], [340, 330, 12, 'yellow'], [180, 96, 6, 'warning'],
+  [24, 220, 8, 'success'], [356, 200, 6, 'accent'], [260, 330, 8, 'warning'], [120, 350, 6, 'yellow'],
 ];
 /** Мөрлер: 6-дан көп бірлікте қатар сыймайды — көрсетпейміз */
 const STAMPS_MAX = 6;

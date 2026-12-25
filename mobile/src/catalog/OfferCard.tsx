@@ -35,14 +35,14 @@ import { fmtKm, type OfferVM } from './model';
 import type { Kind } from './types';
 
 // Duet 04: фото жүктелгенше — warningSoft (тағам, кофе), accentSoft (шаштараз)
-export const photoBg: Record<Kind, ColorName> = { food: 'warningSoft', coffee: 'warningSoft', hair: 'accentSoft' };
+export const photoBg: Record<Kind, ColorName> = { food: 'photoTile', coffee: 'photoTile', hair: 'accentSoft' };
 
 // Figma «А»: «Ыстық» — сары, «ТОП» — көк, қалғаны — ақ.
 // Figma 1д · D шешімі (tone="flat", басты бет): барлық карточка бірыңғай #F4F4F2 (қараңғыда #1C1C1E), ТОП/Ыстық тек белгі ретінде қалады.
 function cardBg(o: OfferVM, tone: 'default' | 'flat' = 'default'): ColorName {
   if (tone === 'flat') return 'dSurface'; // Duet: surface (#F4F4F2 / #17171A)
   // Duet 13/16 (іздеу, таңдаулылар — «түпнұсқа, түстері Duet негізінде»): Ыстық — warningSoft, ТОП — accentSoft, қалғаны — elevated
-  return o.promo === 'hot' ? 'warningSoft' : o.promo === 'top' ? 'accentSoft' : 'elevated';
+  return o.promo === 'hot' ? 'warningSoft' : o.promo === 'top' ? 'promoTopSoft' : 'elevated';
 }
 
 /** Карточка масштабы (Патша 2026-12-11): Figma 393 ені бойынша салынған — тар экранда бәрі (мәтін, белгі, фото, шегініс)
@@ -70,8 +70,8 @@ export function PromoTag({ promo }: { promo: OfferVM['promo'] }) {
   const S = useS();
   if (!promo) return null;
   return (
-    <View style={[S.tag, { backgroundColor: promo === 'hot' ? c.warning : c.accent }]}>
-      <Text size={12} weight="bold" style={[S.f12, { color: c.dOnAccent }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
+    <View style={[S.tag, { backgroundColor: promo === 'hot' ? c.warning : c.promoTop }]}>
+      <Text size={12} weight="bold" style={[S.f12, { color: promo === 'hot' ? c.dOnAccent : c.onPromoTop }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
     </View>
   );
 }

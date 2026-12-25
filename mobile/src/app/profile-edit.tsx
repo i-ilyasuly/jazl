@@ -148,7 +148,7 @@ export default function ProfileEdit() {
       </Card>
       {user?.phone ? (
         <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => void WebBrowser.openBrowserAsync(SUPPORT_BOT).catch(() => undefined)} style={{ alignSelf: 'flex-start' }}>
-          <Text type="caption" color="accentInk">{t('Нөмірді ауыстыру керек пе? Қолдауға жазыңыз')}</Text>
+          <Text type="caption" color="accentInk" style={{ textDecorationLine: 'underline' }}>{t('Нөмірді ауыстыру керек пе? Қолдауға жазыңыз')}</Text>
         </Pressable>
       ) : <Text type="caption" color="ink2">{t('Телефонды байласаңыз — Telegram-сыз да сол аккаунтқа кіресіз. Нөмірге код келеді.')}</Text>}
     </Page>

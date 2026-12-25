@@ -59,7 +59,7 @@ export default function Terms() {
   );
   return (
     <Page title={t('Шарттар')} gap={10} testID="terms-page">
-      <View style={{ backgroundColor: c.accentSoft, borderRadius: z(24), paddingVertical: z(14), paddingHorizontal: z(16), gap: z(8) }}>
+      <View style={{ backgroundColor: c.dSurface, borderRadius: z(24), paddingVertical: z(14), paddingHorizontal: z(16), gap: z(8) }}>
         <Text type="bodyStrong" color="accentInk">{t('Қысқаша, басты үш нәрсе')}</Text>
         {[bonusOn ? EXPIRY.bonus : EXPIRY.burn, ...KEY].map((x) => (
           <View key={x} style={{ flexDirection: 'row', gap: z(8) }}>

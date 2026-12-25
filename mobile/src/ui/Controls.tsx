@@ -76,7 +76,7 @@ export function Segmented<T extends string>({ items, value, onChange, progress, 
   return (
     <GestureDetector gesture={pan}>
       <View accessibilityRole="tablist" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={[sg.track, { backgroundColor: c[track], padding: P, gap: P }, R]}>
-        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : rect || box ? c.elevated : c.dSurface, top: P, bottom: P, left: P }, ink || box ? { borderRadius: sc(12, k) } : rect ? { borderRadius: sc(9, k) } : sg.thumbShadow, thumb]} /> : null}
+        {seg > 0 ? <Animated.View style={[sg.thumb, { backgroundColor: ink ? c.ink : c.thumb, top: P, bottom: P, left: P }, ink || box ? { borderRadius: sc(12, k) } : rect ? { borderRadius: sc(9, k) } : sg.thumbShadow, thumb]} /> : null}
         {items.map((it, i) => {
           const on = it.key === value;
           return (
@@ -160,8 +160,8 @@ export const Field = forwardRef<React.ComponentRef<typeof TextInput>, FieldProps
       <TextInput
         ref={ref}
         placeholderTextColor={c.ink3}
-        selectionColor={c.blue}
-        cursorColor={c.blue}
+        selectionColor={c.accent}
+        cursorColor={c.accent}
         onFocus={(e) => { setFocus(true); onFocus?.(e); }}
         onBlur={(e) => { setFocus(false); onBlur?.(e); }}
         style={[{ flex: 1, minWidth: 0, color: c.ink, fontFamily: fonts.semibold, fontSize: snapSize(size), lineHeight: lineHeightFor(snapSize(size)), padding: 0 }, Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null, style]}

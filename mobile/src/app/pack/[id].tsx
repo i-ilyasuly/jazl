@@ -200,7 +200,7 @@ function PackPage({ k }: { k: number }) {
               {st === 'expired' || st === 'closed' ? tt('{0} аяқталды', [ddmm(until)]) : `${tt('{0} дейін', [ddmm(until)])} · ${tt('{0} күн қалды', [d])}`}
             </Text>
             {st === 'active' ? (
-              <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.infoSoft }}>
+              <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.accentSoft }}>
                 <Text exact size={13} lineHeight={19} color="ink2">{vm.planOnly ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Кассада «Medeo бойынша» деп айтып, QR-ды сканерлеңіз. Ақша төленбейді, бірлік пакеттен шегеріледі.')}</Text>
               </View>
             ) : st === 'soon' && rebuy ? (
@@ -219,7 +219,7 @@ function PackPage({ k }: { k: number }) {
                 <View style={{ borderRadius: z(12), padding: z(12), backgroundColor: c.warningSoft }} testID="pack-over">
                   <Text exact size={13} lineHeight={19}>{over}</Text>
                 </View>
-                {st === 'expired' ? <Pressable onPress={() => openLegal(lang, 'refund')}><Text exact size={13} weight="semibold" color="accentInk">{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable> : null}
+                {st === 'expired' ? <Pressable onPress={() => openLegal(lang, 'refund')}><Text exact size={13} weight="semibold" color="accentInk" style={{ textDecorationLine: 'underline' }}>{t('Көшіру ережесі туралы толығырақ')}</Text></Pressable> : null}
               </>
             ) : null}
           </View>
@@ -267,11 +267,11 @@ function PackPage({ k }: { k: number }) {
 
       {/* Төменгі жолақ (Figma «Төменгі батырмалар»): elevated, үстінде сызық, бір негізгі батырма. Біткен/өткен пакетте — «Қайта алу · баға». */}
       {st === 'used' || st === 'expired' || st === 'closed' ? (rebuy ? (
-        <View style={[s.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
+        <View style={[s.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
           <Button testID="pack-rebuy" title={tt('Қайта алу · {0}', [money(vm.price)])} onPress={again} />
         </View>
       ) : null) : (
-        <View style={[s.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
+        <View style={[s.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: padB }]}>
           <Button testID="pack-use" title={t('Қолдану')} onPress={() => start(vm)} />
         </View>
       )}

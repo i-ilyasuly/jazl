@@ -14,7 +14,7 @@ import { removeCard } from '@/profile/api';
 import { Card, Note, Page, Sep } from '@/profile/ui';
 import { useCards, type SavedCard } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
+import { brands, type ColorName } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { HoldButton } from '@/ui/HoldButton';
@@ -25,10 +25,10 @@ import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
 /** Логотип тақтасы (Figma «Логотип»: 48×32, бұрыш 8, мәтіні Duet/Micro) */
-function Brand({ label, bg, fg = 'dOnAccent' }: { label: string; bg: ColorName; fg?: ColorName }) {
+function Brand({ label, bg, fg = 'onAccent' }: { label: string; bg?: ColorName; fg?: ColorName }) {
   const { c } = useTheme();
   const k = usePageScale();
-  return <View style={[s.brand, { width: sc(48, k), height: sc(32, k), borderRadius: sc(8, k), backgroundColor: c[bg] }]}><Text type="micro" color={fg}>{label}</Text></View>;
+  return <View style={[s.brand, { width: sc(48, k), height: sc(32, k), borderRadius: sc(8, k), backgroundColor: bg ? c[bg] : brands.kaspi }]}><Text type="micro" color={fg}>{label}</Text></View>;
 }
 const brandOf = (b: string): string => (/master/i.test(b) ? 'MC' : /visa/i.test(b) ? 'VISA' : b.slice(0, 4).toUpperCase());
 
@@ -53,13 +53,13 @@ export default function Cards() {
   };
 
   const row = { flexDirection: 'row', alignItems: 'center', padding: z(14), gap: z(12) } as const;
-  const chip = (label: string) => <View key={label} style={{ backgroundColor: c.elevated, borderRadius: z(6), paddingVertical: z(4), paddingHorizontal: z(8) }}><Text type="micro" color="ink2">{label}</Text></View>;
+  const chip = (label: string) => <View key={label} style={{ backgroundColor: c.surface2, borderRadius: z(6), paddingVertical: z(4), paddingHorizontal: z(8) }}><Text type="micro" color="ink2">{label}</Text></View>;
 
   return (
     <Page title={t('Төлем тәсілдері')} gap={16} testID="cards-page">
       <Card style={{ overflow: 'hidden' }}>
         <View style={row}>
-          <Brand label="Kaspi" bg="dDanger" />
+          <Brand label="Kaspi" />
           <View style={{ flex: 1, gap: z(2) }}>
             <Text type="bodyStrong">Kaspi Pay</Text>
             <Text type="caption" color="ink2">{t('Kaspi қосымшасында растайсыз')}</Text>

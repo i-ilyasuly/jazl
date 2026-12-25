@@ -121,7 +121,7 @@ function GiftOpen() {
         )}
       </ScrollView>
       {status !== 'signedIn' || g ? (
-        <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(10), backgroundColor: c.elevated, borderTopWidth: 1, borderTopColor: c.line }}>
+        <View style={{ paddingTop: z(12), paddingHorizontal: z(16), paddingBottom: Math.max(ins.bottom, z(34)), gap: z(10), backgroundColor: c.sheet, borderTopWidth: 1, borderTopColor: c.line }}>
           {status !== 'signedIn' ? <BigButton testID="gift-login" title={t('Кіру')} onPress={() => requireAuth(`/gift-open/${code}`)} />
             : blocked ? <Text type="bodyStrong" color="dDanger" align="center" testID="gift-blocked">{t(ERR[blocked] ?? 'Сыйлықтың мерзімі өтті')}</Text>
             : <BigButton testID="gift-accept" title={t('Сыйлықты қабылдау')} busy={busy} onPress={() => void accept()} />}

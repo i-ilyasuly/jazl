@@ -201,7 +201,7 @@ function Body({ d }: { d: Savings }) {
 
       {d.allTime ? (
         <Pressable onPress={() => router.push('/purchases')} accessibilityRole="button" testID="savings-total-all"
-          style={[s.row, { gap: z(12), paddingHorizontal: z(16), paddingVertical: z(14), borderRadius: z(24), backgroundColor: c.accentSoft }]}>
+          style={[s.row, { gap: z(12), paddingHorizontal: z(16), paddingVertical: z(14), borderRadius: z(24), backgroundColor: c.dSurface }]}>
           <View style={{ flex: 1, gap: z(2) }}>
             <Text type="bodyStrong" color="accentInk">{tt('Medeo-мен барлығы {0}', [money(d.allTime)])}</Text>
             {lattes >= 1 ? <Text type="caption" color="accentInk">{tt('Бұл шамамен {0} латте', [lattes])}</Text> : null}

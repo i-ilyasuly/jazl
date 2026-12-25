@@ -1,5 +1,5 @@
 // Duet 2 · 18 «Қайта алу» (Figma 883:16787, түнгі 883:17009): қазіргі пакет (фото 48, «Ұқыпты · Qala Barber», «Ерлер шаш қию», сары «3 күнде бітеді»),
-// «Қалған қию жоғалмайды» — ұяшықтар (қалғаны — accentInk, жаңасы — accent) және түсіндірме; «Пакетті таңдаңыз»: «Сол пакет» / «Үлкенірек · N ₸ үнем»;
+// «Қалған қию жоғалмайды» — ұяшықтар (қалғаны — accent, жаңасы — accentSoft) және түсіндірме; «Пакетті таңдаңыз»: «Сол пакет» / «Үлкенірек · N ₸ үнем»;
 // «Төлем тәсілі ›»; төменде «Қайта алу · 4 000 ₸» және «Қалған қию жаңа пакетке бірден қосылады». Төлем парағы (fromPackId) → R2.
 // Мерзімі өткеніне 3 күннен асса не бірлік қалмаса — көшу жоқ, ұсыныс бетіне апарамыз.
 import { Image } from 'expo-image';
@@ -81,8 +81,8 @@ export default function Rebuy() {
         <Text type="h3">{tt('Қалған {0} жоғалмайды', [w1])}</Text>
         <View style={[s.row, { gap: z(6) }]}>
           {cells(left, size.units).map((x, i) => (
-            <View key={i} testID={`rebuy-cell-${x}`} style={[s.cell, { height: z(40), borderRadius: z(10), backgroundColor: x === 'left' ? c.accentInk : c.accent }]}>
-              {all <= 6 ? <Text type="caption" color="dOnAccent" numberOfLines={1}>{x === 'left' ? t('қалған') : t('жаңа')}</Text> : null}
+            <View key={i} testID={`rebuy-cell-${x}`} style={[s.cell, { height: z(40), borderRadius: z(10), backgroundColor: x === 'left' ? c.accent : c.accentSoft }]}>
+              {all <= 6 ? <Text type="caption" color={x === 'left' ? 'dOnAccent' : 'accentInk'} numberOfLines={1}>{x === 'left' ? t('қалған') : t('жаңа')}</Text> : null}
             </View>
           ))}
         </View>

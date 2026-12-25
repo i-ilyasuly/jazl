@@ -91,7 +91,7 @@ export default function CategoryScreen() {
       <Text size={34} weight="bold" accessibilityRole="header" style={{ paddingHorizontal: 8 }}>{t(TITLE[kind])}</Text>
       {/* Бірыңғай өріс (Патша, C, 2026-12-11): басты беттегідей 48, толық дөңгелек, қара белгіше, сұр кеңес. D (2026-12-14): бет ақ —
           өріс басты беттегідей homeContainer. */}
-      <View style={[s.search, { backgroundColor: c.homeContainer }]}>
+      <View style={[s.search, { backgroundColor: c.dSurface }]}>
         <Icon name="search" size={20} color="ink" />
         <TextInput testID="cat-search" value={q} onChangeText={setQ} placeholder={t(HINT[kind])} placeholderTextColor={c.ink2} returnKeyType="search"
           style={[s.input, { color: c.ink, fontFamily: fonts.regular }]} />
@@ -102,8 +102,8 @@ export default function CategoryScreen() {
           const on = sub === x.key;
           return (
             <Pressable key={x.key} testID={`sub-${x.key}`} accessibilityRole="button" accessibilityState={{ selected: on }} scaleTo={0.93} onPress={() => setSub(on ? '' : x.key)} style={{ alignItems: 'center', gap: 6, width: 84 }}>
-              <View style={[s.tile, { backgroundColor: c.homeContainer, borderColor: on ? c.blue : 'transparent' }]}><Image source={x.img} style={{ width: on ? 60 : 52, height: on ? 60 : 52 }} contentFit="contain" /></View>
-              <Text size={14} weight={on ? 'bold' : 'semibold'} style={{ color: on ? c.blue : c.ink }} numberOfLines={1}>{t(x.label)}</Text>
+              <View style={[s.tile, { backgroundColor: c.dSurface, borderColor: on ? c.accent : 'transparent' }]}><Image source={x.img} style={{ width: on ? 60 : 52, height: on ? 60 : 52 }} contentFit="contain" /></View>
+              <Text size={14} weight={on ? 'bold' : 'semibold'} style={{ color: c.ink }} numberOfLines={1}>{t(x.label)}</Text>
             </Pressable>
           );
         })}
@@ -118,7 +118,7 @@ export default function CategoryScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.homeBg, paddingTop: ins.top }} testID="category">
+    <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top }} testID="category">
       <Nav title="" />
       <FlatList showsVerticalScrollIndicator={false} onScroll={fab.onScroll} scrollEventThrottle={32}
         data={list}
@@ -183,7 +183,7 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
       <View style={{ paddingHorizontal: 16, gap: 16 }} testID="cat-filter-sheet">
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text size={22} weight="bold" style={{ flex: 1 }}>{t('Сүзгі')}</Text>
-          <Pressable onPress={() => setX(NONE)} hitSlop={10}><Text size={15} weight="semibold" color="blue">{t('Тазалау')}</Text></Pressable>
+          <Pressable onPress={() => setX(NONE)} hitSlop={10}><Text size={15} weight="semibold" color="accentInk">{t('Тазалау')}</Text></Pressable>
         </View>
         <OptRow title={t('Баға')} items={PRICES} cur={x.price} set={(n) => setX({ ...x, price: n })} fmt={(n) => (n ? tt('{0} дейін', [money(n)]) : t('Кез келген'))} />
         <OptRow title={t('Қашықтық')} items={DISTS} cur={x.dist} set={(n) => setX({ ...x, dist: n })} fmt={(n) => (n ? `${n} ${t('км')}` : t('Барлығы'))} />

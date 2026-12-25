@@ -24,7 +24,7 @@ import { ddmm, useNow } from '@/packs/time';
 import { useBonus, type Bonus, type BonusItem } from '@/profile/api';
 import { BigButton, Card, NavCircle, Page, st } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, roles } from '@/theme/tokens';
+import { fixed, fonts, roles } from '@/theme/tokens';
 import { Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
@@ -86,7 +86,7 @@ function Body({ d, onMore }: { d: Bonus; onMore: () => void }) {
   const venues = new Set(liveItems.map((x) => x.venueSlug ?? x.venue ?? x.onlyAt ?? x.id)).size;
   const soon = [...liveItems].sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
   const soonLeft = soon ? new Date(soon.expiresAt).getTime() - now : Infinity;
-  const ink = c.dOnAccent;
+  const ink = fixed.walletInk;
   return (
     <>
       <LinearGradient colors={[c.walletFrom, c.walletTo]} locations={[0, 0.714]} start={{ x: 0.26, y: 0.06 }} end={{ x: 0.74, y: 0.94 }}
@@ -114,7 +114,7 @@ function Body({ d, onMore }: { d: Bonus; onMore: () => void }) {
           {soon.venueSlug ? (
             <Pressable testID="bonus-spend" accessibilityRole="button" hitSlop={8} scaleTo={0.94}
               onPress={() => router.push({ pathname: '/venue/[slug]', params: { slug: soon.venueSlug as string } })}>
-              <Text type="bodyStrong" color="accentInk">{t('Жұмсау')}</Text>
+              <Text type="bodyStrong" color="accentInk">{`${t('Жұмсау')} ›`}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -137,7 +137,7 @@ function Chip({ text }: { text: string }) {
   const k = usePageScale();
   return (
     <View style={{ backgroundColor: c.walletChip, borderRadius: 999, paddingHorizontal: sc(10, k), paddingVertical: sc(5, k) }}>
-      <Text type="caption" style={{ color: c.dOnAccent }}>{text}</Text>
+      <Text type="caption" style={{ color: fixed.walletInk }}>{text}</Text>
     </View>
   );
 }
@@ -189,7 +189,7 @@ function HowCard({ onMore }: { onMore: () => void }) {
       <View style={[s.row, { justifyContent: 'space-between' }]}>
         <Text type="bodyStrong">{t('Бонус қалай түседі')}</Text>
         <Pressable testID="bonus-how-more" accessibilityRole="button" hitSlop={8} onPress={onMore} scaleTo={0.94}>
-          <Text type="caption" color="accentInk">{t('Толығырақ')}</Text>
+          <Text type="caption" color="accentInk">{`${t('Толығырақ')} ›`}</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', gap: z(8) }}>

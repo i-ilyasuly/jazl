@@ -77,7 +77,7 @@ describe('Duet 2 · 26 Төлем нәтижесі', () => {
     expect(await screen.findByTestId('pay-error')).toBeTruthy();
     expect(screen.getByText('Банк отклонил оплату')).toBeTruthy();
     expect(screen.getByText('Деньги не списаны. Повторите или выберите другой способ.')).toBeTruthy();
-    expect(screen.getByText('Другой способ')).toBeTruthy();
+    expect(screen.getByText('Другой способ ›')).toBeTruthy();
   });
 
   it('v3-c → v3-d: Kaspi күтуде 5 минуттық кері санақ, Kaspi бас тартса — толық экран «Төлем өтпеді»', async () => {

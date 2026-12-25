@@ -228,7 +228,7 @@ function CodeScreen() {
             <Text exact size={28} weight="bold" tracking={0} accessibilityRole="header">{t('Кодты енгізіңіз')}</Text>
             <Text exact size={15} lineHeight={22} tracking={0} color="ink2">{tt(SENT_TO[channel], [shown])}</Text>
             <Pressable testID="code-change-phone" accessibilityRole="button" onPress={goBack} hitSlop={8}>
-              <Text exact size={15} weight="semibold" tracking={0} color="accent">{t('Нөмірді өзгерту')}</Text>
+              <Text exact size={15} weight="semibold" tracking={0} color="accent">{`${t('Нөмірді өзгерту')} ›`}</Text>
             </Pressable>
           </View>
 
@@ -299,7 +299,7 @@ function CodeScreen() {
           <Text size={15} color="ink2">{left > 0 ? tt('Жаңа кодты {0} секундтан кейін сұрауға болады', [left]) : t('Код келмей ме? Басқа арнаны таңдаңыз')}</Text>
         </View>
         {channels.map((ch) => (
-          <Pressable key={ch} disabled={left > 0} onPress={() => resend(ch)} accessibilityLabel={CH_META[ch].title} style={[s.chRow, { backgroundColor: c.fill }]}>
+          <Pressable key={ch} disabled={left > 0} onPress={() => resend(ch)} accessibilityLabel={CH_META[ch].title} style={[s.chRow, { backgroundColor: c.dSurface }]}>
             <ChannelIcon ch={ch} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text size={17} weight="semibold">{CH_META[ch].title}</Text>

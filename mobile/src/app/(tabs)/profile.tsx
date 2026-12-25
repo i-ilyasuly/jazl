@@ -102,7 +102,7 @@ export default function Profile() {
             <View style={st.headText}>
               <Text type="h3" numberOfLines={1} testID="profile-name">{name}</Text>
               {contact || cityLabel ? <Text type="caption" color="ink2" numberOfLines={1}>{[contact, cityLabel].filter(Boolean).join(' · ')}</Text> : null}
-              <Text type="caption" color="accentInk">{t('Профильді өзгерту')}</Text>
+              <Text type="caption" color="accentInk">{`${t('Профильді өзгерту')} ›`}</Text>
             </View>
             <Icon name="chev" size={sc(18, k)} color="ink3" />
           </Pressable>

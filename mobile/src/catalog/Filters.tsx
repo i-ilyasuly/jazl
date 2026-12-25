@@ -146,7 +146,7 @@ export function SortFilterSheet({ open, onClose, keys, sort, filter, onApply, co
   ];
   const cap = (txt: string) => <Text type="micro" color="ink3" accessibilityRole="header">{txt.toLocaleUpperCase()}</Text>;
   return (
-    <Sheet open={open} onClose={onClose} bg="elevated">
+    <Sheet open={open} onClose={onClose}>
       <View style={{ gap: z(16), marginTop: 2 }} testID="sort-sheet">
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text type="h2" accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>{t('Сұрыптау және сүзгі')}</Text>

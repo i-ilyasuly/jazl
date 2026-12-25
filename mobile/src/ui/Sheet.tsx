@@ -1,5 +1,5 @@
 // Төменгі парақ (Figma 10 E5, 14 «Сұрыптау парағы»): бұрыш 28, тұтқа 36×5, астында scrim.
-// Duet (27-блок, 05 «Төлем парағы»): фоны elevated, бұрышы 24, тұтқа 36×5 line түсті, шегініс 10/20/34(қауіпсіз аймақ)/20, аралық 14;
+// Duet (27-блок, 05 «Төлем парағы»): фоны sheet (бет түсі — ішіндегі ақ карточкалар көрінсін), бұрышы 24, тұтқа 36×5 line түсті, шегініс 10/20/34(қауіпсіз аймақ)/20, аралық 14;
 // бәрі бет масштабымен k (Figma 393 енге салынған — тар телефонда бірге кішірейеді, мәтін де).
 // Ашылуы — серіппе (motion.sheet), жабылуы — саусақпен төмен тарту (жылдамдығы ескеріледі) не scrim-ді басу.
 // Reduce Motion: тек мөлдірлік. Экран оқу құралы: модаль ретінде, «Жабу» әрекеті бар.
@@ -18,13 +18,13 @@ import { TextScale } from '@/ui/Text';
 
 const SPRING = { damping: 30, stiffness: 320, mass: 1 };
 
-/** bg — парақ фоны: әдепкі elevated (Duet); Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
+/** bg — парақ фоны: әдепкі sheet; Figma 23 P6–P11 (тіл, қала, тақырып, шығу) — bg (сұр), ішіндегі топтар ақ */
 /** trayKey (35-құжат 3.1, Reacticx «Tray»): берілсе, парақ қадамнан қадамға (мыс. төлем → тәсіл → Kaspi) биіктігін серіппемен
  *  өзгертіп ауысады, ескі мазмұн сөніп, жаңасы сәл үлкейіп шығады — парақ жабылып-ашылмайды, «бір тірі қорап» сезімі. */
 /** padX — бүйір шегінісі: әдепкі 20 (Duet 05); профиль парақтары (Figma 22–23: тіл, қала, тақырып, шығу) — 16 */
 /** onSwipeClose — саусақпен төмен тартқанда (берілмесе — onClose). Көп қадамды парақта (төлем): жүйелік «артқа» бір қадам артқа,
  *  ал төмен тарту — парақты толық жабады (Патша, 2026-12-20: «төлем бетін свайппен жабу мүмкін емес»). */
-export function Sheet({ open, onClose, onSwipeClose, children, bg = 'elevated', grabber = true, corner = 24, trayKey, padX = 20 }: { open: boolean; onClose: () => void; onSwipeClose?: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string; padX?: number }) {
+export function Sheet({ open, onClose, onSwipeClose, children, bg = 'sheet', grabber = true, corner = 24, trayKey, padX = 20 }: { open: boolean; onClose: () => void; onSwipeClose?: () => void; children: ReactNode; bg?: ColorName; grabber?: boolean; corner?: number; trayKey?: string; padX?: number }) {
   const { c } = useTheme();
   const { t } = useT();
   const ins = useSafeAreaInsets();

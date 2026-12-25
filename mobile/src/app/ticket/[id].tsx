@@ -228,7 +228,7 @@ export default function TicketScreen() {
           <Text type="bodyStrong" numberOfLines={1} selectable>{o.address ?? ''}</Text>
           <Text type="caption" color="ink2" numberOfLines={1}>{km != null ? `${fmtKm(km)}${walk}` : (o.venue ?? '')}</Text>
         </View>
-        {branch?.lat != null ? <Text type="bodyStrong" color="accentInk">{t('Бағыт')}</Text> : null}
+        {branch?.lat != null ? <Text type="bodyStrong" color="accentInk">{`${t('Бағыт')} ›`}</Text> : null}
       </Pressable>
 
       {live ? (

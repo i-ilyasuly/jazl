@@ -73,8 +73,8 @@ export default function Phone() {
               maxLength={13}
               placeholder="701 234 45 12"
               placeholderTextColor={c.ink3}
-              selectionColor={c.blue}
-              cursorColor={c.blue}
+              selectionColor={c.accent}
+              cursorColor={c.accent}
               accessibilityLabel={t('Телефон нөміріңіз')}
               style={[s.input, { color: c.ink, fontFamily: fonts.semibold }]}
             />

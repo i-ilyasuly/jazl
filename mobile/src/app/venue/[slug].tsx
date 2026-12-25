@@ -177,9 +177,9 @@ export default function VenueScreen() {
           <View style={S.actions}>
             {actions.map(([icon, label, fn, id, on]) => (
               <Pressable key={id} testID={id} accessibilityRole="button" accessibilityLabel={id === 'venue-follow' ? t('Жазылу|ctx:follow') : label} accessibilityState={id === 'venue-follow' ? { selected: on } : undefined} onPress={fn} scaleTo={0.96}
-                style={[S.action, { backgroundColor: on ? c.accentSoft : c.surface2 }]}>
-                <Icon name={icon} size={sc(18, k)} color={on ? 'accent' : 'ink'} strokePx={1.5} />
-                <Text type="caption" color={on ? 'accentInk' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1 }}>{label}</Text>
+                style={[S.action, { backgroundColor: on ? c.accent : c.dSurface }]}>
+                <Icon name={icon} size={sc(18, k)} color={on ? 'dOnAccent' : 'ink'} strokePx={1.5} />
+                <Text type="caption" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1 }}>{label}</Text>
               </Pressable>
             ))}
           </View>
@@ -203,7 +203,7 @@ export default function VenueScreen() {
             <>
               {offers.map((o) => <VenueOffer key={o.slug} o={o} top={o.slug === top} />)}
               {v.branches.length > 1 ? (
-                <Pressable testID="venue-branches" onPress={() => setTab('about')} accessibilityRole="button" scaleTo={0.98} style={[S.note, { backgroundColor: c.accentSoft }]}>
+                <Pressable testID="venue-branches" onPress={() => setTab('about')} accessibilityRole="button" scaleTo={0.98} style={[S.note, { backgroundColor: c.dSurface }]}>
                   <Text type="caption" style={{ flex: 1 }}>{v.branches.length === 2 ? t('Пакет екі филиалда да жарамды') : tt('Пакет барлық {0} филиалда жарамды', [v.branches.length])}</Text>
                   <Text type="caption" color="accentInk">{`${t('Филиалдар')} ›`}</Text>
                 </Pressable>
@@ -264,7 +264,7 @@ export default function VenueScreen() {
 
       {/* Төменгі панель */}
       {from != null ? (
-        <View style={[S.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingBottom: padB }]} testID="venue-bottom">
+        <View style={[S.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingBottom: padB }]} testID="venue-bottom">
           <View style={{ flex: 1 }}>
             <Text type="bodyStrong" numberOfLines={1}>{tt('{0}-ден', [money(from)])}</Text>
             <Text type="micro" color="ink2" numberOfLines={1}>{maxDisc > 0 ? tt('{0} пакет · −{1}%-ға дейін', [offers.length, maxDisc]) : tt('{0} пакет', [offers.length])}</Text>

@@ -317,18 +317,18 @@ export default function OfferScreen() {
                       const dd = discountOf(x.price, x.old);
                       return (
                         <Pressable key={x.units} testID={`size-${x.units}`} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={ended || soldOut} scaleTo={0.97}
-                          onPress={() => setSel(i)} style={[S.size, { backgroundColor: on ? c.accentSoft : c.dSurface }]}>
-                          {/* Duet: таңдалған күй — бренд жұмсақ фоны + бренд мәтіні; жеңілдік — Micro success, санның қасында */}
+                          onPress={() => setSel(i)} style={[S.size, { backgroundColor: on ? c.accent : c.dSurface }]}>
+                          {/* Таңдалған күй — тұтас қара, түнде ақ (4-нұсқа, 2026-12-25); жеңілдік — Micro success, санның қасында */}
                           {/* Figma-да «12 дана −35%» жолы оң жақ шегіністің ішіне сәл кіреді (97 > 88) — сол үшін жол оң шегіністі алады;
                               бәрібір сыймаса (ұзын сөз), сан жолы кішірейеді (нативте) не қысқарады, жеңілдік әрқашан толық */}
                           <View style={[S.row, { gap: sc(6, k), marginRight: -sc(12, k) }]}>
-                            <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{`${x.units} ${qtyWord}`}</Text>
-                            {dd > 0 ? <Text type="micro" color="success" maxFontSizeMultiplier={1.1} style={{ flexShrink: 0 }}>{`−${dd}%`}</Text> : null}
+                            <Text type="bodyStrong" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{`${x.units} ${qtyWord}`}</Text>
+                            {dd > 0 ? <Text type="micro" color={on ? 'successOnAccent' : 'success'} maxFontSizeMultiplier={1.1} style={{ flexShrink: 0 }}>{`−${dd}%`}</Text> : null}
                           </View>
                           {/* «1 000 ₸ / кесе» 360-та 0,5 px-ке сыймай қалды — бұл жол да оң шегіністі алады (View арқылы: вебте бір жолды Text ені 100%-бен шектеледі),
                               нативте қажет болса кішірейеді */}
                           <View style={{ marginRight: -sc(12, k) }}>
-                            <Text type="caption" color={on ? 'accentInk' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
+                            <Text type="caption" color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
                           </View>
                         </Pressable>
                       );
@@ -386,7 +386,7 @@ export default function OfferScreen() {
 
       {/* Төменгі панель (Duet «Төменгі панель»): $elevated, жоғарғы жиегі $line 1, шегініс 12/16/34(қауіпсіз аймақ)/16, батырмалар арасы 8 (сатып алу кезінде v2-a: 10, баға сол жақта) */}
       <TextScale.Provider value={k}>
-      <View style={[S.bottom, { backgroundColor: c.elevated, borderTopColor: c.line, paddingBottom: padB }, !mine && !ended && !soldOut ? { gap: 10 } : null]}>
+      <View style={[S.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingBottom: padB }, !mine && !ended && !soldOut ? { gap: 10 } : null]}>
         {mine ? (
           <>
             {ended || mine.rebuyClosed ? null : <Button variant="secondary" width="auto" title={t('Тағы алу')} onPress={() => (giftsOn ? setMore(true) : onBuy())} testID="offer-buy-more" />}

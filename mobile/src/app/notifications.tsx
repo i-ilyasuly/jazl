@@ -215,7 +215,7 @@ function Row({ x, last }: { x: InboxItem; last: boolean }) {
         {p.body ? <Text type="caption" color="ink2">{p.body}</Text> : null}
         {isRateAsk(x) ? <Stars packId={(x.start ?? '').slice(3)} /> : a ? (
           <Pressable onPress={a.go} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start' }} testID={`inbox-act-${x.id}`}>
-            <Text type="caption" color="accentInk">{a.label}</Text>
+            <Text type="caption" color="accentInk">{`${a.label} ›`}</Text>
           </Pressable>
         ) : null}
       </View>

@@ -6,10 +6,10 @@
 //   кесіледі, ал үстінен шығып тұрады (Кофе, Шаштараз — 13 pt). Атауы тақтайшаның астында, ортада, 13 Medium. Блок биіктігі 191.
 // • PackRings — «Белсенді пакеттерім» (Duet v1-a): тақырып (Body strong) + оң жақта «Барлығы» (accentInk) → Пакеттерім; астында чиптер
 //   (биіктігі 60, бұрыш 16, шегініс 10/14/10/10, аралық 10; чиптер арасы 8): сақина 40 (4 px, екі бөлік, арасы 3 pt), ішінде қалған бірлік
-//   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Мерзімі ≤ 3 күн — чип warningSoft, сақина warning, «N күн қалды» warning;
-//   қалғаны — surface чип, accent сақина, «N күн» ink3. Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
+//   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Сақина түсі қалған уақытқа қарай (Патша, 2026-12-25): 7 күннен көп — жасыл,
+//   4–7 күн — сары, ≤ 3 күн — қызыл (чип те dangerSoft, «N күн қалды» dDanger). Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
 // • Banners — ауыспалы жарнама: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 16, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
-//   Duet: слайд түстері accent / success / accent, мәтіні onAccent, сілтеме-түймесі ақ, мәтіні слайд түсімен.
+//   4-нұсқа (2026-12-25): «Үнем» мен «Карта» — banner (бейтарап сұр), мәтіні ink, түймесі accent; «Сыйлық» — success, мәтіні dOnAccent, түймесі ақ.
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -23,7 +23,7 @@ import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
-import { daysLeft, SOON_DAYS, type Pack } from '@/packs/api';
+import { daysLeft, ringTone, SOON_DAYS, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
@@ -31,7 +31,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
-import { fixed, palette } from '@/theme/tokens';
+import { fixed } from '@/theme/tokens';
 
 // Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
@@ -98,11 +98,11 @@ function Arc({ from, len, color }: { from: number; len: number; color: string })
   return <Circle cx={20} cy={20} r={RING_R} stroke={color} strokeWidth={RING_W} fill="none" strokeLinecap="round"
     strokeDasharray={`${dash} ${RING_LEN}`} transform={`rotate(${deg} 20 20)`} />;
 }
-function Ring({ left, total, soon, k }: { left: number; total: number; soon: boolean; k: number }) {
+function Ring({ left, total, tone, k }: { left: number; total: number; tone: ColorName; k: number }) {
   const { c } = useTheme();
   const p = total > 0 ? Math.min(Math.max(left / total, 0), 1) : 0;
-  // Duet v1-a: қалған бөлігі — accent (мерзімі жақын — warning), жұмсалған бөлігі — line
-  const on = soon ? c.warning : c.accent, off = c.line;
+  // Қалған бөлігінің түсі — мерзіміне қарай жасыл / сары / қызыл (Патша, 2026-12-25; packs/api.ts ringTone), жұмсалған бөлігі — line
+  const on = c[tone], off = c.line;
   // Өте аз не өте көп қалғанда да екі доға көрінеді, саңылаулар тең (мысалы 1/20): ұзындық [CUT, LEN − CUT] аралығында
   const a = Math.min(Math.max(RING_LEN * p, RING_CUT), RING_LEN - RING_CUT);
   return (
@@ -133,7 +133,7 @@ export function PackRings({ packs, nameOf, k }: { packs: Pack[]; nameOf: (slug: 
       <View style={[s.packsHead, { paddingHorizontal: sc(8, k) }]}>
         <Text type="bodyStrong" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{t('Белсенді пакеттерім')}</Text>
         <Pressable testID="rings-all" accessibilityRole="link" hitSlop={10} feedback="selection" onPress={() => router.navigate('/packs')}>
-          <Text type="bodyStrong" color="accentInk">{t('Барлығы')}</Text>
+          <Text type="bodyStrong" color="accentInk">{`${t('Барлығы')} ›`}</Text>
         </Pressable>
       </View>
       {/* Figma: чиптер блок жиегінен 8 (экраннан 16); айналдыру аймағы экран жиегіне дейін */}
@@ -145,11 +145,11 @@ export function PackRings({ packs, nameOf, k }: { packs: Pack[]; nameOf: (slug: 
           return (
             <Pressable key={p.id} testID={`ring-${p.id}`} accessibilityLabel={`${name}. ${tt('Қалды: {0} / {1}', [p.unitsLeft, p.unitsTotal])}. ${tt('{0} күн қалды', [d])}`}
               onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-              style={[s.ringCard, { height: sc(60, k), borderRadius: sc(16, k), gap: sc(10, k), paddingLeft: sc(10, k), paddingRight: sc(14, k), backgroundColor: soon ? c.warningSoft : c.dSurface }]}>
-              <Ring left={p.unitsLeft} total={p.unitsTotal} soon={soon} k={k} />
+              style={[s.ringCard, { height: sc(60, k), borderRadius: sc(16, k), gap: sc(10, k), paddingLeft: sc(10, k), paddingRight: sc(14, k), backgroundColor: soon ? c.dangerSoft : c.dSurface }]}>
+              <Ring left={p.unitsLeft} total={p.unitsTotal} tone={ringTone(d)} k={k} />
               <View>
                 <Text type="caption" numberOfLines={1} style={{ maxWidth: sc(140, k) }}>{name}</Text>
-                <Text type="micro" color={soon ? 'warning' : 'ink3'} numberOfLines={1}>{meta}</Text>
+                <Text type="micro" color={soon ? 'dDanger' : 'ink3'} numberOfLines={1}>{meta}</Text>
               </View>
             </Pressable>
           );
@@ -159,7 +159,7 @@ export function PackRings({ packs, nameOf, k }: { packs: Pack[]; nameOf: (slug: 
   );
 }
 
-type Slide = { key: string; bg: ColorName; title: string; cta: string; art: number; go: () => void };
+type Slide = { key: string; bg: 'banner' | 'success'; title: string; cta: string; art: number; go: () => void };
 const SLIDE_W = 320, SLIDE_H = 120, GAP = 12;
 
 export function Banners({ k }: { k: number }) {
@@ -172,9 +172,9 @@ export function Banners({ k }: { k: number }) {
   const [i, setI] = useState(0);
   const giftsOn = useFeature('gifts');
   const slides: Slide[] = [
-    { key: 'save', bg: 'accent', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'save', bg: 'banner', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
     ...(giftsOn ? [{ key: 'gift', bg: 'success', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') } as Slide] : []),
-    { key: 'map', bg: 'accent', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
+    { key: 'map', bg: 'banner', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
   ];
   // Шексіз айналым (Патша, 2026-11-30): соңғысынан кейін — біріншінің көшірмесі; оған жеткенде көрінбей басына ауысамыз,
   // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын; қолмен сырғытса — таймер қайта басталады.
@@ -203,12 +203,11 @@ export function Banners({ k }: { k: number }) {
         renderItem={({ item }) => (
           <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98}
             style={[s.slide, { width: W, height: sc(SLIDE_H, k), borderRadius: sc(16, k), backgroundColor: c[item.bg] }]}>
-            <Dots k={k} />
+            {item.bg === 'success' ? <Dots k={k} /> : null}
             <Image source={item.art} style={{ position: 'absolute', left: sc(214, k), top: sc(12, k), width: sc(96, k), height: sc(96, k) }} contentFit="contain" />
-            <Text exact size={17} weight="bold" lineHeight={21} color="dOnAccent" numberOfLines={2} style={{ position: 'absolute', left: sc(18, k), top: sc(16, k), width: sc(186, k) }}>{item.title}</Text>
-            {/* Figma: сілтеме-түйме тұрақты ақ (#FFFFFF, айнымалысыз), мәтіні — слайдтың күндізгі түсі (ақ үстінде түнде де анық) */}
-            <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: fixed.white }]}>
-              <Text exact size={13} weight="semibold" style={{ color: palette.light[item.bg] }}>{`${item.cta}  ›`}</Text>
+            <Text exact size={17} weight="bold" lineHeight={21} color={item.bg === 'success' ? 'dOnAccent' : 'ink'} numberOfLines={2} style={{ position: 'absolute', left: sc(18, k), top: sc(16, k), width: sc(186, k) }}>{item.title}</Text>
+            <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: item.bg === 'success' ? fixed.white : c.accent }]}>
+              <Text exact size={13} weight="semibold" style={{ color: item.bg === 'success' ? fixed.flowerOk : c.dOnAccent }}>{`${item.cta}  ›`}</Text>
             </View>
           </Pressable>
         )}
@@ -241,10 +240,10 @@ export function WeekCard({ o }: { o: OfferVM }) {
       <View style={s.weekText}>
         <View style={{ flex: 1, gap: 3 }}>
           {o.promo ? (
-            // Figma «Жарнама орны»: белгі 11 Bold, шегініс 2/8, бұрыш 8, биіктігі 17 (карточкадағыдан кішірек); ТОП — blue, Ыстық — orangeInk
+            // Figma «Жарнама орны»: белгі 11 Bold, шегініс 2/8, бұрыш 8, биіктігі 17 (карточкадағыдан кішірек); ТОП — promoTop (көк), Ыстық — orangeInk
             <View style={{ flexDirection: 'row' }}>
-              <View style={[s.weekTag, { backgroundColor: o.promo === 'top' ? c.blue : c.orangeInk }]}>
-                <Text size={11} weight="bold" lineHeight={13} style={{ color: c.onAccent }}>{o.promo === 'top' ? t('ТОП') : t('Ыстық')}</Text>
+              <View style={[s.weekTag, { backgroundColor: o.promo === 'top' ? c.promoTop : c.orangeInk }]}>
+                <Text size={11} weight="bold" lineHeight={13} style={{ color: o.promo === 'top' ? c.onPromoTop : c.onAccent }}>{o.promo === 'top' ? t('ТОП') : t('Ыстық')}</Text>
               </View>
             </View>
           ) : null}

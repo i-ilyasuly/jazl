@@ -24,7 +24,7 @@ export function Toggle({ value, onChange, disabled, testID, label }: { value: bo
     <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value, disabled }} disabled={disabled} scaleTo={1}
       hitSlop={8} onPress={() => { haptic.selection(); onChange(!value); }} style={{ opacity: disabled ? 0.5 : 1 }}>
       <View style={{ width: W, height: H, borderRadius: 999, backgroundColor: value ? c.accent : c.line, padding: P, justifyContent: 'center' }}>
-        <Animated.View style={[{ width: T, height: T, borderRadius: 999, backgroundColor: fixed.white, boxShadow: `0 2px 4px ${alpha(fixed.black, 0.15)}` }, thumb]} />
+        <Animated.View style={[{ width: T, height: T, borderRadius: 999, backgroundColor: value ? c.dOnAccent : fixed.white, boxShadow: `0 2px 4px ${alpha(fixed.black, 0.15)}` }, thumb]} />
       </View>
     </Pressable>
   );

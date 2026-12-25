@@ -26,7 +26,7 @@ export default function RebuyDone() {
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: ins.top + 80, paddingBottom: Math.max(ins.bottom, 16) + 10 }} testID="rebuy-done">
-      <View style={{ flex: 1, paddingHorizontal: 8, gap: 12 }}>
+      <View style={{ flex: 1, paddingHorizontal: 16, gap: 12 }}>
         <View style={{ alignItems: 'center', gap: 8, paddingBottom: 8 }}>
           <View style={[s.ok, { backgroundColor: c.greenInk }]}><Icon name="gCheck" size={44} color="onAccent" /></View>
           <StaggerTitle size={26} weight="bold" delay={220} style={{ marginTop: 10 }} text={t('Пакет қайта алынды')} />

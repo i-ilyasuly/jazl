@@ -171,7 +171,7 @@ export function OtherBody({ venue, mine, onOffer, onVenue, onScan }: { venue: { 
             <Text exact size={15} weight="semibold" tracking={0} numberOfLines={1}>{`${offer.name} · ${offer.unitsText}`}</Text>
             <Text exact size={13} tracking={0} color="ink2" numberOfLines={1}>{offer.oldPrice > offer.price ? tt('{0} · бөлек алсаңыз {1}', [money(offer.price), money(offer.oldPrice)]) : money(offer.price)}</Text>
           </View>
-          <Text exact size={14} weight="semibold" tracking={0} color="accent">{t('Көру')}</Text>
+          <Text exact size={14} weight="semibold" tracking={0} color="accent">{`${t('Көру')} ›`}</Text>
         </Pressable>
       ) : null}
       <BigButton testID="other-venue" title={tt('{0} ұсыныстары', [venue.name])} onPress={onVenue} />

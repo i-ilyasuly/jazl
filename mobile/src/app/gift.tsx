@@ -150,7 +150,7 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
       {!many ? (
         <View style={{ gap: z(10) }}>
           <Text type="bodyStrong">{t('Кімге')}</Text>
-          <Segmented<Mode> variant="box" track="dSurface" value={mode} onChange={setMode}
+          <Segmented<Mode> variant="box" value={mode} onChange={setMode}
             items={[{ key: 'phone', label: t('Нөмір') }, { key: 'user', label: 'Telegram' }, { key: 'link', label: t('Сілтеме') }]} />
           {mode === 'link' ? (
             <View style={[s.info, { backgroundColor: c.dSurface, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12) }]} testID="gift-link-info">
@@ -207,8 +207,8 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
             const on = msg.trim().startsWith(t(p));
             return (
               <Pressable key={p} testID={`gift-preset-${i}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setMsg(t(p))}
-                style={{ backgroundColor: on ? c.accentSoft : c.dSurface, borderRadius: 999, paddingHorizontal: z(12), paddingVertical: z(7) }}>
-                <Text type="caption" color={on ? 'accentInk' : 'ink2'}>{t(p)}</Text>
+                style={{ backgroundColor: on ? c.accent : c.dSurface, borderRadius: 999, paddingHorizontal: z(12), paddingVertical: z(7) }}>
+                <Text type="caption" color={on ? 'dOnAccent' : 'ink2'}>{t(p)}</Text>
               </Pressable>
             );
           })}

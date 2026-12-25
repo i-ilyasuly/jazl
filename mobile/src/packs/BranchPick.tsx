@@ -42,7 +42,7 @@ export function BranchPick({ list, cur, onPick, status = true, testID }: { list:
           <Text type="bodyStrong" numberOfLines={1}>{cur.b.address}</Text>
           <BranchMeta x={cur} status={status} />
         </View>
-        {many ? <Text type="caption" color="accentInk">{t('Ауыстыру|ctx:branch')}</Text> : null}
+        {many ? <Text type="caption" color="accentInk">{`${t('Ауыстыру|ctx:branch')} ›`}</Text> : null}
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)} padX={16}>
         <Text type="h2" accessibilityRole="header">{t('Филиалды таңдаңыз')}</Text>

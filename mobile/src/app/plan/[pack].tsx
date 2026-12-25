@@ -159,14 +159,14 @@ export default function PlanScreen() {
                 const box = { width: slotW, height: z(40), borderRadius: z(12), alignItems: 'center', justifyContent: 'center' } as const;
                 // Орны толғаны — басылмайтын тақта: жазуы оқылуы үшін күңгірттелмейді
                 if (x.busy) return (
-                  <View key={x.time} testID={`slot-${x.time}`} accessible accessibilityState={{ disabled: true }} accessibilityLabel={`${x.time}, ${t('бос емес')}`} style={[box, { backgroundColor: c.dSurface }]}>
+                  <View key={x.time} testID={`slot-${x.time}`} accessible accessibilityState={{ disabled: true }} accessibilityLabel={`${x.time}, ${t('бос емес')}`} style={[box, { backgroundColor: c.surface2 }]}>
                     <Text type="bodyStrong" color="ink3" style={{ lineHeight: z(18) }}>{x.time}</Text>
                     <Text type="micro" color="ink3" style={{ lineHeight: z(13) }}>{t('бос емес')}</Text>
                   </View>
                 );
                 return (
                   <Pressable key={x.time} testID={`slot-${x.time}`} disabled={!x.ok} accessibilityState={{ selected: on, disabled: !x.ok }} onPress={() => setTime(x.time)} scaleTo={0.95}
-                    style={[box, { backgroundColor: on ? c.accent : x.ok ? c.dBg : c.dSurface, borderWidth: on || !x.ok ? 0 : 1, borderColor: c.line }]}>
+                    style={[box, { backgroundColor: on ? c.accent : x.ok ? c.dSurface : 'transparent', borderWidth: on || !x.ok ? 0 : 1, borderColor: c.line }]}>
                     <Text type="bodyStrong" color={on ? 'dOnAccent' : x.ok ? 'ink' : 'ink3'}>{x.time}</Text>
                   </Pressable>
                 );
@@ -187,7 +187,7 @@ export default function PlanScreen() {
               <Text type="bodyStrong" numberOfLines={1}>{tt('Тағы {0} жоспар бар', [plans.length])}</Text>
               <Text type="caption" color="ink2" numberOfLines={1}>{planDaysText}</Text>
             </View>
-            <Text type="bodyStrong" color="accentInk">{showPlans ? t('Жасыру') : t('Көру')}</Text>
+            <Text type="bodyStrong" color="accentInk">{showPlans ? t('Жасыру') : `${t('Көру')} ›`}</Text>
           </Pressable>
           {showPlans ? plans.slice(0, 5).map((o) => {
             const d = wall(o.scheduledAt!);

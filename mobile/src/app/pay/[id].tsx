@@ -73,11 +73,11 @@ export default function PayResultScreen() {
     router.push({ pathname: '/receipt/[no]', params: { no: paid.receipt.no } });
   };
   return (
-    <View style={[s.wrap, { backgroundColor: c.surface, paddingTop: ins.top + 80, paddingBottom: ins.bottom + 24 }]} testID="pay-success">
+    <View style={[s.wrap, { backgroundColor: c.dBg, paddingTop: ins.top + 80, paddingBottom: ins.bottom + 24 }]} testID="pay-success">
       <Flower scene={waited ? 'packAfterWait' : 'pack'} size={168} style={s.flower} />
       <StaggerTitle size={30} weight="bold" delay={260} text={t('Пакет сіздікі!')} />
       <Text size={15} color="ink2" align="center" style={{ marginTop: -8 }}>{tt('{0} «Пакеттерім» бөліміне қосылды', [name])}</Text>
-      <View style={[s.card, { backgroundColor: c.fill }]}>
+      <View style={[s.card, { backgroundColor: c.dSurface }]}>
         <Row k={t('Төленді')} v={money(paid.pack.pricePaid)} />
         {saved > 0 ? <Row k={t('Үнем')} v={money(saved)} /> : null}
         <Row k={t('Жарамды')} v={untilText} />

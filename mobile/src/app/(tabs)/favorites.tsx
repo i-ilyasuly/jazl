@@ -77,7 +77,7 @@ export default function Favorites() {
 
   return (
     <TextScale.Provider value={k}>
-    <View style={{ flex: 1, backgroundColor: blank ? c.dBg : c.dSurface, paddingTop: ins.top }} testID="favorites-page">
+    <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top }} testID="favorites-page">
       {/* Figma: тізімде тақырып жолы 60-та (дөңгелек $elevated, белгі 22), бос күйде 58-де (дөңгелек $surface, белгі 20) */}
       <View>
       <View style={[S.head, { marginTop: z(blank ? 4 : 6) }]}>
@@ -194,7 +194,7 @@ function Pick({ o, on, onHeart }: { o: OfferVM; on: boolean; onHeart: () => void
       </View>
       <Pressable testID={`fav-pick-heart-${o.slug}`} accessibilityRole="button" accessibilityState={{ selected: on }}
         accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} feedback="selection" hitSlop={4} onPress={onHeart}
-        style={[S.save, { backgroundColor: c.elevated }]}>
+        style={[S.save, { backgroundColor: c.surface2 }]}>
         <HeartPop on={on} size={sc(22, k)} offColor="ink2" offOpacity={0.45} />
       </Pressable>
     </Pressable>
