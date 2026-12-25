@@ -39,6 +39,9 @@ a { color: inherit; text-decoration: none; }
 .sb-venue { display: flex; align-items: center; gap: 10px; padding: 6px 6px 14px; }
 .sb-logo { width: 32px; height: 32px; border-radius: 9px; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; font-weight: 600; flex: none; overflow: hidden; }
 .sb-logo img { width: 100%; height: 100%; object-fit: cover; }
+/* Medeo-ның өз белгісі (public/mark.svg). Плиткасы қара, сондықтан түнгі бетте шеті көрінсін деп жұқа жиек береміз */
+.brand-mark { display: block; flex: none; border-radius: 9px; }
+[data-theme="dark"] .brand-mark { box-shadow: 0 0 0 1px var(--border); }
 .sb-group { padding: 14px 10px 6px; }
 .nav { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: var(--text-2); font-size: 14px; border: 0; background: none; width: 100%; text-align: left; }
 .nav:hover { background: var(--bg-hover); color: var(--text); }

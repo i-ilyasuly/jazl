@@ -72,7 +72,7 @@ export function Login({ onUpgrade }: { onUpgrade: () => void }) {
   return (
     <div style={{ minHeight: "100%", display: "flex", flexDirection: "column", background: "var(--bg-sidebar)" }}>
       <div className="row" style={{ padding: "16px 20px", justifyContent: "space-between" }}>
-        <div className="row"><div className="sb-logo">m</div><div className="col" style={{ gap: 0 }}><b>medeo</b><span className="t-label" style={{ fontSize: 10 }}>{L("Басқару", "Управление")}</span></div></div>
+        <div className="row"><img className="brand-mark" src="/mark.svg" alt="" width={32} height={32} /><div className="col" style={{ gap: 0 }}><b>medeo</b><span className="t-label" style={{ fontSize: 10 }}>{L("Басқару", "Управление")}</span></div></div>
         <div className="row">
           <div className="seg"><button className={lang === "kk" ? "on" : ""} onClick={() => setLang("kk")}>ҚАЗ</button><button className={lang === "ru" ? "on" : ""} onClick={() => setLang("ru")}>РУС</button></div>
           <button className="iconbtn" onClick={toggleTheme} aria-label={L("Тақырып", "Тема")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>

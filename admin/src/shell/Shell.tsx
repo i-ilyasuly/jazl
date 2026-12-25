@@ -50,7 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {open && <div className="overlay show-m" style={{ zIndex: 44 }} onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? "open" : ""}`} aria-label={L("Мәзір", "Меню")}>
         <div className="sb-venue">
-          <div className="sb-logo">m</div>
+          <img className="brand-mark" src="/mark.svg" alt="" width={32} height={32} />
           <div className="sb-text grow" style={{ minWidth: 0 }}><div className="t-strong">medeo</div><div className="t-label" style={{ fontSize: 10 }}>{L("Басқару", "Управление")}</div></div>
           {open && <button className="iconbtn show-m" onClick={() => setOpen(false)} aria-label="×"><X size={16} /></button>}
         </div>
