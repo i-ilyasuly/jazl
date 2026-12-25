@@ -1,4 +1,4 @@
-// «Пакеттерім» қойындыларының мазмұны — Duet (27-блок, 06 v1-a 832:6762): тақырып H1 + бонус белгісі ($surface, толық дөңгелек, Caption);
+// «Пакеттерім» қойындыларының мазмұны — Duet (27-блок, 06 v1-a 832:6762): тақырып H1 (бонус белгісі алынды — Патша, 2026-12-26);
 // «Тапсырыстар» — Duet 14 «Жіберілді · күту» (834:9267) тілімен: код әр цифры бөлек accentSoft тақтайшада (56×64, бұрыш 14, H1 accentInk),
 // күту — accent, дайын — success. «Тарих» — Duet 21 «Сатып алу тарихы» (834:14820) тізімі: $surface, бұрыш 24, жол 12/14, сызық $line.
 // Бос күй Duet-те салынбаған — осы беттің тілімен. Барлық өлшем × k (TextScale).
@@ -11,7 +11,7 @@ import { useCatalog } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
 import { nameOf } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
-import { money, useT, type Lang } from '@/i18n';
+import { useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { sc } from '@/ui/scale';
@@ -26,19 +26,12 @@ import { cap, dayWord, hhmm, useNow, wall, when } from './time';
 import { canRebuy, type PackVM } from './view';
 
 
-export function Header({ bonus }: { bonus: number | null }) {
-  const { c } = useTheme();
-  const { t, tt } = useT();
+export function Header() {
+  const { t } = useT();
   const k = useContext(TextScale);
   return (
-    <View style={[s.row, { minHeight: sc(36, k), gap: sc(8, k), paddingHorizontal: sc(16, k) }]}>
+    <View style={[s.row, { minHeight: sc(36, k), paddingHorizontal: sc(16, k) }]}>
       <Text type="h1" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{t('Пакеттерім')}</Text>
-      {bonus != null && bonus > 0 ? (
-        <View style={[s.row, { backgroundColor: c.dSurface, borderRadius: 999, gap: sc(6, k), paddingVertical: sc(7, k), paddingLeft: sc(10, k), paddingRight: sc(12, k) }]} testID="packs-bonus">
-          <Icon name="coins" size={sc(18, k)} color="yellow" />
-          <Text type="caption">{tt('{0} бонус', [money(bonus)])}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }

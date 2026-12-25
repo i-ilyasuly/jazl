@@ -199,11 +199,17 @@ describe('Беттердің өзі', () => {
 describe('Қосулы болса — бәрі бұрынғы орнында', () => {
   beforeAll(allOn);
   it.each([
-    ['Басты бет', () => <Home />, {}, ['banner-gift']], ['Профиль', () => <Profile />, {}, ['quick-gifts', 'row-bonus']], ['Пакеттерім', () => <Packs />, {}, ['packs-bonus']],
+    ['Басты бет', () => <Home />, {}, ['banner-gift']], ['Профиль', () => <Profile />, {}, ['quick-gifts', 'row-bonus']],
     ['Ұсыныс', () => <OfferScreen />, { slug: 'latte' }, ['offer-gift', 'offer-pay', 'pay-bonus']], ['Тағы алу', () => <OfferScreen />, { slug: 'toy' }, ['offer-more-self', 'offer-more-gift']], ['Пакет', () => <PackScreen />, { id: 'soon' }, ['pack-extend', 'extend-yes']],
   ] as [string, () => ReactNode, Record<string, string>, string[]][])('%s', async (_n, ui, params, ids) => {
     await open(ui(), 'kk', params);
     for (const id of ids) expect(screen.getAllByTestId(id).length).toBeGreaterThan(0);
+  });
+  // Патша, 2026-12-26: бонус қосылса да «Пакеттерім» бетінде ол туралы ештеңе жоқ (балансы — профильде)
+  it.each([['kk', 'Пакеттерім'], ['ru', 'Мои пакеты'], ['en', 'My packs']] as [Lang, string][])('Пакеттерім: бонус туралы ештеңе жоқ (%s)', async (lang, title) => {
+    await open(<Packs />, lang);
+    expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/бонус|bonus/i)).toBeNull();
   });
 });
 

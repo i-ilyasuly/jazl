@@ -1,4 +1,4 @@
-// Пакеттерім — Duet 06 v1-a (Figma 832:6762): $bg, шегініс 16; «Пакеттерім» H1 + бонус белгісі → қойындылар «Белсенді · N / Тапсырыстар /
+// Пакеттерім — Duet 06 v1-a (Figma 832:6762): $bg, шегініс 16; «Пакеттерім» H1 (бонус белгісі алынды — Патша, 2026-12-26) → қойындылар «Белсенді · N / Тапсырыстар /
 // Тарих» (сегмент, саусақпен де сырғиды) → Белсенді: пакет карточкалары (мерзімі жақыны бірінші, аралық 16), ең астында ықшам бағалау жолы;
 // Тапсырыстар: код + алдағы жазылу; Тарих. Барлық өлшем × k (k = ені / 393 ≤ 1, TextScale + sc) — 360-та Figma-ның дәл кішірейтілгені.
 // Бос күй: сыйлық суреті, «Әзірге пакет жоқ», «Ұсыныстарды көру». Бұрын алған, бірақ белсенді пакеті жоқ клиентке — Duet 2 · 29 v3-o (packs/PastPacks.tsx). Мазмұн: packs/tabs.tsx, packs/parts.tsx.
@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { prefs } from '@/lib/prefs';
-import { activePacks, ratePack, useBonusBalance, useHistory, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
+import { activePacks, ratePack, useHistory, useOrders, usePacks, useRefreshPacks } from '@/packs/api';
 import { PackCard, RateCard } from '@/packs/parts';
 import { PastPacks } from '@/packs/PastPacks';
 import { EmptyState, Header, HistoryTab, OrdersTab } from '@/packs/tabs';
@@ -44,7 +44,6 @@ export default function PacksScreen() {
   const packsQ = usePacks();
   const ordersQ = useOrders();
   const histQ = useHistory();
-  const bonus = useBonusBalance();
   const refresh = useRefreshPacks();
   const all = usePackVMs(packsQ.data);
   const active = useMemo(() => { const ids = new Set(activePacks(packsQ.data).map((p) => p.id)); return all.filter((x) => ids.has(x.pack.id)).sort((a, b) => Date.parse(a.pack.validUntil) - Date.parse(b.pack.validUntil)); }, [all, packsQ.data]);
@@ -87,7 +86,7 @@ export default function PacksScreen() {
     return (
       <TextScale.Provider value={k}>
         <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top + z(8) }} testID="packs">
-          <Header bonus={null} />
+          <Header />
           <EmptyState title={t('Пакеттеріңіз осында')} text={t('Кіріп, сатып алған пакеттеріңізді, тапсырыстарыңызды және тарихты көріңіз')} cta={t('Кіру')} onPress={() => requireAuth('/packs')} />
         </View>
       </TextScale.Provider>
@@ -112,7 +111,7 @@ export default function PacksScreen() {
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top + z(8) }} testID="packs">
-      <Header bonus={bonus.data ?? null} />
+      <Header />
       <View style={{ paddingHorizontal: z(16), marginTop: z(16) }}>
         <Segmented<Tab> value={tab} onChange={goTab} progress={progress} items={[
           { key: 'active', label: active.length ? `${t('Белсенді')} · ${active.length}` : t('Белсенді') },

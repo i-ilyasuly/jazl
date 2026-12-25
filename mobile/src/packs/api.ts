@@ -11,7 +11,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { useFeature } from '@/lib/features';
 
 import type { OfferChoice } from '@/catalog/types';
 
@@ -142,12 +141,6 @@ export const liveOrder = (o: Order, now = Date.now()) =>
 export function useHistory() {
   const { status } = useAuth();
   return useQuery({ queryKey: ['history'], queryFn: () => api.get<{ items: HistoryItem[] }>('/v1/me/history?limit=30').then((r) => r.items), enabled: status === 'signedIn', staleTime: 30_000 });
-}
-
-export function useBonusBalance() {
-  const { status } = useAuth();
-  const has = useFeature('bonus');
-  return useQuery({ queryKey: ['bonus', 'balance', has], queryFn: () => api.get<{ balance: number }>('/v1/bonus').then((r) => r.balance), enabled: status === 'signedIn' && has, staleTime: 60_000 });
 }
 
 /** move — ауыстырылып жатқан жоспар: оның өз орны «бос емес» болып көрінбейді */
