@@ -204,7 +204,7 @@ d("Фискалдық чек кезегі", () => {
     expect(sent.at(-1)!.kind).toBe("sell_return");
   });
 
-  it("клиент мини апптан «Ақшаны қайтару» басса — қайтару чегі кезекке түсіп, кассаға кетеді", async () => {
+  it("клиент қосымшадан «Ақшаны қайтару» басса — қайтару чегі кезекке түсіп, кассаға кетеді", async () => {
     const buy = await (await app.request("/v1/purchases", { method: "POST", headers: h(903), body: JSON.stringify({ offerSlug: "doner", idempotencyKey: "fk-903-" + Date.now() }) })).json();
     expect(buy.ok).toBe(true);
     mode = "ok"; await syncFiscalQueue(dbh.db, cfg); await processFiscal(dbh.db, cfg, client);

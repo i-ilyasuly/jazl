@@ -8,7 +8,7 @@ import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
 import { loadConfig } from "../src/config.js";
 import { botRoutes } from "../src/bot/handler.js";
-import { runSetup } from "../src/bot/setup.js";
+import { runSetup, setupOnce } from "../src/bot/setup.js";
 import { webhookSecret, type TgCall } from "../src/bot/api.js";
 
 const URL = process.env.TEST_DATABASE_URL;
@@ -158,5 +158,15 @@ d("Medeo боты", () => {
     expect(by("setMyShortDescription").every((b) => String(b.short_description).length <= 120)).toBe(true);
     expect(by("setWebhook")[0]).toMatchObject({ url: "https://api.example.com/bot/webhook", secret_token: webhookSecret(cfg), allowed_updates: ["message", "callback_query"] });
     expect(logs.join("\n")).not.toContain(TOKEN);
+  });
+
+  it("баптауды сервер өзі бір рет орнатады: екінші тексерісте қайталанбайды, сәтсіз болса — келесіде қайта көреді", async () => {
+    const calls: string[] = []; let up = false;
+    const call2: TgCall = async (method) => { calls.push(method); return method === "getMe" ? { ok: up, result: { username: "Mmedeo_bot" } } : { ok: true, result: {} }; };
+    expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("failed"); // Telegram жауап бермеді
+    up = true;
+    expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("done"); expect(calls).toContain("setChatMenuButton");
+    calls.length = 0;
+    expect(await setupOnce(dbh.db, cfg, call2, () => {})).toBe("already"); expect(calls).toEqual([]);
   });
 });

@@ -136,7 +136,7 @@ d("Kaspi Pay · сатып алу (xPayment)", () => {
     expect((await dbh.pool.query("select provider, method from app.payments where id = $1", [j.paymentId])).rows[0]).toEqual({ provider: "xpayment", method: "kaspi" });
   });
 
-  it("вебхук кешіксе: мини апптың күту беті (GET /payments/:id) xPayment-тен күйді өзі сұрайды", async () => {
+  it("вебхук кешіксе: қосымшаның күту беті (GET /payments/:id) xPayment-тен күйді өзі сұрайды", async () => {
     const j = await (await buy({ kaspiPhone: "+77771234567" })).json();
     x.pays.get(await extId(j.paymentId))!.status = "COMPLETED";
     expect((await (await get(`/v1/payments/${j.paymentId}`)).json()).status).toBe("paid");

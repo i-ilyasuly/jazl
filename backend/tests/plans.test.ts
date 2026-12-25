@@ -73,7 +73,7 @@ d("жоспарлау", () => {
     expect(res.map((r) => r.status).sort()).toEqual([200, 409, 409, 409, 409]);
     expect((await Promise.all(packs.map(pack))).reduce((s, p) => s + p.units_left, 0)).toBe(19);
   });
-  it("мекеме екі шебер қойса — екі адам; қойған саны панельде қайтады; мини апп сұрауы (кілтсіз) санды өшірмейді", async () => {
+  it("мекеме екі шебер қойса — екі адам; қойған саны панельде қайтады; кілтсіз сұрау санды өшірмейді", async () => {
     const list = (await get(`/v1/venue/${hairV}/branches`, OWNER)).branches; const br = list.find((x: { id: string }) => x.id === hairB);
     const body = { address: br.address, is247: true, days: Array.from({ length: 7 }, () => ({ on: true, open: "09:00", close: "22:00" })), holidays: [] };
     expect((await post(`/v1/venue/${hairV}/branches/${hairB}`, { ...body, slotCapacity: 2 }, OWNER, "PUT")).status).toBe(200);

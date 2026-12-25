@@ -1,6 +1,8 @@
-// Боттың баптауларын бір рет орнату (Cloud Run job: node dist/bot/setup.js). Қайта іске қосуға болады — нәтиже бірдей.
+// Боттың баптауларын орнату: сервер жаңарған соң өзі (setupOnce, app.ts /cron/tick) не қолмен (Cloud Run job: node dist/bot/setup.js). Қайта іске қосуға болады — нәтиже бірдей.
 // Ретімен: getMe (дұрыс бот па) → мәзір батырмасы (командалар) → командалар → сипаттамалар → вебхук.
+import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
+import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
 import { COMMANDS, DESCRIPTION, LANGS, SHORT } from "./texts.js";
 
@@ -32,6 +34,17 @@ export async function runSetup(cfg: Config, call: TgCall = tgApi(cfg), log: (s: 
   const wi = info.result as { url?: string; pending_update_count?: number; last_error_message?: string } | undefined;
   log(`  Вебхук: ${wi?.url ?? "?"} · күтуде ${wi?.pending_update_count ?? 0}${wi?.last_error_message ? ` · соңғы қате: ${wi.last_error_message}` : ""}`);
   return hook.ok;
+}
+
+/** Баптау өзгерсе — осы санды көбейтеміз: сервер жаңарған соң бірінші /cron/tick-те (15 минутқа дейін) бір рет өзі орнатады */
+export const SETUP_KEY = "bot-setup:2026-12-24-no-miniapp";
+/** Бір рет орнату. Сәтсіз болса — кілт алынады, келесі тексерісте қайталанады */
+export async function setupOnce(db: Db, cfg: Config, call: TgCall = tgApi(cfg), log: (s: string) => void = console.log): Promise<"done" | "already" | "failed"> {
+  const mine = (await db.execute(sql`insert into app.notify_log (key) values (${SETUP_KEY}) on conflict do nothing returning key`)).rows.length > 0;
+  if (!mine) return "already";
+  const ok = await runSetup(cfg, call, log).catch(() => false);
+  if (!ok) await db.execute(sql`delete from app.notify_log where key = ${SETUP_KEY}`);
+  return ok ? "done" : "failed";
 }
 
 // Тікелей іске қосылғанда (Cloud Run job)

@@ -19,6 +19,7 @@ import { eventRoutes } from "./routes/events.js";
 import { fiscalTick } from "./fiscal/index.js";
 import { moderatePending } from "./reviewAi.js";
 import { aiEnabled } from "./ai.js";
+import { setupOnce } from "./bot/setup.js";
 import { apiBase, appUrl } from "./links.js";
 import { stickerRoutes } from "./routes/sticker.js";
 import { purchaseRoutes, receiptFileRoutes } from "./routes/purchases.js";
@@ -132,6 +133,8 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     await returnPendingGifts(db).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
     await keepHiddenBonus(db).catch((e) => { console.error("keepHiddenBonus", e); return 0; }); // бонус өшірулі болса — жазылған бонус мерзімі бітіп кетпейді
     const stale = await closeStaleOrders(db, cfg, notify).catch((e) => { console.error("closeStaleOrders", e); return null; }); // бір тәулік жабылмаған тапсырыс, жоспар
+    // Бот баптауы (мәзір, командалар, сипаттама) өзгерсе — сервер жаңарған соң бір рет өзі орнатылады
+    if (cfg.NODE_ENV === "production") await setupOnce(db, cfg).catch((e) => console.error("botSetup", (e as Error).message));
     const sent = await notify.tick();
     await refreshVenueScores(db, cfg, notify).catch((e) => console.error("venueScore", e)); // сенімділік, комиссия деңгейі
     const renewed = await autoRenewTick(db, cfg, notify).catch((e) => { console.error("autoRenew", e); return 0; }); // автожаңарту
