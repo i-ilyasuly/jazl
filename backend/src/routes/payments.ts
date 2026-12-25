@@ -13,6 +13,7 @@ import { finalizePurchase, paymentReply, saveCard } from "./purchases.js";
 import { finalizeExtend } from "./b4.js";
 import { kickFiscal, settleFiscal } from "../fiscal/index.js";
 import { finalizeRefund } from "../refund.js";
+import type { Notifier } from "../notify.js";
 
 /** Төлем түріне қарай аяқтау: сатып алу (пакет, сыйлық, қайта алу) не мерзімді ұзарту */
 const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferSelect) =>
@@ -22,7 +23,7 @@ const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferS
 const cardDto = (x: typeof paymentCards.$inferSelect) => ({ id: x.id, brand: x.brand, last4: x.last4, exp: x.expMonth ? `${String(x.expMonth).padStart(2, "0")}/${String(x.expYear % 100).padStart(2, "0")}` : "", holder: x.holder });
 
 /** Провайдер оқиғасын төлемге қолдану (вебхук та, күту бетіндегі тексеру де, cron да осы арқылы). */
-export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: typeof payments.$inferSelect, ev: WebhookEvent): Promise<{ ok: true } | { ok: false; error: string; status: 409 }> {
+export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: typeof payments.$inferSelect, ev: WebhookEvent, notify?: Notifier): Promise<{ ok: true } | { ok: false; error: string; status: 409 }> {
   if (ev.status === "pending") return { ok: true };
   if (ev.accountId && pay.userId && ev.accountId !== pay.userId) { console.error("payment account mismatch", pay.id); return { ok: false, error: "account_mismatch", status: 409 }; }
   if (ev.status === "paid" && ev.amount !== undefined && Number(ev.amount) !== Number(pay.amount)) {
@@ -105,6 +106,10 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
       return { ok: false, error: out.error, status: 409 };
     }
     kickFiscal(db, cfg);
+    if ("autoRenewInfo" in out && out.autoRenewInfo) {
+      const a = out.autoRenewInfo;
+      await notify?.autoRenew(a.userId, a.title, a.titleRu, { ok: true, amount: a.amount, packId: a.packId }, a.titleEn);
+    }
   } else {
     // paid/refunded күйінің үстінен failed жазылмайды, бонус тек нақты failed-ке өткенде қайтады (#23)
     const [upd] = await db.update(payments).set({ status: "failed", failure: ev.reason ?? "declined" })
@@ -116,7 +121,7 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
 
 /** Жоспарлы жұмыс (/cron/tick): ескірген аяқталмаған төлемдерді жабу және бонусты қайтару (#18, 47-құжат №4).
  *  Жабар алдында міндетті түрде p.check() арқылы банктен тексереді — өткен төлемді жоғалтпайды. */
-export async function expireStalePayments(db: Db, cfg: Config): Promise<{ expired: number; paid: number }> {
+export async function expireStalePayments(db: Db, cfg: Config, notify?: Notifier): Promise<{ expired: number; paid: number }> {
   const locked = await withAdvisoryLock(db, "medeo-expire-payments", async () => {
     let expired = 0; let paid = 0;
     const stale = await db.select().from(payments).where(sql`(
@@ -131,7 +136,7 @@ export async function expireStalePayments(db: Db, cfg: Config): Promise<{ expire
         try { ev = await p.check(pay.externalId); }
         catch (e) { console.error("expire check", pay.id, (e as Error).message); continue; } // банк жауап бермесе — келесі tick-те қайта көреміз
         if (ev && ev.status === "paid") {
-          const res = await applyEvent(db, cfg, p, pay, ev);
+          const res = await applyEvent(db, cfg, p, pay, ev, notify);
           if (res.ok) paid++;
           continue;
         }
@@ -145,7 +150,7 @@ export async function expireStalePayments(db: Db, cfg: Config): Promise<{ expire
   return locked.acquired ? locked.value : { expired: 0, paid: 0 };
 }
 
-export function paymentRoutes(cfg: Config, db: Db) {
+export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const r = new Hono<Env>();
 
   r.get("/cards", async (c) => {
@@ -184,7 +189,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
     if (pay.status === "pending" && pay.externalId && p?.check) {
       try {
         const ev = await p.check(pay.externalId);
-        if (ev && ev.status !== "pending") { await applyEvent(db, cfg, p, pay, ev); [pay] = await db.select().from(payments).where(eq(payments.id, pay.id)); }
+        if (ev && ev.status !== "pending") { await applyEvent(db, cfg, p, pay, ev, notify); [pay] = await db.select().from(payments).where(eq(payments.id, pay.id)); }
       } catch (e) { console.error("payment check", pay.id, (e as Error).message); }
     }
     return c.json(...(await paymentReply(db, c.get("user").id, pay)));
@@ -201,7 +206,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
       try { ev = await p.check(pay.externalId); }
       catch { return c.json({ ok: false, error: "payment_check_failed" }, 409); }
       if (ev && ev.status === "paid") {
-        await applyEvent(db, cfg, p, pay, ev);
+        await applyEvent(db, cfg, p, pay, ev, notify);
         const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
         return c.json(...(await paymentReply(db, c.get("user").id, fresh)));
       }
@@ -220,7 +225,14 @@ export function paymentRoutes(cfg: Config, db: Db) {
     const [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id), eq(payments.provider, "test"))).limit(1);
     if (!pay) return c.json({ ok: false, error: "not_found" }, 404);
     if (pay.status === "pending") {
-      if (b.data.approve) { const out = await finalizePayment(db, cfg, pay); if ("error" in out) return c.json({ ok: false, error: out.error }, 409); }
+      if (b.data.approve) {
+        const out = await finalizePayment(db, cfg, pay);
+        if ("error" in out) return c.json({ ok: false, error: out.error }, 409);
+        if ("autoRenewInfo" in out && out.autoRenewInfo) {
+          const a = out.autoRenewInfo;
+          await notify?.autoRenew(a.userId, a.title, a.titleRu, { ok: true, amount: a.amount, packId: a.packId }, a.titleEn);
+        }
+      }
       else {
         const [upd] = await db.update(payments).set({ status: "failed", failure: "3ds_failed" })
           .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
@@ -284,7 +296,7 @@ export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../no
       }
       return c.json({ ok: true });
     }
-    const res = await applyEvent(db, cfg, p, pay, ev);
+    const res = await applyEvent(db, cfg, p, pay, ev, notify);
     return res.ok ? c.json({ ok: true }) : c.json({ ok: false, error: res.error }, res.status);
   });
   return r;

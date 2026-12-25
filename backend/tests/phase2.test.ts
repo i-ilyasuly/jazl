@@ -244,9 +244,10 @@ d("2-кезең (46-құжат) интеграциялық регрессиял�
     expect(await isEverClosed(dbh.db, oPlan.order.id)).toBe(true); // тарихи белгі САҚТАЛДЫ!
     expect(sent.some((m) => m.text.includes("қайта ашылды"))).toBe(true);
 
+    // 47-құжат №12 (A нұсқасы): тарихи белгі (pclosed_ever) бар болғандықтан, қайта ашылса да UI-да тегін бас тарту/ауыстыру қосулы қалады
     const list = await (await get("/v1/orders", C1)).json();
-    expect(list.orders.find((x: { id: string }) => x.id === oPlan.order.id)?.closed).toBe(false);
-    expect(list.orders.find((x: { id: string }) => x.id === oNow.order.id)?.closed).toBe(false);
+    expect(list.orders.find((x: { id: string }) => x.id === oPlan.order.id)?.closed).toBe(true);
+    expect(list.orders.find((x: { id: string }) => x.id === oNow.order.id)?.closed).toBe(true);
 
     // Уақыты өтіп кеткендей жылжытамыз: кассир missed қоя алмайды, ал closeStaleOrders failed (бірлік қайтады) қылады
     await q("update app.orders set scheduled_at = now() - interval '26 hours' where id = $1", [oPlan.order.id]);

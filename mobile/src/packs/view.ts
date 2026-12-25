@@ -22,7 +22,7 @@ export function usePackVMs(list: Pack[] | undefined): PackVM[] {
     const vm = model?.offers.find((o) => o.slug === p.offerSlug);
     const venue = cat.data?.venues.find((v) => v.slug === raw?.venueSlug);
     const meta = p.offer;
-    const w = raw?.unitName ?? meta?.unitName ?? 'бірлік';
+    const w = meta?.unitName ?? raw?.unitName ?? 'бірлік';
     const metaProduct = meta ? productLine({ title: meta.title, titleRu: meta.titleRu ?? null, titleEn: meta.titleEn ?? null }, lang).split(' · ')[0] : '';
     const metaName = meta ? (content(lang, meta.packName ?? '', meta.packNameRu ?? '', meta.packNameEn ?? '') || metaProduct) : '';
     return {
@@ -34,10 +34,10 @@ export function usePackVMs(list: Pack[] | undefined): PackVM[] {
       kind: (raw?.kind ?? meta?.kind ?? 'food') as Kind,
       photo: vm?.photo ?? meta?.photo ?? null,
       unitWord: (n: number) => unitWordOf(w, n, lang),
-      unitPrice: p.unitsTotal ? Math.round(p.pricePaid / p.unitsTotal) : 0,
+      unitPrice: p.unitsTotal ? Math.round((p.valueTotal ?? p.pricePaid) / p.unitsTotal) : 0,
       price: raw?.price ?? meta?.price ?? p.pricePaid,
-      planOnly: Boolean((raw?.rules?.planOnly ?? meta?.planOnly) || p.offPeak), // бос сағатпен алынған пакет — әрқашан тек жоспармен (сервер де солай)
-      preorder: raw ? raw.rules?.preorder !== false : (meta ? meta.preorder !== false : true),
+      planOnly: Boolean((meta?.planOnly !== undefined ? meta.planOnly : raw?.rules?.planOnly) || p.offPeak), // бос сағатпен алынған пакет — әрқашан тек жоспармен (сервер де солай)
+      preorder: meta?.preorder !== undefined ? meta.preorder !== false : (raw ? raw.rules?.preorder !== false : true),
       offerActive: Boolean(raw && raw.status === 'active'),
     };
   }), [list, cat.data, model, lang, t]);

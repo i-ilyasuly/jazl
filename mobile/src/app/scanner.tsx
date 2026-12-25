@@ -163,6 +163,9 @@ export default function Scanner() {
     const preferred = here.find((x) => (settleCountByPack.get(x.pack.id) ?? 0) > 0) ?? here[0];
     const vm = here.find((x) => x.pack.id === chosenId) ?? preferred;
     if (!vm) {
+      // 47-құжат №16: тек жоспармен қолданылатын белсенді пакет бар болса «пакетіңіз жоқ» демей, нақты себебін айтамыз
+      const planOnlyVm = vms.find((x) => x.venueSlug === info.venue.slug && x.planOnly && (!info.offer || x.pack.offerSlug === info.offer.slug));
+      if (planOnlyVm) return fail(t('Бұл пакет тек алдын ала жоспар бойынша қолданылады'), t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз'), 'clock');
       // v3-k: осы мекемедегі пакет таусылған болса — қайта алу ұсынысы; әйтпесе v3-j (басқа мекеменің QR-ы)
       const gone = usedVms.filter((x) => x.venueSlug === info.venue.slug && (!info.offer || x.pack.offerSlug === info.offer.slug))
         .sort((a, b) => Date.parse(b.pack.usedAt ?? b.pack.createdAt) - Date.parse(a.pack.usedAt ?? a.pack.createdAt))[0];
@@ -329,7 +332,7 @@ export default function Scanner() {
       </Sheet>
       {stage.k === 'rebuy' ? (
         <BuySheet open onClose={again} size={stage.size} carry={carryOf(stage.vm)}
-          offer={{ slug: stage.vm.pack.offerSlug, name: stage.vm.name, venueName: stage.vm.venueName, kind: stage.vm.kind, photo: stage.vm.photo, validDays: stage.validDays, qtyWord: stage.vm.unitWord(stage.size.units), installment: null }} />
+          offer={{ slug: stage.vm.pack.offerSlug, name: stage.vm.name, venueName: stage.vm.venueName, kind: stage.vm.kind, photo: stage.vm.photo, validDays: stage.validDays, qtyWord: stage.vm.unitWord(stage.size.units), installment: null, planOnly: stage.vm.planOnly }} />
       ) : null}
       {/* Қате (v3-i: QR оқылмады — кеңестермен; басқалары — сол үлгіде, кеңессіз) */}
       <Sheet open={stage.k === 'error'} onClose={again} bg="dBg" corner={28}>

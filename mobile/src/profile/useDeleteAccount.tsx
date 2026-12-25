@@ -33,14 +33,18 @@ export function useDeleteAccount() {
   const p = preview.data;
   const active = (packs.data ?? []).filter((x) => x.status === 'active' && x.unitsLeft > 0);
   const units = active.reduce((a, x) => a + x.unitsLeft, 0);
-  const activePacks = p ? p.activePacks : active.length;
+  const activeCount = p ? (p.activePacks?.count ?? 0) : active.length;
+  const activeUnits = p ? (p.activePacks?.units ?? 0) : units;
+  const activeValue = p ? (p.activePacks?.value ?? 0) : 0;
+  const carryCount = p?.carryPacks?.count ?? 0;
+  const giftCount = p?.pendingGifts?.count ?? 0;
   const balance = p ? p.bonus : (bonus.data?.balance ?? 0);
   const lines = [
-    activePacks
-      ? (p && p.totalValue > 0 ? tt('{0} белсенді пакет ({1}) жабылады', [activePacks, money(p.totalValue)]) : tt('{0} белсенді пакет ({1} бірлік) жабылады', [activePacks, units]))
+    activeCount > 0
+      ? (activeValue > 0 ? tt('{0} белсенді пакет ({1}) жабылады', [activeCount, money(activeValue)]) : tt('{0} белсенді пакет ({1} бірлік) жабылады', [activeCount, activeUnits]))
       : t('Белсенді пакет жоқ'),
-    ...(p?.carryPacks ? [tt('Мерзімі өткен {0} пакеттің көшіру мүмкіндігі жойылады', [p.carryPacks])] : []),
-    ...(p?.pendingGifts ? [tt('Жолдағы {0} сыйлық қайтарылмайды', [p.pendingGifts])] : []),
+    ...(carryCount > 0 ? [tt('Мерзімі өткен {0} пакеттің көшіру мүмкіндігі жойылады', [carryCount])] : []),
+    ...(giftCount > 0 ? [tt('Жолдағы {0} сыйлық қайтарылмайды', [giftCount])] : []),
     ...(balance ? [tt('{0} бонус күйеді', [money(balance)])] : []),
     t('Чектер заң талап ететін мерзімге дейін сақталады'),
   ];

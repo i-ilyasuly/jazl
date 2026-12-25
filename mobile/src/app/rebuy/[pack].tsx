@@ -119,7 +119,7 @@ export default function Rebuy() {
         <Text type="bodyStrong">{`${t('Таңдау')}  ›`}</Text>
       </Pressable>
       <BuySheet open={buy} onClose={() => setBuy(false)} fromPackId={pack.id} carry={{ n: left, word: vm.unitWord(left) }}
-        offer={{ slug: pack.offerSlug, name: vm.name, venueName: vm.venueName, kind: vm.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: vm.unitWord(size.units), installment: null }}
+        offer={{ slug: pack.offerSlug, name: vm.name, venueName: vm.venueName, kind: vm.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: vm.unitWord(size.units), installment: null, planOnly: Boolean(vm.planOnly || raw.rules?.planOnly) }}
         size={size} />
     </Page>
   );

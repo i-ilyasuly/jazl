@@ -74,12 +74,14 @@ export function useGifts() {
 }
 
 export type DeletePreview = {
+  ok?: boolean;
+  canDelete?: boolean;
   blockers: ('venue_staff' | 'admin' | 'active_orders' | 'pending_refunds')[];
-  activePacks: number;
-  carryPacks: number;
-  pendingGifts: number;
-  activeOrders: number;
-  pendingRefunds: number;
+  activePacks: { count: number; units: number; value: number };
+  carryPacks: { count: number; units: number; value: number };
+  pendingGifts: { count: number; value: number };
+  activeOrders: { blocking: number; cancellable: number };
+  pendingRefunds: { count: number; amount: number };
   bonus: number;
   totalValue: number;
 };

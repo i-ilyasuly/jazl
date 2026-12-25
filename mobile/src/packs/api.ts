@@ -27,7 +27,7 @@ export type PackOfferMeta = {
   venueSlug: string; venueName: string; venueCity?: string; venueStatus?: string;
 };
 export type Pack = {
-  id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
+  id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; valueTotal?: number; validUntil: string;
   status: 'active' | 'used' | 'expired' | 'refunding'; source: string; createdAt: string;
   freeExtendUsed?: boolean; autoRenew?: boolean; extendLeft?: number;
   carriedIn?: number; autoRenewCard?: { id: string; brand: string; last4: string } | null; autoRenewPrice?: number | null;

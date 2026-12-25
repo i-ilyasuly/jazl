@@ -46,7 +46,7 @@ import { isSafeUrl } from '@/lib/safeUrl';
 import { fmtFull, fmtNational, maskPhone, nationalDigits } from '@/lib/phone';
 import { BigButton } from '@/profile/ui';
 
-type Offer = { slug: string; name: string; venueName: string; venueCity?: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
+type Offer = { slug: string; name: string; venueName: string; venueCity?: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null; planOnly?: boolean };
 type Size = { units: number; price: number; old: number };
 type Paid = Extract<PayResult, { status: 'paid' }>;
 /** Duet 2 · 26 (Figma 916:4652 / 4810 / 4965 / 5094): form.err — сол парақтағы қате жолағы (v3-e); paid — сол парақта «Төленді» (v3-b);
@@ -169,7 +169,8 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
         return true;
       } else if (fromPackId && r.pack) {
         onClose();
-        router.replace({ pathname: '/rebuy-done', params: { id: r.pack.id, total: String(r.pack.unitsTotal), until: r.pack.validUntil, paid: String(r.pack.pricePaid), word: offer.qtyWord } });
+        const planOnly = Boolean(offer.planOnly || r.pack.offer?.planOnly);
+        router.replace({ pathname: '/rebuy-done', params: { id: r.pack.id, total: String(r.pack.unitsTotal), until: r.pack.validUntil, paid: String(r.pack.pricePaid), word: offer.qtyWord, ...(planOnly ? { planOnly: '1' } : {}) } });
         return true;
       }
       setStage({ k: 'paid', r });
@@ -273,12 +274,15 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
       onSwipeClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current) || stage.k === 'test3ds') cancelWait(); else if (stage.k !== 'busy') { onClose(); if (stage.k === 'methods' || stage.k === 'kaspiPhone' || stage.k === 'kaspiWait') setTimeout(() => setStage({ k: 'form' }), 300); } }}
       onClose={() => { if ((stage.k === 'busy' && stage.bank) || (stage.k === 'kaspiWait' && kaspiWaiting.current) || stage.k === 'test3ds') cancelWait(); else if (stage.k === 'methods' || stage.k === 'kaspiPhone') setStage({ k: 'form' }); else if (stage.k !== 'busy' && stage.k !== 'kaspiWait') onClose(); }}>
       <View style={{ gap: z(14) }} testID="buy-sheet">
-        {stage.k === 'paid' ? (
-          <PaidView r={stage.r} name={offer.name} word={offer.qtyWord} z={z}
-            onReceipt={(no) => go(() => router.push({ pathname: '/receipt/[no]', params: { no } }))}
-            onUse={() => { if (stage.r.pack) go(() => router.push({ pathname: '/scanner', params: { pack: stage.r.pack!.id } })); else onClose(); }}
-            onLater={onClose} />
-        ) : stage.k === 'kaspiFail' ? (
+        {stage.k === 'paid' ? (() => {
+          const paidPlanOnly = Boolean(offer.planOnly || stage.r.pack?.offer?.planOnly);
+          return (
+            <PaidView r={stage.r} name={offer.name} word={offer.qtyWord} planOnly={paidPlanOnly} z={z}
+              onReceipt={(no) => go(() => router.push({ pathname: '/receipt/[no]', params: { no } }))}
+              onUse={() => { if (stage.r.pack) go(() => router.push(paidPlanOnly ? { pathname: '/plan/[pack]', params: { pack: stage.r.pack!.id } } : { pathname: '/scanner', params: { pack: stage.r.pack!.id } })); else onClose(); }}
+              onLater={onClose} />
+          );
+        })() : stage.k === 'kaspiFail' ? (
           <KaspiFail z={z} total={total} height={failH} top={ins.top} timeout={stage.timeout}
             onClose={onClose}
             onRetry={() => void kaspiSend(kaspiPhone || phone)}
@@ -527,7 +531,7 @@ export function Tick({ size, color }: { size: number; color: ColorName }) {
 
 /** Duet 2 · 26 v3-b «Төленді» сол парақта (Figma 916:4652; қараңғы 916:4678): аралық 18 · сәтті белгі 56 + «Төленді · X ₸» 22 semibold ·
  *  кассада қолдану кеңесі (accentSoft) · чек жолы · «Кассада қазір қолдану» · «Кейін» */
-function PaidView({ r, name, word, z, onReceipt, onUse, onLater }: { r: Paid; name: string; word: string; z: (n: number) => number; onReceipt: (no: string) => void; onUse: () => void; onLater: () => void }) {
+function PaidView({ r, name, word, planOnly, z, onReceipt, onUse, onLater }: { r: Paid; name: string; word: string; planOnly?: boolean; z: (n: number) => number; onReceipt: (no: string) => void; onUse: () => void; onLater: () => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   return (
@@ -540,8 +544,10 @@ function PaidView({ r, name, word, z, onReceipt, onUse, onLater }: { r: Paid; na
         </View>
       </View>
       <View style={[s.row, { gap: z(12), padding: z(14), borderRadius: z(16), backgroundColor: c.well }]}>
-        <Icon name="qr" size={z(24)} color="accentInk" />
-        <Text exact size={14} lineHeight={20} weight="medium" tracking={0} color="accentInk" style={{ flex: 1 }}>{t('Кассада «Сканер»-ді ашып, кассир көрсеткен QR-ды оқытыңыз. Интернетсіз де ашылады.')}</Text>
+        <Icon name={planOnly ? 'calendar' : 'qr'} size={z(24)} color="accentInk" />
+        <Text exact size={14} lineHeight={20} weight="medium" tracking={0} color="accentInk" style={{ flex: 1 }}>
+          {planOnly ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Кассада «Сканер»-ді ашып, кассир көрсеткен QR-ды оқытыңыз. Интернетсіз де ашылады.')}
+        </Text>
       </View>
       {r.receipt ? (
         <Pressable testID="pay-paid-receipt" onPress={() => onReceipt(r.receipt!.no)} scaleTo={0.99} accessibilityRole="button" style={[s.row, { gap: z(8), minHeight: z(22) }]}>
@@ -549,7 +555,7 @@ function PaidView({ r, name, word, z, onReceipt, onUse, onLater }: { r: Paid; na
           <Text exact size={14} weight="semibold" tracking={0} color="accent">{`${t('Ашу')} ›`}</Text>
         </Pressable>
       ) : null}
-      <BigButton title={t('Кассада қазір қолдану')} onPress={onUse} testID="pay-paid-use" />
+      <BigButton title={planOnly ? t('Жазылу') : t('Кассада қазір қолдану')} onPress={onUse} testID="pay-paid-use" />
       <Pressable testID="pay-paid-later" onPress={onLater} scaleTo={0.98} accessibilityRole="button">
         <Text exact size={14} weight="medium" tracking={0} color="ink2" align="center">{t('Кейін · пакет «Пакеттерім» бөлімінде тұрады')}</Text>
       </Pressable>

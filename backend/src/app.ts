@@ -132,7 +132,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     if (!cfg.CRON_KEY || !safeEqual(c.req.header("X-Cron-Key") ?? "", cfg.CRON_KEY)) return c.json({ ok: false, error: "not_found" }, 404);
     await returnPendingGifts(db, notify).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
     await keepHiddenBonus(db).catch((e) => { console.error("keepHiddenBonus", e); return 0; }); // бонус өшірулі болса — жазылған бонус мерзімі бітіп кетпейді
-    const expiredPay = await expireStalePayments(db, cfg).catch((e) => { console.error("expireStalePayments", e); return null; }); // ескірген аяқталмаған төлемдер (#18)
+    const expiredPay = await expireStalePayments(db, cfg, notify).catch((e) => { console.error("expireStalePayments", e); return null; }); // ескірген аяқталмаған төлемдер (#18, 47-құжат №11)
     const stale = await closeStaleOrders(db, cfg, notify).catch((e) => { console.error("closeStaleOrders", e); return null; }); // бір тәулік жабылмаған тапсырыс, жоспар
     // Бот баптауы (мәзір, командалар, сипаттама) өзгерсе — сервер жаңарған соң бір рет өзі орнатылады
     if (cfg.NODE_ENV === "production") await setupOnce(db, cfg).catch((e) => console.error("botSetup", (e as Error).message));
@@ -262,7 +262,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
 
   app.route("/v1", eventRoutes(db)); // пилот воронкасы, қолданба қателері
   app.route("/v1", purchaseRoutes(cfg, db));
-  app.route("/v1", paymentRoutes(cfg, db));
+  app.route("/v1", paymentRoutes(cfg, db, notify));
   app.route("/v1", adminRoutes(cfg, db, notify));
   app.route("/v1", applyRoutes(cfg, db, notify));
   app.route("/v1", complaintRoutes(cfg, db, notify));

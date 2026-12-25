@@ -17,7 +17,7 @@ export default function RebuyDone() {
   const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
-  const { id, total = '0', until, paid = '0', word = '' } = useLocalSearchParams<{ id: string; total?: string; until?: string; paid?: string; word?: string }>();
+  const { id, total = '0', until, paid = '0', word = '', planOnly } = useLocalSearchParams<{ id: string; total?: string; until?: string; paid?: string; word?: string; planOnly?: string }>();
   const row = (k: string, v: string, last?: boolean, big?: boolean) => (
     <View style={[s.row, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line }]}>
       <Text size={14} color="ink2" style={{ flex: 1 }}>{k}</Text>
@@ -38,8 +38,10 @@ export default function RebuyDone() {
           {row(t('Төленді'), money(Number(paid)), true, true)}
         </Card>
         <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 8 }}>
-          <Icon name="arrow" size={18} color="ink2" />
-          <Text size={13} color="ink2" style={{ flex: 1 }}>{t('Келесі қадам: мекемеде кассадағы QR-ды сканерлеңіз')}</Text>
+          <Icon name={planOnly === '1' ? 'calendar' : 'arrow'} size={18} color="ink2" />
+          <Text size={13} color="ink2" style={{ flex: 1 }}>
+            {planOnly === '1' ? t('Тек алдын ала жоспар бойынша: күн мен уақытты таңдаңыз — мекеме дәл сол уақытқа дайындайды.') : t('Келесі қадам: мекемеде кассадағы QR-ды сканерлеңіз')}
+          </Text>
         </View>
       </View>
       <View style={{ paddingHorizontal: 16 }}>

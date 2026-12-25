@@ -12,7 +12,7 @@ import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { Notifier } from "../notify.js";
-import { branches, offers, orders, packEvents, packs, qrSessions, receipts, redemptions, users, venueStaff, venues } from "../db/schema.js";
+import { branches, notifyLog, offers, orders, packEvents, packs, qrSessions, receipts, redemptions, users, venueStaff, venues } from "../db/schema.js";
 import { stickerUrl } from "./sticker.js";
 import { makeDynamicQr, makeSessionQr, parseQr } from "../qr.js";
 import { branchOpenFor, branchStatus, todayHours } from "../hours.js";
@@ -20,7 +20,7 @@ import { inOffPeak, type OffPeakT } from "../offpeak.js";
 import { takeValue, unitPrice as unitPriceOf } from "../value.js";
 import { iikoCancel, iikoEnqueue, IIKO_COOKING_STATUSES, kickIiko } from "../iiko/index.js";
 import { pruneUnusedPackRating } from "../venueScore.js";
-import { bookingsOf, busySlots, capacityOf, fits, isClosedPlan, isEverClosed, isOrderClosedNow, LIVE, lockVenue, newCode, orderDurMs, returnUnit, serviceMs, settlePlans, type OrderRow as DbOrder } from "../orders.js";
+import { bookingsOf, busySlots, capacityOf, closedEverKey, closedKey, fits, isClosedPlan, isEverClosed, isOrderClosedNow, LIVE, lockVenue, newCode, orderDurMs, returnUnit, serviceMs, settlePlans, type OrderRow as DbOrder } from "../orders.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type User = typeof users.$inferSelect;
@@ -39,7 +39,7 @@ async function takeUnit(tx: Tx, packId: string, userId: string, n: number, defFe
   const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title,
       coalesce(p.offer_snapshot->>'unitName', o.unit_name) as "unitName", o.slug,
       coalesce((p.offer_snapshot->>'planOnly')::boolean, (o.rules->>'planOnly')::boolean, false) as "planOnly",
-      coalesce((o.rules->>'preorder')::boolean, true) as "preorder",
+      coalesce((p.offer_snapshot->>'preorder')::boolean, (o.rules->>'preorder')::boolean, true) as "preorder",
       case when p.offer_snapshot is not null then jsonb_strip_nulls(jsonb_build_object('choices', p.offer_snapshot->'choices', 'portion', p.offer_snapshot->'portion', 'prepMin', p.offer_snapshot->'prepMin')) else o.details end as details,
       case when p.offer_snapshot is not null then p.offer_snapshot->'branches' else o.rules->'branches' end as "onlyBranches",
       coalesce(v.fee_pct, v.auto_fee_pct, ${defFee})::int as "feePct"
@@ -392,11 +392,18 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const d = (k: string) => { const v = c.req.query(k); return v && !Number.isNaN(Date.parse(v)) ? new Date(v) : null; };
     const from = d("from"), to = d("to");
     const where = and(eq(orders.userId, c.get("user").id), ...(from ? [gte(orders.scheduledAt, from)] : []), ...(to ? [lt(orders.scheduledAt, to)] : []));
-    const rows = await db.select({ o: orders, off: offers, v: venues, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
+    const rows = await db.select({ o: orders, p: packs, off: offers, v: venues, b: branches }).from(orders).innerJoin(packs, eq(orders.packId, packs.id)).innerJoin(offers, eq(packs.offerId, offers.id))
       .innerJoin(venues, eq(offers.venueId, venues.id)).innerJoin(branches, eq(orders.branchId, branches.id)).where(where).orderBy(desc(orders.createdAt)).limit(from || to ? 200 : 50);
+    const liveIds = rows.filter((x) => (LIVE as readonly string[]).includes(x.o.status)).map((x) => x.o.id);
+    const closedKeys = liveIds.length ? liveIds.flatMap((id) => [closedKey(id), closedEverKey(id)]) : [];
+    const logged = closedKeys.length ? await db.select({ key: notifyLog.key }).from(notifyLog).where(inArray(notifyLog.key, closedKeys)) : [];
+    const closedEverIds = new Set(logged.map((l) => l.key.replace(/^pclosed(?:_ever)?:/, "")));
     return c.json({ ok: true, orders: rows.map((x) => {
       const live = (LIVE as readonly string[]).includes(x.o.status);
-      const closed = live && (!x.b.active || (x.o.type === "plan" && x.o.scheduledAt ? !branchOpenFor(x.b, x.o.scheduledAt, serviceMs(x.off.details)) : !branchStatus(x.b).open));
+      const snap = x.p.offerSnapshot as { portion?: unknown } | null;
+      const details = snap?.portion !== undefined ? snap : x.off.details;
+      const closedNow = live && (!x.b.active || (x.o.type === "plan" && x.o.scheduledAt ? !branchOpenFor(x.b, x.o.scheduledAt, serviceMs(details)) : !branchStatus(x.b).open));
+      const closed = live && (closedNow || closedEverIds.has(x.o.id));
       return { ...orderDto(x.o), closed, title: x.off.title, titleRu: x.off.titleRu, offerSlug: x.off.slug, venue: x.v.name, venueSlug: x.v.slug, kind: x.v.kind, address: x.b.address };
     }) });
   });

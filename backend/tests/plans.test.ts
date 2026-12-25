@@ -99,14 +99,19 @@ d("жоспарлау", () => {
     expect(mine.choice).toEqual(o.order.choice);
     await q("delete from app.orders where pack_id = $1 and id <> $2", [p, o.order.id]);
   });
-  it("мекеме ұсыныста «Алдын ала тапсырысты» өшірсе — жоспар да, «қазір» де жабық; бұрынғы жоспар ауысады", async () => {
-    const p = await buy("doner", 51); const o = (await plan(p, at(3, "13:00"), 51)).order;
+  it("мекеме ұсыныста «Алдын ала тапсырысты» өшірсе — жаңа пакетте жоспар да, «қазір» де жабық; ескі пакет snapshot шартымен жұмыс істейді (47-құжат №13)", async () => {
+    const pOld = await buy("doner", 51);
+    const o = (await plan(pOld, at(3, "13:00"), 51)).order;
     await q(`update app.offers set rules = coalesce(rules, '{}'::jsonb) || '{"preorder": false}' where slug = 'doner'`);
-    expect((await plan(p, at(4, "13:00"), 51)).error).toBe("no_preorder");
-    expect((await post("/v1/orders", { packId: p, type: "now", idempotencyKey: key() }, 51)).error).toBe("no_preorder");
-    expect((await plan(p, at(4, "13:00"), 51, { moveFrom: o.id })).status).toBe(200);
-    expect((await get("/v1/catalog", 51)).offers.find((x: { slug: string }) => x.slug === "doner").rules).toMatchObject({ preorder: false });
-    await q(`update app.offers set rules = rules - 'preorder' where slug = 'doner'`);
+    try {
+      const pNew = await buy("doner", 52);
+      expect((await plan(pNew, at(4, "13:00"), 52)).error).toBe("no_preorder");
+      expect((await post("/v1/orders", { packId: pNew, type: "now", idempotencyKey: key() }, 52)).error).toBe("no_preorder");
+      expect((await plan(pOld, at(4, "13:00"), 51, { moveFrom: o.id })).status).toBe(200);
+      expect((await get("/v1/catalog", 51)).offers.find((x: { slug: string }) => x.slug === "doner").rules).toMatchObject({ preorder: false });
+    } finally {
+      await q(`update app.offers set rules = rules - 'preorder' where slug = 'doner'`);
+    }
   });
   it("жоспармен келіп QR сканерлесе — бір-ақ бірлік кетеді; ертеңгі жоспарға тимейді", async () => {
     const p = await buy("doner", 61); const now = (await plan(p, new Date(Date.now() + 20 * M), 61)).order; const next = (await plan(p, at(2, "13:00"), 61)).order;

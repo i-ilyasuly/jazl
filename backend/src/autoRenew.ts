@@ -27,8 +27,8 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
       where p.auto_renew and u.deleted_at is null and p.renewed_to is null and (p.renew_retry_at is null or p.renew_retry_at <= now()) and p.status in ('active','used','expired') and (p.units_left = 0 or p.valid_until < now())
         -- Соңғы бірлік жоспарға жазылған болса — қызмет көрсетілгенше күтеміз
         and not exists (select 1 from app.orders o where o.pack_id = p.id and o.status in ('sent','accepted','ready'))
-        -- Осы пакетке төлемі әлі жүріп жатқан жаңарту болса — OFF->ON ауыстырып қос төлем жасамаймыз (#21)
-        and not exists (select 1 from app.payments y where y.user_id = p.user_id and y.status in ('created','pending') and (y.meta->>'renewOf' = p.id::text or y.idempotency_key like 'renew_' || p.id || '_%'))
+        -- Осы пакетке төлемі әлі жүріп жатқан жаңарту болса — OFF->ON ауыстырып қос төлем жасамаймыз (#21, 47-құжат №11)
+        and not exists (select 1 from app.payments y where y.user_id = p.user_id and y.status in ('created','pending') and (y.meta->>'renewOf' = p.id::text or y.meta->'client'->>'renewOf' = p.id::text or y.idempotency_key like 'renew_' || p.id || '_%'))
       order by p.valid_until limit 50`)).rows as Due[];
     let renewed = 0;
     for (const p of due) {

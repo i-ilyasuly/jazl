@@ -475,20 +475,21 @@ function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: nu
   const d = (o.details ?? {}) as { packName?: string | null; packNameRu?: string | null; packNameEn?: string | null; choices?: unknown; portion?: unknown };
   const r = (o.rules ?? {}) as { planOnly?: boolean; preorder?: boolean; extend?: boolean };
   const snap = (p.offerSnapshot ?? null) as Partial<OfferSnapshot> | null;
-  const choices = snap?.choices !== undefined ? snap.choices : d.choices;
+  const choices = snap !== null ? (Array.isArray(snap.choices) ? snap.choices : []) : d.choices;
   const portion = snap?.portion !== undefined ? snap.portion : d.portion;
-  return { id: p.id, offerSlug: o.slug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
+  return { id: p.id, offerSlug: o.slug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, valueTotal: Number(p.valueTotal ?? p.pricePaid), validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
     /** Мерзімі өткен бірлікпен не болады: none — күйеді, venue | any — құны бонусқа жазылады (сатылғандағы шарт) */
     bonusScope: p.bonusScope,
     receipt: rc ? { id: rc.id, no: receiptNo(rc.no) } : null,
-    /** Мекеме/ұсыныс паузада не жабылған болса да, ереже өзгерсе де бұрын сатылған пакет өз snapshot шартымен жұмыс істейді (#32.2) */
+    /** Мекеме/ұсыныс паузада не жабылған болса да, ереже өзгерсе де бұрын сатылған пакет өз snapshot шартымен жұмыс істейді (#32.2, 47-құжат №13) */
     offer: {
       title: o.title, titleRu: o.titleRu ?? null, titleEn: o.titleEn ?? null,
       packName: d.packName ?? null, packNameRu: d.packNameRu ?? null, packNameEn: d.packNameEn ?? null,
       ...(Array.isArray(choices) ? { choices } : {}),
       ...(portion ? { portion } : {}),
       kind: o.kind, unitName: snap?.unitName ?? o.unitName, photo: o.photos?.[0] ?? null, price: o.price, regularUnitPrice: snap?.regularUnitPrice ?? o.regularUnitPrice,
-      status: o.status, planOnly: snap?.planOnly !== undefined ? Boolean(snap.planOnly) : Boolean(r.planOnly), preorder: r.preorder !== false,
+      status: o.status, planOnly: snap?.planOnly !== undefined ? Boolean(snap.planOnly) : Boolean(r.planOnly),
+      preorder: snap?.preorder !== undefined ? Boolean(snap.preorder) : r.preorder !== false,
       extend: snap?.extend !== undefined ? Boolean(snap.extend) : r.extend !== false,
       ...(snap?.branches?.length ? { branches: snap.branches } : {}),
       venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status,
@@ -533,17 +534,19 @@ export async function saveCard(db: Db, provider: string, userId: string, card: C
 type GiftLink = { code: string; link: string; expiresAt: Date };
 /** Төлем расталды → пакет(тер) белсенді, көшіру/сыйлық, тарих, чек. Идемпотентті: екінші рет шақырылса ештеңе өзгермейді.
  *  Корпоративтік сыйлықта бір төлем — N пакет (meta.packIds): әр пакетке жеке сыйлық коды мен жеке чек (әрқайсысын бөлек қайтаруға болады). */
-export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): Promise<{ packId: string; receiptId: string | null; gift: GiftLink | null; gifts: GiftLink[]; carried: number } | { error: string }> {
+export type AutoRenewDone = { userId: string; title: string; titleRu: string | null; titleEn: string | null; amount: number; packId: string };
+
+export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): Promise<{ packId: string; receiptId: string | null; gift: GiftLink | null; gifts: GiftLink[]; carried: number; autoRenewInfo?: AutoRenewDone | null } | { error: string }> {
   return db.transaction(async (tx) => {
     const lk = (await tx.execute(sql`select id, status, pack_id from app.payments where id = ${paymentId} for update`)).rows[0] as { id: string; status: string; pack_id: string } | undefined;
     if (!lk) throw new PurchaseError("not_found");
     if (lk.status === "paid") {
       const [rc] = await tx.select({ id: receipts.id }).from(receipts).where(and(eq(receipts.packId, lk.pack_id), eq(receipts.kind, "purchase"))).limit(1);
-      return { packId: lk.pack_id, receiptId: rc?.id ?? null, gift: null, gifts: [], carried: 0 };
+      return { packId: lk.pack_id, receiptId: rc?.id ?? null, gift: null, gifts: [], carried: 0, autoRenewInfo: null };
     }
     if (lk.status === "failed" || lk.status === "refunded") throw new PurchaseError("payment_" + lk.status);
     const [pay] = await tx.select().from(payments).where(eq(payments.id, paymentId));
-    const m = pay.meta as { body: z.infer<typeof Buy>; units: number; price: number; count?: number; packIds?: string[]; offPeak?: OffPeakT | null; methodLabel: string; card: { id: string; label: string } | null; client: Record<string, unknown>; bonus?: { used: number } };
+    const m = pay.meta as { body: z.infer<typeof Buy>; units: number; price: number; count?: number; packIds?: string[]; offPeak?: OffPeakT | null; methodLabel: string; card: { id: string; label: string } | null; client: Record<string, unknown>; bonus?: { used: number }; auto?: boolean; renewOf?: string };
     const body = m.body; const units = m.units; const size = { units, price: m.price }; const methodLabel = m.methodLabel;
     const ids = m.packIds?.length ? m.packIds : [pay.packId!];
     const bulk = ids.length > 1;
@@ -563,7 +566,7 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
     const fee = Math.round((size.price * feePct) / 100);
     const paidAt = new Date();
     await tx.update(payments).set({ status: "paid", paidAt }).where(eq(payments.id, pay.id));
-    const gifts_: GiftLink[] = []; let firstReceipt: string | null = null; let carried = 0;
+    const gifts_: GiftLink[] = []; let firstReceipt: string | null = null; let carried = 0; let autoRenewInfo: AutoRenewDone | null = null;
     for (const [i, packId] of ids.entries()) {
       await tx.update(packs).set({ validUntil }).where(eq(packs.id, packId));
       const pack = { id: packId, validUntil };
@@ -595,6 +598,20 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
         if (carried) await tx.update(packs).set({ unitsTotal: units + carried, unitsLeft: units + carried, valueTotal: size.price + carriedSum }).where(eq(packs.id, pack.id));
       }
       await tx.update(packs).set({ status: body.gift ? "gifted" : "active", source: body.gift ? "gift" : body.fromPackId ? "rebuy" : "purchase" }).where(eq(packs.id, pack.id));
+      // 47-құжат №11: pending автожаңарту вебхук/check арқылы аяқталғанда да renewed_to + auto_renew атомды көшіріледі
+      const cl = (m.client ?? {}) as { auto?: boolean; renewOf?: string };
+      const renewOf = cl.renewOf ?? m.renewOf;
+      const isAuto = Boolean(cl.auto || m.auto);
+      if (!bulk && !body.gift && isAuto && renewOf && /^[0-9a-f-]{36}$/i.test(renewOf)) {
+        const oldRow = (await tx.execute(sql`select id, auto_renew_card, auto_renew_at from app.packs where id = ${renewOf}::uuid and user_id = ${user.id} for update`)).rows[0] as { id: string; auto_renew_card: string | null; auto_renew_at: Date | null } | undefined;
+        if (oldRow) {
+          await tx.execute(sql`update app.packs set renewed_to = ${pack.id} where id = ${oldRow.id}`);
+          if (oldRow.auto_renew_card) {
+            await tx.execute(sql`update app.packs set auto_renew = true, auto_renew_card = ${oldRow.auto_renew_card}, auto_renew_at = ${oldRow.auto_renew_at} where id = ${pack.id}`);
+          }
+        }
+        autoRenewInfo = { userId: user.id, title: o.title, titleRu: o.titleRu, titleEn: o.titleEn, amount: size.price, packId: pack.id };
+      }
       await tx.insert(packEvents).values({ packId: pack.id, type: body.gift ? "gift_bought" : "purchase", unitsDelta: units, meta: { paymentId: pay.id, price: size.price, method: body.method, ...(bulk ? { bulk: i + 1, of: ids.length } : {}), ...(m.offPeak ? { offPeak: m.offPeak } : {}) } });
       if (body.gift) {
         // Корпоративтік сыйлыққа 30 күн (көп адамға тарату уақыт алады), жеке сыйлыққа — 7 күн
@@ -635,7 +652,7 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
       const [rc] = await tx.insert(receipts).values({ kind: "purchase", userId: user.id, packId: pack.id, paymentId: pay.id, venueId: v.id, branchId: branch?.id, total: size.price, public: pub, internal }).returning();
       if (i === 0) firstReceipt = rc.id;
     }
-    return { packId: ids[0], receiptId: firstReceipt, gift: gifts_[0] ?? null, gifts: gifts_, carried };
+    return { packId: ids[0], receiptId: firstReceipt, gift: gifts_[0] ?? null, gifts: gifts_, carried, autoRenewInfo };
   }).then((out) => { if (!("error" in out)) void onPackChanged(out.packId); return out; }) // пакет картасы (сыйлық пакеті gifted — карта қабылданғанда)
     .catch((e) => { if (e instanceof PurchaseError) return { error: e.code }; throw e; });
 }

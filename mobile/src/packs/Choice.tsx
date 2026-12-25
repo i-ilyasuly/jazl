@@ -17,7 +17,10 @@ import { Text } from '@/ui/Text';
 /** init — алдыңғы беттен келген таңдау (JSON), мысалы «Тапсырыс» → «Күнін таңдау» */
 export function useOfferChoices(offerSlug: string | undefined, init?: string, fallbackChoices?: OfferChoice[] | null) {
   const cat = useCatalog();
-  const list: OfferChoice[] = useMemo(() => cat.data?.offers.find((o) => o.slug === offerSlug)?.details?.choices ?? fallbackChoices ?? [], [cat.data, offerSlug, fallbackChoices]);
+  const list: OfferChoice[] = useMemo(
+    () => (fallbackChoices !== undefined ? (fallbackChoices ?? []) : (cat.data?.offers.find((o) => o.slug === offerSlug)?.details?.choices ?? [])),
+    [cat.data, offerSlug, fallbackChoices],
+  );
   const [pick, setPick] = useState<Record<string, string>>(() => { try { return init ? (JSON.parse(init) as Record<string, string>) : {}; } catch { return {}; } });
   // Әр топ: таңдалғаны (жарамды болса), әйтпесе біріншісі
   const value = useMemo(() => (list.length ? Object.fromEntries(list.map((ch) => [ch.key, pick[ch.key] && ch.items.includes(pick[ch.key]) ? pick[ch.key] : ch.items[0]])) : undefined), [list, pick]);

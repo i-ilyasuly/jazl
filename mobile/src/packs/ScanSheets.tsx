@@ -205,12 +205,13 @@ export function EmptyBody({ vm, onBuy, onSkip }: { vm: PackVM; onBuy: (size: Off
   const cat = useCatalog();
   const raw = cat.data?.offers.find((o) => o.slug === vm.pack.offerSlug);
   const sizes = sizesOf(raw);
-  const size = sizes.find((x) => x.units === vm.pack.unitsTotal) ?? sizes[0];
+  const bought = Math.max(1, vm.pack.unitsTotal - (vm.pack.carriedIn ?? 0));
+  const size = sizes.find((x) => x.units === bought) ?? sizes.find((x) => x.units === vm.pack.unitsTotal) ?? sizes[0];
   const bonusOn = useFeature('bonus');
   const bonus = useBonus(vm.pack.offerSlug);
   const usable = bonusOn && size ? Math.min(bonus.data?.usable ?? 0, size.price) : 0;
   const total = vm.pack.unitsTotal;
-  const saved = raw ? raw.regularUnitPrice * total - vm.pack.pricePaid : 0;
+  const saved = raw ? Math.max(0, raw.regularUnitPrice * total - (vm.pack.valueTotal ?? vm.pack.pricePaid)) : 0;
   const can = Boolean(raw && raw.status === 'active' && !isOfferSaleExpired(raw) && !isOfferSoldOut(raw) && size);
   const sub = [tt('{0} {1} бәрін алдыңыз.', [total, vm.unitWord(total)]), saved > 0 ? tt('Бөлек алғаннан {0} үнемдедіңіз.', [money(saved)]) : null].filter(Boolean).join(' ');
   return (
