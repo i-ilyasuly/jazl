@@ -155,8 +155,9 @@ async function run(scheme) {
   ok(sql(`select count(*) from app.user_inbox where user_id = '${uid}' and read_at is null`) === '0', `[${tag}] 19-B: бәрі оқылды деп белгіленді`);
   await tid('inbox-settings').click();
   ok(await vis(page.getByTestId('notify-settings')), `[${tag}] 19-C: баптаулар`);
-  await tid('notify-promo').click(); await page.waitForTimeout(700);
-  ok(sql(`select notify->>'promo' from app.users where id = '${uid}'`) === 'true', `[${tag}] 19-C: «Акциялар» қосылды (users.notify)`);
+  // «Акциялар» жолы 46-құжаттың 4-кезеңінде алынды — «Жаңа ұсыныстар» ауыстырғышымен тексереміз
+  await tid('notify-offers').click(); await page.waitForTimeout(700);
+  ok(sql(`select notify->>'offers' from app.users where id = '${uid}'`) === 'false', `[${tag}] 19-C: «Жаңа ұсыныстар» өшірілді (users.notify)`);
   await shot('19-c-settings');
   // 22 — қауіпсіздік (PIN қою), көмек
   await nav('/security');
