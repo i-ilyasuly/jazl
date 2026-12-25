@@ -1,8 +1,0 @@
-node_modules
-dist
-.DS_Store
-*.local
-*.tsbuildinfo
-i18n/work/
-i18n/keys.json
-e2e-fail-*.png
