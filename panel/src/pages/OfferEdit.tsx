@@ -6,12 +6,14 @@ import { ArrowLeft, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { ApiError, errCode } from "../api";
 import { errText, useL } from "../i18n";
 import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Seg, Toggle, useAction, useToast } from "../ui";
-import { money, num, useCurrent, useData, V, type OfferFull, type OfferRules } from "../venue";
+import { money, num, useCurrent, useData, V, type Choice, type OfferFull, type OfferRules } from "../venue";
+import { CATEGORIES } from "../categories";
 import { offerChip } from "./Offers";
 
 const MIN_UNITS = 3;
 const MAX_PHOTOS = 6; // Патша, 2026-12-06: 1–6 сурет; карточкада тек біріншісі, ұсыныс бетінде бәрі
 type Size = { units: number; price: number };
+interface ChoiceForm { key: string; title: string; titleRu: string; titleEn: string; items: string; itemsRu: string; itemsEn: string }
 interface Form {
   title: string; titleRu: string; titleEn: string; about: string; aboutRu: string; composition: string; compositionRu: string; packName: string; packNameRu: string;
   bonus: string; bonusRu: string; perk: string; perkRu: string;
@@ -20,17 +22,32 @@ interface Form {
   keywords: string; regularUnitPrice: number; validDays: number; sizes: Size[]; photos: string[]; rules: OfferRules;
   /** Шаштараз: қызмет қанша минут алады (0 — жазылмаған, 30 деп саналады) */
   minutes: number;
+  category: string;
+  /** Тағам мен кофе: порция көлемі (бос — жазылмаған) */
+  portion: string; portionUnit: string;
+  choices: ChoiceForm[];
 }
 const empty: Form = { title: "", titleRu: "", titleEn: "", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "", bonusRu: "", perk: "", perkRu: "",
   aboutEn: "", compositionEn: "", packNameEn: "", bonusEn: "", perkEn: "", keywords: "",
-  minutes: 0, regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
+  minutes: 0, category: "", portion: "", portionUnit: "g", choices: [], regularUnitPrice: 0, validDays: 30, sizes: [{ units: 10, price: 0 }], photos: [], rules: { carry: true, extend: true, preorder: true, branches: null, monthlyLimit: null, perUserLimit: null, saleUntil: null } };
 /** Ескі сид-деректерде сипаттама мәтін емес, бөліктер тізімі болуы мүмкін ([«мәтін», {g: «қалың»}]) — қарапайым мәтінге айналдырамыз */
 const plain = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : x && typeof x === "object" ? Object.values(x).join("") : "")).join("") : "");
+const UNITS: [string, string, string][] = [["g", "г", "г"], ["kg", "кг", "кг"], ["ml", "мл", "мл"], ["l", "л", "л"], ["cm", "см", "см"], ["pcs", "дана", "шт."]];
+const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+const toChoices = (l: Choice[] | null | undefined): ChoiceForm[] => (l ?? []).map((c) => ({ key: c.key, title: c.title, titleRu: c.titleRu ?? "", titleEn: c.titleEn ?? "", items: c.items.join(", "), itemsRu: (c.itemsRu ?? []).join(", "), itemsEn: (c.itemsEn ?? []).join(", ") }));
+const fromChoices = (l: ChoiceForm[]): Choice[] => l.filter((c) => c.title.trim() || c.items.trim()).map((c) => ({ key: c.key, title: c.title.trim(), titleRu: c.titleRu.trim() || null, titleEn: c.titleEn.trim() || null,
+  items: list(c.items), itemsRu: list(c.itemsRu).length ? list(c.itemsRu) : null, itemsEn: list(c.itemsEn).length ? list(c.itemsEn) : null }));
+/** Таңдау тобының қатесі (серверде де тексеріледі): кемінде 2, көбі 8 нұсқа, қайталанбайды, аудармаларының саны тең */
+const choiceProblem = (c: Choice): "title" | "count" | "long" | "same" | "ru" | "en" | null => !c.title ? "title" : c.items.length < 2 || c.items.length > 8 ? "count" : [...c.items, ...(c.itemsRu ?? []), ...(c.itemsEn ?? [])].some((x) => x.length > 40) ? "long" : new Set(c.items).size !== c.items.length ? "same"
+  : c.itemsRu && c.itemsRu.length !== c.items.length ? "ru" : c.itemsEn && c.itemsEn.length !== c.items.length ? "en" : null;
 const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu ?? "", titleEn: o.titleEn ?? "", about: plain(o.about).slice(0, 500), aboutRu: plain(o.aboutRu).slice(0, 500), composition: o.composition, compositionRu: o.compositionRu, packName: o.packName, packNameRu: o.packNameRu,
   bonus: o.bonus, bonusRu: o.bonusRu, perk: o.perk, perkRu: o.perkRu,
   aboutEn: plain(o.aboutEn).slice(0, 500), compositionEn: o.compositionEn ?? "", packNameEn: o.packNameEn ?? "", bonusEn: o.bonusEn ?? "", perkEn: o.perkEn ?? "",
+  category: o.category ?? "", portion: o.portion && o.portion.unit !== "min" ? String(o.portion.value).replace(".", ",") : "", portionUnit: o.portion && o.portion.unit !== "min" ? o.portion.unit : "g", choices: toChoices(o.choices),
   minutes: o.portion?.unit === "min" ? o.portion.value : 0, keywords: o.keywords.join(", "), regularUnitPrice: o.regularUnitPrice, validDays: o.validDays,
   sizes: o.sizes.map((s) => ({ units: s.units, price: s.price })), photos: o.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null, ...(o.rules as Partial<OfferRules>) } }); // сервер әдепкісі: жоқ ереже — қосулы
+
+const portionOf = (f: Form) => { const v = Number(f.portion.replace(",", ".")); return v > 0 && v <= 100_000 ? { value: v, unit: f.portionUnit } : null; };
 
 export default function OfferEdit() {
   const { id } = useParams();
@@ -67,6 +84,9 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
     if (!f.regularUnitPrice) p.push(L("Бір бірліктің әдеттегі бағасын жазыңыз", "Укажите обычную цену за единицу"));
     if (f.sizes.some((s) => s.units < MIN_UNITS || s.price < 100)) p.push(L(`Әр көлем кемінде ${MIN_UNITS} бірлік, бағасы кемінде 100 ₸`, `Каждый объём — от ${MIN_UNITS} ед., цена от 100 ₸`));
     if (draft && f.sizes.some((s) => disc(s) < 10)) p.push(errText("low_discount"));
+    const bad = fromChoices(f.choices).map(choiceProblem).find(Boolean);
+    if (bad) p.push({ title: L("Таңдау тобының атауын жазыңыз", "Укажите название группы выбора"), count: L("Әр таңдауда 2–8 нұсқа болуы керек (үтірмен)", "В каждом выборе должно быть 2–8 вариантов (через запятую)"), long: L("Таңдаудың әр нұсқасы 40 таңбадан аспасын", "Каждый вариант выбора — не длиннее 40 символов"), same: L("Таңдау нұсқалары қайталанбасын", "Варианты выбора не должны повторяться"),
+      ru: L("Таңдаудың орысша нұсқаларының саны қазақшасымен тең болсын", "Число вариантов на русском должно совпадать с казахскими"), en: L("Таңдаудың ағылшынша нұсқаларының саны қазақшасымен тең болсын", "Число вариантов на английском должно совпадать с казахскими") }[bad]);
     return p;
   }, [f, draft, L]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,6 +95,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
     composition: f.composition, compositionRu: f.compositionRu, packName: f.packName, packNameRu: f.packNameRu, bonus: f.bonus, bonusRu: f.bonusRu, perk: f.perk, perkRu: f.perkRu,
     aboutEn: f.aboutEn, compositionEn: f.compositionEn.trim(), packNameEn: f.packNameEn.trim(), bonusEn: f.bonusEn.trim(), perkEn: f.perkEn.trim(),
     keywords: f.keywords.split(",").map((k) => k.trim()).filter((k) => k.length >= 2 && k.length <= 24).slice(0, 8),
+    category: f.category, choices: fromChoices(f.choices), ...(hair ? {} : portionOf(f) || offer?.portion ? { portion: portionOf(f) } : {}),
     sizes: f.sizes, regularUnitPrice: f.regularUnitPrice, validDays: f.validDays, photos: f.photos, publish, ...(hair && (f.minutes || offer?.portion?.unit === "min") ? { portion: f.minutes ? { value: Math.min(480, Math.max(5, f.minutes)), unit: "min" } : null } : {}),
     rules: { ...f.rules, monthlyLimit: f.rules.monthlyLimit || null, perUserLimit: f.rules.perUserLimit || null, saleUntil: f.rules.saleUntil || null },
   });
@@ -133,6 +154,13 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
               <Field label={L("Құрамы (қазақша)", "Состав (каз.)")}><textarea rows={2} maxLength={300} value={f.composition} onChange={(e) => set("composition", e.target.value)} /></Field>
               <Field label={L("Құрамы (орысша)", "Состав (рус.)")}><textarea rows={2} maxLength={300} value={f.compositionRu} onChange={(e) => set("compositionRu", e.target.value)} /></Field>
             </div>
+            <div className="grid g2" style={{ gap: 12 }}>
+              <CategoryField vid={vid} kind={cur.venue.kind} f={f} set={(v) => set("category", v)} />
+              {!hair && <Field label={L("Порция (міндетті емес)", "Порция (необязательно)")} hint={L("Мысалы: 350 г, 0,4 л", "Например: 350 г, 0,4 л")}>
+                <input inputMode="decimal" maxLength={7} value={f.portion} onChange={(e) => set("portion", e.target.value.replace(/[^\d.,]/g, ""))} aria-label={L("Порция көлемі", "Размер порции")} />
+                <select value={f.portionUnit} onChange={(e) => set("portionUnit", e.target.value)} aria-label={L("Өлшемі", "Единица")} style={{ flex: "none", width: 72 }}>{UNITS.map(([k, kk, ru]) => <option key={k} value={k}>{L(kk, ru)}</option>)}</select>
+              </Field>}
+            </div>
             <Field label={L("Іздеу сөздері (үтірмен, 8-ге дейін)", "Ключевые слова (через запятую, до 8)")}><input value={f.keywords} onChange={(e) => set("keywords", e.target.value)} placeholder={L("кофе, латте, таңғы ас", "кофе, латте, завтрак")} /></Field>
           </Card>
 
@@ -167,6 +195,27 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
             </table>
             {!lockSizes && f.sizes.length < 5 && <button className="btn secondary s" style={{ alignSelf: "flex-start" }} onClick={() => set("sizes", [...f.sizes, { units: (f.sizes.at(-1)?.units ?? 5) * 2, price: 0 }])}><Plus size={14} />{L("Көлем қосу", "Добавить объём")}</button>}
             <div className="hint">{L("Жеңілдік кемінде 10%. Тым үлкен жеңілдікке Medeo шек қояды.", "Скидка не меньше 10%. Слишком большую скидку Medeo ограничивает.")}</div>
+          </Card>
+
+          <Card title={L("Клиент таңдайтыны (міндетті емес)", "Что выбирает клиент (необязательно)")} extra={<span className="t-cap c3">{f.choices.length}/3</span>}>
+            <div className="hint">{L("Мысалы, соус не сусын. Клиент тапсырыс бергенде біреуін таңдайды, кассир тапсырыста көреді.", "Например, соус или напиток. Клиент выбирает один вариант при заказе, кассир видит его в заказе.")}</div>
+            {f.choices.map((c, i) => {
+              const upC = (p: Partial<ChoiceForm>) => set("choices", f.choices.map((x, j) => (j === i ? { ...x, ...p } : x)));
+              return (
+                <div key={c.key} className="col" style={{ gap: 12, padding: 14, border: "1px solid var(--border)", borderRadius: 14 }}>
+                  <div className="row"><b className="t-s grow">{L(`Таңдау ${i + 1}`, `Выбор ${i + 1}`)}</b><button className="btn ghost s" onClick={() => set("choices", f.choices.filter((_, j) => j !== i))}><X size={14} />{L("Өшіру", "Удалить")}</button></div>
+                  <div className="grid g2" style={{ gap: 12 }}>
+                    <Field label={L("Атауы (қазақша)", "Название (каз.)")}><input maxLength={30} value={c.title} onChange={(e) => upC({ title: e.target.value })} placeholder="Соус" /></Field>
+                    <Field label={L("Атауы (орысша)", "Название (рус.)")}><input maxLength={30} value={c.titleRu} onChange={(e) => upC({ titleRu: e.target.value })} placeholder="Соус" /></Field>
+                    <Field label={L("Нұсқалары, үтірмен (қазақша)", "Варианты через запятую (каз.)")} hint={L(`${list(c.items).length} нұсқа · 2–8`, `Вариантов: ${list(c.items).length} · 2–8`)}><input maxLength={330} value={c.items} onChange={(e) => upC({ items: e.target.value })} placeholder="Сырлы, Барбекю, Ащы" /></Field>
+                    <Field label={L("Нұсқалары (орысша, сол ретпен)", "Варианты (рус., в том же порядке)")}><input maxLength={330} value={c.itemsRu} onChange={(e) => upC({ itemsRu: e.target.value })} placeholder="Сырный, Барбекю, Острый" /></Field>
+                    <Field label={L("Атауы (ағылшынша, міндетті емес)", "Название (англ., необязательно)")}><input lang="en" maxLength={30} value={c.titleEn} onChange={(e) => upC({ titleEn: e.target.value })} placeholder="Sauce" /></Field>
+                    <Field label={L("Нұсқалары (ағылшынша)", "Варианты (англ.)")}><input lang="en" maxLength={330} value={c.itemsEn} onChange={(e) => upC({ itemsEn: e.target.value })} placeholder="Cheese, BBQ, Spicy" /></Field>
+                  </div>
+                </div>
+              );
+            })}
+            {f.choices.length < 3 && <button className="btn secondary s" style={{ alignSelf: "flex-start" }} onClick={() => set("choices", [...f.choices, { key: `c${Date.now().toString(36).slice(-6)}`, title: "", titleRu: "", titleEn: "", items: "", itemsRu: "", itemsEn: "" }])}><Plus size={14} />{L("Таңдау қосу", "Добавить выбор")}</button>}
           </Card>
 
           <Card title={L("Сыйлық және артықшылық (міндетті емес)", "Подарок и привилегия (необязательно)")}>
@@ -279,5 +328,34 @@ function PriceModal({ vid, offerId, size, regular, onClose, onDone }: { vid: str
         <input autoFocus inputMode="numeric" value={v} onChange={(e) => { setV(e.target.value.replace(/\D/g, "")); setConfirm(false); }} />
       </Field>
     </Modal>
+  );
+}
+
+/** Санат: клиент қосымшада осы бойынша сүзеді. «Ұсыну» — атауы бойынша сервер болжайды (Gemini қосулы болса) */
+function CategoryField({ vid, kind, f, set }: { vid: string; kind: string; f: Form; set: (v: string) => void }) {
+  const L = useL();
+  const [state, setState] = useState<"idle" | "busy" | "off">("idle");
+  const [note, setNote] = useState("");
+  const all = CATEGORIES[kind] ?? [];
+  const label = (kk: string) => { const c = all.find((x) => x[0] === kk); return c ? L(c[0], c[1]) : kk; };
+  const ask = async () => {
+    setState("busy"); setNote("");
+    try {
+      const r = await V.suggestCategory(vid, { title: f.title.trim(), ...(f.packName.trim() ? { packName: f.packName.trim() } : {}), ...(f.composition.trim() ? { composition: f.composition.trim() } : {}), ...(f.about.trim() ? { about: f.about.trim() } : {}) });
+      // 70%-дан төмен болса өзі таңдамаймыз — екі нұсқасын көрсетеміз
+      if (r.confidence >= 0.7) { set(r.category); setNote(`${label(r.category)} · ${Math.round(r.confidence * 100)}%`); }
+      else setNote(L(`Нақты емес: ${r.top.slice(0, 2).map((t) => label(t.category)).join(" не ")}. Өзіңіз таңдаңыз.`, `Не уверены: ${r.top.slice(0, 2).map((t) => label(t.category)).join(" или ")}. Выберите сами.`));
+      setState("idle");
+    } catch (e) { if (errCode(e) === "ai_off") setState("off"); else { setState("idle"); setNote(L("Қазір ұсына алмадық, өзіңіз таңдаңыз.", "Сейчас подсказать не получилось, выберите сами.")); } }
+  };
+  return (
+    <div className="field"><span>{L("Санаты", "Категория")}</span>
+      <div className="input"><select value={f.category} onChange={(e) => set(e.target.value)} aria-label={L("Санаты", "Категория")}>
+        <option value="">{L("Таңдалмаған", "Не выбрана")}</option>
+        {f.category && !all.some((c) => c[0] === f.category) && <option value={f.category}>{f.category}</option>}
+        {all.map(([kk, ru]) => <option key={kk} value={kk}>{L(kk, ru)}</option>)}
+      </select>{state !== "off" && <button type="button" className="btn ghost s" disabled={state === "busy" || f.title.trim().length < 2} onClick={() => void ask()}>{state === "busy" ? "…" : L("Ұсыну", "Подсказать")}</button>}</div>
+      <div className="hint">{note || L("Клиент қосымшада осы санат бойынша сүзеді.", "По этой категории клиент фильтрует предложения.")}</div>
+    </div>
   );
 }

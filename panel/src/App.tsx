@@ -1,9 +1,10 @@
-// Қақпа: кірмеген → Кіру; мекеме жоқ / күтуде → түсіндірме; бірнеше мекеме → таңдау; әйтпесе — панель.
+// Қақпа: кірмеген → Кіру; /join, /apply — мекемесі жоққа да ашық; мекеме жоқ / күтуде → түсіндірме; бірнеше мекеме → таңдау; әйтпесе — панель.
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { ChevronRight, Clock, LogOut, Store, Wrench, WifiOff } from "lucide-react";
-import { errCode, me, onAuth, onSys, session, signOut, sysState } from "./api";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { ChevronRight, Clock, Store, UserPlus, Wrench, WifiOff } from "lucide-react";
+import { errCode, me, onAuth, onSys, session, sysState } from "./api";
 import { errText, useL } from "./i18n";
+import { Full, Out } from "./auth/Frame";
 import { Login } from "./auth/Login";
 import { Shell } from "./shell/Shell";
 import { ErrorState, PageSkeleton, ToastHost } from "./ui";
@@ -26,6 +27,8 @@ const Cashier = lazy(() => import("./pages/Cashier"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Help = lazy(() => import("./pages/Help"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const Join = lazy(() => import("./pages/Join"));
+const Apply = lazy(() => import("./pages/Apply"));
 
 const useSession = () => useSyncExternalStore(onAuth, session);
 const useSys = () => useSyncExternalStore(onSys, sysState);
@@ -40,6 +43,7 @@ function Gate() {
   const sys = useSys();
   const list = useStaffList();
   const cur = useCurrent();
+  const { pathname } = useLocation();
   const [err, setErr] = useState<unknown>(null);
   useEffect(() => {
     if (!s) { resetStaff(); clearCache(); return; }
@@ -50,13 +54,21 @@ function Gate() {
   if (!s) return <Login />;
   if (list === null) return err ? <Full title={L("Жүктелмеді", "Не загрузилось")} text={errText(errCode(err))} icon={<WifiOff size={22} />} tone="red" action={<button className="btn secondary" onClick={() => loadStaff().then(() => setErr(null), setErr)}>{L("Қайта көру", "Повторить")}</button>} /> : <div className="content" style={{ margin: "0 auto" }}><PageSkeleton /></div>;
 
+  // Шақыру коды мен мекеме өтінімі: мекемесі жоқ адамға да, бар қызметкерге де (екінші мекеме) ашық
+  if (/^\/(join|apply)(\/|$)/.test(pathname)) return <Suspense fallback={<div className="content" style={{ margin: "0 auto" }}><PageSkeleton /></div>}><Routes><Route path="/join/:code?" element={<Join />} /><Route path="/apply" element={<Apply />} /></Routes></Suspense>;
+
   const act = activeOf(list);
   if (!act.length) {
     const pending = list.find((x) => x.status === "pending");
     return pending
       ? <Full icon={<Clock size={22} />} tone="amber" title={L("Рұқсат күтілуде", "Ожидает подтверждения")} text={L(`«${pending.venue.name}» иесі сізді растағаннан кейін панель ашылады.`, `Панель откроется, когда владелец «${pending.venue.name}» подтвердит вас.`)} action={<Out />} />
       : <Full icon={<Store size={22} />} tone="blue" title={L("Сіз әлі мекеме қызметкері емессіз", "Вы пока не сотрудник заведения")}
-          text={L("Мекеме иесінен шақыру сілтемесін сұраңыз не Medeo ботындағы «Мекеме қосу» арқылы өтінім беріңіз.", "Попросите у владельца ссылку-приглашение или оставьте заявку в боте Medeo через «Подключить заведение».")} action={<Out />} />;
+          text={L("Мекеме иесі сізге код жіберген болса — командаға қосылыңыз. Өз мекемеңізді қосқыңыз келсе — өтінім толтырыңыз.", "Если владелец прислал вам код — присоединитесь к команде. Если хотите подключить своё заведение — заполните заявку.")}
+          action={<div className="col" style={{ gap: 8, width: "100%" }}>
+            <Link className="btn primary block" to="/join"><UserPlus size={16} />{L("Кодпен қосылу", "Войти по коду")}</Link>
+            <Link className="btn secondary block" to="/apply"><Store size={16} />{L("Мекемені тіркеу", "Зарегистрировать заведение")}</Link>
+            <Out />
+          </div>} />;
   }
   if (!cur) return <Picker />;
   return (
@@ -95,19 +107,6 @@ function Only({ roles, children }: { roles: ("owner" | "manager" | "cashier")[];
   const cur = useCurrent();
   if (!cur || !roles.includes(cur.role)) return <div className="card"><ErrorState error={{ status: 403 }} /></div>;
   return <>{children}</>;
-}
-
-function Out() { const L = useL(); return <button className="btn secondary" onClick={() => signOut()}><LogOut size={16} />{L("Басқа нөмірмен кіру", "Войти с другим номером")}</button>; }
-
-function Full({ icon, tone, title, text, action }: { icon: React.ReactNode; tone: "amber" | "red" | "blue"; title: string; text: string; action?: React.ReactNode }) {
-  return (
-    <div style={{ minHeight: "100%", display: "grid", placeItems: "center", padding: 16, background: "var(--bg-sidebar)" }}>
-      <div className="card state" style={{ maxWidth: 440, width: "100%", borderRadius: 20 }}>
-        <div className="ib" style={{ background: `var(--${tone}-soft)`, color: `var(--${tone})` }}>{icon}</div>
-        <h1 className="t-section">{title}</h1><div className="c2">{text}</div>{action}
-      </div>
-    </div>
-  );
 }
 
 /** Бірнеше мекеме (Figma 28 «Мекемені таңдау») */

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Bike, CalendarClock, Check, KeyRound, PackageCheck, X } from "lucide-react";
 import { useL } from "../i18n";
-import { Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, useAction } from "../ui";
+import { Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, useAction, useFocus } from "../ui";
 import { dayMonth, hm, isToday, useCurrent, useData, V, type VOrder } from "../venue";
 
 type F = "all" | "sent" | "accepted" | "ready";
@@ -11,6 +11,7 @@ export default function Orders() {
   const cur = useCurrent()!;
   const q = useData(`orders:${cur.venue.id}`, () => V.orders());
   const [f, setF] = useState<F>("all");
+  const focus = useFocus("o");
   const [code, setCode] = useState(false);
   const { busy, run } = useAction();
   useEffect(() => { const t = setInterval(() => void q.reload(), 15_000); return () => clearInterval(t); }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -35,7 +36,7 @@ export default function Orders() {
             <Seg value={f} onChange={setF} items={[["all", `${L("Барлығы", "Все")} ${n("all")}`], ["sent", `${L("Жаңа", "Новые")} ${n("sent")}`], ["accepted", `${L("Дайындалуда", "Готовятся")} ${n("accepted")}`], ["ready", `${L("Дайын", "Готовы")} ${n("ready")}`]]} />
             <Card pad={false}>
               {rows.length ? rows.map((o) => (
-                <div key={o.id} className="li wrap">
+                <div key={o.id} className="li wrap" {...focus(o.id)}>
                   <div className="t-mono" style={{ minWidth: 56 }}>№{o.no}</div>
                   <div className="grow" style={{ minWidth: 200 }}>
                     <div className="t-strong">{o.title.split(" · ")[0]}</div>

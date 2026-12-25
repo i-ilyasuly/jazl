@@ -1,4 +1,4 @@
-// Мекеме деректері: түрлер (miniapp/src/venue/api.ts-пен бірдей — сервер бір), сұраулар, таңдалған мекеме, пішімдеу.
+// Мекеме деректері: түрлер (сервер: backend/src/routes/venue.ts), сұраулар, таңдалған мекеме, пішімдеу.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api, post, put, API_BASE, session } from "./api";
 import { getLang, L } from "./i18n";
@@ -19,10 +19,12 @@ export interface VOffer { id: string; slug: string; title: string; titleRu?: str
 export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree" | "installment", boolean>>;
 /** carry мен extend — серверде сақталған мән: өңдегенде өзгермей қайтады */
 export interface OfferRules { carry: boolean; extend: boolean; preorder: boolean; branches: string[] | null; planOnly?: boolean; offPeak?: unknown; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null; installment?: number[] | null; [k: string]: unknown }
+/** Клиент тапсырыста таңдайтын нәрсе (соус, сусын, сүт): топ пен нұсқалары. Орысша нұсқалар саны қазақшасымен тең */
+export interface Choice { key: string; title: string; titleRu?: string | null; titleEn?: string | null; items: string[]; itemsRu?: string[] | null; itemsEn?: string[] | null }
 export interface OfferFull {
   id: string; slug: string; title: string; titleRu: string | null; titleEn?: string | null; kind: string; status: OfferStatus; reviewNote: string | null; category: string | null; about: string; aboutRu: string | null;
   packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string[]; composition: string; compositionRu: string;
-  aboutEn?: unknown; compositionEn?: string; packNameEn?: string; bonusEn?: string; perkEn?: string; portion: { value: number; unit: string } | null;
+  aboutEn?: unknown; compositionEn?: string; packNameEn?: string; bonusEn?: string; perkEn?: string; portion: { value: number; unit: string } | null; choices?: Choice[] | null;
   soldMonth: number; regularUnitPrice: number; validDays: number; photos: string[]; rules: OfferRules; sizes: { units: number; price: number; sold: number }[];
   stats: { sold: number; active: number; used: number; gross: number; revenue: number; series: { date: string; n: number }[]; growth: number | null };
 }
@@ -114,6 +116,9 @@ export const V = {
   qrState: (id: string) => api<QrState>(`/v1/venue/qr/${id}`),
   qrCancel: (id: string) => post(`/v1/venue/qr/${id}/cancel`),
   cancelUse: (id: string) => post<{ returned: number }>(`/v1/venue/redemptions/${id}/cancel`),
+  /** Шақыру коды: өтініш иесіне барады, ол растағанша status — pending */
+  join: (code: string) => post<{ venue: string; role: Role; status: "active" | "pending" }>("/v1/venue/join", { code }),
+  suggestCategory: (vid: string, body: { title: string; packName?: string; composition?: string; about?: string }) => post<{ category: string; confidence: number; top: { category: string; p: number }[] }>(`/v1/venue/${vid}/offers/suggest-category`, body),
   staff: (vid: string) => api<{ me: string; staff: StaffRow[] }>(`/v1/venue/${vid}/staff`),
   approve: (vid: string, uid: string) => post(`/v1/venue/${vid}/staff/${uid}/approve`),
   removeStaff: (vid: string, uid: string) => post(`/v1/venue/${vid}/staff/${uid}/remove`),

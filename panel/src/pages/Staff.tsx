@@ -15,7 +15,7 @@ export default function Staff() {
   const { busy, run } = useAction();
   return (
     <>
-      <PageHead title={L("Қызметкерлер", "Сотрудники")} sub={L("Кассир Telegram арқылы шақыру сілтемесімен қосылады", "Кассир подключается через Telegram по ссылке-приглашению")}>
+      <PageHead title={L("Қызметкерлер", "Сотрудники")} sub={L("Кассир шақыру сілтемесін ашып, панельге кіреді, сіз растайсыз", "Кассир открывает ссылку-приглашение, входит в панель, вы подтверждаете")}>
         {owner && <button className="btn primary" onClick={() => setInv(true)}><UserPlus size={16} />{L("Шақыру", "Пригласить")}</button>}
       </PageHead>
       <Load q={q} skeleton={<div className="card"><Skeleton rows={5} /></div>}>{(d) => (
@@ -68,7 +68,7 @@ function InviteModal({ vid, onClose }: { vid: string; onClose: () => void }) {
     <Modal title={L("Қызметкер шақыру", "Пригласить сотрудника")} onClose={onClose} footer={link ? <button className="btn primary" onClick={onClose}>{L("Дайын", "Готово")}</button> : <><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy} onClick={make}><Link2 size={16} />{L("Сілтеме жасау", "Создать ссылку")}</button></>}>
       {link ? (
         <>
-          <div className="t-s c2">{L("Сілтемені қызметкерге жіберіңіз. Ол Telegram-да ашып, қосылады — сосын сіз растайсыз.", "Отправьте ссылку сотруднику. Он откроет её в Telegram и подключится — затем вы подтвердите.")}</div>
+          <div className="t-s c2">{L("Сілтемені қызметкерге жіберіңіз. Ол браузерде ашып, панельге кіріп, қосылады — сосын сіз растайсыз.", "Отправьте ссылку сотруднику. Он откроет её в браузере, войдёт в панель и подключится — затем вы подтвердите.")}</div>
           <div className="input"><input readOnly value={link.link} onFocus={(e) => e.target.select()} aria-label={L("Сілтеме", "Ссылка")} /><button className="btn ghost s" onClick={() => copy(link.link)}><Copy size={14} /></button></div>
           <div className="row t-s"><span className="grow c2">{L("Немесе код", "Или код")}</span><b className="t-mono" style={{ fontSize: 18, letterSpacing: "0.2em" }}>{link.code}</b><button className="btn ghost s" onClick={() => copy(link.code)}><Copy size={14} /></button></div>
           <div className="t-cap c3">{L(`Жарамды: ${dayMonth(link.expiresAt)} дейін. Жаңа сілтеме ескісін жарамсыз етеді.`, `Действует до ${dayMonth(link.expiresAt)}. Новая ссылка отменяет старую.`)}</div>

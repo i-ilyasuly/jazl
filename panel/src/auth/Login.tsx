@@ -1,9 +1,9 @@
 // Кіру (Figma 28 «Кіру»): телефон + 6 таңбалы код, не Telegram бот арқылы. Сессия — тек мекеме қызметкері үшін мәнді.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Moon, Send, Smartphone, Sun } from "lucide-react";
+import { ArrowLeft, Send, Smartphone } from "lucide-react";
 import { API_BASE, client, signIn, type Tokens, type User } from "../api";
-import { errText, setLang, useLang, useL } from "../i18n";
-import { toggleTheme, useTheme } from "../theme";
+import { errText, useLang, useL } from "../i18n";
+import { TopBar } from "./Frame";
 
 type Step = { s: "phone" } | { s: "code"; phone: string; masked: string; channel?: string; devCode?: string; resendAt: number } | { s: "tg"; token: string; url: string; exp: number };
 
@@ -13,7 +13,12 @@ async function call<T>(path: string, body: object): Promise<{ status: number; j:
 }
 
 export function Login() {
-  const L = useL(); const lang = useLang(); const theme = useTheme();
+  const L = useL(); const lang = useLang();
+  // Қайда бара жатыр: шақыру сілтемесімен (/join/<код>) не мекеме өтінімімен (/apply) келсе — кірген соң сол бет ашылады
+  const [goal] = useState(() => (location.pathname.startsWith("/join") ? "join" : location.pathname.startsWith("/apply") ? "apply" : "work"));
+  // Телефон коды серверде өшірулі болса (SMS провайдері жоқ) — жұмыс істемейтін өрісті көрсетпейміз
+  const [phoneOn, setPhoneOn] = useState(true);
+  useEffect(() => { fetch(API_BASE + "/v1/app/config").then((r) => r.json()).then((j: { auth?: { phone?: boolean } }) => setPhoneOn(j.auth?.phone !== false)).catch(() => null); }, []);
   const [step, setStep] = useState<Step>({ s: "phone" });
   const [phone, setPhone] = useState("+7 ");
   const [code, setCode] = useState("");
@@ -77,29 +82,23 @@ export function Login() {
 
   return (
     <div style={{ minHeight: "100%", display: "flex", flexDirection: "column", background: "var(--bg-sidebar)" }}>
-      <div className="row" style={{ padding: "16px 20px", justifyContent: "space-between" }}>
-        <div className="row"><div className="sb-logo">M</div><b>Medeo Бизнес</b></div>
-        <div className="row">
-          <div className="seg"><button className={lang === "kk" ? "on" : ""} onClick={() => setLang("kk")}>ҚАЗ</button><button className={lang === "ru" ? "on" : ""} onClick={() => setLang("ru")}>РУС</button></div>
-          <button className="iconbtn" onClick={toggleTheme} aria-label={L("Тақырып", "Тема")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-        </div>
-      </div>
+      <TopBar exit={false} />
       <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "24px 16px 64px" }}>
         <div className="card" style={{ width: "100%", maxWidth: 420, padding: 28, display: "flex", flexDirection: "column", gap: 18, borderRadius: 20 }}>
           {step.s === "phone" && <>
             <div className="col" style={{ gap: 8 }}>
-              <h1 className="t-page">{L("Мекеме панеліне кіру", "Вход в панель заведения")}</h1>
-              <div className="c2">{L("Мекемеңізге тіркелген нөмірмен кіріңіз.", "Войдите по номеру, привязанному к заведению.")}</div>
+              <h1 className="t-page">{goal === "join" ? L("Командаға қосылу", "Присоединиться к команде") : goal === "apply" ? L("Мекемені тіркеу", "Регистрация заведения") : L("Мекеме панеліне кіру", "Вход в панель заведения")}</h1>
+              <div className="c2">{goal === "join" ? L("Алдымен кіріңіз — содан кейін шақыру коды өзі ашылады.", "Сначала войдите — затем откроется код приглашения.") : goal === "apply" ? L("Алдымен кіріңіз — содан кейін өтінім ашылады. Жазғаныңыз сол аккаунтта сақталады.", "Сначала войдите — затем откроется заявка. Она сохранится в этом аккаунте.") : phoneOn ? L("Мекемеңізге тіркелген нөмірмен кіріңіз.", "Войдите по номеру, привязанному к заведению.") : L("Мекемеңізге тіркелген Telegram аккаунтымен кіріңіз.", "Войдите через аккаунт Telegram, привязанный к заведению.")}</div>
             </div>
-            <form onSubmit={onPhone} className="col" style={{ gap: 12 }}>
+            {phoneOn && <><form onSubmit={onPhone} className="col" style={{ gap: 12 }}>
               <label className="field"><span>{L("Телефон нөмірі", "Номер телефона")}</span>
                 <div className={`input ${err ? "err" : ""}`}><Smartphone size={16} className="c3" /><input autoFocus inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+7 700 000 00 00" /></div></label>
-              {err && <div className="hint err" role="alert">{err}</div>}
               <button className="btn primary block" disabled={busy || digits.length < 11}>{L("Код алу", "Получить код")}</button>
             </form>
-            <div className="row c3 t-cap" style={{ gap: 12 }}><div className="grow sep" />{L("немесе", "или")}<div className="grow sep" /></div>
-            <button className="btn secondary block" onClick={tg} disabled={busy}><Send size={16} />{L("Telegram арқылы кіру", "Войти через Telegram")}</button>
-            <div className="t-cap c3" style={{ textAlign: "center" }}>{L("Мекемеңіз әлі тіркелмеген бе? Medeo ботындағы «Мекеме қосу» арқылы өтінім беріңіз.", "Заведение ещё не подключено? Оставьте заявку в боте Medeo через «Подключить заведение».")}</div>
+            <div className="row c3 t-cap" style={{ gap: 12 }}><div className="grow sep" />{L("немесе", "или")}<div className="grow sep" /></div></>}
+            {err && <div className="hint err" role="alert">{err}</div>}
+            <button className={`btn ${phoneOn ? "secondary" : "primary"} block`} onClick={tg} disabled={busy}><Send size={16} />{L("Telegram арқылы кіру", "Войти через Telegram")}</button>
+            {goal === "work" && <div className="t-cap c3" style={{ textAlign: "center" }}>{L("Мекемеңіз әлі тіркелмеген бе?", "Заведение ещё не подключено?")} <a href="/apply">{L("Өтінім толтыру", "Заполнить заявку")}</a></div>}
           </>}
 
           {step.s === "code" && <>

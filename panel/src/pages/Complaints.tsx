@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Clock, ShieldCheck } from "lucide-react";
 import { useL } from "../i18n";
-import { Avatar, Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction } from "../ui";
+import { Avatar, Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useFocus } from "../ui";
 import { money, useCurrent, useData, V, when, type Complaint } from "../venue";
 
 export default function Complaints() {
@@ -10,6 +10,7 @@ export default function Complaints() {
   const vid = useCurrent()!.venue.id;
   const q = useData(`compl:${vid}`, () => V.complaints(vid));
   const [f, setF] = useState<"new" | "done">("new");
+  const focus = useFocus("c");
   const [act, setAct] = useState<{ c: Complaint; a: "refund" | "reject" } | null>(null);
   return (
     <>
@@ -23,7 +24,7 @@ export default function Complaints() {
             <Card pad={false}>{rows.length ? rows.map((c) => {
               const hrs = Math.max(0, Math.round((new Date(c.dueAt).getTime() - Date.now()) / 3600_000));
               return (
-                <div key={c.id} className="li" style={{ alignItems: "flex-start" }}>
+                <div key={c.id} className="li" {...focus(c.id, { alignItems: "flex-start" })}>
                   <Avatar name={c.customer} tone={toneOf(c.customer)} />
                   <div className="grow col" style={{ gap: 6 }}>
                     <div className="row wrap"><b className="t-s">{c.customer}</b><span className="t-cap c3">{when(c.at)}</span><Chip>{c.offer}</Chip>{c.reason && <Chip tone="amber">{c.reason}</Chip>}</div>

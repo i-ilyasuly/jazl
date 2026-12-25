@@ -1,5 +1,5 @@
 // Ортақ бөлшектер: карточка, чип, сегмент, ауыстырғыш, терезе, тост, күйлер (бос, қате, жүктелу).
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AlertTriangle, Inbox, Lock, RefreshCw, X } from "lucide-react";
 import { ApiError, errCode } from "./api";
 import { errText, useL } from "./i18n";
@@ -129,4 +129,14 @@ export function useAction() {
     finally { setBusy(false); }
   }, [toast]);
   return { busy, run };
+}
+
+/** Бот хабарламасындағы сілтеме (/orders?o=<id>, /complaints?c=<id>): сол жолға жылжытып, жиегін белгілейміз */
+export function useFocus(param: string) {
+  const [id] = useState(() => new URLSearchParams(location.search).get(param));
+  const done = useRef(false);
+  return (rowId: string, style: CSSProperties = {}) => (rowId !== id ? { style } : {
+    style: { ...style, boxShadow: "inset 3px 0 0 var(--blue)", background: "var(--blue-soft)" }, "aria-current": true as const,
+    ref: (el: HTMLElement | null) => { if (el && !done.current) { done.current = true; el.scrollIntoView({ block: "center" }); } },
+  });
 }

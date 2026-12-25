@@ -1,9 +1,11 @@
-// Филиалдар (Figma 25): тізім, бүгінгі қолдану, кассирлер, жұмыс уақыты (апта күндері / 24/7), уақытша жабу, қосу/өшіру.
-import { useState } from "react";
-import { MapPin, Plus, Store } from "lucide-react";
+// Филиалдар (Figma 25): тізім, бүгінгі қолдану, кассирлер, жұмыс уақыты (апта күндері / 24/7), мереке күндері, картадағы орны, уақытша жабу, қосу/өшіру.
+import { lazy, Suspense, useState } from "react";
+import { CalendarOff, MapPin, Plus, Store, X } from "lucide-react";
 import { useL } from "../i18n";
-import { Card, Chip, Empty, Field, Load, Modal, PageHead, Skeleton, Toggle, useAction, useToast } from "../ui";
+import { Card, Chip, Empty, Field, Load, Modal, PageHead, Seg, Skeleton, Toggle, useAction, useToast } from "../ui";
 import { hm, isToday, dayMonth, num, useCurrent, useData, V, loadStaff, type Branch } from "../venue";
+
+const PinPicker = lazy(() => import("../map/PinPicker"));
 
 /** Уақыты жабылған жоспарлар болса, сақтаған соң айтамыз: клиенттеріне хабар барды, бірлігі сақталады */
 const plansNote = (L: (kk: string, ru: string) => string, n: number | undefined, base: string) => (n ? `${base}. ${L(`Осы уақытқа жазылған ${n} клиентке хабарладық`, `Уведомили клиентов, записанных на это время: ${n}`)}` : base);
@@ -34,6 +36,8 @@ export default function Branches() {
                 <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Кассир", "Кассиров")}</span><span className="t-num">{num(b.cashiers)}</span></div>
               </div>
               <div className="t-s c2">{b.is247 ? L("Тәулік бойы", "Круглосуточно") : <Hours b={b} />}</div>
+              {(b.lat == null || b.lng == null) && <div className="banner amber t-s">{L("Картада белгіленбеген: клиент бұл филиалды картадан таба алмайды. «Өңдеу» ішінде орнын көрсетіңіз.", "Не отмечен на карте: клиент не найдёт этот филиал на карте. Укажите место в «Изменить».")}</div>}
+              {upcoming(b).map((h, i) => <div key={i} className="t-cap c3 row" style={{ gap: 6 }}><CalendarOff size={12} />{h.name} · {holDays(h)} · {h.closed ? L("жабық", "закрыто") : `${h.open}–${h.close}`}</div>)}
               {closed && <div className="banner red t-s">{L(`${b.closedReason || "Себебі көрсетілмеген"} · ${isToday(b.closedUntil!) ? hm(b.closedUntil!) : dayMonth(b.closedUntil!)} дейін`, `${b.closedReason || "Причина не указана"} · до ${isToday(b.closedUntil!) ? hm(b.closedUntil!) : dayMonth(b.closedUntil!)}`)}</div>}
               <div className="row wrap">
                 <button className="btn secondary s" onClick={() => setEdit(b)}>{L("Өңдеу", "Изменить")}</button>
@@ -54,6 +58,11 @@ export default function Branches() {
 
 const DAYS_KK = ["Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма", "Сенбі", "Жексенбі"];
 const DAYS_RU = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+type Holiday = NonNullable<Branch["holidays"]>[number];
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
+/** Өтіп кетпеген мереке күндері, жақынынан бастап (тізімде екеуі) */
+const upcoming = (b: Branch) => [...(b.holidays ?? [])].filter((h) => h.to >= today()).sort((a, z) => a.from.localeCompare(z.from)).slice(0, 2);
+const holDays = (h: Holiday) => (h.from === h.to ? dayMonth(`${h.from}T12:00:00+05:00`) : `${dayMonth(`${h.from}T12:00:00+05:00`)} – ${dayMonth(`${h.to}T12:00:00+05:00`)}`);
 function Hours({ b }: { b: Branch }) {
   const L = useL();
   const days = b.hours?.days ?? [];
@@ -80,13 +89,21 @@ function EditModal({ vid, hair, b, onClose, onDone }: { vid: string; hair: boole
   const [address, setAddress] = useState(b.address);
   const [is247, set247] = useState(b.is247);
   const [days, setDays] = useState(b.hours?.days?.length === 7 ? b.hours.days : Array.from({ length: 7 }, () => ({ on: true, open: "09:00", close: "22:00" })));
+  const [hol, setHol] = useState<Holiday[]>(b.holidays ?? []);
+  const [pin, setPin] = useState(b.lat != null && b.lng != null ? { lat: b.lat, lng: b.lng } : null);
+  const [picking, setPicking] = useState(false);
+  const upH = (i: number, p: Partial<Holiday>) => setHol(hol.map((h, j) => (j === i ? { ...h, ...p } : h)));
+  const holBad = hol.some((h) => !h.name.trim() || !h.from || !h.to || h.to < h.from || (!h.closed && (!h.open || !h.close)));
   const save = async () => {
-    const r = await run(() => V.saveBranch(vid, b.id, { address: address.trim(), is247, days, holidays: b.holidays ?? [], ...(hasCap ? { slotCapacity: Number(cap) || null } : {}), ...(b.lat != null && b.lng != null ? { lat: b.lat, lng: b.lng } : {}) }));
+    const holidays = hol.map((h) => ({ name: h.name.trim(), from: h.from, to: h.to, closed: h.closed, ...(h.closed ? {} : { open: h.open, close: h.close }) }));
+    const r = await run(() => V.saveBranch(vid, b.id, { address: address.trim(), is247, days, holidays, ...(hasCap ? { slotCapacity: Number(cap) || null } : {}), ...(pin ?? {}) }));
     if (r) { toast(plansNote(L, r.plans, L("Сақталды", "Сохранено"))); onDone(); }
   };
   return (
-    <Modal wide title={L("Филиалды өңдеу", "Изменить филиал")} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || address.trim().length < 3} onClick={save}>{L("Сақтау", "Сохранить")}</button></>}>
+    <Modal wide title={L("Филиалды өңдеу", "Изменить филиал")} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || holBad || address.trim().length < 3} onClick={save}>{L("Сақтау", "Сохранить")}</button></>}>
       <Field label={L("Мекенжайы", "Адрес")}><input maxLength={120} value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+      <div className="row"><MapPin size={16} className={pin ? "cg" : "c3"} /><span className="grow t-s">{pin ? L("Картада белгіленген", "Отмечен на карте") : L("Картада белгіленбеген — клиент мекемені картадан көрмейді", "Не отмечен на карте — клиент не увидит заведение на карте")}</span>
+        <button className="btn secondary s" onClick={() => setPicking(true)}>{pin ? L("Орнын өзгерту", "Изменить место") : L("Картада белгілеу", "Отметить на карте")}</button></div>
       <div className="row"><span className="grow t-strong t-s">{L("Тәулік бойы (24/7)", "Круглосуточно (24/7)")}</span><Toggle on={is247} onChange={set247} label="24/7" /></div>
       {!is247 && <div className="col" style={{ gap: 6 }}>{days.map((d, i) => (
         <div key={i} className="row t-s" style={{ gap: 8 }}>
@@ -98,6 +115,27 @@ function EditModal({ vid, hair, b, onClose, onDone }: { vid: string; hair: boole
           </> : <span className="c3">{L("Демалыс", "Выходной")}</span>}
         </div>
       ))}</div>}
+      <div className="col" style={{ gap: 10 }}>
+        <span className="t-strong t-s">{L("Мереке және ерекше күндер", "Праздники и особые дни")}</span>
+        {hol.map((h, i) => (
+          <div key={i} className="col" style={{ gap: 10, padding: 12, border: "1px solid var(--border)", borderRadius: 14 }}>
+            <div className="row" style={{ gap: 8 }}><div className="input grow"><input maxLength={40} value={h.name} placeholder={L("Наурыз мейрамы", "Наурыз")} aria-label={L("Мереке атауы", "Название праздника")} onChange={(e) => upH(i, { name: e.target.value })} /></div>
+              <button className="iconbtn" onClick={() => setHol(hol.filter((_, j) => j !== i))} aria-label={L("Күнді өшіру", "Удалить день")}><X size={16} /></button></div>
+            <div className="row wrap t-s" style={{ gap: 8 }}>
+              <input type="date" className="input" style={{ minHeight: 32, padding: "0 8px" }} value={h.from} aria-label={L("Басталу күні", "Дата начала")} onChange={(e) => upH(i, { from: e.target.value, to: h.to < e.target.value ? e.target.value : h.to })} />–
+              <input type="date" className="input" style={{ minHeight: 32, padding: "0 8px" }} value={h.to} min={h.from} aria-label={L("Аяқталу күні", "Дата окончания")} onChange={(e) => upH(i, { to: e.target.value })} />
+            </div>
+            <div className="row wrap t-s" style={{ gap: 8 }}>
+              <Seg value={h.closed ? "c" : "o"} onChange={(v) => upH(i, v === "c" ? { closed: true } : { closed: false, open: h.open ?? "10:00", close: h.close ?? "18:00" })} items={[["c", L("Жабық", "Закрыто")], ["o", L("Ерекше уақыт", "Особые часы")]]} />
+              {!h.closed && <><input type="time" className="input" style={{ minHeight: 32, padding: "0 8px" }} value={h.open ?? ""} aria-label={L("Ашылады", "Открытие")} onChange={(e) => upH(i, { open: e.target.value })} />–
+                <input type="time" className="input" style={{ minHeight: 32, padding: "0 8px" }} value={h.close ?? ""} aria-label={L("Жабылады", "Закрытие")} onChange={(e) => upH(i, { close: e.target.value })} /></>}
+            </div>
+          </div>
+        ))}
+        {hol.length < 20 && <button className="btn secondary s" style={{ alignSelf: "flex-start" }} onClick={() => setHol([...hol, { name: "", from: today(), to: today(), closed: true }])}><Plus size={14} />{L("Күн қосу", "Добавить день")}</button>}
+        <div className="hint">{L("Бұл күндері клиентке «Қазір жабық» көрсетіледі (не ерекше уақыт), QR төлем де сол бойынша қабылданады.", "В эти дни клиент увидит «Сейчас закрыто» (или особые часы), оплата по QR принимается по этому же времени.")}</div>
+      </div>
+      {picking && <Suspense fallback={null}><PinPicker start={pin} onClose={() => setPicking(false)} onPick={(p) => { setPin(p); setPicking(false); }} /></Suspense>}
       {hasCap && <Field label={L("Бір уақытқа неше клиент жазыла алады", "Сколько клиентов можно записать на одно время")}
         hint={hair ? L("Мысалы, екі шебер болса — 2. Бос қалса — 1 клиент.", "Например, если два мастера — 2. Пусто — 1 клиент.") : L("Бос қалса — шектеусіз.", "Пусто — без ограничений.")}>
         <input inputMode="numeric" maxLength={2} value={cap} placeholder={hair ? "1" : L("Шектеусіз", "Без ограничений")} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); setCap(n ? String(Math.min(50, n)) : ""); }} />
