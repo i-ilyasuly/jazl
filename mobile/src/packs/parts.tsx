@@ -1,8 +1,8 @@
 // «Пакеттерім» бөліктері — Duet (27-блок, 06 «Пакеттерім» v1-a 832:6762; 11 «Пакет беті»). Бәрі бет масштабымен k (TextScale).
 // • Units — бірліктер шкаласы: ≤ max бірлік — сегменттер (аралық 4), көп болса — тұтас жолақ; толық дөңгелек.
-//   Түсі: қалғаны — accent (мерзімі жақын — warning), жұмсалғаны — line.
-// • DaysPill — мерзім белгісі: толық дөңгелек, шегініс 4/10, Duet/Micro; жақын — warningSoft / warning, қалыпты — surface2 / ink2.
-// • PackCard — $surface, бұрыш 16, шегініс 16, аралық 14 (жақын болса — жиегі warningSoft 1,5): фото 44 (бұрыш 12) + атауы Body strong +
+//   Түсі: қалғаны — мерзіміне қарай жасыл / сары / қызыл (ringTone, басты беттегі сақинамен бірдей; Патша, 2026-12-25), жұмсалғаны — line.
+// • DaysPill — мерзім белгісі: толық дөңгелек, шегініс 4/10, Duet/Micro; жақын — dangerSoft / dDanger, қалыпты — surface2 / ink2.
+// • PackCard — $surface, бұрыш 16, шегініс 16, аралық 14 (жақын болса — жиегі dangerSoft 1,5): фото 44 (бұрыш 12) + атауы Body strong +
 //   «өнім · мекеме» Caption ink2 + мерзім белгісі → «N» H1 + «/ M {бірлік} қалды» Body ink2 және «Қолдану» (accentSoft, QR белгісі, 40 биік) →
 //   шкала 6 → жақын болса accentSoft «Қазір қайта алсаңыз…» + «Қайта алу ›».
 // • RateCard — ықшам жол: «… қалай болды?» Body strong + «мекеме · бағаңыз басқаларға көмектеседі» Caption + 5 жұлдыз (Body L, ink3).
@@ -22,7 +22,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 import { goBack } from '@/lib/nav';
-import { daysLeft, packState, type PackState } from './api';
+import { daysLeft, packState, ringTone } from './api';
 import { canRebuy, type PackVM } from './view';
 import { fixed } from '@/theme/tokens';
 
@@ -66,8 +66,8 @@ export function DaysPill({ text, soon, muted }: { text: string; soon?: boolean; 
   const { c } = useTheme();
   const k = useContext(TextScale);
   return (
-    <View style={[u.pill, { paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: soon ? c.warningSoft : c.surface2 }]}>
-      <Text type="micro" color={soon ? 'warning' : muted ? 'ink3' : 'ink2'} numberOfLines={1}>{text}</Text>
+    <View style={[u.pill, { paddingVertical: sc(4, k), paddingHorizontal: sc(10, k), backgroundColor: soon ? c.dangerSoft : c.surface2 }]}>
+      <Text type="micro" color={soon ? 'dDanger' : muted ? 'ink3' : 'ink2'} numberOfLines={1}>{text}</Text>
     </View>
   );
 }
@@ -83,10 +83,8 @@ export function Thumb({ vm, size = 56, r = 12 }: { vm: PackVM; size?: number; r?
   );
 }
 
-export const toneOf = (st: PackState): ColorName => (st === 'soon' ? 'warning' : 'accent');
-
-// Пакет карточкасы — Duet 06 v1-a (Figma 832:6762 «Пакет карточкасы»): мерзімі жақын (≤ 3 күн) — жиегі warningSoft, белгісі мен шкаласы warning
-// (Duet: шұғылдық — тек сары), қалғаны — accent. «Қолдану» — accent батырма (4-нұсқа, 2026-12-25: ең керек әрекет бірден көрінсін); «Қайта алу» — тек мерзімі жақын, ұсыныс әлі сатылса.
+// Пакет карточкасы — Duet 06 v1-a (Figma 832:6762 «Пакет карточкасы»): мерзімі жақын (≤ 3 күн) — жиегі, белгісі мен шкаласы қызыл,
+// 4–7 күн — шкаласы сары, одан көп — жасыл (басты бетпен бірдей; Патша, 2026-12-25). «Қолдану» — accent батырма (4-нұсқа, 2026-12-25: ең керек әрекет бірден көрінсін); «Қайта алу» — тек мерзімі жақын, ұсыныс әлі сатылса.
 export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUse: (vm: PackVM) => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
@@ -100,7 +98,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
   return (
     <Pressable testID={`pack-${p.id}`} accessibilityLabel={`${vm.name}. ${tt('{0} / {1} қалды', [p.unitsLeft, p.unitsTotal])}`} scaleTo={0.985}
       onPress={() => router.push({ pathname: '/pack/[id]', params: { id: p.id } })}
-      style={[{ backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16), gap: z(14) }, soon ? { borderWidth: 1.5, borderColor: c.warningSoft } : null]}>
+      style={[{ backgroundColor: c.dSurface, borderRadius: z(16), padding: z(16), gap: z(14) }, soon ? { borderWidth: 1.5, borderColor: c.dangerSoft } : null]}>
       <View style={[u.rowC, { gap: z(12) }]}>
         <Thumb vm={vm} size={z(44)} r={z(12)} />
         <View style={{ flex: 1, gap: z(2) }}>
@@ -121,7 +119,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
           <Text type="button" color="dOnAccent">{t('Қолдану')}</Text>
         </Pressable>
       </View>
-      <Units left={p.unitsLeft} total={p.unitsTotal} tone={soon ? 'warning' : 'accent'} max={20} h={z(6)} />
+      <Units left={p.unitsLeft} total={p.unitsTotal} tone={ringTone(d)} max={20} h={z(6)} />
       {soon && canRebuy(vm) ? (
         <View style={[u.rowC, { backgroundColor: c.dBg, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
           <Text type="caption" style={{ flex: 1 }}>{tt('Қазір қайта алсаңыз, қалған {0} {1} жаңа пакетке қосылады', [p.unitsLeft, vm.unitWord(p.unitsLeft)])}</Text>

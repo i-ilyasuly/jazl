@@ -18,7 +18,7 @@ import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
-import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
+import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, ringTone, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
 import { Stars, Thumb, Units } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { dayMonth, ddmm, when } from '@/packs/time';
@@ -138,8 +138,8 @@ function PackPage({ k }: { k: number }) {
     finally { setBusy(false); }
   };
 
-  // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — сары (шұғылдық), өткен/біткен — сұр.
-  const pill: [string, ColorName, ColorName] = st === 'soon' ? [tt('{0} күн қалды', [d]), 'warningSoft', 'warning']
+  // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — қызыл (≤ 3 күн, басты бетпен бірдей; Патша, 2026-12-25), өткен/біткен — сұр.
+  const pill: [string, ColorName, ColorName] = st === 'soon' ? [tt('{0} күн қалды', [d]), 'dangerSoft', 'dDanger']
     : st === 'expired' ? [t('Мерзімі өтті'), 'surface2', 'ink2']
       : st === 'closed' ? [t('Жабылды'), 'surface2', 'ink2']
         : st === 'used' ? [t('Аяқталды'), 'surface2', 'ink2']
@@ -195,8 +195,8 @@ function PackPage({ k }: { k: number }) {
               <RollNumber value={units} suffix={` / ${pack.unitsTotal}`} testID="pack-left" textStyle={numStyle} />
               <Text exact size={15} weight="medium" color="ink2" numberOfLines={1} style={{ flexShrink: 1, marginBottom: z(5) }}>{tt('{0} қалды', [vm.unitWord(units)])}</Text>
             </View>
-            <Units left={units} total={pack.unitsTotal} tone={st === 'soon' ? 'warning' : st === 'expired' ? 'ink3' : 'accent'} h={z(8)} />
-            <Text exact size={13} weight="medium" color={st === 'soon' ? 'warning' : 'ink2'}>
+            <Units left={units} total={pack.unitsTotal} tone={st === 'expired' ? 'ink3' : ringTone(d)} h={z(8)} />
+            <Text exact size={13} weight="medium" color={st === 'soon' ? 'dDanger' : 'ink2'}>
               {st === 'expired' || st === 'closed' ? tt('{0} аяқталды', [ddmm(until)]) : `${tt('{0} дейін', [ddmm(until)])} · ${tt('{0} күн қалды', [d])}`}
             </Text>
             {st === 'active' ? (

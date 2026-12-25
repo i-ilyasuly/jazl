@@ -37,7 +37,7 @@ export type Branch = { id: string; address: string; lat: number | null; lng: num
   /** Жоспарлауға: мереке күндері, уақытша жабық болса — қашанға дейін, орын қалмаған уақыттар (ISO) */ holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null };
 
 export const SOON_DAYS = 3;
-/** Басты беттегі сақинаның түсі қалған уақытына қарай ауысады (Патша, 2026-12-25). Шектері — біздің әдепкі ұсыныс:
+/** Басты беттегі сақина мен «Пакеттерім» шкаласының түсі қалған уақытына қарай ауысады (Патша, 2026-12-25). Шектері — біздің әдепкі ұсыныс:
  *  7 күннен көп — жасыл, 4–7 күн — сары, 3 күн не аз — қызыл */
 export const MID_DAYS = 7;
 export const ringTone = (days: number): 'ringOk' | 'ringMid' | 'ringLow' => (days <= SOON_DAYS ? 'ringLow' : days <= MID_DAYS ? 'ringMid' : 'ringOk');

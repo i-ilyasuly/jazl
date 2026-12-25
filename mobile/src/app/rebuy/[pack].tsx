@@ -11,7 +11,7 @@ import { useCatalog } from '@/catalog/api';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
 import { sizesOf, type OfferSize } from '@/offer/sizes';
-import { carryOpen, carryUnits, daysLeft, usePacks } from '@/packs/api';
+import { carryOpen, carryUnits, daysLeft, SOON_DAYS, usePacks } from '@/packs/api';
 import { useNow } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
 import { BigButton, Page } from '@/profile/ui';
@@ -73,8 +73,8 @@ export default function Rebuy() {
           <Text type="bodyStrong" numberOfLines={1}>{`${vm.name} · ${vm.venueName}`}</Text>
           {vm.product ? <Text type="caption" color="ink2" numberOfLines={1}>{vm.product}</Text> : null}
         </View>
-        <View style={{ backgroundColor: c.warningSoft, borderRadius: 999, paddingHorizontal: z(10), paddingVertical: z(5) }}>
-          <Text type="caption" color="warning">{expired ? t('Мерзімі өтті') : d <= 0 ? t('Бүгін бітеді') : tt('{0} күнде бітеді', [d])}</Text>
+        <View style={{ backgroundColor: d <= SOON_DAYS ? c.dangerSoft : c.warningSoft, borderRadius: 999, paddingHorizontal: z(10), paddingVertical: z(5) }}>
+          <Text type="caption" color={d <= SOON_DAYS ? 'dDanger' : 'warning'}>{expired ? t('Мерзімі өтті') : d <= 0 ? t('Бүгін бітеді') : tt('{0} күнде бітеді', [d])}</Text>
         </View>
       </View>
       <View style={{ backgroundColor: c.dSurface, borderRadius: z(24), padding: z(16), gap: z(12) }} testID="rebuy-sum">
