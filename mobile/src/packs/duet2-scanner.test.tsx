@@ -2,10 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
+import { fixed } from '@/theme/tokens';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { CodeBody, EmptyBody, FailBody, genKk, OtherBody, PermBody } from './ScanSheets';
 import type { PackVM } from './view';
@@ -48,6 +50,8 @@ describe('Duet 2 · 27 Сканер', () => {
     const r = await wrap(<PermBody denied={false} onAllow={allow} onSettings={settings} onCode={code} />);
     expect(screen.getByText('Камераға рұқсат беріңіз')).toBeTruthy();
     expect(screen.queryByTestId('perm-path')).toBeNull();
+    // Беті әрқашан қара: батырма жарық режимде де ақ болуы керек (accent күндіз қара)
+    expect(StyleSheet.flatten(screen.getByTestId('perm-main').props.style).backgroundColor).toBe(fixed.white);
     await fireEvent.press(screen.getByTestId('perm-main'));
     expect(allow).toHaveBeenCalled();
     await r.unmount();

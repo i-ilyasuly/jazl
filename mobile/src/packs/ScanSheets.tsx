@@ -81,7 +81,7 @@ export function PermBody({ denied, onAllow, onSettings, onCode }: { denied: bool
       ) : null}
       <View style={{ height: z(8) }} />
       <View style={{ alignSelf: 'stretch' }}>
-        <BigButton testID="perm-main" title={denied ? t('Баптауларды ашу') : t('Рұқсат беру')} onPress={denied ? onSettings : onAllow} />
+        <BigButton testID="perm-main" tone="stage" title={denied ? t('Баптауларды ашу') : t('Рұқсат беру')} onPress={denied ? onSettings : onAllow} />
       </View>
       <Pressable testID="perm-code" accessibilityRole="button" onPress={onCode} hitSlop={8}>
         <Text exact size={15} weight="semibold" tracking={0} style={{ color: WHITE }}>{t('Кодты қолмен енгізу')}</Text>

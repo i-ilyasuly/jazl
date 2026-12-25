@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
+import { fixed, type ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { SaveLabel } from '@/ui/Motion';
@@ -76,14 +76,15 @@ export function Page({ title, lead, right, action, children, bottom, bottomGap =
 
 // Негізгі батырма (Duet/Батырма «Негізгі»: 52, бұрыш 999, accent + dOnAccent, Duet/Button). 35-құжат 2.11: busy — үш соғатын нүкте;
 // done (doneTitle берілсе) — ✓ сызылып, «Сақталды» серіппемен шығады. Өшік күйі — Figma «Картаны қосу»-дағыдай 40%.
+// tone 'stage' — әрқашан қара бетте (камера рұқсаты): екі режимде де ақ батырма, қара жазу (accent күндіз қара — көрінбей қалады).
 // tone 'soft' — Duet/Батырма «Қосымша» (Figma 834:9320 «Тапсырыстан бас тарту»): dSurface + ink мәтін.
-export function BigButton({ title, onPress, disabled, busy, done, doneTitle, testID, tone = 'accent' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; done?: boolean; doneTitle?: string; testID?: string; tone?: 'accent' | 'danger' | 'soft' | 'clear' }) {
+export function BigButton({ title, onPress, disabled, busy, done, doneTitle, testID, tone = 'accent' }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; done?: boolean; doneTitle?: string; testID?: string; tone?: 'accent' | 'danger' | 'soft' | 'clear' | 'stage' }) {
   const { c } = useTheme();
   const k = usePageScale();
   return (
     <Pressable testID={testID} disabled={disabled || busy || done} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
-      style={[st.center, { height: sc(52, k), borderRadius: 999, paddingHorizontal: sc(24, k), backgroundColor: tone === 'danger' ? c.dDanger : tone === 'soft' ? c.dSurface : tone === 'clear' ? 'transparent' : c.accent, opacity: disabled && !done ? 0.4 : 1 }]}>
-      <SaveLabel state={done && doneTitle ? 'done' : busy ? 'busy' : 'idle'} title={title} doneTitle={doneTitle ?? title} color={tone === 'soft' || tone === 'clear' ? c.ink : c.dOnAccent} role="button" />
+      style={[st.center, { height: sc(52, k), borderRadius: 999, paddingHorizontal: sc(24, k), backgroundColor: tone === 'stage' ? fixed.white : tone === 'danger' ? c.dDanger : tone === 'soft' ? c.dSurface : tone === 'clear' ? 'transparent' : c.accent, opacity: disabled && !done ? 0.4 : 1 }]}>
+      <SaveLabel state={done && doneTitle ? 'done' : busy ? 'busy' : 'idle'} title={title} doneTitle={doneTitle ?? title} color={tone === 'stage' ? fixed.stageInk : tone === 'soft' || tone === 'clear' ? c.ink : c.dOnAccent} role="button" />
     </Pressable>
   );
 }
