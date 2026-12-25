@@ -25,22 +25,26 @@ export type VerifyResult = { ok: true; claims: IdClaims } | { ok: false; reason:
 const b64 = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
 const sha256hex = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export function jwksCache(fetcher: JwksFetcher = defaultFetcher, ttlMs = 3600_000) {
-  const cache = new Map<string, { at: number; keys: Jwk[] }>();
+export function jwksCache(fetcher: JwksFetcher = defaultFetcher, ttlMs = 3600_000, refetchCooldownMs = 30_000) {
+  const cache = new Map<string, { at: number; fetchedAt: number; keys: Jwk[] }>();
   return async function keyFor(url: string, kid: string): Promise<Jwk | null> {
     const hit = cache.get(url);
-    let keys = hit && Date.now() - hit.at < ttlMs ? hit.keys : null;
-    if (!keys || !keys.some((k) => k.kid === kid)) {
-      // Белгісіз kid: кілттер ауысқан болуы мүмкін — бір рет қайта жүктейміз
-      keys = (await fetcher(url)).keys ?? [];
-      cache.set(url, { at: Date.now(), keys });
+    const now = Date.now();
+    const fresh = hit && now - hit.at < ttlMs;
+    if (fresh) {
+      const found = hit.keys.find((k) => k.kid === kid);
+      if (found) return found;
+      // Белгісіз kid жиі келсе, JWKS серверіне қайта-қайта сұрау жібермейміз (DoS қорғанысы)
+      if (now - hit.fetchedAt < refetchCooldownMs) return null;
     }
+    const keys = (await fetcher(url)).keys ?? [];
+    cache.set(url, { at: now, fetchedAt: now, keys });
     return keys.find((k) => k.kid === kid) ?? null;
   };
 }
 export type KeyFor = ReturnType<typeof jwksCache>;
 
-/** ID токенін тексеру. nonce берілсе — токендегі nonce оның өзіне не sha256-сына тең болуы керек (Apple ұсынысы: хэшін жіберу). */
+/** ID токенін тексеру. nonce берілсе не токеннің өзінде nonce болса — екеуі сәйкес болуы керек (өзіне не sha256-сына тең). */
 export async function verifyIdToken(token: string, opts: { jwks: string; issuers: readonly string[]; audiences: string[]; nonce?: string; keyFor: KeyFor; now?: number; skewSec?: number }): Promise<VerifyResult> {
   const parts = token.split(".");
   if (parts.length !== 3 || parts.some((p) => !p)) return { ok: false, reason: "malformed" };
@@ -61,7 +65,9 @@ export async function verifyIdToken(token: string, opts: { jwks: string; issuers
   if (!(typeof claims.exp === "number" && claims.exp + skew > now)) return { ok: false, reason: "expired" };
   if (typeof claims.iat === "number" && claims.iat - skew > now) return { ok: false, reason: "expired" };
   if (!claims.sub) return { ok: false, reason: "malformed" };
-  if (opts.nonce !== undefined && !(claims.nonce && (claims.nonce === opts.nonce || claims.nonce === sha256hex(opts.nonce)))) return { ok: false, reason: "nonce" };
+  if (opts.nonce !== undefined || claims.nonce !== undefined) {
+    if (!opts.nonce || !claims.nonce || (claims.nonce !== opts.nonce && claims.nonce !== sha256hex(opts.nonce))) return { ok: false, reason: "nonce" };
+  }
   return { ok: true, claims };
 }
 

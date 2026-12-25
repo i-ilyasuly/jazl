@@ -3,7 +3,7 @@
 // «Кіру» тобы — «Телефон» (жасырын нөмір + «Расталған» белгісі), «Кіру тәсілі»; астында «Нөмірді ауыстыру керек пе? Қолдауға жазыңыз» (Caption accentInk);
 // төменде «Сақтау» (Duet негізгі батырма). Топтар — dSurface, бұрыш 24; бет мазмұнының аралығы 12.
 // Figma-дағы «Фотоны өзгерту» салынбады: сурет жүктеу серверде әлі жоқ (Патшаға есепте айтылады).
-// Телефон не Telegram байланбаған болса — сол топта «Байланбаған · Байлау ›» жолы (link-phone / link-telegram; аккаунттар біріктірілмейді).
+// Telegram не Google байланбаған болса — сол топта «Байланбаған · Байлау ›» жолы.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -122,18 +122,30 @@ export default function ProfileEdit() {
       <Section>{t('Кіру')}</Section>
       <Card style={{ overflow: 'hidden' }}>
         {user?.phone ? (
-          <View style={[s.row, pad]}>
-            <View style={{ flex: 1, gap: z(2) }}>
-              <Text type="caption" color="ink2">{t('Телефон')}</Text>
-              <Text type="bodyL" numberOfLines={1}>{maskPhone(user.phone)}</Text>
+          <>
+            <View style={[s.row, pad]}>
+              <View style={{ flex: 1, gap: z(2) }}>
+                <Text type="caption" color="ink2">{t('Телефон')}</Text>
+                <Text type="bodyL" numberOfLines={1}>{maskPhone(user.phone)}</Text>
+              </View>
+              <StatusTag tone="green" text={t('Расталған')} style={{ alignSelf: 'center', paddingVertical: z(4) }} />
             </View>
-            <StatusTag tone="green" text={t('Расталған')} style={{ alignSelf: 'center', paddingVertical: z(4) }} />
-          </View>
-        ) : unlinked(t('Телефон'), 'link-phone', () => router.push({ pathname: '/phone', params: { link: '1' } }))}
-        <Sep />
+            <Sep />
+          </>
+        ) : null}
         {!hasTg && ids.data ? (
           <>
-            {unlinked('Telegram', 'link-telegram', () => void (official.official ? official.link() : tg.start()), tg.state === 'waiting')}
+            {tg.state === 'waiting' ? (
+              <View style={[s.row, pad]}>
+                <Pressable accessibilityRole="button" onPress={() => void tg.reopen()} style={{ flex: 1, gap: z(2) }}>
+                  <Text type="caption" color="ink2">Telegram</Text>
+                  <ShimmerText size={17} weight="medium" color="ink2" text={t('Telegram-да растаңыз…')} />
+                </Pressable>
+                <Pressable testID="link-telegram-cancel" accessibilityRole="button" onPress={tg.reset} style={{ paddingVertical: z(6), paddingHorizontal: z(8) }}>
+                  <Text type="caption" color="accentInk">{t('Болдырмау')}</Text>
+                </Pressable>
+              </View>
+            ) : unlinked('Telegram', 'link-telegram', () => void (official.official ? official.link() : tg.start()))}
             <Sep />
           </>
         ) : null}
@@ -154,7 +166,9 @@ export default function ProfileEdit() {
         <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => void WebBrowser.openBrowserAsync(supportUrl).catch(() => undefined)} style={{ alignSelf: 'flex-start' }}>
           <Text type="caption" color="accentInk" style={{ textDecorationLine: 'underline' }}>{t('Нөмірді ауыстыру керек пе? Қолдауға жазыңыз')}</Text>
         </Pressable>
-      ) : <Text type="caption" color="ink2">{t('Телефонды байласаңыз — Telegram-сыз да сол аккаунтқа кіресіз. Нөмірге код келеді.')}</Text>}
+      ) : (!hasTg || (google.ready && !hasGoogle)) ? (
+        <Text type="caption" color="ink2">{t('Екінші кіру тәсілін байласаңыз — аккаунтыңызға кез келген құрылғыдан оңай кіресіз.')}</Text>
+      ) : null}
       <MergeSheet info={activeMerge} onClose={() => { setMerge(null); if (tg.state === 'in_use') tg.reset(); }} onMerged={onLinked} />
     </Page>
   );

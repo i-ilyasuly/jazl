@@ -77,6 +77,15 @@ describe('API клиенті', () => {
     expect(h.signedOut).toEqual([]);
   });
 
+  it('refresh 429 және 408 — сессия сақталады (onSignedOut шақырылмайды)', async () => {
+    for (const status of [429, 408]) {
+      const h = harness(tok(1, 0), () => json(status, { ok: false, error: 'too_many_requests' }));
+      await expect(h.api.get('/v1/me')).rejects.toMatchObject({ status });
+      expect(await h.store.load()).not.toBeNull();
+      expect(h.signedOut).toEqual([]);
+    }
+  });
+
   it('426 — UpdateRequiredError (дүкен сілтемесімен)', async () => {
     const seen: string[] = [];
     const h = harness(null, () => json(426, { ok: false, error: 'update_required', minVersion: '1.2.0', storeUrl: 'https://apps.apple.com/x' }));
@@ -96,7 +105,7 @@ describe('API клиенті', () => {
   });
 
   it('ok:false жауап — ApiError кодымен', async () => {
-    const h = harness(tok(1, 3600_000), () => json(400, { ok: false, error: 'bad_phone' }));
-    await expect(h.api.post('/v1/auth/phone/start', { phone: '1' }, { auth: false })).rejects.toMatchObject({ status: 400, code: 'bad_phone' });
+    const h = harness(tok(1, 3600_000), () => json(401, { ok: false, error: 'bad_token' }));
+    await expect(h.api.post('/v1/auth/google', { idToken: 'bad' }, { auth: false })).rejects.toMatchObject({ status: 401, code: 'bad_token' });
   });
 });

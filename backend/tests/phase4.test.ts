@@ -5,13 +5,23 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { createSign, generateKeyPairSync } from "node:crypto";
 import { loadConfig } from "../src/config.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { testSms } from "../src/auth/native.js";
+import type { Jwk } from "../src/auth/oidc.js";
 import { makeNotifier, type Msg } from "../src/notify.js";
 import { memoryPush } from "../src/push.js";
 import { panelPath, startUrl } from "../src/links.js";
 import { tgAttach } from "./tg.js";
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...(publicKey.export({ format: "jwk" }) as Jwk), kid: "p4", alg: "RS256", use: "sig" };
+const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const googleJwt = (sub: string) => {
+  const head = b64u({ alg: "RS256", kid: "p4", typ: "JWT" });
+  const body = b64u({ iss: "https://accounts.google.com", aud: "g-web.apps", sub, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600, email: `${sub}@gmail.com`, email_verified: true });
+  return `${head}.${body}.${createSign("RSA-SHA256").update(`${head}.${body}`).sign(privateKey).toString("base64url")}`;
+};
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -20,18 +30,15 @@ const now = () => Math.floor(Date.now() / 1000);
 const json = (body: unknown, headers: Record<string, string> = {}, method = "POST") => ({ method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 d("4-кезең: #24–#29 толық тексеру", () => {
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test", PANEL_URL: "https://panel.medeo.test" });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", GOOGLE_CLIENT_IDS: "g-web.apps", PANEL_URL: "https://panel.medeo.test" });
   let dbh: ReturnType<typeof createDb>;
   let app: ReturnType<typeof createApp>;
-  const sms = testSms();
   const sent: Msg[] = [];
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p);
   const tma = (id: number, name = "Клиент") => ({ Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id, first_name: name }) }, TOKEN) });
   const bearer = (t: string) => ({ Authorization: "Bearer " + t });
-  const phoneLogin = async (phone: string) => {
-    await q("update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = $1", [phone]);
-    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
-    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, client: { platform: "android" } }));
+  const googleLogin = async (sub: string) => {
+    const v = await app.request("/v1/auth/google", json({ idToken: googleJwt(sub), client: { platform: "android" } }));
     expect(v.status).toBe(200);
     return v.json();
   };
@@ -44,7 +51,7 @@ d("4-кезең: #24–#29 толық тексеру", () => {
     await runMigrations(URL!, "disable");
     dbh = createDb(cfg);
     await seedCatalog(dbh.db);
-    app = createApp(cfg, dbh.db, { send: async (m) => { sent.push(m); }, auth: { sms: sms.send } });
+    app = createApp(cfg, dbh.db, { send: async (m) => { sent.push(m); }, auth: { jwks: async () => ({ keys: [jwk] }) } });
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
@@ -56,10 +63,11 @@ d("4-кезең: #24–#29 толық тексеру", () => {
     expect(iosCfg.support.telegram).toContain("?start=support");
   });
 
-  it("#24: mergeEmptyInto copies phone and profile fields into existing account", async () => {
+  it("#24: mergeEmptyInto moves Google identity and profile fields into existing account", async () => {
     const old = await (await app.request("/v1/me", { headers: tma(9401, "Айдос") })).json();
     await app.request("/v1/purchases", json({ offerSlug: "doner", idempotencyKey: "p4-merge-001" }, tma(9401, "Айдос")));
-    const fresh = await phoneLogin("+77080009401");
+    const fresh = await googleLogin("g-p4-merge-1");
+    await q("update app.users set phone = '+77080009401' where id = $1", [fresh.user.id]);
     const attach = await tgAttach(app, dbh.pool, { id: 9401, first_name: "Айдос" }, bearer(fresh.session.accessToken));
     expect(attach.status).toBe(409);
     const aj = await attach.json();
@@ -124,8 +132,9 @@ d("4-кезең: #24–#29 толық тексеру", () => {
     expect((await app.request("/v1/me", json({ confirm: "DELETE" }, tma(9404), "DELETE"))).status).toBe(200);
   });
 
-  it("#27: audience separation between client and venue inbox + phone-only staff included", async () => {
-    const u = (await phoneLogin("+77080009406")).user;
+  it("#27: audience separation between client and venue inbox + non-telegram staff included", async () => {
+    const sess = await googleLogin("p4-staff-no-tg");
+    const u = sess.user;
     const v = (await q("select id from app.venues where slug = 'p4-venue'")).rows[0].id;
     await q("insert into app.venue_staff (venue_id, user_id, role, status) values ($1, $2, 'cashier', 'active')", [v, u.id]);
     const mem = memoryPush(dbh.db);
@@ -135,8 +144,6 @@ d("4-кезең: #24–#29 толық тексеру", () => {
     await q("insert into app.user_inbox (user_id, audience, venue_id, text_kk, text_ru, start) values ($1, 'venue', $2, 'Мекеме хабары', 'Сообщение заведения', 'v_home')", [u.id, v]);
     await q("insert into app.user_inbox (user_id, audience, text_kk, text_ru, start) values ($1, 'client', 'Клиент хабары', 'Сообщение клиента', 'p_packs')", [u.id]);
     const clientInbox = await (await app.request("/v1/me/inbox", { headers: tma(9406, "X") })).json();
-    // Use actual phone-only user session
-    const sess = await phoneLogin("+77080009406");
     const ci = await (await app.request("/v1/me/inbox", { headers: bearer(sess.session.accessToken) })).json();
     expect(ci.items.every((x: { text: string }) => x.text.includes("Клиент"))).toBe(true);
     const vi = await (await app.request(`/v1/venue/${v}/inbox`, { headers: bearer(sess.session.accessToken) })).json();

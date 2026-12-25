@@ -1,8 +1,9 @@
 // 1-кезең (46-құжат): 1-топтың 7 қатесіне және PIN қалпына келтірудің 2 жолына арналған регрессиялық тестілер
-import { createHash } from "node:crypto";
+import { createHash, createSign, generateKeyPairSync } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { createApp } from "../src/app.js";
+import type { Jwk } from "../src/auth/oidc.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { createDb } from "../src/db/client.js";
@@ -15,14 +16,20 @@ import { venueApplications } from "../src/db/schema.js";
 import { pruneUnusedPackRating, refreshVenueScores } from "../src/venueScore.js";
 import { featuresOn } from "./on.js";
 
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...(publicKey.export({ format: "jwk" }) as Jwk), kid: "p1", alg: "RS256", use: "sig" };
+const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const signJwt = (claims: Record<string, unknown>) => {
+  const head = b64u({ alg: "RS256", kid: "p1", typ: "JWT" }), body = b64u(claims);
+  return `${head}.${body}.${createSign("RSA-SHA256").update(`${head}.${body}`).sign(privateKey).toString("base64url")}`;
+};
+
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
 const d = URL ? describe : describe.skip;
 
 d("1-кезең (46-құжат) регрессиялық тестілері", () => {
   const ADMIN = 9801, OWNER = 9802, C1 = 9803, C2 = 9804, C3 = 9805;
-  const REVIEW_PHONE = "+77001234567";
-  const REVIEW_CODE = "654321";
   const ADMIN_PIN = "582193";
   const cfg = loadConfig({
     DATABASE_URL: URL,
@@ -30,8 +37,8 @@ d("1-кезең (46-құжат) регрессиялық тестілері", ()
     DB_SSL: "disable",
     NODE_ENV: "test",
     ADMIN_IDS: String(ADMIN),
-    AUTH_REVIEW_PHONE: REVIEW_PHONE,
-    AUTH_REVIEW_CODE: REVIEW_CODE,
+    TELEGRAM_LOGIN_CLIENT_ID: "7700112233",
+    TELEGRAM_LOGIN_REDIRECT: "https://app77-login.tg.dev/tglogin",
   });
 
   let dbh: ReturnType<typeof createDb>;
@@ -69,7 +76,7 @@ d("1-кезең (46-құжат) регрессиялық тестілері", ()
     dbh = createDb(cfg);
     await seedCatalog(dbh.db);
     await featuresOn(dbh.db);
-    app = createApp(cfg, dbh.db, { send: async (m) => { sent.push(m); } });
+    app = createApp(cfg, dbh.db, { send: async (m) => { sent.push(m); }, auth: { jwks: async () => ({ keys: [jwk] }) } });
 
     const s = await (await app.request("/v1/admin/pin", { method: "POST", headers: h(ADMIN), body: JSON.stringify({ pin: ADMIN_PIN, setup: true }) })).json();
     adminTok = s.token;
@@ -151,22 +158,23 @@ d("1-кезең (46-құжат) регрессиялық тестілері", ()
     });
   });
 
-  it("1.4: PIN-ді қалпына келтіру — телефон OTP, Telegram poll және Басқару админ батырмасы", async () => {
-    // Телефон OTP арқылы өзі тастау
+  it("1.4: PIN-ді қалпына келтіру — Telegram OIDC, Telegram poll және Басқару админ батырмасы (телефон өшірулі)", async () => {
+    // Телеграм OIDC арқылы өзі тастау
     const pinSet = await pj("/v1/me/pin", { pin: "5821" }, C1);
     expect(pinSet.ok).toBe(true);
     const c1Id = await userIdOf(C1);
-    await q("update app.users set phone = $2, pin_failed = 3, pin_locked_until = now() + interval '10 minutes', bio_hash = 'bio-x' where id = $1", [c1Id, REVIEW_PHONE]);
-    await q("insert into app.user_identities (user_id, provider, subject) values ($1, 'phone', $2) on conflict do nothing", [c1Id, REVIEW_PHONE]);
+    await q("update app.users set pin_failed = 3, pin_locked_until = now() + interval '10 minutes', bio_hash = 'bio-x' where id = $1", [c1Id]);
 
     const opts = await (await get("/v1/me/pin/reset-options", C1)).json();
     expect(opts.hasPin).toBe(true);
-    expect(opts.methods).toMatchObject({ phoneEnabled: true, telegram: true });
+    expect(opts.methods).toMatchObject({ phone: null, phoneEnabled: false, telegram: true });
 
-    const st = await pj("/v1/me/pin/reset/phone/start", { lang: "kk" }, C1);
-    expect(st.ok).toBe(true);
-    const resetPhone = await pj("/v1/me/pin/reset", { method: "phone", code: REVIEW_CODE }, C1);
-    expect(resetPhone.ok).toBe(true);
+    const tgJwt = (id: number) => signJwt({ iss: "https://oauth.telegram.org", aud: "7700112233", sub: `s-${id}`, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600, id });
+    const badOidc = await post("/v1/me/pin/reset", { method: "telegram_oidc", idToken: tgJwt(C2) }, C1);
+    expect(badOidc.status).toBe(403);
+    expect((await badOidc.json()).error).toBe("wrong_account");
+    const resetOidc = await pj("/v1/me/pin/reset", { method: "telegram_oidc", idToken: tgJwt(C1) }, C1);
+    expect(resetOidc.ok).toBe(true);
     const u1 = (await q("select pin_hash, bio_hash, pin_failed, pin_locked_until from app.users where id = $1", [c1Id]))[0];
     expect(u1).toEqual({ pin_hash: null, bio_hash: null, pin_failed: 0, pin_locked_until: null });
 

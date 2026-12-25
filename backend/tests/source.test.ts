@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import pg from "pg";
 import { createApp } from "../src/app.js";
-import { testSms } from "../src/auth/native.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { webhookSecret, type TgCall } from "../src/bot/api.js";
 import { botRoutes } from "../src/bot/handler.js";
@@ -37,57 +36,54 @@ it("сервер беттеріндегі белгі — қазіргі түйм
 
 d("жарнама көзі", () => {
   const ADMIN = 7790;
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test", PUBLIC_URL: "https://api.medeo.test", ADMIN_IDS: `${ADMIN}`, ALLOWED_ORIGINS: "http://localhost:8090" });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", PUBLIC_URL: "https://api.medeo.test", ADMIN_IDS: `${ADMIN}`, ALLOWED_ORIGINS: "http://localhost:8090" });
   let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>;
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p).then((r) => r.rows);
   const client = { platform: "android", device: "test", appVersion: "1.0.0" };
-  const login = async (phone: string, from?: string) => {
-    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
-    const r = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, client }, from === undefined ? {} : { "X-Medeo-Source": from }));
+  const login = async (tgId: number, from?: string) => {
+    const { token } = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    const [row] = await q("select id from app.tg_logins order by created_at desc limit 1");
+    await q("update app.tg_logins set tg_user = $2, confirmed_at = now() where id = $1", [row.id, JSON.stringify({ id: tgId, first_name: "Клиент" })]);
+    const r = await app.request("/v1/auth/telegram/link/poll", json({ token, client }, from === undefined ? {} : { "X-Medeo-Source": from }));
     expect(r.status).toBe(200);
     return r.json();
   };
-  const src = async (phone: string) => (await q("select source, source_ref from app.users where phone = $1", [phone]))[0];
+  const src = async (tgId: number) => (await q("select source, source_ref from app.users where telegram_id = $1", [tgId]))[0];
 
   beforeAll(async () => {
     const c = new pg.Client({ connectionString: URL }); await c.connect();
     await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
     await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db);
-    app = createApp(cfg, dbh.db, { auth: { sms: testSms().send } });
+    app = createApp(cfg, dbh.db);
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
   it("жаңа клиент: коды жазылады; кодсыз (ескі қосымша) не жалған код — «app»", async () => {
-    await login("+77010000001", "ad_TG1"); await login("+77010000002"); await login("+77010000003", "admin'; drop table"); await login("+77010000004", "direct");
-    expect(await src("+77010000001")).toEqual({ source: "ad", source_ref: "tg1" });
-    for (const p of ["2", "3", "4"]) expect(await src("+7701000000" + p)).toEqual({ source: "app", source_ref: null });
+    await login(770101, "ad_TG1"); await login(770102); await login(770103, "admin'; drop table"); await login(770104, "direct");
+    expect(await src(770101)).toEqual({ source: "ad", source_ref: "tg1" });
+    for (const id of [770102, 770103, 770104]) expect(await src(id)).toEqual({ source: "app", source_ref: null });
   });
 
   it("бар клиент басқа жарнамамен қайта кірсе — алғашқы көзі сақталады", async () => {
-    await q("update app.otp_codes set created_at = now() - interval '10 minutes'");
-    expect((await login("+77010000001", "ad_insta2")).isNew).toBe(false);
-    expect(await src("+77010000001")).toEqual({ source: "ad", source_ref: "tg1" });
-    expect((await login("+77010000002", "ad_insta2")).isNew).toBe(false);
-    expect(await src("+77010000002")).toEqual({ source: "app", source_ref: null });
+    expect((await login(770101, "ad_insta2")).isNew).toBe(false);
+    expect(await src(770101)).toEqual({ source: "ad", source_ref: "tg1" });
+    expect((await login(770102, "ad_insta2")).isNew).toBe(false);
+    expect(await src(770102)).toEqual({ source: "app", source_ref: null });
   });
 
   it("Telegram арқылы кіру: код сол жолмен де жазылады", async () => {
-    const { token } = await (await app.request("/v1/auth/telegram/link", json({}))).json();
-    const [row] = await q("select id from app.tg_logins order by created_at desc limit 1");
-    await q("update app.tg_logins set tg_user = $2, confirmed_at = now() where id = $1", [row.id, JSON.stringify({ id: 779911, first_name: "Айгерім" })]);
-    const r = await app.request("/v1/auth/telegram/link/poll", json({ token, client }, { "X-Medeo-Source": "ad_blog7" }));
-    expect(r.status).toBe(200);
-    expect((await q("select source, source_ref from app.users where telegram_id = 779911"))[0]).toEqual({ source: "ad", source_ref: "blog7" });
+    await login(779911, "ad_blog7");
+    expect(await src(779911)).toEqual({ source: "ad", source_ref: "blog7" });
   });
 
   it("веб: тақырыпшаға рұқсат бар (CORS)", async () => {
-    const r = await app.request("/v1/auth/phone/verify", { method: "OPTIONS", headers: { Origin: "http://localhost:8090", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-medeo-source" } });
+    const r = await app.request("/v1/auth/telegram/oidc", { method: "OPTIONS", headers: { Origin: "http://localhost:8090", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-medeo-source" } });
     expect(r.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("x-medeo-source");
   });
 
   it("есеп: жарнама мен жапсырма бөлек арна, жапсырмада мекеменің аты", async () => {
     const [br] = await q("select br.sticker_code as code, v.name from app.branches br join app.venues v on v.id = br.venue_id limit 1");
-    await login("+77010000005", `b_${String(br.code).toLowerCase()}`);
+    await login(770105, `b_${String(br.code).toLowerCase()}`);
     const h = { "Content-Type": "application/json", Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: ADMIN, first_name: "Патша" }) }, TOKEN) };
     const tok = (await (await app.request("/v1/admin/pin", { method: "POST", headers: h, body: JSON.stringify({ pin: "582193", setup: true }) })).json()).token;
     const p = (await (await app.request("/v1/admin/pilot?days=30", { headers: { ...h, "X-Admin-Token": tok } })).json()).pilot;

@@ -4,8 +4,7 @@
 Бэкенд бұрынғы: `backend/` (Hono, Cloud Run). Telegram мини аппы 2026-12-24 жойылды: мекеменің бүкіл жұмысы енді осы сайтта.
 
 ## Кіру
-- Телефон + 6 таңбалы код (`/v1/auth/phone/start` → `/verify`, `client.platform = "web"`).
-- Не Telegram бот арқылы (`/v1/auth/telegram/link` → `/link/poll`).
+- Telegram бот арқылы (`/v1/auth/telegram/link` → `/link/poll`). Телефон/SMS арқылы кіру жобадан толық алынып тасталған.
 - Сессия: `Authorization: Bearer`, 401 болса бір рет `/v1/auth/refresh`. Токендер браузердің localStorage-інде.
 
 ## Мекемесі жоқ адамға ашық беттер

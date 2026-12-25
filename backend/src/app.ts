@@ -82,18 +82,17 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/admin-web/link", lim([{ name: "adminlink", max: 40, windowSec: 60, by: "ip" }]));
   app.use("/files/*", lim([{ name: "files", max: 60, windowSec: 60, by: "ip" }]));
   app.use("/v1/*", lim([{ name: "v1ip", max: 3000, windowSec: 60, by: "ip" }]));
-  // Нативті қосымшаның кіруі (0044): SMS-код жіберу қымбат және тергішке ашық — IP бойынша қатаң шек
+  // Нативті қосымшаның кіруі (0044): refresh, logout пен telegram poll — CGNAT-қа төзімді жеке шектер
   const authLim = lim([{ name: "auth", max: 60, windowSec: 60, by: "ip" }]);
-  app.use("/v1/auth/*", (c, next) => (c.req.path === "/v1/auth/telegram/link/poll" ? next() : authLim(c, next)));
+  const AUTH_OWN_LIMIT = new Set(["/v1/auth/telegram/link/poll", "/v1/auth/refresh", "/v1/auth/logout"]);
+  app.use("/v1/auth/*", (c, next) => (AUTH_OWN_LIMIT.has(c.req.path) ? next() : authLim(c, next)));
+  app.use("/v1/auth/refresh", lim([{ name: "refresh", max: 600, windowSec: 60, by: "ip" }]));
+  app.use("/v1/auth/logout", lim([{ name: "logout", max: 120, windowSec: 60, by: "ip" }]));
   app.use("/v1/auth/telegram/link/poll", lim([{ name: "tgpoll", max: 600, windowSec: 60, by: "ip" }]));
   app.use("/v1/catalog/search", lim([{ name: "search", max: 120, windowSec: 60, by: "ip" }])); // ашық іздеу — теру кезінде жиі сұралады
   app.use("/v1/catalog/map", lim([{ name: "map", max: 120, windowSec: 60, by: "ip" }]));
   app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау
-  app.use("/v1/auth/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
-  app.use("/v1/auth/phone/verify", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
-  app.use("/v1/auth/telegram/link", lim([{ name: "tglink", max: 10, windowSec: 600, by: "ip" }]));
-  app.use("/v1/me/identities/phone/start", lim([{ name: "otpstart", max: 10, windowSec: 600, by: "ip" }]));
-  app.use("/v1/me/identities/phone", lim([{ name: "otpverify", max: 30, windowSec: 600, by: "ip" }]));
+  app.use("/v1/auth/telegram/link", lim([{ name: "tglink", max: 60, windowSec: 600, by: "ip" }]));
 
   app.get("/health", async (c) => {
     await db.execute(sql`select 1`);

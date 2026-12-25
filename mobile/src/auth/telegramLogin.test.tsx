@@ -9,19 +9,22 @@ import { finishTelegram, startTelegram, useTelegram } from './telegramLogin';
 
 const CFG = { clientId: '7700112233', redirectUri: 'https://app77-login.tg.dev/tglogin' };
 const mockStore = new Map<string, string>();
-const mockOpen = jest.fn(), mockBrowser = jest.fn(async () => undefined), mockPush = jest.fn(), mockReplace = jest.fn(), mockBack = jest.fn();
-const mockApi = { oidc: jest.fn(), link: jest.fn() };
+const mockOpen = jest.fn(), mockBrowser = jest.fn(async () => undefined), mockDismiss = jest.fn(async () => undefined), mockPush = jest.fn(), mockReplace = jest.fn(), mockBack = jest.fn();
+const mockApi = { oidc: jest.fn(), link: jest.fn(), resetPin: jest.fn() };
+const mockDropBio = jest.fn(async () => undefined), mockClearPin = jest.fn();
 const mockAuth = { onboarded: true, signIn: jest.fn(async () => undefined), finishOnboarding: jest.fn(async () => undefined), updateMe: jest.fn(async () => undefined) };
 const mockAfter = jest.fn(), mockToast = jest.fn();
 let mockParams: Record<string, string> = {}, mockCfg: unknown = CFG, mockHost: string | null = 'app77-login.tg.dev';
 jest.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => new Uint8Array(n).fill(171), CryptoDigestAlgorithm: { SHA256: 'SHA-256' }, CryptoEncoding: { BASE64: 'base64' },
   digestStringAsync: async (_: string, s: string) => jest.requireActual('node:crypto').createHash('sha256').update(s).digest('base64') }));
 jest.mock('expo-linking', () => ({ openURL: (...a: unknown[]) => mockOpen(...a) }));
-jest.mock('expo-web-browser', () => ({ openBrowserAsync: (...a: unknown[]) => mockBrowser(...(a as [])) }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: (...a: unknown[]) => mockBrowser(...(a as [])), dismissBrowser: () => mockDismiss() }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { get expoConfig() { return { extra: { tgLoginHost: mockHost } }; } } }));
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockReplace(...a), back: () => mockBack(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }));
 jest.mock('@/lib/prefs', () => ({ prefs: { get: async (k: string) => mockStore.get(k) ?? null, set: async (k: string, v: string) => { mockStore.set(k, v); }, remove: async (k: string) => { mockStore.delete(k); } } }));
-jest.mock('@/auth/api', () => ({ otpError: () => ({ key: 'Қате орын алды' }), useAppConfig: () => ({ data: { auth: { telegramLogin: mockCfg } } }), telegramOidc: (...a: unknown[]) => mockApi.oidc(...a), linkTelegramOidc: (...a: unknown[]) => mockApi.link(...a) }));
+jest.mock('@/auth/api', () => ({ otpError: () => ({ key: 'Қате орын алды' }), useAppConfig: () => ({ data: { auth: { telegramLogin: mockCfg } } }), telegramOidc: (...a: unknown[]) => mockApi.oidc(...a), linkTelegramOidc: (...a: unknown[]) => mockApi.link(...a), pinResetTelegramOidc: (...a: unknown[]) => mockApi.resetPin(...a) }));
+jest.mock('@/packs/bio', () => ({ dropBio: () => mockDropBio() }));
+jest.mock('@/packs/api', () => ({ clearPinToken: () => mockClearPin() }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/auth/flow', () => ({ afterSignIn: (...a: unknown[]) => mockAfter(...a) }));
 jest.mock('@/i18n', () => ({ useT: () => ({ t: (s: string) => s, tt: (s: string) => s }) }));
@@ -36,7 +39,7 @@ const reply = (body: unknown, ok = true) => ({ ok, json: async () => body });
 const query = (u: string) => Object.fromEntries(new URL(u).searchParams);
 beforeEach(() => {
   jest.clearAllMocks(); mockStore.clear(); mockParams = {}; mockCfg = CFG; mockHost = 'app77-login.tg.dev'; mockAuth.onboarded = true;
-  mockOpen.mockResolvedValue(true); mockApi.oidc.mockResolvedValue({ session: 'S', user: 'U' }); mockApi.link.mockResolvedValue({ ok: true });
+  mockOpen.mockResolvedValue(true); mockApi.oidc.mockResolvedValue({ session: 'S', user: 'U' }); mockApi.link.mockResolvedValue({ ok: true }); mockApi.resetPin.mockResolvedValue({ ok: true });
   mockFetch.mockImplementation(async (u: string) => (String(u).includes('/crossapp') ? reply({ url: 'tg://oauth?token=abc' }) : reply({ id_token: 'h.p.s' })));
   global.fetch = mockFetch as never;
 });
@@ -61,7 +64,7 @@ describe('Telegram-ның ресми кіруі', () => {
 
   it('оралған код id_token-ге ауысады, кілт бір рет қана жарайды', async () => {
     await startTelegram(CFG, { next: '/packs' }); const { verifier } = JSON.parse(mockStore.get('tgLogin')!);
-    expect(await finishTelegram({ code: 'c/1' })).toEqual({ idToken: 'h.p.s', link: undefined, next: '/packs' });
+    expect(await finishTelegram({ code: 'c/1' })).toEqual({ idToken: 'h.p.s', link: undefined, pinReset: undefined, next: '/packs' });
     const [u, o] = mockFetch.mock.calls.at(-1)!; expect(u).toBe('https://oauth.telegram.org/token');
     expect(Object.fromEntries(new URLSearchParams(o.body))).toEqual({ grant_type: 'authorization_code', client_id: CFG.clientId, code: 'c/1', redirect_uri: CFG.redirectUri, code_verifier: verifier });
     await expect(finishTelegram({ code: 'c/1' })).rejects.toMatchObject({ code: 'expired' });
@@ -71,6 +74,7 @@ describe('Telegram-ның ресми кіруі', () => {
     await startTelegram(CFG); expect(await finishTelegram({ error: 'access_denied' })).toBeNull();
     await startTelegram(CFG); mockStore.set('tgLogin', JSON.stringify({ ...JSON.parse(mockStore.get('tgLogin')!), at: Date.now() - 16 * 60_000 })); await expect(finishTelegram({ code: 'x' })).rejects.toMatchObject({ code: 'expired' });
     await startTelegram(CFG); mockFetch.mockResolvedValue(reply({ error: 'invalid_grant' }, false)); await expect(finishTelegram({ code: 'x' })).rejects.toMatchObject({ code: 'failed' });
+    mockStore.set('tgLogin', '{broken-json'); await expect(finishTelegram({ code: 'x' })).rejects.toMatchObject({ code: 'expired' });
   });
 
   it('қайту сілтемесі тек Telegram доменінен қабылданады', () => {
@@ -85,24 +89,50 @@ describe('Telegram-ның ресми кіруі', () => {
     let r = await h(); await act(() => r.current.login()); expect(r.current.official).toBe(true); expect(mockOpen).toHaveBeenCalled(); expect(mockPush).not.toHaveBeenCalled();
     mockHost = null; r = await h(); await act(() => r.current.login('/packs')); expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/telegram', params: { next: '/packs' } });
     mockHost = 'app77-login.tg.dev'; mockCfg = null; r = await h(); await act(() => r.current.login()); expect(mockPush).toHaveBeenLastCalledWith('/telegram');
+    await act(async () => { expect(await r.current.resetPin()).toBe(false); });
   });
 });
 
 describe('Telegram-нан оралу беті', () => {
   it('кіреді: бұрынғы клиент — тұрған жеріне, жаңа клиент — сәлемдесуді аяқтап, Басты бетке', async () => {
     await startTelegram(CFG, { next: '/packs' }); mockParams = { code: 'c1' };
-    await render(<TelegramReturn />); await waitFor(() => expect(mockAfter).toHaveBeenCalledWith('/packs')); expect(mockApi.oidc).toHaveBeenCalledWith('h.p.s'); expect(mockAuth.signIn).toHaveBeenCalledWith('S', 'U');
+    await render(<TelegramReturn />); await waitFor(() => expect(mockAfter).toHaveBeenCalledWith('/packs')); expect(mockDismiss).toHaveBeenCalled(); expect(mockApi.oidc).toHaveBeenCalledWith('h.p.s'); expect(mockAuth.signIn).toHaveBeenCalledWith('S', 'U');
     mockAuth.onboarded = false; await startTelegram(CFG); mockParams = { code: 'c2' };
     await render(<TelegramReturn />); await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/')); expect(mockAuth.finishOnboarding).toHaveBeenCalledTimes(1);
   });
 
-  it('профильден байлау; басқа аккаунтта болса — себебі, «Қайта көру» байлауды қайта бастап, жаңа кодпен өтеді', async () => {
-    await startTelegram(CFG, { link: true }); mockParams = { code: 'c3' }; mockApi.link.mockRejectedValueOnce(new ApiError(409, 'identity_in_use'));
+  it('профильден байлау; mergeable=false болса — біріктірілмейді; «Қайта көру» қайта байлайды', async () => {
+    await startTelegram(CFG, { link: true }); mockParams = { code: 'c3' }; mockApi.link.mockRejectedValueOnce(new ApiError(409, 'identity_in_use', { mergeable: false }));
     const v = await render(<TelegramReturn />);
     await screen.findByText('Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді'); expect(mockApi.oidc).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('tg-retry')); await waitFor(() => expect(JSON.parse(mockStore.get('tgLogin')!)).toMatchObject({ link: true }));
     mockParams = { code: 'c4' }; await v.rerender(<TelegramReturn />);
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Telegram байланды')); expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('mergeable=true болса қарама-қайшы «біріктірілмейді» мәтіні шықпайды', async () => {
+    await startTelegram(CFG, { link: true }); mockParams = { code: 'cm' }; mockApi.link.mockRejectedValueOnce(new ApiError(409, 'identity_in_use', { mergeable: true, ticket: 'tkt.1' }));
+    await render(<TelegramReturn />);
+    await screen.findByText('Бұл Telegram басқа Medeo аккаунтына байланған');
+    expect(screen.queryByText(/біріктірілмейді/)).toBeNull();
+  });
+
+  it('PIN қалпына келтіру: pinResetTelegramOidc шақырып, биометрия мен PIN токенін тазалайды', async () => {
+    await startTelegram(CFG, { pinReset: true }); mockParams = { code: 'pr1' };
+    await render(<TelegramReturn />);
+    await waitFor(() => expect(mockApi.resetPin).toHaveBeenCalledWith('h.p.s'));
+    expect(mockDropBio).toHaveBeenCalled(); expect(mockClearPin).toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith('PIN-код тасталды. Қаласаңыз, Қауіпсіздік бөлімінде жаңасын қоя аласыз');
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('wrong_account және telegram_mismatch түсінікті хабар көрсетеді', async () => {
+    await startTelegram(CFG, { pinReset: true }); mockParams = { code: 'wa1' }; mockApi.resetPin.mockRejectedValueOnce(new ApiError(403, 'wrong_account'));
+    await render(<TelegramReturn />);
+    await screen.findByText('Бұл басқа Medeo аккаунтына тиесілі. Осы аккаунтыңызбен растаңыз');
+    await startTelegram(CFG, { link: true }); mockParams = { code: 'tm1' }; mockApi.link.mockRejectedValueOnce(new ApiError(409, 'telegram_mismatch'));
+    await render(<TelegramReturn />);
+    await screen.findByText('Бұл аккаунтқа басқа Telegram байланған');
   });
 
   it('кілті жоқ сілтеме (ескі не бөтен) — қатесі экранда қалады, күтіп тұрып қалмайды', async () => {

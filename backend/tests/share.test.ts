@@ -8,7 +8,6 @@ import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
-import { testSms } from "../src/auth/native.js";
 import { makeNotifier } from "../src/notify.js";
 import { makePush } from "../src/push.js";
 
@@ -18,16 +17,15 @@ const d = URL ? describe : describe.skip;
 const json = (body: unknown, headers: Record<string, string> = {}, method = "POST") => ({ method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 d("Бөлісу беттері және аккаунтты жою беті", () => {
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test", PUBLIC_URL: "https://api.medeo.test", PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=medeo.app" });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", PUBLIC_URL: "https://api.medeo.test", PLAY_STORE_URL: "https://play.google.com/store/apps/details?id=medeo.app" });
   let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>;
-  const sms = testSms();
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p);
   const tma = (id: number) => ({ Authorization: "tma " + signInitData({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id, first_name: "Адам" }) }, TOKEN) });
 
   beforeAll(async () => {
     const c = new pg.Client({ connectionString: URL }); await c.connect();
     await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await featuresOn(dbh.db); app = createApp(cfg, dbh.db, { auth: { sms: sms.send } });
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await featuresOn(dbh.db); app = createApp(cfg, dbh.db);
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
@@ -81,13 +79,18 @@ d("Бөлісу беттері және аккаунтты жою беті", () 
     expect(none).toContain("жақында шығады"); expect(none).toContain("medeo-site.vercel.app"); expect(none).toContain('href="medeo://open?start=home"');
   });
 
-  it("жою беті ашылады; веб-платформамен телефон арқылы кіріп, аккаунт жойылады", async () => {
+  it("жою беті ашылады; телефон өрісі жоқ, Telegram арқылы кіріп, аккаунт жойылады", async () => {
     const page = await (await app.request("/account/delete")).text();
     expect(page).toContain("Аккаунтты жою");
     expect(page).toContain('platform:"web"');
-    const phone = "+77015550101";
-    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
-    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, client: { platform: "web", device: "account-delete" } }));
+    expect(page).toContain('maxlength="4"');
+    expect(page).toContain("/v1/auth/logout");
+    expect(page).toContain("locked:");
+    expect(page).toContain("too_many_requests:");
+    expect(page).not.toContain("/v1/auth/phone");
+    const st = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    await q("update app.tg_logins set tg_user = $2::jsonb, confirmed_at = now() where token_hash = encode(sha256($1::bytea), 'hex')", [st.token, JSON.stringify({ id: 939901, first_name: "Жойылатын" })]);
+    const v = await app.request("/v1/auth/telegram/link/poll", json({ token: st.token, client: { platform: "web", device: "account-delete" } }));
     expect(v.status).toBe(200);
     const tok = (await v.json()).session.accessToken as string;
     expect((await q("select platform from app.auth_sessions order by created_at desc limit 1")).rows[0].platform).toBe("web");
@@ -95,24 +98,25 @@ d("Бөлісу беттері және аккаунтты жою беті", () 
     expect(del.status).toBe(200);
   });
 
-  it("жою беті: нөмірге аккаунт жоқ болса — жаңасы ашылмайды, account_not_found (кодсыз — айтылмайды)", async () => {
+  it("жою беті: Telegram-ға аккаунт жоқ болса — жаңасы ашылмайды, 404 account_not_found", async () => {
     const page = await (await app.request("/account/delete")).text();
     expect(page).toContain("existingOnly:true");
     expect(page).toContain("account_not_found");
-    const phone = "+77015550199";
     const before = (await q("select count(*)::int as n from app.users")).rows[0].n;
-    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
-    // Қате код — аккаунт бар-жоғы ашылмайды
-    const wrong = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode === "000000" ? "111111" : "000000", existingOnly: true, client: { platform: "web" } }));
-    expect((await wrong.json()).error).toBe("bad_code");
-    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, existingOnly: true, client: { platform: "web", device: "account-delete" } }));
+    const st = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    // Расталмағанша аккаунт бар-жоғы ашылмайды
+    const pend = await app.request("/v1/auth/telegram/link/poll", json({ token: st.token, existingOnly: true, client: { platform: "web" } }));
+    expect(pend.status).toBe(202);
+    await q("update app.tg_logins set tg_user = $2::jsonb, confirmed_at = now() where token_hash = encode(sha256($1::bytea), 'hex')", [st.token, JSON.stringify({ id: 939902, first_name: "Жоқ" })]);
+    const v = await app.request("/v1/auth/telegram/link/poll", json({ token: st.token, existingOnly: true, client: { platform: "web", device: "account-delete" } }));
     expect(v.status).toBe(404);
     expect((await v.json()).error).toBe("account_not_found");
     expect((await q("select count(*)::int as n from app.users")).rows[0].n).toBe(before);
-    // Бар аккаунт (телефоны users.phone-да) — кіреді
-    await q("insert into app.users (first_name, phone, source) values ('Бар', '+77015550198', 'app')");
-    const s2 = await (await app.request("/v1/auth/phone/start", json({ phone: "+77015550198" }))).json();
-    const v2 = await app.request("/v1/auth/phone/verify", json({ phone: "+77015550198", code: s2.devCode, existingOnly: true, client: { platform: "web" } }));
+    // Бар аккаунт — кіреді
+    await q("insert into app.users (first_name, telegram_id, source) values ('Бар', 939903, 'app')");
+    const st2 = await (await app.request("/v1/auth/telegram/link", json({}))).json();
+    await q("update app.tg_logins set tg_user = $2::jsonb, confirmed_at = now() where token_hash = encode(sha256($1::bytea), 'hex')", [st2.token, JSON.stringify({ id: 939903, first_name: "Бар" })]);
+    const v2 = await app.request("/v1/auth/telegram/link/poll", json({ token: st2.token, existingOnly: true, client: { platform: "web" } }));
     expect(v2.status).toBe(200);
     expect((await v2.json()).isNew).toBe(false);
   });

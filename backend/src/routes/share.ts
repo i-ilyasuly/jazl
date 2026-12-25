@@ -5,8 +5,8 @@
 //    және дүкен батырмалары (APP_STORE_URL / PLAY_STORE_URL берілсе). Сыйлық бетінде хабарламасы мен алушысы көрсетілмейді.
 //    /app/<кілт> — боттың, чектің, жапсырманың барлық сілтемесі осында келеді (links.ts): қызметкердің кілті панельге, ұсыныс, мекеме, сыйлық өз бетіне,
 //    қалғаны (пакет, тапсырыс, чек, жапсырма) — «Қосымшада ашу» батырмасы бар бетке.
-// 2) /account/delete — Google Play «Data safety» талабы: аккаунтты қосымшасыз, веб арқылы жою. Телефон + растау коды → (PIN болса — PIN) → жою.
-//    Логика — бар API: /v1/auth/phone/start|verify (platform: web), /v1/me/pin/verify, DELETE /v1/me. Telegram арқылы ғана кірген клиентке — бот нұсқауы.
+// 2) /account/delete — Google Play «Data safety» талабы: аккаунтты қосымшасыз, веб арқылы жою. Telegram бот арқылы растау → (PIN болса — 4 санды PIN) → жою.
+//    Логика — бар API: /v1/auth/telegram/link, /v1/auth/telegram/link/poll (existingOnly: true, platform: web), /v1/me/pin/verify, DELETE /v1/me, /v1/auth/logout.
 import { Hono, type Context } from "hono";
 import { sql } from "drizzle-orm";
 import type { Config } from "../config.js";
@@ -154,28 +154,43 @@ export function shareRoutes(cfg: Config, db: Db) {
 <h1>Аккаунтты жою</h1><p class="m">Удаление аккаунта Medeo</p>
 <p class="m" style="margin-top:12px">Жойылғанда: пакеттер,${bonus ? " бонустар," : ""} таңдаулылар, кіру жолдары өшеді, ақша қайтарылмайды. Чек жазбалары заң бойынша аты-жөнсіз сақталады.<br>
 При удалении: пакеты,${bonus ? " бонусы," : ""} избранное и способы входа удаляются, деньги не возвращаются. Чеки по закону хранятся обезличенно.</p>
-<p class="m" style="margin-top:8px">Тек Telegram, Google не Apple арқылы кірген болсаңыз — Medeo қосымшасында: Профиль → Қауіпсіздік → «Аккаунтты жою». Қосымшаңыз жоқ болса, <a href="${botUrl(cfg)}?start=support">қолдауға жазыңыз</a>.<br>Если вы входили только через Telegram, Google или Apple — в приложении Medeo: Профиль → Безопасность → «Удалить аккаунт». Нет приложения — <a href="${botUrl(cfg)}?start=support">напишите в поддержку</a>.</p>
-<div id="s1"><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><button class="btn pri" id="b1">Код алу · Получить код</button></div>
-<div id="s2" class="hide"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"><button class="btn pri" id="b2">Растау · Подтвердить</button></div>
-<div id="s3" class="hide"><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn pri" id="b3">PIN растау · Подтвердить PIN</button></div>
-<div id="s4" class="hide"><p id="pv" class="m" style="margin:8px 0"></p><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button></div>
+<p class="m" style="margin-top:8px">Тек Google не Apple арқылы кірген болсаңыз — Medeo қосымшасында: Профиль → Қауіпсіздік → «Аккаунтты жою». Қосымшаңыз жоқ болса, <a href="${botUrl(cfg)}?start=support">қолдауға жазыңыз</a>.<br>Если вы входили только через Google или Apple — в приложении Medeo: Профиль → Безопасность → «Удалить аккаунт». Нет приложения — <a href="${botUrl(cfg)}?start=support">напишите в поддержку</a>.</p>
+<div id="s1"><button class="btn pri" id="b1">Telegram арқылы растау · Подтвердить через Telegram</button></div>
+<div id="s2" class="hide"><p class="m" style="margin:8px 0">Telegram ботын ашып, «Иә, кіремін» батырмасын басыңыз. Расталған соң осы бет өзі жалғасады.<br>Откройте бота в Telegram и нажмите «Да, войти». После подтверждения страница продолжится сама.</p><a class="btn pri" id="tglink" href="#" target="_blank" rel="noopener noreferrer">Telegram-ды ашу · Открыть Telegram</a><button class="btn sec" id="c2">Болдырмау · Отмена</button></div>
+<div id="s3" class="hide"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN (4 цифр)"><button class="btn pri" id="b3">PIN растау · Подтвердить PIN</button><button class="btn sec" id="c3">Болдырмау · Отмена</button></div>
+<div id="s4" class="hide"><p id="pv" class="m" style="margin:8px 0"></p><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button><button class="btn sec" id="c4">Болдырмау · Отмена</button></div>
 <div id="ok" class="hide"><h1 style="margin-top:12px">Аккаунт жойылды</h1><p class="m">Аккаунт удалён</p></div>
 <div class="err" id="err"></div></div></div>
 <script>
-(function(){var S=null,P=null,ph="";var $=function(i){return document.getElementById(i)};
+(function(){var S=null,R=null,P=null,T=null,busyPoll=false;var $=function(i){return document.getElementById(i)};
+function stopPoll(){if(T){clearInterval(T);T=null}busyPoll=false}
+function logout(keep){stopPoll();var rt=R;S=null;R=null;P=null;if(rt){try{fetch("/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:rt}),keepalive:!!keep}).catch(function(){})}catch(e){}}}
 function show(i){["s1","s2","s3","s4","ok"].forEach(function(x){$(x).classList.toggle("hide",x!==i)});$("err").textContent=""}
-var M={bad_phone:"Нөмір қате · Неверный номер",too_soon:"Сәл күтіңіз · Подождите немного",too_many:"Тым көп әрекет · Слишком много попыток",bad_code:"Код қате · Неверный код",
-code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеменің жалғыз иесі алдымен рөлін береді · Сначала передайте роль владельца",
-active_orders:"Алдымен белсенді тапсырысты аяқтаңыз · Сначала завершите активный заказ",pending_refunds:"Банк қайтаруы өңделуде, аяқталғанша күтіңіз · Возврат ещё обрабатывается",
-admin:"Басқару аккаунты · Аккаунт администратора",account_not_found:"Бұл нөмірге Medeo аккаунты табылмады. Басқа жолмен кірген болсаңыз — қосымшадан жойыңыз · Аккаунт с этим номером не найден. Если входили другим способом — удалите в приложении",pin_bad:"PIN қате · Неверный PIN"};
+var M={too_many:"Тым көп әрекет · Слишком много попыток",too_many_requests:"Тым көп әрекет · Слишком много попыток",
+expired:"Сілтеменің мерзімі өтті · Ссылка устарела",network:"Байланыс жоқ. Қайталап көріңіз · Нет сети. Попробуйте ещё раз",
+locked:"PIN уақытша бұғатталды. Кейінірек қайталаңыз · PIN временно заблокирован. Попробуйте позже",
+venue_staff:"Мекеменің жалғыз иесі алдымен рөлін береді · Сначала передайте роль владельца",
+active_orders:"Алдымен белсенді тапсырысты аяқтаңыз · Сначала завершите активный заказ",
+pending_refunds:"Банк қайтаруы өңделуде, аяқталғанша күтіңіз · Возврат ещё обрабатывается",
+admin:"Басқару аккаунты · Аккаунт администратора",
+account_not_found:"Бұл Telegram-ға Medeo аккаунты табылмады. Google не Apple арқылы кірген болсаңыз — қосымшадан немесе қолдау арқылы жойыңыз · Аккаунт Medeo для этого Telegram не найден. Если входили через Google или Apple — удалите в приложении или через поддержку",
+pin_bad:"PIN қате · Неверный PIN"};
 function err(e){$("err").textContent=M[e]||("Қате · Ошибка: "+e)}
-function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}})})}
+function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}}).then(function(j){if(typeof j.status==="undefined")j._status=r.status;return j})}).catch(function(){return{ok:false,error:"network"}})}
 function loadPv(){api("/v1/me/delete-preview",null,"GET").then(function(pv){if(!pv||!pv.ok)return;var t=[];if(pv.activePacks&&pv.activePacks.count)t.push("Пакет: "+pv.activePacks.count+" ("+pv.activePacks.value+" ₸)");if(pv.carryPacks&&pv.carryPacks.count)t.push("Көшіруде: "+pv.carryPacks.count+" ("+pv.carryPacks.value+" ₸)");${pvExtra}if(pv.blockers&&pv.blockers.length){err(pv.blockers[0]);$("b4").disabled=true}else{$("b4").disabled=false}$("pv").textContent=t.join(" · ")})}
-$("b1").onclick=function(){ph=$("phone").value;api("/v1/auth/phone/start",{phone:ph,channel:"auto"}).then(function(j){j.ok?show("s2"):err(j.error)})};
-$("b2").onclick=function(){api("/v1/auth/phone/verify",{phone:ph,code:$("code").value,existingOnly:true,client:{platform:"web",device:"account-delete"}}).then(function(j){if(!j.ok)return err(j.error);S=j.session.accessToken;
-  api("/v1/me",null,"GET").then(function(m){if(m.user&&m.user.hasPin){show("s3")}else{show("s4");loadPv()}})})};
+window.addEventListener("pagehide",function(){logout(true)});
+$("b1").onclick=function(){$("b1").disabled=true;api("/v1/auth/telegram/link",{}).then(function(j){$("b1").disabled=false;if(!j||!j.ok)return err((j&&j.error)||"network");var tk=j.token;$("tglink").href=j.url;show("s2");window.open(j.url,"_blank","noopener");stopPoll();
+  T=setInterval(function(){if(busyPoll)return;busyPoll=true;api("/v1/auth/telegram/link/poll",{token:tk,existingOnly:true,client:{platform:"web",device:"account-delete"}}).then(function(p){busyPoll=false;if(p._status===202||p.error==="pending")return;
+    if(p._status===410||p.error==="expired"){stopPoll();show("s1");err("expired");return}
+    if(p._status===404||p.error==="account_not_found"){stopPoll();show("s1");err("account_not_found");return}
+    if(!p.ok||!p.session){if(p.error==="network")return;stopPoll();show("s1");err(p.error);return}
+    stopPoll();S=p.session.accessToken;R=p.session.refreshToken;
+    api("/v1/me",null,"GET").then(function(m){if(m.user&&m.user.hasPin){show("s3")}else{show("s4");loadPv()}})})},2000)})};
+$("c2").onclick=function(){stopPoll();show("s1")};
+$("c3").onclick=function(){logout(false);show("s1")};
+$("c4").onclick=function(){logout(false);show("s1")};
 $("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4");loadPv()})};
-$("b4").onclick=function(){api("/v1/me",{confirm:"DELETE"},"DELETE",P?{"X-Pin-Token":P}:{}).then(function(j){if(j.ok){S=null;P=null;show("ok")}else if(j.error==="pin_required"){show("s3")}else err(j.error)})};
+$("b4").onclick=function(){api("/v1/me",{confirm:"DELETE"},"DELETE",P?{"X-Pin-Token":P}:{}).then(function(j){if(j.ok){stopPoll();S=null;R=null;P=null;show("ok")}else if(j.error==="pin_required"){show("s3")}else err(j.error)})};
 })();
 </script>` }));
   });

@@ -3,7 +3,7 @@
 // Сессия: қысқа access токені «m1.<sessionId>.<exp>.<қолтаңба>» (APP_SECRET-пен HMAC, дерекқорсыз тексеріледі, бірақ сессия жабылғанын
 // тексеру үшін әр сұрауда сессия жолы оқылады) + ұзақ refresh токені «<sessionId>.<құпия>» (дерекқорда тек sha256-сы).
 // Refresh әр қолданылғанда ауысады; ескісі қайта келсе (ұрланған токен) — сессия бірден жабылады.
-import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
@@ -99,10 +99,9 @@ export async function authenticate(db: Db, cfg: Config, token: string): Promise<
 
 // ── Кіру жолы бойынша пайдаланушыны табу не жасау ──
 
-export type Profile = { firstName?: string | null; lastName?: string | null; email?: string | null; telegram?: { id: number; username?: string; photoUrl?: string } };
+export type Profile = { firstName?: string | null; lastName?: string | null; email?: string | null; photoUrl?: string | null; telegram?: { id: number; username?: string; photoUrl?: string } };
 
-/** Провайдер+subject бойынша пайдаланушы. Жоқ болса: Telegram — бұрынғы мини апп аккаунтына (telegram_id), телефон — расталған нөмірге
- *  (users.phone тек осы SMS-растаудан кейін жазылады) байланады; әйтпесе жаңа пайдаланушы. */
+/** Провайдер+subject бойынша пайдаланушы. Жоқ болса: Telegram — бұрынғы аккаунтқа (telegram_id) байланады; әйтпесе жаңа пайдаланушы. */
 export async function signInIdentity(db: Db, provider: Provider, subject: string, profile: Profile, client: ClientInfo, from: UserSource = parseSource(null)): Promise<{ user: User; isNew: boolean }> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const [idn] = await db.select().from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
@@ -115,13 +114,13 @@ export async function signInIdentity(db: Db, provider: Provider, subject: string
       return await db.transaction(async (tx) => {
         let existing: User | undefined;
         if (provider === "telegram" && profile.telegram) [existing] = await tx.select().from(users).where(eq(users.telegramId, profile.telegram.id)).limit(1);
-        if (provider === "phone") [existing] = await tx.select().from(users).where(eq(users.phone, subject)).limit(1);
         let user = existing;
         if (!user) {
           [user] = await tx.insert(users).values({
             firstName: (profile.firstName ?? "").trim().slice(0, 60), lastName: profile.lastName?.trim().slice(0, 60) || null,
-            telegramId: provider === "telegram" ? profile.telegram!.id : null, username: profile.telegram?.username ?? null, photoUrl: profile.telegram?.photoUrl ?? null,
-            phone: provider === "phone" ? subject : null, ...from, firstPlatform: client.platform,
+            telegramId: provider === "telegram" ? profile.telegram!.id : null, username: profile.telegram?.username ?? null,
+            photoUrl: profile.telegram?.photoUrl ?? profile.photoUrl ?? null,
+            phone: null, ...from, firstPlatform: client.platform,
           }).returning();
         }
         await tx.insert(userIdentities).values({ userId: user.id, provider, subject, email: profile.email ?? null });
@@ -137,7 +136,7 @@ export async function signInIdentity(db: Db, provider: Provider, subject: string
 }
 
 export type LinkResult = { ok: true } | { ok: false; error: "identity_in_use" | "telegram_mismatch" };
-/** Кірген пайдаланушыға жаңа кіру жолын қосу. Басқа аккаунтқа тиесілі болса — 409 (аккаунттарды біріктіру — бөлек кезең). */
+/** Кірген пайдаланушыға жаңа кіру жолын қосу. Басқа аккаунтқа тиесілі болса — 409. */
 export async function linkIdentity(db: Db, user: User, provider: Provider, subject: string, profile: Profile): Promise<LinkResult> {
   const [idn] = await db.select().from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
   if (idn) return idn.userId === user.id ? { ok: true } : { ok: false, error: "identity_in_use" };
@@ -147,15 +146,10 @@ export async function linkIdentity(db: Db, user: User, provider: Provider, subje
     const [other] = await db.select({ id: users.id }).from(users).where(eq(users.telegramId, tgId)).limit(1);
     if (other && other.id !== user.id) return { ok: false, error: "identity_in_use" };
   }
-  if (provider === "phone") {
-    const [other] = await db.select({ id: users.id }).from(users).where(eq(users.phone, subject)).limit(1);
-    if (other && other.id !== user.id) return { ok: false, error: "identity_in_use" };
-  }
   try {
     await db.transaction(async (tx) => {
       await tx.insert(userIdentities).values({ userId: user.id, provider, subject, email: profile.email ?? null });
       if (provider === "telegram") await tx.update(users).set({ telegramId: profile.telegram!.id, username: profile.telegram!.username ?? user.username }).where(eq(users.id, user.id));
-      if (provider === "phone" && !user.phone) await tx.update(users).set({ phone: subject }).where(eq(users.id, user.id));
     });
   } catch (e) {
     if (/unique|duplicate/i.test(String((e as Error).message) + String((e as { cause?: Error }).cause?.message ?? ""))) return { ok: false, error: "identity_in_use" };
@@ -164,9 +158,9 @@ export async function linkIdentity(db: Db, user: User, provider: Provider, subje
   return { ok: true };
 }
 
-// ── Телефон ──
+// ── Телефон (Kaspi Pay, сыйлық нөмірлері және ескі жазбаларды көрсету үшін; телефонмен кіру алынып тасталған) ──
 
-/** Қазақстан ұялы нөмірі → +77XXXXXXXXX. Басқа елдер әзірге қабылданбайды (SMS-алаяқтықтан қорғаныс: шетелге қымбат SMS). */
+/** Қазақстан ұялы нөмірі → +77XXXXXXXXX. */
 export function normalizePhone(raw: string): string | null {
   let d = String(raw ?? "").replace(/[^\d]/g, "");
   if (d.length === 11 && d.startsWith("8")) d = "7" + d.slice(1);
@@ -174,13 +168,3 @@ export function normalizePhone(raw: string): string | null {
   return /^77\d{9}$/.test(d) ? "+" + d : null;
 }
 export const maskPhone = (p: string) => p.replace(/^(\+7)(\d{3})(\d{3})(\d{2})(\d{2})$/, "$1 $2 ••• •• $5");
-export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
-export const codeHash = (cfg: Config, phone: string, code: string) => createHmac("sha256", signKey(cfg)).update(`otp:${phone}:${code}`).digest("hex");
-
-export type SmsSender = (phone: string, text: string) => Promise<void>;
-/** SMS_PROVIDER=test: ештеңе жібермейді, соңғы хабарларды жадта ұстайды (тесттерге) */
-export function testSms() {
-  const sent: { phone: string; text: string }[] = [];
-  const send: SmsSender = async (phone, text) => { sent.push({ phone, text }); if (sent.length > 50) sent.shift(); };
-  return { send, sent };
-}

@@ -1,4 +1,4 @@
-// Кіру (Duet 01 v1-b; ішкі беттер — Figma 10): Кіру → телефон (E1) → код (E2/E3, E5 парағы) · Telegram (E4). Біткен соң — next-ке не артқа.
+// Кіру (Duet 01 v1-b): Кіру → Google / ресми Telegram OIDC (tglogin) / iOS fallback (telegram). Біткен соң — next-ке не артқа.
 // Кіру беті — сәлемдесудің өзі (onboarding/Stage.tsx), телефон тақырыбына қарамай қара.
 // Фон — Duet bg (беттер арасында өткенде жыпылықтамайды).
 import { Stack } from 'expo-router';

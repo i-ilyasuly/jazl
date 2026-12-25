@@ -34,17 +34,24 @@ export const onSys = (f: () => void) => { sysSubs.add(f); return () => { sysSubs
 export const sysState = () => sys;
 function setSys(s: Sys) { if (JSON.stringify(s) !== JSON.stringify(sys)) { sys = s; sysSubs.forEach((f) => f()); } }
 
-let refreshing: Promise<boolean> | null = null;
-async function refresh(): Promise<boolean> {
-  if (!tokens) return false;
-  refreshing ??= (async () => {
+type RefreshState = "ok" | "auth_failed" | "transient";
+let refreshing: Promise<RefreshState> | null = null;
+async function refresh(): Promise<RefreshState> {
+  if (!tokens) return "auth_failed";
+  refreshing ??= (async (): Promise<RefreshState> => {
     try {
       const r = await fetch(API_BASE + "/v1/auth/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken: tokens!.refreshToken }) });
-      if (r.status === 409) { await new Promise((x) => setTimeout(x, 400)); tokens = read<Tokens>(KEY); return !!tokens; } // басқа таб жаңартып үлгерді
-      if (!r.ok) return false;
-      const j = (await r.json()) as { session: Tokens };
-      tokens = j.session; write(KEY, tokens); return true;
-    } catch { return false; } finally { setTimeout(() => { refreshing = null; }, 0); }
+      if (r.status === 409) {
+        await new Promise((x) => setTimeout(x, 400));
+        tokens = read<Tokens>(KEY);
+        return tokens ? "ok" : "transient"; // басқа таб жаңартып үлгерді
+      }
+      if (r.status === 401 || r.status === 400) return "auth_failed";
+      if (!r.ok) return "transient"; // 5xx, 429, 408 — сессияны сақтаймыз
+      const j = (await r.json()) as { session?: Tokens };
+      if (!j?.session) return "transient";
+      tokens = j.session; write(KEY, tokens); return "ok";
+    } catch { return "transient"; } finally { refreshing = null; }
   })();
   return refreshing;
 }
@@ -62,8 +69,10 @@ export async function api<T>(path: string, init: RequestInit & { raw?: boolean }
   catch { setSys({ kind: "offline" }); throw new ApiError(0, "network"); }
   if (sys?.kind === "offline") setSys(null);
   if (r.status === 401 && retry && tokens) {
-    if (await refresh()) return api<T>(path, init, false);
-    signOut(); throw new ApiError(401, "session_expired");
+    const ref = await refresh();
+    if (ref === "ok") return api<T>(path, init, false);
+    if (ref === "auth_failed") { signOut(); throw new ApiError(401, "session_expired"); }
+    throw new ApiError(0, "network");
   }
   if (init.raw && r.ok) return r as unknown as T;
   const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;

@@ -6,11 +6,21 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { tgAttach } from "./tg.js";
+import { createSign, generateKeyPairSync } from "node:crypto";
 import { loadConfig } from "../src/config.js";
 import { seedCatalog } from "../src/db/seed.js";
-import { testSms } from "../src/auth/native.js";
+import type { Jwk } from "../src/auth/oidc.js";
 import { makePush, memoryPush } from "../src/push.js";
 import { makeNotifier } from "../src/notify.js";
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...(publicKey.export({ format: "jwk" }) as Jwk), kid: "acc1", alg: "RS256", use: "sig" };
+const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const googleJwt = (sub: string) => {
+  const head = b64u({ alg: "RS256", kid: "acc1", typ: "JWT" });
+  const body = b64u({ iss: "https://accounts.google.com", aud: "g-web.apps", sub, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600, email: `${sub}@gmail.com`, email_verified: true });
+  return `${head}.${body}.${createSign("RSA-SHA256").update(`${head}.${body}`).sign(privateKey).toString("base64url")}`;
+};
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -20,10 +30,9 @@ const client = { platform: "android" } as const;
 const json = (body: unknown, headers: Record<string, string> = {}, method = "POST") => ({ method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 
 d("Аккаунт: push, біріктіру, жою", () => {
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", SMS_PROVIDER: "test" });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", GOOGLE_CLIENT_IDS: "g-web.apps" });
   let dbh: ReturnType<typeof createDb>;
   let app: ReturnType<typeof createApp>;
-  const sms = testSms();
   const q = (s: string, p: unknown[] = []) => dbh.pool.query(s, p);
   const tma = (id: number, name = "Клиент") => ({ Authorization: "tma " + signInitData({ auth_date: String(now()), user: JSON.stringify({ id, first_name: name }) }, TOKEN) });
   const bearer = (t: string) => ({ Authorization: "Bearer " + t });
@@ -36,14 +45,12 @@ d("Аккаунт: push, біріктіру, жою", () => {
     await runMigrations(URL!, "disable");
     dbh = createDb(cfg);
     await seedCatalog(dbh.db);
-    app = createApp(cfg, dbh.db, { auth: { sms: sms.send } });
+    app = createApp(cfg, dbh.db, { auth: { jwks: async () => ({ keys: [jwk] }) } });
   });
   afterAll(async () => { await dbh?.pool.end(); });
 
-  async function phoneLogin(phone: string) {
-    await q("update app.otp_codes set created_at = created_at - interval '2 minutes' where phone = $1", [phone]);
-    const s = await (await app.request("/v1/auth/phone/start", json({ phone }))).json();
-    const v = await app.request("/v1/auth/phone/verify", json({ phone, code: s.devCode, client }));
+  async function googleLogin(sub: string) {
+    const v = await app.request("/v1/auth/google", json({ idToken: googleJwt(sub), client }));
     expect(v.status).toBe(200);
     return v.json();
   }
@@ -78,8 +85,8 @@ d("Аккаунт: push, біріктіру, жою", () => {
     // Бұрынғы клиент: мини аппта пакет сатып алған
     const old = await (await app.request("/v1/me", { headers: tma(7002, "Дана") })).json();
     expect((await buy({ ...tma(7002, "Дана") }, "merge-key-0001")).status).toBe(200);
-    // Нативті қосымшада телефонмен жаңа (бос) аккаунт ашты
-    const fresh = await phoneLogin("+77051112233");
+    // Нативті қосымшада Google-мен жаңа (бос) аккаунт ашты
+    const fresh = await googleLogin("g-merge-1");
     expect(fresh.isNew).toBe(true);
     const h = bearer(fresh.session.accessToken);
     const r = await tgAttach(app, dbh.pool, { id: 7002, first_name: "Дана" }, h);
@@ -92,10 +99,10 @@ d("Аккаунт: push, біріктіру, жою", () => {
     const m = await (await app.request("/v1/me/merge", json({ ticket: j.ticket, client }, h))).json();
     expect(m.ok).toBe(true);
     expect(m.user.id).toBe(old.user.id);
-    // Бос аккаунт жойылды, оның сессиясы жабылды; телефон енді бұрынғы аккаунтта
+    // Бос аккаунт жойылды, оның сессиясы жабылды; Google енді бұрынғы аккаунтта
     expect((await q("select count(*)::int n from app.users where id = $1", [fresh.user.id])).rows[0].n).toBe(0);
     expect((await app.request("/v1/me", { headers: h })).status).toBe(401);
-    const again = await phoneLogin("+77051112233");
+    const again = await googleLogin("g-merge-1");
     expect(again.user.id).toBe(old.user.id);
     const packs = await (await app.request("/v1/packs", { headers: bearer(m.session.accessToken) })).json();
     expect(JSON.stringify(packs)).toContain("doner");
@@ -105,7 +112,7 @@ d("Аккаунт: push, біріктіру, жою", () => {
 
   it("біріктіру: екеуінде де дерек болса — mergeable: false", async () => {
     await app.request("/v1/me", { headers: tma(7003, "Әсем") });
-    const a = await phoneLogin("+77053334455");
+    const a = await googleLogin("g-merge-busy");
     expect((await buy(bearer(a.session.accessToken), "merge-key-0002")).status).toBe(200);
     const j = await (await tgAttach(app, dbh.pool, { id: 7003, first_name: "Әсем" }, bearer(a.session.accessToken))).json();
     expect(j).toMatchObject({ error: "identity_in_use", mergeable: false });
@@ -113,7 +120,7 @@ d("Аккаунт: push, біріктіру, жою", () => {
   });
 
   it("жою: пакет пен бонус өшеді (қайтарылмайды), жеке деректер өшеді, чек аты-жөнсіз қалады", async () => {
-    const a = await phoneLogin("+77057778899");
+    const a = await googleLogin("g-del-1");
     const h = bearer(a.session.accessToken);
     await app.request("/v1/me", json({ firstName: "Айгерім", lastName: "Нұрланова" }, h, "PATCH"));
     const bought = await (await buy(h, "delete-key-0001")).json();
@@ -133,9 +140,9 @@ d("Аккаунт: push, біріктіру, жою", () => {
     expect(rc.total).toBe(6000); // төлем жазбасы сақталады
     expect(rc.internal.customer).toMatchObject({ fullName: "Жойылған клиент", phone: null });
     expect(JSON.stringify(rc.internal)).not.toContain("Нұрланова");
-    // Сессия жарамсыз; сол нөмірмен қайта кірсе — жаңа, бос аккаунт
+    // Сессия жарамсыз; сол Google аккаунтымен қайта кірсе — жаңа, бос аккаунт
     expect((await app.request("/v1/me", { headers: h })).status).toBe(401);
-    const back = await phoneLogin("+77057778899");
+    const back = await googleLogin("g-del-1");
     expect(back.isNew).toBe(true);
     expect(back.user.id).not.toBe(a.user.id);
   });

@@ -1,17 +1,15 @@
-// Duet 2 · 31 v3-u «Telegram растауын күту» (Figma 916:7701; түнгісі 916:7470 қатарында): accentSoft сақина 112 ішінде ресми Telegram белгісі 84,
-// «Telegram-да растаңыз» 28 bold + түсіндірме 15/22 (ортада), 3 қадам (surface r18 p16 gap14: ✓ жіберілді → 2 «Иә, кіремін» басу → 3 өзі кіресіз),
-// «Растауды күтіп тұрмыз · 4:51» (surface2 пилюля, сілтеменің 5 минуттық мерзімі), төменде «Telegram-ды ашу» және «SMS арқылы кіру».
+// Telegram растауын күту (iOS fallback): ресми Log In With Telegram әлі тіркелмеген платформалар үшін.
 // Жол: бот арқылы — Telegram қосымшасында @бот ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll).
 import * as Linking from 'expo-linking';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '@/lib/nav';
 
-import { ApiError } from '@/api';
+import { ApiError, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { otpError, telegramLinkPoll, telegramLinkStart, useAppConfig } from '@/auth/api';
+import { otpError, telegramLinkPoll, telegramLinkStart } from '@/auth/api';
 import { TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
 import { useT } from '@/i18n';
@@ -52,14 +50,16 @@ export default function TelegramLogin() {
   const ins = useSafeAreaInsets();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
-  const { signIn } = useAuth();
+  const { onboarded, signIn, finishOnboarding } = useAuth();
   const toast = useToast();
-  const cfg = useAppConfig();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState(false); // бот хабарламасы жіберілді (Telegram ашылды)
+  const [opening, setOpening] = useState(false);
   const [left, setLeft] = useState(0); // сілтеменің қалған уақыты, с
   const opened = useRef(false);
+  const openingRef = useRef(false);
+  const inFlight = useRef(false);
 
   const tok = useRef<{ token: string; until: number } | null>(null);
   const done = useRef(false);
@@ -69,12 +69,19 @@ export default function TelegramLogin() {
     const hadAccount = (await prefs.get('hadAccount')) === '1';
     haptic.success();
     await signIn(r.session, r.user);
-    afterSignIn(next);
+    if (onboarded) afterSignIn(next);
+    else {
+      await finishOnboarding();
+      const validNext = next && next.startsWith('/') && !next.startsWith('//') ? (next as Href) : null;
+      router.replace(validNext ?? '/');
+    }
     if (r.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
-  }, [next, signIn, t, toast]);
+  }, [next, onboarded, signIn, finishOnboarding, t, toast]);
 
-  // Негізгі жол (2026-11-30): бот арқылы — Telegram қосымшасында @Mmedeo_bot ашылады, «Иә, кіремін» → қосымша өзі кіреді (poll).
   const open = useCallback(async () => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    setOpening(true);
     setErr(null);
     try {
       if (!tok.current || tok.current.until < Date.now() + 30_000) {
@@ -86,30 +93,44 @@ export default function TelegramLogin() {
       setLeft(Math.max(0, Math.round((tok.current.until - Date.now()) / 1000)));
       await Linking.openURL(u.app).catch(() => Linking.openURL(u.web));
       setSent(true);
-      return;
     } catch (e) {
       const m = otpError(e); setErr(m.vals ? tt(m.key, m.vals) : t(m.key)); haptic.error();
+    } finally {
+      openingRef.current = false;
+      setOpening(false);
     }
   }, [t, tt]);
   const linkUrl = useRef<{ app: string; web: string } | null>(null);
 
-  // Растауды күту: 1,5 с сайын және қосымшаға оралған сәтте
+  // Растауды күту: 2 с сайын және қосымшаға оралған сәтте (inFlight — қатар сұраудан қорғаныс)
   useEffect(() => {
     let alive = true;
     const check = async () => {
       const k = tok.current;
-      if (!k || done.current) return;
+      if (!k || done.current || inFlight.current) return;
+      inFlight.current = true;
       try {
         const r = await telegramLinkPoll(k.token);
         if (alive && 'session' in r) await finish(r);
       } catch (e) {
-        if (e instanceof ApiError && e.code === 'expired') { tok.current = null; if (alive) { setSent(false); setLeft(0); setErr(t('Растау уақыты өтті. «Telegram-ды ашу» басыңыз')); } }
+        if (!alive || done.current) return;
+        if (e instanceof NetworkError) return;
+        if (e instanceof ApiError && (e.status === 202 || e.code === 'pending')) return;
+        if (e instanceof ApiError && e.code === 'expired') {
+          tok.current = null; setSent(false); setLeft(0);
+          setErr(t('Растау уақыты өтті. «Telegram-ды ашу» басыңыз'));
+          return;
+        }
+        const m = otpError(e);
+        setErr(m.vals ? tt(m.key, m.vals) : t(m.key));
+      } finally {
+        inFlight.current = false;
       }
     };
     const id = setInterval(() => void check(), 2000);
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void check(); });
     return () => { alive = false; clearInterval(id); sub.remove(); };
-  }, [finish, t]);
+  }, [finish, t, tt]);
 
   useEffect(() => { if (!opened.current) { opened.current = true; void open(); } }, [open]);
 
@@ -119,8 +140,6 @@ export default function TelegramLogin() {
     const id = setInterval(() => { const u = tok.current?.until; setLeft(u ? Math.max(0, Math.round((u - Date.now()) / 1000)) : 0); }, 1000);
     return () => clearInterval(id);
   }, [left > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const phoneOn = cfg.data?.auth.phone !== false;
 
   return (
     <TextScale.Provider value={k}>
@@ -157,8 +176,7 @@ export default function TelegramLogin() {
       </View>
       <View style={{ flex: 1 }} />
       <View style={{ paddingHorizontal: z(20), gap: z(8) }}>
-        <BigButton testID="tg-reopen" title={t('Telegram-ды ашу')} onPress={() => void open()} />
-        {phoneOn ? <BigButton testID="tg-sms" tone="clear" title={t('SMS арқылы кіру')} onPress={() => router.replace({ pathname: '/phone', params: next ? { next } : {} })} /> : null}
+        <BigButton testID="tg-reopen" title={t('Telegram-ды ашу')} busy={opening} onPress={() => void open()} />
       </View>
     </View>
     </TextScale.Provider>

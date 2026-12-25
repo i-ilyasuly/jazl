@@ -67,12 +67,12 @@ export const tgTime = (d: Date, fallback: string, format = "D") => `<tg-time uni
 export { esc };
 
 export const TXT = {
-  // Нативті қосымшаға Telegram арқылы кіру (бот арқылы растау)
-  loginAsk: { kk: "📱 <b>Medeo қосымшасына кіру</b>\n\nТелефоныңыздағы Medeo қосымшасына осы Telegram аккаунтымен кіргіңіз келе ме?\n\nЕгер кіруді өзіңіз бастамасаңыз — «Бұл мен емес» деп басыңыз.", ru: "📱 <b>Вход в приложение Medeo</b>\n\nВойти в приложение Medeo на телефоне с этим аккаунтом Telegram?\n\nЕсли вы не начинали вход — нажмите «Это не я».",
-    en: "📱 <b>Log in to the Medeo app</b>\n\nDo you want to log in to the Medeo app on your phone with this Telegram account?\n\nIf you didn't start this, tap “This isn't me”." } as T,
-  loginDone: { kk: "✅ Расталды. Medeo қосымшасына оралыңыз — кіру өзі аяқталады.", ru: "✅ Подтверждено. Вернитесь в приложение Medeo — вход завершится сам.", en: "✅ Confirmed. Go back to the Medeo app, and the login will finish on its own." } as T,
+  // Telegram бот арқылы растау (мекеме панелі, Басқару, веб-жою және iOS/fallback қосымша)
+  loginAsk: { kk: "🔐 <b>Medeo-ға кіру</b>\n\nMedeo аккаунтыңызға осы Telegram арқылы кіруді растайсыз ба?\n\nЕгер кіруді өзіңіз бастамасаңыз — «Бұл мен емес» деп басыңыз.", ru: "🔐 <b>Вход в Medeo</b>\n\nПодтвердить вход в Medeo с этим аккаунтом Telegram?\n\nЕсли вы не начинали вход — нажмите «Это не я».",
+    en: "🔐 <b>Log in to Medeo</b>\n\nConfirm logging in to Medeo with this Telegram account?\n\nIf you didn't start this, tap “This isn't me”." } as T,
+  loginDone: { kk: "✅ Расталды. Medeo-ға оралыңыз — кіру өзі аяқталады.", ru: "✅ Подтверждено. Вернитесь в Medeo — вход завершится сам.", en: "✅ Confirmed. Return to Medeo — login will finish on its own." } as T,
   loginDenied: { kk: "Кіру тоқтатылды. Ешкім аккаунтыңызға кірген жоқ.", ru: "Вход отменён. Никто не вошёл в ваш аккаунт.", en: "Login canceled. Nobody has logged in to your account." } as T,
-  loginExpired: { kk: "Сілтеменің мерзімі өтті. Medeo қосымшасында «Telegram арқылы кіру» батырмасын қайта басыңыз.", ru: "Срок ссылки истёк. Нажмите «Войти через Telegram» в приложении Medeo ещё раз.", en: "This link has expired. Tap “Log in with Telegram” in the Medeo app again." } as T,
+  loginExpired: { kk: "Сілтеменің мерзімі өтті. Medeo-да «Telegram арқылы кіру» батырмасын қайта басыңыз.", ru: "Срок ссылки истёк. Нажмите «Войти через Telegram» в Medeo ещё раз.", en: "This link has expired. Tap “Log in with Telegram” in Medeo again." } as T,
   startNew: (name: string): T => ({
     kk: `Сәлем, ${esc(name)}! 👋\nMedeo-да сүйікті кафе мен шаштаразға пакетпен төлейсіз — әр жолы үнемдейсіз.\n\nҚосымшаны ашып, жаныңыздағы ұсыныстарды көріңіз. Сұрағыңыз болса — осы чатқа жазыңыз.`,
     ru: `Здравствуйте, ${esc(name)}! 👋\nВ Medeo вы платите пакетами в любимых кафе и барбершопах — и экономите каждый раз.\n\nОткройте приложение и посмотрите предложения рядом. Есть вопрос — напишите в этот чат.`,

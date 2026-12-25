@@ -8,7 +8,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -30,7 +30,6 @@ import { LangPill, Segments } from '@/onboarding/parts';
 import { Hello, PackCard, Services, TillCards } from '@/onboarding/slides';
 import { alpha, fixed } from '@/theme/tokens';
 import { Flower } from '@/ui/Flower';
-import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
@@ -148,16 +147,9 @@ export function Stage({ id, first = 0, next, onDone, onGuest }: Props) {
   const consent = t('Жалғастыру арқылы {0} мен {1} қабылдайсыз').split(/(\{[01]\})/);
   const link = (key: 'terms' | 'privacy', label: string) => <Text key={key} type="micro" color="ink" accessibilityRole="link" testID={`${id}-${key}`} onPress={() => void openLegal(lang, key)}>{label}</Text>;
 
-  const telegram = auth?.telegram !== false, phoneOn = auth?.phone !== false;
-  const primary = google.ready ? 'google' : telegram ? 'telegram' : phoneOn ? 'phone' : null;
-  const tgPill = <Pill id={`${id}-telegram`} big={primary === 'telegram'} label={primary === 'telegram' ? t('Telegram арқылы кіру') : 'Telegram'} a11y={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login(next)} />;
-  const phonePill = (
-    <Pill id={`${id}-phone`} big={primary === 'phone'} label={primary === 'phone' ? t('Телефон арқылы кіру') : t('Телефон')} a11y={t('Телефон арқылы кіру')}
-      logo={<Icon name="gPhone" size={z(18)} color={primary === 'phone' ? 'dBg' : 'ink'} />}
-      onPress={() => router.push({ pathname: '/phone', params: next ? { next } : {} })} />
-  );
-  const showRowTg = primary !== 'telegram' && telegram;
-  const showRowPhone = primary !== 'phone' && phoneOn;
+  const telegram = auth?.telegram !== false;
+  const primary = google.ready ? 'google' : telegram ? 'telegram' : null;
+  const tgPill = <Pill id={`${id}-telegram`} big={primary === 'telegram'} label={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login(next)} />;
 
   return (
     <TextScale.Provider value={k}>
@@ -201,12 +193,10 @@ export function Stage({ id, first = 0, next, onDone, onGuest }: Props) {
           <Segments at={slide} of={SHOW.length} ms={auto ? SHOW[slide] : 0} play={turn} />
           <View style={{ height: z(26) }} />
           {primary === 'google' ? <Pill id={`${id}-google`} big label={t('Google арқылы кіру')} logo={<GoogleLogo size={z(20)} />} busy={google.busy} onPress={() => void google.login(onDone)} />
-            : primary === 'telegram' ? tgPill
-              : primary === 'phone' ? phonePill : null}
-          {showRowTg || showRowPhone ? (
-            <View style={{ flexDirection: 'row', gap: z(8), marginTop: z(10) }}>
-              {showRowTg ? tgPill : null}
-              {showRowPhone ? phonePill : null}
+            : primary === 'telegram' ? tgPill : null}
+          {primary === 'google' && telegram ? (
+            <View style={{ flexDirection: 'row', marginTop: z(10) }}>
+              {tgPill}
             </View>
           ) : null}
           <Text type="micro" color="ink3" align="center" style={{ marginTop: z(10) }}>

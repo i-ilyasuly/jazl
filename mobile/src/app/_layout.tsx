@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Opening } from '@/brand/Opening';
 import { opening, useOpening } from '@/brand/opening-store';
 import { ApiError, NetworkError, onUpdateRequired, type UpdateRequiredError } from '@/api';
+import { primeAppConfig } from '@/auth/api';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { primeCatalog } from '@/catalog/api';
 import { primeCamera } from '@/lib/camera';
@@ -64,7 +65,7 @@ function Shell() {
   useEffect(() => { primeCamera(); }, []);
   useEffect(() => { void readInstallSource(); }, []); // жарнама бетінен Google Play арқылы орнатты ма (lib/source.ts)
   useKeepFeatures();
-  useEffect(() => { void Promise.race([Promise.all([primeCatalog(), primePacks(), featureStore.prime()]), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
+  useEffect(() => { void Promise.race([Promise.all([primeCatalog(), primePacks(), featureStore.prime(), primeAppConfig()]), new Promise((r) => setTimeout(r, 1500))]).finally(() => setPrimed(true)); }, []);
   const booted = ready && status !== 'loading' && onboarded !== null && primed;
   // Ашылу қабаты (brand/Opening.tsx) түбірде тұр: дайын болғанымызды айтамыз. Алғаш ашқан адамда — қара сахнаға (welcome) көшеді
   const phase = useOpening();

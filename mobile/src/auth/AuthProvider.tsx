@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { api, ApiError, NetworkError, onSignedOut } from '@/api';
+import { api, ApiError, onSignedOut } from '@/api';
 import type { Tokens } from '@/api/tokens';
 import { useT, type Lang } from '@/i18n';
 import { prefs } from '@/lib/prefs';
@@ -64,8 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const r = await api.get<{ user: User }>('/v1/me');
         if (alive && session) setUser(r.user);
       } catch (e) {
-        // Желі жоқ, сервер қатесі — кірген күйінде қаламыз; сессия жарамсыз (401) — қонақ
-        if (!alive || e instanceof NetworkError || (e instanceof ApiError && e.status >= 500)) return;
+        // Тек 401 (сессия нақты жарамсыз) болғанда қонаққа түсеміз; 429, 426, 403, 5xx, желі — кірген күйінде қаламыз
+        if (!alive || !(e instanceof ApiError) || e.status !== 401) return;
         setUser(null); setStatus('guest'); void prefs.remove('me');
       }
     })();

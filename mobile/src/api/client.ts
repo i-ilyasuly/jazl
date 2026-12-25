@@ -93,7 +93,7 @@ export function createApi(o: ApiOptions) {
         const fresh = await load();
         return fresh && fresh.refreshToken !== cur.refreshToken ? fresh : null;
       }
-      if (res.status >= 500) throw new ApiError(res.status, j?.error ?? `http_${res.status}`); // сервер қатесі — сессияны сақтаймыз
+      if (res.status >= 500 || res.status === 429 || res.status === 408) throw new ApiError(res.status, j?.error ?? `http_${res.status}`); // сервер/шектеу қатесі — сессияны сақтаймыз
       await signOut(j?.error ?? `http_${res.status}`);
       return null;
     })().finally(() => { refreshing = null; });

@@ -170,26 +170,16 @@ describe('1-кезең (46-құжат)', () => {
     expect(screen.getByTestId('scan-expired')).toBeTruthy();
   });
 
-  it('1.4: PinResetSheet телефон OTP арқылы PIN-ді тастайды', async () => {
-    const onReset = jest.fn();
+  it('1.4: PinResetSheet телефон батырмасынсыз, Telegram OIDC/Google арқылы жұмыс істейді', async () => {
+    const onClose = jest.fn();
     mockGet.mockResolvedValue({
       hasPin: true,
-      methods: { phone: '+7 700 ••• •• 67', phoneEnabled: true, telegram: false, google: false, apple: false },
+      methods: { telegram: true, google: false, apple: false },
     });
-    mockPost.mockImplementation((path: string) => {
-      if (path === '/v1/me/pin/reset/phone/start') return Promise.resolve({ phone: '+7 700 ••• •• 67', devCode: '123456' });
-      if (path === '/v1/me/pin/reset') return Promise.resolve({ ok: true });
-      return Promise.resolve({ ok: true });
-    });
-    await wrap(<PinResetSheet open onClose={jest.fn()} onReset={onReset} />);
-    await waitFor(() => expect(screen.getByTestId('pin-reset-opt-phone')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('pin-reset-opt-phone'));
-    await waitFor(() => expect(screen.getByTestId('pin-reset-code')).toBeTruthy());
-    await fireEvent.changeText(screen.getByTestId('pin-reset-code'), '123456');
-    await fireEvent.press(screen.getByTestId('pin-reset-submit'));
-    await waitFor(() => expect(onReset).toHaveBeenCalled());
-    expect(mockPost).toHaveBeenCalledWith('/v1/me/pin/reset', { method: 'phone', code: '123456' });
-    expect(mockUpdateMe).toHaveBeenCalled();
+    await wrap(<PinResetSheet open onClose={onClose} onReset={jest.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('pin-reset-opt-tg')).toBeTruthy());
+    expect(screen.queryByTestId('pin-reset-opt-phone')).toBeNull();
+    expect(screen.getByTestId('pin-reset-opt-support')).toBeTruthy();
   });
 
   it('1.7: қала сүзгісі және BuySheet басқа қала ескертуі', async () => {

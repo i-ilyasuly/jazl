@@ -27,24 +27,21 @@
 
 | Маршрут | Не істейді |
 |---|---|
-| `POST /v1/auth/phone/start {phone}` | SMS-код (6 таңба, 5 мин). Тек Қазақстан ұялы нөмірі (+77…). 60 с сайын бір, сағатына 5, тәулігіне 10 + IP шегі |
-| `POST /v1/auth/phone/verify {phone, code, client}` | 5 әрекет. Сәтті болса — сессия |
-| `POST /v1/auth/apple {idToken, nonce?, firstName?, lastName?, client}` | Apple ID токені (RS256, JWKS, iss/aud/exp/nonce) |
-| `POST /v1/auth/google {idToken, nonce?, client}` | Google ID токені (iOS/Android/Web клиент ID-лері) |
+| `POST /v1/auth/apple {idToken, nonce?, firstName?, lastName?, client}` | Apple ID токені (RS256, JWKS, iss/aud/exp/nonce; клиентте әзірге жасырулы) |
+| `POST /v1/auth/google {idToken, nonce?, client}` | Google ID токені (iOS/Android/Web клиент ID-лері; `name`/`picture` сақталады) |
 | `POST /v1/auth/telegram/oidc {idToken, client}` | Telegram-ның ресми кіруі (OpenID Connect): аккаунт токендегі нөмірлі `id`-мен танылады. `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_REDIRECT` керек |
-| `POST /v1/auth/telegram/link` → `POST /v1/auth/telegram/link/poll {token, client}` | Бот арқылы: ботта «Иә, кіремін» басылады. Бұрынғы мини апп клиенті осы жолмен сол аккаунтына, пакеттеріне кіреді (telegram_id бойынша) |
+| `POST /v1/auth/telegram/link` → `POST /v1/auth/telegram/link/poll {token, client, existingOnly?}` | Бот арқылы растау (панель, Басқару, `/account/delete` веб-беті және iOS fallback): ботта «Иә, кіремін» басылады |
 | `POST /v1/auth/refresh {refreshToken}` | Жаңа жұп. Ескі refresh қайта келсе — сессия жабылады (ұрлықтан қорғаныс) |
 | `POST /v1/auth/logout {refreshToken}` | Сессияны жабу, құрылғының push токенін өшіру |
-| `GET/POST/DELETE /v1/me/identities[/phone|apple|google|telegram]` | Кіру жолдарын байлау. Басқа аккаунтқа тиесілі болса — 409 `identity_in_use` (біріктіру — бөлек кезең). Соңғы жол мен Telegram алынбайды |
+| `GET/POST/DELETE /v1/me/identities[/apple|google|telegram]` | Кіру жолдарын байлау. Басқа аккаунтқа тиесілі болса — 409 `identity_in_use`. Соңғы жол мен Telegram алынбайды |
 | `GET /v1/me/sessions`, `DELETE /v1/me/sessions/:id` | Құрылғылар тізімі, басқа құрылғыдан шығару |
-| `POST/DELETE /v1/me/push-token {token, platform, kind}` | Push токені (жіберу — келесі кезеңде) |
-| `PATCH /v1/me {firstName, lastName}` | Телефонмен кірген клиенттің аты |
+| `POST/DELETE /v1/me/push-token {token, platform, kind}` | Push токені |
+| `PATCH /v1/me {firstName, lastName}` | Пайдаланушы атын жаңарту |
 
-`client = { platform: "ios" | "android", device?, appVersion? }`. Жауап: `{ ok, isNew, user, session: { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt } }`.
+`client = { platform: "ios" | "android" | "web", device?, appVersion? }`. Жауап: `{ ok, isNew, user, session: { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt } }`.
 Access — 1 сағат (`AUTH_ACCESS_TTL`), refresh — 60 күн (`AUTH_REFRESH_DAYS`), дерекқорда тек хэші. Bearer-мен Басқаруға (`/v1/admin`) кіруге болмайды.
 
-Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS` (үтірмен; біріншісі — Web клиенті, оны қосымша `/v1/app/config` → `auth.googleClientId`-тен алады), `SMS_PROVIDER` (`off` | `test` | `mobizon` | `smsc` | `telegram` — төмендегі «SMS провайдері» бөлімі),
-`AUTH_REVIEW_PHONE` + `AUTH_REVIEW_CODE` (App Store / Google Play тексерушісіне демо-кіру, Secret Manager). Сессия қолтаңбасы — `APP_SECRET`.
+Орта айнымалылары: `APPLE_CLIENT_IDS` (bundle ID), `GOOGLE_CLIENT_IDS` (үтірмен; біріншісі — Web клиенті, оны қосымша `/v1/app/config` → `auth.googleClientId`-тен алады), `TELEGRAM_LOGIN_CLIENT_ID`, `TELEGRAM_LOGIN_REDIRECT`. Телефон/SMS арқылы кіру 2026-12-26 толық алынып тасталды (`/v1/app/config` ескі APK үйлесімділігі үшін `auth.phone: false`, `auth.otpChannels: []` қайтарады). Сессия қолтаңбасы — `APP_SECRET`.
 **Push (N2, `src/push.ts`):** клиенттің push токені болса — хабар Expo арқылы push болып барады (Telegram-ға қайталанбайды), болмаса — Telegram ботымен.
 Таңдау батырмалы сұрақтар (пилот) — тек ботта. Expo «DeviceNotRegistered» қайтарса, токен өшеді. `EXPO_ACCESS_TOKEN` — қосымша (Enhanced security).
 
@@ -147,31 +144,3 @@ gcloud run services update medeo-api --region europe-west3 --update-secrets APP_
   --update-env-vars LEGACY_SIG_UNTIL=$(date -u -d '+48 hours' +%Y-%m-%dT%H:%M:%SZ)
 ```
 Сұраныс шегі — src/rateLimit.ts; клиент PIN-і серверде — src/routes/pin.ts (миграция 0027); админ PIN — 6 таңба.
-
-### SMS провайдері (растау коды, `src/auth/sms.ts`, 2026-11-30)
-Арналар реті `OTP_CHANNELS` (әдепкі `telegram,whatsapp,sms`), кілті барлары ғана: **Telegram Gateway** → **WhatsApp** (Meta Cloud API) → **SMS** (Mobizon не SMSC.kz).
-`POST /v1/auth/phone/start {phone, channel?, lang?}` жауабында `channel: "telegram" | "whatsapp" | "sms"`. Қосымша «басқа жолмен алу» мәзірін
-`GET /v1/app/config` → `auth.otpChannels` бойынша құрады → `{ phone, channel: "whatsapp" | "sms" }`. Мессенджерсіз SMS ғана болмаса да жұмыс істейді: `SMS_PROVIDER=telegram`.
-Кілттер тек Secret Manager-де. `read -rs` — кілт экранда да, тарихта да қалмайды (Cloud Shell, бір рет):
-```bash
-# A) Mobizon (кабинет → Баптаулар → API кілті)
-read -rs K && printf '%s' "$K" | gcloud secrets create medeo-mobizon-key --data-file=- ; unset K
-gcloud run services update medeo-api --region europe-west3 --update-secrets MOBIZON_API_KEY=medeo-mobizon-key:latest \
-  --update-env-vars SMS_PROVIDER=mobizon,SMS_SENDER=Medeo      # SMS_SENDER — тіркелген альфа-атау (әзірге жоқ болса — бұл айнымалыны алып тастаңыз)
-# B) не SMSC.kz
-read -rs K && printf '%s' "$K" | gcloud secrets create medeo-smsc-password --data-file=- ; unset K
-gcloud run services update medeo-api --region europe-west3 --update-secrets SMSC_PASSWORD=medeo-smsc-password:latest \
-  --update-env-vars SMS_PROVIDER=smsc,SMSC_LOGIN=<логин>,SMS_SENDER=Medeo
-# C) Telegram Gateway (gateway.telegram.org → API токені) — A не B-ға қосымша
-read -rs K && printf '%s' "$K" | gcloud secrets create medeo-tg-gateway --data-file=- ; unset K
-gcloud run services update medeo-api --region europe-west3 --update-secrets TG_GATEWAY_TOKEN=medeo-tg-gateway:latest
-```
-Тексеру: `GET /v1/app/config` → `auth.phone: true`. Провайдер қатесі → `502 sms_failed` (журналда тек провайдер аты мен қате коды, кілт жоқ).
-**WhatsApp (Meta WhatsApp Cloud API):** Meta Business Manager → WhatsApp → бизнес нөмірі → «Message templates» → **Authentication** санаты,
-аты `medeo_code`, «Copy code» батырмасы, тілдері **kk** және **ru** (Meta бекітеді). Жүйелік пайдаланушыға `whatsapp_business_messaging` рұқсатымен тұрақты токен.
-```bash
-read -rs K && printf '%s' "$K" | gcloud secrets create medeo-wa-token --data-file=- ; unset K
-gcloud run services update medeo-api --region europe-west3 --update-secrets WA_TOKEN=medeo-wa-token:latest \
-  --update-env-vars WA_PHONE_NUMBER_ID=<нөмір ID>,WA_TEMPLATE=medeo_code     # тіл — клиенттің тілі (lang), әдепкі WA_TEMPLATE_LANG=kk
-```
-

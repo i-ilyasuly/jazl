@@ -7,7 +7,6 @@ import { Hono, type MiddlewareHandler } from "hono";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { featuresOf, getSettings } from "./settings.js";
-import { makeCodeSender, otpChannels } from "./auth/sms.js";
 import { botUrl } from "./links.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -72,13 +71,13 @@ export function appLinkRoutes(cfg: Config, db: Db) {
       features,
       updateRequired: Boolean(min && v && cmpVersion(v, min) < 0),
       storeUrls: { ios: cfg.APP_STORE_URL ?? null, android: cfg.PLAY_STORE_URL ?? null },
-      auth: { phone: cfg.SMS_PROVIDER === "test" || makeCodeSender(cfg) !== null || Boolean(cfg.AUTH_REVIEW_PHONE), apple: p === "ios" && Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),
+      auth: { phone: false, apple: p === "ios" && Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),
         /** Бірінші ID — Web клиенті: қосымша Google терезесін сонымен ашады (құпия емес) */
-        googleClientId: cfg.GOOGLE_CLIENT_IDS.split(",")[0].trim() || null, telegram: true,
+        googleClientId: cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean)[0] ?? null, telegram: true,
         /** Telegram-ның ресми кіруі: әзірге тек Android (iOS қосымшасы BotFather-де тіркелмеген). null — бот арқылы растау */
         telegramLogin: p === "android" && cfg.TELEGRAM_LOGIN_CLIENT_ID && cfg.TELEGRAM_LOGIN_REDIRECT ? { clientId: cfg.TELEGRAM_LOGIN_CLIENT_ID, redirectUri: cfg.TELEGRAM_LOGIN_REDIRECT } : null,
-        /** Растау коды қай арналармен келе алады (ретімен): қосымша «басқа жолмен алу» мәзірін осыдан құрады */
-        otpChannels: cfg.SMS_PROVIDER === "test" ? ["sms"] : otpChannels(cfg).map((x) => x.name) },
+        /** Ескі APK-лармен үйлесімділік үшін бос массив (телефон/SMS кіруі толық алынып тасталған) */
+        otpChannels: [] },
       support: { telegram: cfg.SUPPORT_USERNAME ? `https://t.me/${cfg.SUPPORT_USERNAME}` : `${botUrl(cfg)}?start=support` },
     }, 200, { "Cache-Control": "public, max-age=300" });
   });

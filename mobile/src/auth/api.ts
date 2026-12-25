@@ -5,17 +5,16 @@ import { Platform } from 'react-native';
 
 import { api, APP_VERSION, ApiError, NetworkError } from '@/api';
 import type { Tokens } from '@/api/tokens';
-import type { Lang } from '@/i18n';
 import type { Features } from '@/lib/feature-store';
 import { forgetSource, sourceHeaders } from '@/lib/source';
+import { prefs } from '@/lib/prefs';
 import type { User } from './AuthProvider';
 
-export type OtpChannel = 'telegram' | 'whatsapp' | 'sms';
 export type TgLoginConfig = { clientId: string; redirectUri: string };
 export type AppConfig = {
   updateRequired: boolean;
   storeUrls: { ios: string | null; android: string | null };
-  auth: { phone: boolean; apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; /** Telegram-ның ресми кіруі қосулы болса (src/auth/telegramLogin.ts); әйтпесе бот арқылы растау */ telegramLogin?: TgLoginConfig | null; otpChannels: OtpChannel[] };
+  auth: { apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; /** Telegram-ның ресми кіруі қосулы болса (src/auth/telegramLogin.ts); әйтпесе бот арқылы растау */ telegramLogin?: TgLoginConfig | null };
   support: { telegram: string };
   /** Қосымша мүмкіндіктер (ескі серверде жоқ) — lib/features.tsx */
   features?: Partial<Features>;
@@ -23,10 +22,30 @@ export type AppConfig = {
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 
+let cachedCfg: AppConfig | undefined;
+/** Ашылғанда соңғы кіру баптауын жадқа оқиды: Stage батырмалары секірмейді (updateRequired ешқашан кэштен true болмайды) */
+export async function primeAppConfig(): Promise<void> {
+  const raw = await prefs.get('authCfg').catch(() => null);
+  if (!raw || cachedCfg) return;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    if (parsed && parsed.auth && parsed.storeUrls && parsed.support) {
+      cachedCfg = { updateRequired: false, storeUrls: parsed.storeUrls, auth: parsed.auth, support: parsed.support };
+    }
+  } catch { /* бұзылған жазба — серверден алынады */ }
+}
+
 export function useAppConfig() {
   return useQuery({
     queryKey: ['app-config'],
-    queryFn: () => api.get<AppConfig>(`/v1/app/config?platform=${platform}&version=${encodeURIComponent(APP_VERSION)}`, { auth: false }),
+    placeholderData: () => cachedCfg,
+    queryFn: async () => {
+      const r = await api.get<AppConfig>(`/v1/app/config?platform=${platform}&version=${encodeURIComponent(APP_VERSION)}`, { auth: false });
+      const snap = { storeUrls: r.storeUrls, auth: r.auth, support: r.support };
+      cachedCfg = { updateRequired: false, ...snap };
+      void prefs.set('authCfg', JSON.stringify(snap));
+      return r;
+    },
     staleTime: 5 * 60_000,
   });
 }
@@ -38,15 +57,6 @@ export const clientInfo = () => ({
   appVersion: APP_VERSION.slice(0, 20),
 });
 
-export type OtpStart = { channel: OtpChannel; ttl: number; resendIn: number; phone: string; devCode?: string };
-/** link — кірген аккаунтқа телефонды байлау (H7, біріктірусіз): /v1/me/identities/phone/start */
-export function startOtp(phone: string, lang: Lang, channel: 'auto' | OtpChannel = 'auto', link = false) {
-  return link ? api.post<OtpStart>('/v1/me/identities/phone/start', { phone, channel, lang })
-    : api.post<OtpStart>('/v1/auth/phone/start', { phone, channel, lang }, { auth: false });
-}
-/** Телефонды аккаунтқа байлау: нөмір басқа аккаунтта болса — 409 identity_in_use (аккаунттар біріктірілмейді) */
-export const linkPhone = (phone: string, code: string) => api.post<{ ok: true }>('/v1/me/identities/phone', { phone, code });
-
 export type SignedIn = { session: Tokens; user: User; isNew: boolean };
 /** Кіру не тіркелу: клиент жарнамадан келсе, коды тақырыпшада бірге кетеді (lib/source.ts); кірген соң ұмытамыз */
 async function enter<T extends SignedIn | { ok: false; error: 'pending' }>(path: string, body: Record<string, unknown>): Promise<T> {
@@ -55,7 +65,6 @@ async function enter<T extends SignedIn | { ok: false; error: 'pending' }>(path:
   if ('session' in r) void forgetSource();
   return r;
 }
-export const verifyOtp = (phone: string, code: string) => enter<SignedIn>('/v1/auth/phone/verify', { phone, code });
 
 export type GoogleToken = { idToken: string; nonce: string };
 export const googleSignIn = (g: GoogleToken) => enter<SignedIn>('/v1/auth/google', { ...g });
@@ -64,34 +73,30 @@ export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/ide
 
 export const telegramOidc = (idToken: string) => enter<SignedIn>('/v1/auth/telegram/oidc', { idToken });
 export const linkTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken });
+export const pinResetTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/pin/reset', { method: 'telegram_oidc', idToken });
 
-/** Telegram арқылы кіру — бот арқылы: кілт + t.me сілтемесі; растауды poll арқылы күтеміз (202 — әлі растамады, 410 — мерзімі өтті) */
+/** Telegram бот арқылы растау (iOS/fallback): кілт + t.me сілтемесі; растауды poll арқылы күтеміз (202 — әлі растамады, 410 — мерзімі өтті) */
 export const telegramLinkStart = () => api.post<{ token: string; url: string; app: string; expiresIn: number }>('/v1/auth/telegram/link', {}, { auth: false });
 export const telegramLinkPoll = (token: string) => enter<SignedIn | { ok: false; error: 'pending' }>('/v1/auth/telegram/link/poll', { token });
 
-/** Telegram-ды аккаунтқа байлау (кірген клиент): кілт — telegramLinkStart, растауды күту; басқа аккаунтта болса — 409 identity_in_use */
+/** Telegram-ды аккаунтқа байлау (кірген клиент, iOS/fallback): кілт — telegramLinkStart; басқа аккаунтта болса — 409 identity_in_use */
 export const telegramLinkConfirm = (token: string) => api.post<{ ok: true } | { ok: false; error: 'pending' }>('/v1/me/identities/telegram/poll', { token });
 
 /** Бос аккаунтты бұрынғы аккаунтпен біріктіру (#24) */
 export const mergeAccount = (ticket: string) => api.post<SignedIn>('/v1/me/merge', { ticket, client: clientInfo() });
 
-/** Сервер қатесінің кілті: қазақша мәтін (t арқылы аударылады). retryIn/left — үлгіде қолданылады. */
+/** Сервер қатесінің кілті: қазақша мәтін (t арқылы аударылады). Экспорт аты үйлесімділік үшін сақталған. */
 export function otpError(e: unknown): { key: string; vals?: unknown[] } {
   if (e instanceof NetworkError) return { key: 'Интернет жоқ. Байланысты тексеріп, қайта көріңіз' };
   if (!(e instanceof ApiError)) return { key: 'Қате орын алды' };
   switch (e.code) {
-    case 'bad_phone': return { key: '10 цифр керек, мысалы: 701 234 45 12' };
-    case 'too_soon': return { key: 'Жаңа кодты {0} секундтан кейін сұрауға болады', vals: [Number(e.data.retryIn ?? 60)] };
     case 'too_many':
     case 'too_many_requests': return { key: 'Тым көп әрекет. Біраз уақыттан кейін қайталаңыз' };
-    case 'bad_code': return { key: 'Код қате. Тағы {0} рет енгізуге болады', vals: [Number(e.data.left ?? 0)] };
-    case 'code_expired': return { key: 'Кодтың мерзімі өтті. Жаңа код сұраңыз' };
-    case 'too_many_attempts': return { key: 'Қате код тым көп енгізілді. Жаңа код сұраңыз' };
-    case 'sms_failed': return { key: 'Кодты жіберу мүмкін болмады. Басқа жолмен алып көріңіз' };
-    case 'channel_unavailable': return { key: 'Бұл арна әзірге қолжетімсіз' };
-    case 'phone_disabled': return { key: 'Телефонмен кіру уақытша қолжетімсіз' };
+    case 'expired': return { key: 'Сілтеме мерзімі өтті. Қайталап көріңіз' };
     case 'bad_token': return { key: 'Растау өтпеді. Қайта көріңіз' };
-    case 'identity_in_use': return { key: 'Бұл нөмір басқа Medeo аккаунтына байланған. Басқа нөмір енгізіңіз' };
+    case 'identity_in_use': return { key: 'Бұл кіру тәсілі басқа Medeo аккаунтына байланған' };
+    case 'telegram_mismatch': return { key: 'Бұл аккаунтқа басқа Telegram байланған' };
+    case 'wrong_account': return { key: 'Бұл басқа Medeo аккаунтына тиесілі. Осы аккаунтыңызбен растаңыз' };
     default: return { key: 'Қате орын алды' };
   }
 }

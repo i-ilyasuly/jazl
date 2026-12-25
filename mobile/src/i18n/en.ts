@@ -1568,4 +1568,9 @@ export const EN: Record<string, string> = {
   'Төлем өтпеді. Қайталап көріңіз': 'Payment failed. Please try again',
   'Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).': 'You can extend once by 7 days for free, then for a fee (14 days — 1,000 ₸, 30 days — 2,000 ₸).',
   'Мерзімін ақылы ұзартуға болады: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸.': 'You can extend for a fee: 14 days — 1,000 ₸, 30 days — 2,000 ₸.',
+  'Бұл кіру тәсілі басқа Medeo аккаунтына байланған': 'This sign-in method is linked to another Medeo account',
+  'Бұл аккаунтқа басқа Telegram байланған': 'Another Telegram account is linked to this account',
+  'Бұл Telegram басқа Medeo аккаунтына байланған': 'This Telegram account is linked to another Medeo account',
+  'Telegram аккаунтыңызды растау': 'Confirm your Telegram account',
+  'Екінші кіру тәсілін байласаңыз — аккаунтыңызға кез келген құрылғыдан оңай кіресіз.': 'Link a second sign-in method to easily access your account from any device.',
 };

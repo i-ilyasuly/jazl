@@ -2,12 +2,13 @@
 // Адам Telegram-да бас тартса — үнсіз кері қайтады; қате болса — себебі мен «Қайта көру».
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
-import { linkTelegramOidc, otpError, telegramOidc } from '@/auth/api';
+import { linkTelegramOidc, otpError, pinResetTelegramOidc, telegramOidc } from '@/auth/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { TelegramBig } from '@/auth/brand';
 import { afterSignIn } from '@/auth/flow';
@@ -16,6 +17,8 @@ import { finishTelegram, TgLoginError, useTelegram, type TgGoal } from '@/auth/t
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { prefs } from '@/lib/prefs';
+import { clearPinToken } from '@/packs/api';
+import { dropBio } from '@/packs/bio';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
@@ -40,12 +43,26 @@ export default function TelegramReturn() {
   const ran = useRef<string | null>(null);
   const goal = useRef<TgGoal>({});
 
+  useEffect(() => {
+    void WebBrowser.dismissBrowser().catch(() => undefined);
+  }, []);
+
   const run = useCallback(async () => {
     await Promise.resolve();
     setErr(null); // «Қайта көруден» кейінгі жаңа код: алдыңғы қате жазуы кетеді
     try {
       const r = await finishTelegram({ code, error }, (g) => { goal.current = g; });
       if (!r) { back(); return; }
+      if (r.pinReset) {
+        await pinResetTelegramOidc(r.idToken);
+        await dropBio();
+        clearPinToken();
+        void updateMe({}).catch(() => undefined);
+        haptic.success();
+        toast(t('PIN-код тасталды. Қаласаңыз, Қауіпсіздік бөлімінде жаңасын қоя аласыз'));
+        back();
+        return;
+      }
       if (r.link) {
         await linkTelegramOidc(r.idToken);
         void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] });
@@ -66,10 +83,15 @@ export default function TelegramReturn() {
     } catch (e) {
       haptic.error();
       if (e instanceof ApiError && e.code === 'identity_in_use') {
-        setMerge({ mergeable: Boolean(e.data?.mergeable), ticket: typeof e.data?.ticket === 'string' ? e.data.ticket : null });
+        const mergeable = Boolean(e.data?.mergeable);
+        setMerge({ mergeable, ticket: typeof e.data?.ticket === 'string' ? e.data.ticket : null });
+        setErr(mergeable ? t('Бұл Telegram басқа Medeo аккаунтына байланған') : t('Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді'));
+        return;
       }
       const m = e instanceof TgLoginError ? { key: e.code === 'expired' ? 'Кіру уақыты өтті. Қайта басып көріңіз' : 'Telegram арқылы кіру мүмкін болмады. Қайта көріңіз' }
-        : e instanceof ApiError && e.code === 'identity_in_use' ? { key: 'Бұл Telegram басқа Medeo аккаунтына байланған. Аккаунттар біріктірілмейді' } : otpError(e);
+        : e instanceof ApiError && e.code === 'telegram_mismatch' ? { key: 'Бұл аккаунтқа басқа Telegram байланған' }
+          : e instanceof ApiError && e.code === 'wrong_account' ? { key: 'Бұл басқа Medeo аккаунтына тиесілі. Осы аккаунтыңызбен растаңыз' }
+            : otpError(e);
       setErr('vals' in m && m.vals ? tt(m.key, m.vals) : t(m.key));
     }
   }, [code, error, onboarded, signIn, finishOnboarding, updateMe, qc, toast, t, tt]);
@@ -86,7 +108,7 @@ export default function TelegramReturn() {
         </View>
         {err ? (
           <View style={{ gap: z(10) }}>
-            <Button testID="tg-retry" title={t('Қайта көру')} loading={tg.busy} onPress={() => void (goal.current.link ? tg.link() : tg.login(goal.current.next))} />
+            <Button testID="tg-retry" title={t('Қайта көру')} loading={tg.busy} onPress={() => void (goal.current.pinReset ? tg.resetPin() : goal.current.link ? tg.link() : tg.login(goal.current.next))} />
             <Button testID="tg-back" variant="ghost" title={t('Артқа')} onPress={back} />
           </View>
         ) : null}
