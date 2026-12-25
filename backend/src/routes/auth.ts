@@ -19,6 +19,7 @@ import {
 } from "../auth/native.js";
 
 import { makeCodeSender, type CodeSender } from "../auth/sms.js";
+import { parseSource, SOURCE_HEADER } from "../source.js";
 export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS провайдерінің HTTP шақыруы (тесттерге) */ fetch?: typeof fetch; notify?: Notifier };
 
 const Client = z.object({ platform: z.enum(["ios", "android", "web"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
@@ -46,7 +47,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   const bad = (c: Context<Env>, error = "bad_request") => c.json({ ok: false, error }, 400);
 
   const signedIn = async (c: Context<Env>, provider: Provider, subject: string, profile: Profile, client: ClientInfo) => {
-    const { user, isNew } = await signInIdentity(db, provider, subject, profile, client);
+    const { user, isNew } = await signInIdentity(db, provider, subject, profile, client, parseSource(c.req.header(SOURCE_HEADER)));
     const session = await createSession(db, cfg, user.id, provider, client, clientIp(c));
     return c.json({ ok: true, isNew, user: publicUser(user), session });
   };

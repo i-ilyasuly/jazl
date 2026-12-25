@@ -7,6 +7,7 @@ import { api, APP_VERSION, ApiError, NetworkError } from '@/api';
 import type { Tokens } from '@/api/tokens';
 import type { Lang } from '@/i18n';
 import type { Features } from '@/lib/feature-store';
+import { forgetSource, sourceHeaders } from '@/lib/source';
 import type { User } from './AuthProvider';
 
 export type OtpChannel = 'telegram' | 'whatsapp' | 'sms';
@@ -47,21 +48,26 @@ export function startOtp(phone: string, lang: Lang, channel: 'auto' | OtpChannel
 export const linkPhone = (phone: string, code: string) => api.post<{ ok: true }>('/v1/me/identities/phone', { phone, code });
 
 export type SignedIn = { session: Tokens; user: User; isNew: boolean };
-export function verifyOtp(phone: string, code: string) {
-  return api.post<SignedIn>('/v1/auth/phone/verify', { phone, code, client: clientInfo() }, { auth: false });
+/** Кіру не тіркелу: клиент жарнамадан келсе, коды тақырыпшада бірге кетеді (lib/source.ts); кірген соң ұмытамыз */
+async function enter<T extends SignedIn | { ok: false; error: 'pending' }>(path: string, body: Record<string, unknown>): Promise<T> {
+  const headers = await sourceHeaders();
+  const r = await api.post<T>(path, { ...body, client: clientInfo() }, { auth: false, ...(headers ? { headers } : null) });
+  if ('session' in r) void forgetSource();
+  return r;
 }
+export const verifyOtp = (phone: string, code: string) => enter<SignedIn>('/v1/auth/phone/verify', { phone, code });
 
 export type GoogleToken = { idToken: string; nonce: string };
-export const googleSignIn = (g: GoogleToken) => api.post<SignedIn>('/v1/auth/google', { ...g, client: clientInfo() }, { auth: false });
+export const googleSignIn = (g: GoogleToken) => enter<SignedIn>('/v1/auth/google', { ...g });
 /** Google-ды кірген аккаунтқа байлау: басқа аккаунтта болса — 409 identity_in_use */
 export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/identities/google', g);
 
-export const telegramOidc = (idToken: string) => api.post<SignedIn>('/v1/auth/telegram/oidc', { idToken, client: clientInfo() }, { auth: false });
+export const telegramOidc = (idToken: string) => enter<SignedIn>('/v1/auth/telegram/oidc', { idToken });
 export const linkTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken });
 
 /** Telegram арқылы кіру — бот арқылы: кілт + t.me сілтемесі; растауды poll арқылы күтеміз (202 — әлі растамады, 410 — мерзімі өтті) */
 export const telegramLinkStart = () => api.post<{ token: string; url: string; app: string; expiresIn: number }>('/v1/auth/telegram/link', {}, { auth: false });
-export const telegramLinkPoll = (token: string) => api.post<SignedIn | { ok: false; error: 'pending' }>('/v1/auth/telegram/link/poll', { token, client: clientInfo() }, { auth: false });
+export const telegramLinkPoll = (token: string) => enter<SignedIn | { ok: false; error: 'pending' }>('/v1/auth/telegram/link/poll', { token });
 
 /** Telegram-ды аккаунтқа байлау (кірген клиент): кілт — telegramLinkStart, растауды күту; басқа аккаунтта болса — 409 identity_in_use */
 export const telegramLinkConfirm = (token: string) => api.post<{ ok: true } | { ok: false; error: 'pending' }>('/v1/me/identities/telegram/poll', { token });

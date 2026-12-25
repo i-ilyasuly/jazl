@@ -13,6 +13,8 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { featureOn } from "../settings.js";
 import { botUrl, panelPath, panelUrl } from "../links.js";
+import { MARK_SVG } from "../brand.js";
+import { sourceKey } from "../source.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const money = (n: number) => n.toLocaleString("ru-RU").replace(/[\s,]/g, " ") + " ₸";
@@ -26,6 +28,8 @@ const HEAD: Record<string, { t: [string, string]; m: [string, string] }> = {
   rc: { t: ["Medeo чегі", "Чек Medeo"], m: ["Чекті иесі Medeo қосымшасынан ашады.", "Владелец чека открывает его в приложении Medeo."] },
   pay: { t: ["Төлеміңіз", "Ваш платёж"], m: ["Төлемнің күйі Medeo қосымшасында көрінеді.", "Статус платежа — в приложении Medeo."] },
   b: { t: ["Пакетпен төлеу", "Оплата пакетом"], m: ["Medeo қосымшасы ашылып, осы мекемедегі пакетіңіз шығады. Қосымшаның ішіндегі сканермен де сканерлей аласыз.", "Откроется приложение Medeo с вашим пакетом в этом заведении. Можно отсканировать и сканером внутри приложения."] },
+  // Жарнамадан келген адам Medeo-ны бірінші рет көріп тұр: не екенін айтамыз (мәтіні — басты бет баннері мен боттың таныстыруы; көзін санау — source.ts)
+  ad: { t: ["Пакетпен 30%-ға дейін үнемдеңіз", "Экономьте до 30% с пакетом"], m: ["Сүйікті кафе, кофе мен шаштаразға Medeo пакетімен төлеңіз.", "Платите пакетами Medeo в любимых кафе, кофейнях и барбершопах."] },
   "": { t: ["Medeo қосымшасы", "Приложение Medeo"], m: ["Сүйікті кафе мен шаштаразға пакетпен төлеу.", "Оплата пакетами в любимых кафе и барбершопах."] },
 };
 
@@ -35,15 +39,15 @@ function page(o: { title: string; desc: string; image?: string | null; url: stri
 <meta property="og:type" content="website"><meta property="og:site_name" content="Medeo"><meta property="og:title" content="${esc(o.title)}">
 <meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(o.url)}">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="summary_large_image">` : ""}
 ${o.noindex ? '<meta name="robots" content="noindex">' : ""}
-<style>:root{color-scheme:light dark;--bg:#f4f4f2;--card:#fff;--ink:#0b0b0c;--ink3:#6b6b70;--accent:#dcf36e;--line:#e6e6e3}
-@media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--card:#17171a;--ink:#f4f4f2;--ink3:#a0a0a6;--line:#2a2a2e}}
+<style>:root{color-scheme:light dark;--bg:#f4f4f2;--card:#fff;--ink:#0b0b0c;--ink3:#6b6b70;--accent:#111;--on:#fff;--line:#e6e6e3}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--card:#17171a;--ink:#f4f4f2;--ink3:#a0a0a6;--accent:#f4f4f5;--on:#111;--line:#2a2a2e}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:440px;margin:0 auto;padding:24px 16px 40px}.card{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .ph{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--line)}.in{padding:18px}h1{font-size:22px;margin:0 0 6px}.m{color:var(--ink3);font-size:14px;margin:0}
 .p{font-size:26px;font-weight:700;margin:14px 0 2px}.btn{display:block;text-align:center;text-decoration:none;font-weight:600;border-radius:14px;padding:14px;margin-top:10px;border:0;width:100%;font-size:16px;cursor:pointer}
-.pri{background:var(--accent);color:#0b0b0c}.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}.logo{font-weight:800;font-size:18px;margin-bottom:16px}
+.pri{background:var(--accent);color:var(--on)}.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px;margin-bottom:16px}.logo svg{width:28px;height:28px}
 input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;margin-top:8px}.err{color:#d93025;font-size:14px;min-height:20px;margin-top:8px}.hide{display:none}</style>
-</head><body><main><div class="logo">● medeo</div>${o.body}</main></body></html>`;
+</head><body><main><div class="logo" aria-label="Medeo">${MARK_SVG}medeo</div>${o.body}</main></body></html>`;
 }
 
 export function shareRoutes(cfg: Config, db: Db) {
@@ -52,10 +56,12 @@ export function shareRoutes(cfg: Config, db: Db) {
   const abs = (b: string, p: string | null | undefined) => (!p ? null : /^https?:\/\//.test(p) ? p : `${b}${p.startsWith("/") ? "" : "/"}${p}`);
   // Кілтсіз medeo://open қосымшада жоқ бетке түседі — сондықтан әрқашан кілтпен (home → басты бет)
   const deep = (start: string) => `${cfg.APP_SCHEME}://open?start=${encodeURIComponent(start || "home")}`;
-  const stores = () => [cfg.APP_STORE_URL ? `<a class="btn sec" href="${esc(cfg.APP_STORE_URL)}">App Store</a>` : "", cfg.PLAY_STORE_URL ? `<a class="btn sec" href="${esc(cfg.PLAY_STORE_URL)}">Google Play</a>` : ""].join("")
+  /** Google Play сілтемесіне жарнаманың кодын қосамыз (referrer): орнатылған қосымша оны бірінші ашылғанда оқиды. App Store-да мұндай жол жоқ */
+  const play = (start: string) => { const k = sourceKey(start); if (!k || !cfg.PLAY_STORE_URL) return cfg.PLAY_STORE_URL ?? ""; const u = new URL(cfg.PLAY_STORE_URL); u.searchParams.set("referrer", k); return u.toString(); };
+  const stores = (start: string) => [cfg.APP_STORE_URL ? `<a class="btn sec" href="${esc(cfg.APP_STORE_URL)}">App Store</a>` : "", cfg.PLAY_STORE_URL ? `<a class="btn sec" href="${esc(play(start))}">Google Play</a>` : ""].join("")
     || `<p class="m" style="margin-top:12px">Қосымша App Store мен Google Play дүкендерінде жақында шығады · Приложение скоро появится в App Store и Google Play</p><a class="btn sec" href="${esc(cfg.SITE_URL)}">Medeo туралы · О Medeo</a>`;
   /** «Қосымшада ашу» батырмасы және дүкендер */
-  const open = (start: string, label = "Қосымшада ашу · Открыть в приложении") => `<a class="btn pri" id="open" href="${esc(deep(start))}">${label}</a>${stores()}`;
+  const open = (start: string, label = "Қосымшада ашу · Открыть в приложении") => `<a class="btn pri" id="open" href="${esc(deep(start))}">${label}</a>${stores(start)}${sourceKey(start) && (cfg.APP_STORE_URL || cfg.PLAY_STORE_URL) ? `<p class="m" style="margin-top:12px">Қосымшаны орнатқан соң осы бетке оралып, «Қосымшада ашу» батырмасын басыңыз · После установки вернитесь на эту страницу и нажмите «Открыть в приложении»</p>` : ""}`;
   const html = (c: Context, h: string, status: 200 | 404 = 200) => { c.header("Cache-Control", status === 200 ? "public, max-age=300" : "no-store"); return c.html(h, status); };
   const notFound = (url: string) => page({ title: "Medeo", desc: "Бет табылмады · Страница не найдена", url, noindex: true,
     body: `<div class="card"><div class="in"><h1>Бет табылмады</h1><p class="m">Страница не найдена</p>${open("")}</div></div>` });
@@ -65,7 +71,7 @@ export function shareRoutes(cfg: Config, db: Db) {
     const raw = c.req.param("start"); const start = START.test(raw) ? raw : "home";
     const panel = panelPath(start);
     if (panel) return c.redirect(panelUrl(cfg, panel), 302);
-    const [, kind = "", rest = ""] = /^(offer|venue|gift|pk|or|rc|pay|b)_(.+)$/.exec(start) ?? [];
+    const [, kind = "", rest = ""] = /^(offer|venue|gift|pk|or|rc|pay|b|ad)_(.+)$/.exec(start) ?? [];
     if (kind === "offer") return c.redirect(`/o/${rest.toLowerCase()}`, 302);
     if (kind === "venue") return c.redirect(`/v/${rest.toLowerCase()}`, 302);
     if (kind === "gift") return c.redirect(`/gift/${rest}`, 302);

@@ -50,6 +50,7 @@ import { meExtraRoutes } from "./routes/me-extra.js";
 import { shareRoutes } from "./routes/share.js";
 import { searchRoutes } from "./routes/search.js";
 import { authenticate, publicUser } from "./auth/native.js";
+import { SOURCE_HEADER } from "./source.js";
 
 type User = typeof users.$inferSelect;
 /** sessionId — тек нативті қосымша сессиясымен (Bearer) кіргенде */
@@ -65,7 +66,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     // Push: тестте — тек тест өз жинағышын берсе
     push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg), expoReceipts(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
+  app.use("*", cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ["Authorization", "Content-Type", "X-App-Version", "X-App-Platform", "X-File-Name", "X-Admin-Token", "X-Pin-Token", SOURCE_HEADER], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"], maxAge: 600 }));
 
   // Жылдамдық (H11, 2026-12-04): JSON жауаптар gzip-пен сығылады (каталог 26 КБ → ~5 КБ; ұялы желіде сезіледі),
   // каталогқа ETag — өзгермесе 304, дене қайта жүктелмейді. Cloud Run өзі сықпайды.

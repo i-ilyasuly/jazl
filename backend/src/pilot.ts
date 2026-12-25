@@ -58,12 +58,14 @@ export async function pilotReport(db: Db, days: number) {
       (percentile_cont(0.5) within group (order by extract(epoch from paid_at - created_at)) filter (where paid_at is not null))::float as median,
       (percentile_cont(0.9) within group (order by extract(epoch from paid_at - created_at)) filter (where paid_at is not null))::float as p90
     from q`);
-  // Арналар: ad_<код> сілтемелері (жапсырма, Telegram чат, HR) — users.source/source_ref, бірінші кіргенде жазылады (0030)
-  const channels = await rows<{ channel: string; users: number; buyers: number; repeat: number }>(sql`
-    with u as (select u.id, case when u.source = 'ad' then 'ad_' || coalesce(u.source_ref, '?') else coalesce(u.source, 'белгісіз') end as channel
+  // Арналар: жарнама сілтемесі ad_<код> және мекеме жапсырмасы b_<код> (users.source / source_ref, аккаунт алғаш ашылғанда жазылады — source.ts).
+  // name — жапсырма тұрған мекеме (Басқаруда код орнына көрінеді)
+  const channels = await rows<{ channel: string; name: string | null; users: number; buyers: number; repeat: number }>(sql`
+    with u as (select u.id, case when u.source in ('ad', 'b') then u.source || '_' || coalesce(u.source_ref, '?') else coalesce(u.source, 'белгісіз') end as channel,
+        case when u.source = 'b' then (select v.name from app.branches br join app.venues v on v.id = br.venue_id where br.sticker_code = u.source_ref) end as name
       from app.users u where u.created_at > ${from}),
       b as (select p.user_id, count(*) as n from app.packs p where ${SOLD} and p.source = 'purchase' group by p.user_id)
-    select u.channel, count(*)::int as users, count(b.user_id)::int as buyers, count(*) filter (where b.n >= 2)::int as repeat
+    select u.channel, max(u.name) as name, count(*)::int as users, count(b.user_id)::int as buyers, count(*) filter (where b.n >= 2)::int as repeat
     from u left join b on b.user_id = u.id group by u.channel order by users desc limit 20`);
   // Мекеме жауабы (0043): Medeo-дан алғаш келген клиент кейін пакетсіз қайта келе ме
   const [vf] = await rows<{ asked: number; n: number; s: number; r: number; u: number }>(sql`

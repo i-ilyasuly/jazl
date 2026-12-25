@@ -9,6 +9,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { authSessions, userIdentities, users } from "../db/schema.js";
 import { safeEqual, signKey, verifyKeys } from "../secret.js";
+import { parseSource, type UserSource } from "../source.js";
 
 export type User = typeof users.$inferSelect;
 export type Provider = "phone" | "apple" | "google" | "telegram";
@@ -102,7 +103,7 @@ export type Profile = { firstName?: string | null; lastName?: string | null; ema
 
 /** Провайдер+subject бойынша пайдаланушы. Жоқ болса: Telegram — бұрынғы мини апп аккаунтына (telegram_id), телефон — расталған нөмірге
  *  (users.phone тек осы SMS-растаудан кейін жазылады) байланады; әйтпесе жаңа пайдаланушы. */
-export async function signInIdentity(db: Db, provider: Provider, subject: string, profile: Profile, client: ClientInfo): Promise<{ user: User; isNew: boolean }> {
+export async function signInIdentity(db: Db, provider: Provider, subject: string, profile: Profile, client: ClientInfo, from: UserSource = parseSource(null)): Promise<{ user: User; isNew: boolean }> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const [idn] = await db.select().from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
     if (idn) {
@@ -120,7 +121,7 @@ export async function signInIdentity(db: Db, provider: Provider, subject: string
           [user] = await tx.insert(users).values({
             firstName: (profile.firstName ?? "").trim().slice(0, 60), lastName: profile.lastName?.trim().slice(0, 60) || null,
             telegramId: provider === "telegram" ? profile.telegram!.id : null, username: profile.telegram?.username ?? null, photoUrl: profile.telegram?.photoUrl ?? null,
-            phone: provider === "phone" ? subject : null, source: "app", firstPlatform: client.platform,
+            phone: provider === "phone" ? subject : null, ...from, firstPlatform: client.platform,
           }).returning();
         }
         await tx.insert(userIdentities).values({ userId: user.id, provider, subject, email: profile.email ?? null });

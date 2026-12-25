@@ -1,4 +1,5 @@
 // Терең талдау (Figma 16): өсім, ұстау, юнит-экономика, пайдалану, төлемдер, воронка, пилот бағалары, қосымша қателері, касса бағдарламалары, қаржы жазбалары.
+import { channelName } from "../channels";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useL } from "../i18n";
@@ -78,7 +79,7 @@ function Pilot() {
   );
 }
 
-// Арналар (ad_<код>): тіркелгеннен сатып алу ≥ 12% → «Жалғастыру», төмен → «Тоқтату?» (Патша, 2026-12-06)
+// Арналар (ad_<код>, b_<код>): тіркелгеннен сатып алу ≥ 12% → «Жалғастыру», төмен → «Тоқтату?» (Патша, 2026-12-06)
 function Channels() {
   const L = useL();
   const q = useData("pilot:30", () => Adm.pilot(30));
@@ -86,7 +87,7 @@ function Channels() {
   return (
     <Load q={q} skeleton={<Card title={L("Арналар · 30 күн", "Каналы · 30 дней")}><Skeleton rows={4} /></Card>}>{(p0) => { const p = p0 as Any; const ch = (p.channels ?? []) as Any[]; const ln = p.analyticsLines?.channel; return (
       <Card pad={false} title={L("Арналар · 30 күн", "Каналы · 30 дней")} extra={ln && <span className="t-cap c3">{L(`≥ ${ln.keepConv}% · ${ln.minUsers}+ адам`, `≥ ${ln.keepConv}% · ${ln.minUsers}+ чел.`)}</span>}>
-        {ch.length ? <table className="table"><thead><tr><th>{L("Арна", "Канал")}</th><th className="num">{L("Тіркелді", "Пришли")}</th><th className="num">{L("Алды", "Купили")}</th><th></th></tr></thead><tbody>{ch.map((x: Any) => <tr key={x.channel}><td className="t-mono">{x.channel === "белгісіз" ? L("белгісіз", "неизвестно") : x.channel}</td><td className="num">{num(x.users)}</td><td className="num">{num(x.buyers)} <span className="t-cap c3">{pc(x.conv)}</span></td><td>{v(x.verdict)}</td></tr>)}</tbody></table> : <Empty title={L("Дерек жоқ", "Нет данных")} />}
+        {ch.length ? <table className="table"><thead><tr><th>{L("Арна", "Канал")}</th><th className="num">{L("Тіркелді", "Пришли")}</th><th className="num">{L("Алды", "Купили")}</th><th></th></tr></thead><tbody>{ch.map((x: Any) => <tr key={x.channel}><td>{channelName(x, L)}</td><td className="num">{num(x.users)}</td><td className="num">{num(x.buyers)} <span className="t-cap c3">{pc(x.conv)}</span></td><td>{v(x.verdict)}</td></tr>)}</tbody></table> : <Empty title={L("Дерек жоқ", "Нет данных")} />}
       </Card>
     ); }}</Load>
   );

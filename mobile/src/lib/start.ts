@@ -34,7 +34,7 @@ export function pathForStart(start: string | null | undefined): string | null {
 export function startFromUrl(url: string): string | null {
   const q = /[?&](?:startapp|start)=([^&#]+)/.exec(url);
   if (q) return decodeURIComponent(q[1]);
-  const p = /^(?:medeo:\/\/|\/)s\/([^?#/]+)/.exec(url) ?? /^https:\/\/[^/]+\/app\/([^?#/]+)/.exec(url);
+  const p = /^(?:medeo:\/\/|\/)s\/([^?#/]+)/.exec(url) ?? /^(?:https:\/\/[^/]+)?\/app\/([^?#/]+)/.exec(url);
   return p ? decodeURIComponent(p[1]) : null;
 }
 

@@ -143,7 +143,7 @@ export function makeBot(cfg: Config, db: Db, call: TgCall = tgApi(cfg)) {
         if (arg === "support") return void (await support(m.chat.id, lang));
         const lg = /^login_([A-Za-z0-9_-]{20,60})$/.exec(arg);
         if (lg) return void (await loginAsk(m.chat.id, lg[1], lang));
-        if (/^(pk_|or_|offer_|venue_|gift_|rc_|pay_|b_|v_|vo_|vc_|staff_|p_)/.test(arg)) {
+        if (/^(pk_|or_|offer_|venue_|gift_|rc_|pay_|b_|ad_|v_|vo_|vc_|staff_|p_)/.test(arg)) {
           const btn = { kk: "Ашу", ru: "Открыть", en: "Open" }[lang];
           return void (await send(m.chat.id, { kk: "Medeo-да ашу үшін төмендегі батырманы басыңыз:", ru: "Нажмите кнопку ниже, чтобы открыть в Medeo:", en: "Tap the button below to open in Medeo:" }[lang], [[{ text: btn, url: startUrl(cfg, arg) }]]));
         }

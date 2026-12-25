@@ -47,7 +47,7 @@ d("Пилот өлшеуі", () => {
   it("бір мекемедегі бірінші пакеттен кейін — бір сұрақ (3 батырма, екі тілде), екінші пакетке — жоқ; жауап тек иесінен, бір рет", async () => {
     const notify = makeNotifier(dbh.db, async (m) => { sent.push(m); });
     const p1 = await buy(7711);
-    await q("update app.users set source = 'ad', source_ref = 'sticker-bc1' where telegram_id = 7711"); // мини апп заманындағы ad_sticker-bc1 сілтемесі
+    await q("update app.users set source = 'ad', source_ref = 'sticker-bc1' where telegram_id = 7711"); // ad_sticker-bc1 сілтемесімен келген клиент (жазылуы — source.test.ts)
     await q("update app.packs set created_at = now() - interval '20 minutes' where id = $1", [p1]);
     const r = await notify.tick(noon);
     expect(r.priorAsked).toBe(1);

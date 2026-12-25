@@ -33,7 +33,7 @@ d("Метрикалар", () => {
   it("бұрын жазылған жарнама көзі сақталады, алғашқы платформа жазылады", async () => {
     await app.request("/v1/packs", { headers: h(961) });
     await app.request("/v1/packs", { headers: h(962) });
-    await q("update app.users set source = 'ad', source_ref = 'insta1' where telegram_id = 961"); // мини апп заманындағы ad_insta1 сілтемесі
+    await q("update app.users set source = 'ad', source_ref = 'insta1' where telegram_id = 961"); // ad_insta1 сілтемесімен келген клиент (жазылуы — source.test.ts)
     await app.request("/v1/packs", { headers: h(961) }); // қайта кірсе — өзгермейді
     expect((await q("select source, source_ref from app.users where telegram_id = 961"))[0]).toEqual({ source: "ad", source_ref: "insta1" });
     expect((await q("select source from app.users where telegram_id = 962"))[0].source).toBe("direct");
