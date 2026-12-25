@@ -42,7 +42,7 @@ export const posName: Record<string, string> = { iiko: "iiko", r_keeper: "r_keep
 const Hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const Url = z.string().url().max(500);
 const Data = z.object({
-  kind: z.enum(["food", "coffee", "hair"]).optional(), name: z.string().trim().max(60).optional(), about: z.string().trim().max(120).optional(), link: z.string().trim().max(100).optional(),
+  kind: z.enum(["food", "coffee", "hair"]).optional(), city: z.string().regex(/^[a-z0-9_-]{2,40}$/).optional(), name: z.string().trim().max(60).optional(), about: z.string().trim().max(120).optional(), link: z.string().trim().max(100).optional(),
   bin: z.string().regex(/^\d{0,12}$/).optional(), legalName: z.string().trim().max(120).optional(), director: z.string().trim().max(80).optional(), regDate: z.string().max(20).optional(), authorized: z.boolean().optional(),
   contactName: z.string().trim().max(80).optional(), phone: z.string().trim().max(20).optional(), email: z.string().trim().max(80).optional(),
   branches: z.array(z.object({ address: z.string().trim().min(3).max(120), open: Hm, close: Hm })).max(20).optional(),
@@ -182,7 +182,7 @@ const translit = (t: string) => {
 export async function approve(db: Db, a: typeof venueApplications.$inferSelect) {
   const d = a.data as AppData;
   return db.transaction(async (tx) => {
-    const [v] = await tx.insert(venues).values({ slug: `${translit(d.name ?? "venue")}-${randomInt(1000, 10000)}`, name: d.name!, kind: d.kind!, city: "karaganda", about: d.about ?? null,
+    const [v] = await tx.insert(venues).values({ slug: `${translit(d.name ?? "venue")}-${randomInt(1000, 10000)}`, name: d.name!, kind: d.kind!, city: d.city || "karaganda", about: d.about ?? null,
       logoUrl: d.logoUrl ?? null, coverUrl: d.coverUrl ?? null, gallery: d.gallery ?? [], status: "active", monthlyRevenue: d.monthlyRevenue ?? null }).returning();
     // Негізгі ақша алушы (0034) — өтінімдегі заңды тұлға; франшиза филиалдарына Басқару кейін бөлек алушы қосады
     const [pe] = await tx.insert(venuePayees).values({ venueId: v.id, legalName: d.legalName || d.name!, bin: d.bin || null, iban: d.iban ? d.iban.replace(/\s/g, "").toUpperCase() : null, bank: d.iban ? bankOf(d.iban)?.[0] ?? null : null, isMain: true }).returning({ id: venuePayees.id });

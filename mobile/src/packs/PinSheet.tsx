@@ -28,6 +28,7 @@ import { sc, usePageScale } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 import { verifyPin } from './api';
 import { bioAvailable, enrollBio, hasBioSecret, tryBio } from './bio';
+import { PinResetSheet } from './PinResetSheet';
 
 /** Растау экранының мәтіні: title — H1 (мыс. «Бірлікті жұмсау»), pill — пакет белгісі, note — астыңғы түсіндірме;
  *  onCancel — клиент ✕ басып жапса (экран «жүктелуде» күйінде қалмас үшін) */
@@ -36,6 +37,7 @@ export type PinCtx = { title?: string; pill?: { text: string; photo?: string | n
 export function usePinGate() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [ctx, setCtx] = useState<PinCtx | undefined>(undefined);
   const retry = useRef<(() => void) | null>(null);
   /** action-ды орындайды; pin_required болса — PIN экраны ашылып, дұрыс PIN-нен кейін action қайта орындалады. Басқа қате — onError. */
@@ -52,13 +54,19 @@ export function usePinGate() {
     };
     go();
   };
-  const sheet = <PinPad open={open} ctx={ctx} onClose={() => { setOpen(false); ctx?.onCancel?.(); }} onOk={() => { setOpen(false); retry.current?.(); }} />;
+  const sheet = (
+    <>
+      <PinPad open={open} ctx={ctx} onClose={() => { setOpen(false); ctx?.onCancel?.(); }} onOk={() => { setOpen(false); retry.current?.(); }}
+        onForgot={() => { setOpen(false); if (Platform.OS === 'ios') setTimeout(() => setForgot(true), 260); else setForgot(true); }} />
+      <PinResetSheet open={forgot} onClose={() => { setForgot(false); ctx?.onCancel?.(); }} onReset={() => { setForgot(false); retry.current?.(); }} />
+    </>
+  );
   return { gate, sheet };
 }
 
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['bio', '0', 'del']] as const;
 
-function PinPad({ open, ctx, onClose, onOk }: { open: boolean; ctx?: PinCtx; onClose: () => void; onOk: () => void }) {
+function PinPad({ open, ctx, onClose, onOk, onForgot }: { open: boolean; ctx?: PinCtx; onClose: () => void; onOk: () => void; onForgot: () => void }) {
   const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
@@ -168,6 +176,10 @@ function PinPad({ open, ctx, onClose, onOk }: { open: boolean; ctx?: PinCtx; onC
               ))}
             </View>
           </TextScale.Provider>
+          <Pressable testID="pin-forgot" accessibilityRole="button" hitSlop={8} onPress={onForgot}
+            style={{ alignSelf: 'center', marginTop: z(20) * kk, paddingVertical: z(8), paddingHorizontal: z(12) }}>
+            <Text type="body" color="accentInk">{t('PIN-кодты ұмыттым')}</Text>
+          </Pressable>
         </View>
       </TextScale.Provider>
     </Modal>

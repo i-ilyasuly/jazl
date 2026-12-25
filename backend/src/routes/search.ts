@@ -18,6 +18,8 @@ export function searchRoutes(db: Db) {
   r.get("/search", async (c) => {
     const q = (c.req.query("q") ?? "").trim().slice(0, 60).toLowerCase();
     const kind = c.req.query("kind"); const k = kind && KINDS.has(kind) ? kind : null;
+    const cityQ = (c.req.query("city") ?? "").trim().toLowerCase();
+    const city = /^[a-z0-9_-]{2,40}$/.test(cityQ) ? cityQ : null;
     const lat = num(c.req.query("lat"), -90, 90), lng = num(c.req.query("lng"), -180, 180);
     const geo = lat !== null && lng !== null;
     const sortQ = c.req.query("sort") ?? (geo ? "distance" : "popular");
@@ -39,6 +41,7 @@ export function searchRoutes(db: Db) {
         left join lateral (select b.id, b.address, b.lat, b.lng, ${dist} as d from app.branches b
           where b.venue_id = v.id and b.active and b.lat is not null order by d asc nulls last limit 1) nb on true
         where f.status = 'active' and v.status = 'active'
+          ${city ? sql`and v.city = ${city}` : sql``}
           ${k ? sql`and f.kind = ${k}` : sql``}
           ${q ? sql`and (lower(f.title) like ${like} or lower(coalesce(f.title_ru, '')) like ${like} or lower(coalesce(f.category, '')) like ${like} or lower(v.name) like ${like})` : sql``}
       )
@@ -60,12 +63,14 @@ export function searchRoutes(db: Db) {
     if (minLat === null || maxLat === null || minLng === null || maxLng === null || minLat > maxLat || minLng > maxLng) return c.json({ ok: false, error: "bad_bbox" }, 400);
     if (maxLat - minLat > 5 || maxLng - minLng > 5) return c.json({ ok: false, error: "bbox_too_large" }, 400);
     const kind = c.req.query("kind"); const k = kind && KINDS.has(kind) ? kind : null;
+    const cityQ = (c.req.query("city") ?? "").trim().toLowerCase();
+    const city = /^[a-z0-9_-]{2,40}$/.test(cityQ) ? cityQ : null;
     const pins = await rows<{ branch_id: string; lat: number; lng: number; address: string; slug: string; name: string; kind: string; logo_url: string | null; offers: number; from_price: number | null; max_discount: number | null }>(sql`
       select b.id as branch_id, b.lat, b.lng, b.address, v.slug, v.name, v.kind, v.logo_url,
         count(f.id)::int as offers, min(f.price)::int as from_price,
         max(greatest(0, round((1 - f.price::numeric / nullif(f.regular_unit_price * f.units, 0)) * 100)))::int as max_discount
       from app.branches b join app.venues v on v.id = b.venue_id join app.offers f on f.venue_id = v.id and f.status = 'active'
-      where b.active and v.status = 'active' and b.lat between ${minLat} and ${maxLat} and b.lng between ${minLng} and ${maxLng} ${k ? sql`and v.kind = ${k}` : sql``}
+      where b.active and v.status = 'active' and b.lat between ${minLat} and ${maxLat} and b.lng between ${minLng} and ${maxLng} ${city ? sql`and v.city = ${city}` : sql``} ${k ? sql`and v.kind = ${k}` : sql``}
       group by b.id, v.id limit 500`);
     return c.json({ ok: true, pins: pins.map((p) => ({ branchId: p.branch_id, lat: p.lat, lng: p.lng, address: p.address,
       venue: { slug: p.slug, name: p.name, kind: p.kind, logoUrl: p.logo_url }, offers: p.offers, fromPrice: p.from_price, maxDiscount: p.max_discount })) },

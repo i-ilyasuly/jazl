@@ -224,9 +224,11 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/gifts/:code/accept", lim([{ name: "giftaccept", max: 20, windowSec: 86400, by: "user" }]));
   // H5 · BE2: Telegram байлау күйін сұрау (1,5 с сайын) — бір аккаунтқа 5 минутта 300
   app.use("/v1/me/identities/telegram/poll", lim([{ name: "tgpoll", max: 300, windowSec: 300, by: "user" }]));
+  app.use("/v1/me/pin/reset/telegram/poll", lim([{ name: "pinrpoll", max: 300, windowSec: 300, by: "user" }]));
   app.use("/v1/admin/pin", lim([{ name: "apin", max: 10, windowSec: 60, by: "user" }]));
   app.use("/v1/me/pin", lim([{ name: "upin", max: 10, windowSec: 60, by: "user" }]));
-  app.use("/v1/me/pin/*", lim([{ name: "upinv", max: 15, windowSec: 60, by: "user" }]));
+  const pinSubLim = lim([{ name: "upinv", max: 15, windowSec: 60, by: "user" }]);
+  app.use("/v1/me/pin/*", async (c, next) => (c.req.path === "/v1/me/pin/reset/telegram/poll" ? next() : pinSubLim(c, next)));
   app.use("/v1/events", lim([{ name: "events", max: 30, windowSec: 60, by: "user" }]));
   app.use("/v1/venue/:venueId/offers/suggest-category", lim([{ name: "aicat", max: 20, windowSec: 60, by: "user" }])); // Gemini — ақылы, шектейміз
   app.use("/v1/venue/orders/verify", lim([{ name: "overify", max: 20, windowSec: 60, by: "user" }]));

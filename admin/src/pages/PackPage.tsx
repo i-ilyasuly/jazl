@@ -1,7 +1,7 @@
 // Пакет беті (Figma 41:432 · bonusPin 41:6473): клиент, қалдық, тарих; мерзімді ұзарту, қолдануды қайтару — PIN-мен. Бонус беру — features.bonus қосулы болса ғана.
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarPlus, Gift, Undo2 } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Gift, KeyRound, Undo2 } from "lucide-react";
 import { useL } from "../i18n";
 import { ApiError } from "../api";
 import { Adm, type PackFull } from "../adm";
@@ -24,7 +24,7 @@ const evName = (t: string, L: (k: string, r: string) => string) => ({ purchase: 
 function View({ p, reload }: { p: PackFull; reload: () => void }) {
   const L = useL(); const toast = useToast();
   const bonusOn = useFeatureOn("bonus");
-  const [dlg, setDlg] = useState<null | "extend" | "bonus" | { use: string | null }>(null);
+  const [dlg, setDlg] = useState<null | "extend" | "bonus" | "resetPin" | { use: string | null }>(null);
   const [days, setDays] = useState(7); const [reason, setReason] = useState(""); const [amount, setAmount] = useState("1000");
   const close = () => { setDlg(null); setReason(""); };
   const need = () => { if (reason.trim().length < 3) throw new ApiError(400, "reason_required"); };
@@ -37,6 +37,7 @@ function View({ p, reload }: { p: PackFull; reload: () => void }) {
         <div className="row wrap">
           <button className="btn secondary" onClick={() => setDlg("extend")}><CalendarPlus size={15} />{L("Ұзарту", "Продлить")}</button>
           {bonusOn && <button className="btn secondary" onClick={() => setDlg("bonus")}><Gift size={15} />{L("Бонус беру", "Начислить бонус")}</button>}
+          {p.userId && p.hasPin && <button className="btn secondary" onClick={() => setDlg("resetPin")}><KeyRound size={15} />{L("PIN-кодты тастау", "Сбросить PIN")}</button>}
           <button className="btn danger" disabled={!lastUse} onClick={() => setDlg({ use: null })}><Undo2 size={15} />{L("Қолдануды қайтару", "Вернуть использование")}</button>
         </div>
       </div>
@@ -69,6 +70,9 @@ function View({ p, reload }: { p: PackFull; reload: () => void }) {
       {dlg === "bonus" && <PinConfirm title={L("Бонус беру", "Начислить бонус")} text={L("Клиентке Medeo бонусы түседі (өтемақы не сынақ). Ақша әрекеті журналға жазылады.", "Клиент получит бонус Medeo (компенсация или тест). Запишется в журнал.")} onClose={close} onConfirm={async (pin) => { need(); await Adm.bonus(p.id, Math.round(Number(amount)), reason.trim(), pin); toast(L("Бонус берілді", "Бонус начислен")); close(); reload(); }}>
         <Field label={L("Сома, ₸ (100 – 50 000)", "Сумма, ₸ (100 – 50 000)")}><input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></Field>
         <Field label={L("Себебі", "Причина")}><input maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </PinConfirm>}
+      {dlg === "resetPin" && p.userId && <PinConfirm danger title={L("Клиент PIN-кодын тастау", "Сбросить PIN клиента")} cta={L("Тастау", "Сбросить")} text={L("Клиенттің PIN-коды, биометриясы және бұғаттауы өшеді. Әрекет журналға жазылады, клиентке хабарлама барады.", "PIN-код, биометрия и блокировка клиента будут сброшены. Запишется в журнал, клиент получит уведомление.")} onClose={close} onConfirm={async (pin) => { need(); await Adm.resetUserPin(p.userId!, reason.trim(), pin); toast(L("PIN-код тасталды", "PIN сброшен")); close(); reload(); }}>
+        <Field label={L("Себебі (өтініш/тексеріс)", "Причина (обращение/проверка)")}><input maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></Field>
       </PinConfirm>}
       {dlg && typeof dlg === "object" && <PinConfirm danger title={L("Қолдануды қайтару", "Вернуть использование")} cta={L("Қайтару", "Вернуть")} text={L("Бірлік пакетке оралады, сомасы мекемеден ұсталады.", "Единица вернётся в пакет, сумма удержится у заведения.")} onClose={close}
         onConfirm={async (pin) => { need(); const r = await Adm.refundUse(p.id, reason.trim(), pin, dlg.use ?? undefined); toast(L(`${r.returned} бірлік қайтарылды`, `Возвращено единиц: ${r.returned}`)); close(); reload(); }}>

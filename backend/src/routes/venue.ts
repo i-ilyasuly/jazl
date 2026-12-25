@@ -268,13 +268,14 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const venueId = c.req.param("venueId");
     if (!(await guard(c, venueId))) return deny(c); // кассир де көреді: «Клиенттің пакетін таңда»
     const rows = await db.execute(sql`select o.id, o.slug, o.title, o.title_ru, o.kind, o.unit_name, o.units, o.price, o.sizes, o.status, o.valid_days, o.photos, o.rules,
-        (select count(*) from app.packs p where p.offer_id = o.id and p.status not in ('pending_payment','refunded'))::int as sold
+        (select count(*) from app.packs p where p.offer_id = o.id and p.status not in ('pending_payment','refunded'))::int as sold,
+        (select count(*) from app.packs p where p.offer_id = o.id and p.status = 'active' and p.units_left > 0 and p.valid_until > now())::int as active_packs
       from app.offers o where o.venue_id = ${venueId} order by o.created_at`);
-    const list = rows.rows as { id: string; slug: string; title: string; title_ru: string | null; kind: string; unit_name: string; units: number; price: number; sizes: { units: number; price: number }[] | null; status: string; valid_days: number; photos: string[]; rules: unknown; sold: number }[];
+    const list = rows.rows as { id: string; slug: string; title: string; title_ru: string | null; kind: string; unit_name: string; units: number; price: number; sizes: { units: number; price: number }[] | null; status: string; valid_days: number; photos: string[]; rules: unknown; sold: number; active_packs: number }[];
     const month = await soldThisMonth(db, list.filter((o) => limitsOf(o.rules).monthlyLimit).map((o) => o.id));
     return c.json({ ok: true, offers: list
       .map((o) => { const sizes = [{ units: o.units, price: o.price }, ...(o.sizes ?? [])].sort((a, b) => a.units - b.units);
-        return { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.title_ru, kind: o.kind, unitName: o.unit_name, status: o.status, sold: o.sold, validDays: o.valid_days, photo: o.photos?.[0] ?? null,
+        return { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.title_ru, kind: o.kind, unitName: o.unit_name, status: o.status, sold: o.sold, activePacks: o.active_packs, validDays: o.valid_days, photo: o.photos?.[0] ?? null,
           sizes: sizes.map((s) => s.units), fromPrice: Math.min(...sizes.map((s) => s.price)), unitPrice: Math.round(o.price / o.units),
           limit: limitsOf(o.rules).monthlyLimit, soldMonth: month.get(o.id) ?? 0 }; }) });
   });

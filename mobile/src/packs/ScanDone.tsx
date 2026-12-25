@@ -33,11 +33,14 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text, TextScale } from '@/ui/Text';
+import { useSensitive } from '@/lib/sensitive';
 import { daysLeft, ratePack, usePackEvents, type RedeemOut } from './api';
-import { hhmm } from './time';
+import { hhmm, wall } from './time';
 import type { PackVM } from './view';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const almatyHms = (d: Date) => { const w = wall(d); return `${pad(w.getHours())}:${pad(w.getMinutes())}:${pad(w.getSeconds())}`; };
+const LIVE_MS = 5 * 60_000;
 /** Конфетти (Figma: x, y, өлшем, түс) — 393 × 852 жақтауда */
 const CONFETTI: [number, number, number, ColorName][] = [
   [40, 140, 10, 'accent'], [330, 120, 8, 'warning'], [70, 300, 6, 'success'], [340, 330, 12, 'yellow'], [180, 96, 6, 'warning'],
@@ -56,7 +59,8 @@ export function usedDates(events: { units: number; at: string }[] | undefined, u
   return [...Array<null>(Math.max(0, used - tail.length)).fill(null), ...tail];
 }
 
-export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue: string }) {
+export function ScanDone({ vm, out, venue, address }: { vm: PackVM; out: RedeemOut; venue: string; address?: string }) {
+  useSensitive('scan-done', true);
   const { c } = useTheme();
   const { t, tt } = useT();
   const ins = useSafeAreaInsets();
@@ -66,10 +70,21 @@ export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue
   const cat = useCatalog();
   const raw = cat.data?.offers.find((o) => o.slug === vm.pack.offerSlug);
   const ev = usePackEvents(vm.pack.id);
+  const [mountAt] = useState(() => new Date().toISOString());
+  const usedAtIso = out.confirm?.at ?? out.at ?? mountAt;
+  const usedAtMs = Date.parse(usedAtIso);
+  const untilMs = out.confirm?.until ? Date.parse(out.confirm.until) : usedAtMs + LIVE_MS;
+  const totalMs = Math.max(1000, untilMs - usedAtMs);
   const [now, setNow] = useState(() => new Date());
   const [rate, setRate] = useState(false);
   const [rated, setRated] = useState(false);
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
+  const leftMs = Math.max(0, untilMs - now.getTime());
+  const expired = leftMs <= 0;
+  useEffect(() => {
+    if (expired) return;
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, [expired]);
   // Кассир экранды көріп тұрғанда телефон сөнбейді
   // Экран сөнбесін (тек телефонда; вебте Wake Lock іске қосылмай тұрып босатылса, қате шығады)
   useEffect(() => {
@@ -79,48 +94,67 @@ export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue
   }, []);
   const blink = useSharedValue(1);
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || expired) { cancelAnimation(blink); blink.set(1); return; }
     blink.set(withRepeat(withTiming(0.25, { duration: 700, easing: Easing.inOut(Easing.quad) }), -1, true));
     return () => cancelAnimation(blink);
-  }, [reduce, blink]);
+  }, [reduce, expired, blink]);
   const dot = useAnimatedStyle(() => ({ opacity: blink.get() }));
 
   const total = vm.pack.unitsTotal;
   const left = out.left;
   const used = Math.max(0, total - left);
   const dates = usedDates(ev.data, used);
-  const today = new Date().toDateString();
-  const per = raw ? raw.regularUnitPrice - vm.unitPrice : 0;
+  const today = wall(now).toDateString();
+  const regUnit = raw?.regularUnitPrice ?? vm.pack.offer?.regularUnitPrice ?? 0;
+  const per = regUnit > vm.unitPrice ? regUnit - vm.unitPrice : 0;
   const savedNow = per * out.units, savedAll = per * used;
+  const branchAddr = out.confirm?.address ?? out.address ?? address ?? '';
+  const remSec = Math.ceil(leftMs / 1000);
+  const remLabel = `${pad(Math.floor(remSec / 60))}:${pad(remSec % 60)}`;
+  const pct = Math.max(0, Math.min(1, leftMs / totalMs));
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="scan-paid" accessibilityLiveRegion="assertive">
       {CONFETTI.map(([x, y, d, col], i) => (
         <View key={i} pointerEvents="none" style={{ position: 'absolute', left: z(x), top: ins.top + z(y - 54), width: z(d), height: z(d), borderRadius: 999, backgroundColor: c[col] }} />
       ))}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(96), paddingHorizontal: z(24), gap: z(14), alignItems: 'center' }}>
-        <Flower scene="accepted" tone="ok" size={z(120)} style={{ marginTop: z(-16) }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(88), paddingHorizontal: z(24), gap: z(12), alignItems: 'center' }}>
+        <Flower scene="accepted" tone="ok" size={z(112)} style={{ marginTop: z(-16) }} />
         <Text exact size={26} weight="bold" tracking={0} align="center" accessibilityRole="header">{tt('Дайын! {0} {1} алынды', [out.units, vm.unitWord(out.units)])}</Text>
-        <Text exact size={15} tracking={0} color="ink2" align="center" numberOfLines={1}>{[vm.name, venue].filter(Boolean).join(' · ')}</Text>
-        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: z(4), padding: z(16), borderRadius: z(16), borderWidth: 1, borderColor: c.line, backgroundColor: c.dSurface }} testID="scan-proof">
-          <Text exact size={12} weight="medium" tracking={0} color="ink3">{t('Кассирге көрсетіңіз')}</Text>
-          <Text exact size={34} weight="bold" tracking={0} tabular testID="scan-clock">{`${hhmm(now)}:${pad(now.getSeconds())}`}</Text>
+        <Text exact size={15} tracking={0} color="ink2" align="center" numberOfLines={1}>{[vm.name, out.confirm?.venue || venue].filter(Boolean).join(' · ')}</Text>
+        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: z(5), padding: z(16), borderRadius: z(16), borderWidth: 1, borderColor: c.line, backgroundColor: expired ? c.surface2 : c.dSurface }} testID="scan-proof">
+          <Text exact size={12} weight="medium" tracking={0} color="ink3">{expired ? t('Ескірді') : t('Кассирге көрсетіңіз')}</Text>
+          <Text exact size={34} weight="bold" tracking={0} color={expired ? 'ink3' : 'ink'} tabular testID="scan-clock">{almatyHms(now)}</Text>
+          <Text exact size={12} weight="medium" tracking={0} color="ink3" align="center" numberOfLines={1} testID="scan-meta">
+            {[tt('Қолданылды: {0}', [almatyHms(new Date(usedAtMs))]), branchAddr].filter(Boolean).join(' · ')}
+          </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
-            <Animated.View style={[{ width: z(8), height: z(8), borderRadius: 999, backgroundColor: c.success }, dot]} />
-            <Text exact size={12} weight="medium" tracking={0} color="ink2">
-              {out.receipt ? tt('Растау № {0} · сағат тірі жүріп тұр', [out.receipt.no]) : t('Сағат тірі жүріп тұр')}
+            <Animated.View style={[{ width: z(8), height: z(8), borderRadius: 999, backgroundColor: expired ? c.ink3 : c.success }, dot]} />
+            <Text exact size={12} weight="medium" tracking={0} color={expired ? 'ink3' : 'ink2'} testID={expired ? 'scan-expired' : 'scan-live'}>
+              {expired
+                ? t('Бұл растау енді жарамсыз')
+                : out.receipt ? tt('Растау № {0} · сағат тірі жүріп тұр', [out.receipt.no]) : t('Сағат тірі жүріп тұр')}
             </Text>
           </View>
+          {expired ? null : (
+            <View style={{ alignSelf: 'stretch', gap: z(4), marginTop: z(4) }}>
+              <View style={{ height: z(4), borderRadius: 999, backgroundColor: c.line, overflow: 'hidden' }}>
+                <View style={{ height: '100%', width: `${Math.round(pct * 100)}%`, backgroundColor: remSec <= 60 ? c.warning : c.success, borderRadius: 999 }} />
+              </View>
+              <Text exact size={11} weight="semibold" tracking={0} color={remSec <= 60 ? 'warning' : 'ink3'} align="center" tabular testID="scan-timer">{tt('Жарамды: {0}', [remLabel])}</Text>
+            </View>
+          )}
         </View>
         {total <= STAMPS_MAX ? (
-          <View style={{ flexDirection: 'row', gap: z(10), paddingTop: z(8), paddingHorizontal: z(24), alignSelf: 'stretch' }} testID="scan-stamps">
+          <View style={{ flexDirection: 'row', gap: z(10), paddingTop: z(6), paddingHorizontal: z(24), alignSelf: 'stretch' }} testID="scan-stamps">
             {Array.from({ length: total }, (_, i) => {
               const at = i < used ? dates[i] : undefined;
+              const atW = at ? wall(at) : null;
               return (
                 <View key={i} style={{ flex: 1, alignItems: 'center' }}>
                   {i < used ? (
                     <View style={[s.stamp, { width: z(48), height: z(48), borderColor: c.ink3, borderStyle: 'dashed' }]}>
-                      <Text exact size={11} weight="semibold" tracking={0} color="ink3">{at ? (new Date(at).toDateString() === today ? t('бүгін') : `${pad(new Date(at).getDate())}.${pad(new Date(at).getMonth() + 1)}`) : t('бүгін')}</Text>
+                      <Text exact size={11} weight="semibold" tracking={0} color="ink3">{atW ? (atW.toDateString() === today ? t('бүгін') : `${pad(atW.getDate())}.${pad(atW.getMonth() + 1)}`) : t('бүгін')}</Text>
                     </View>
                   ) : (
                     <View style={[s.stamp, { width: z(48), height: z(48), borderColor: c.line, backgroundColor: c[photoBg[vm.kind]] }]}>
@@ -148,7 +182,7 @@ export function ScanDone({ vm, out, venue }: { vm: PackVM; out: RedeemOut; venue
         )}
       </View>
       <Sheet open={rate} onClose={() => setRate(false)} bg="dBg" corner={28}>
-        {rate ? <RateBody vm={vm} venue={venue} at={new Date()} onClose={() => setRate(false)} onDone={() => { setRate(false); setRated(true); }} /> : null}
+        {rate ? <RateBody vm={vm} venue={out.confirm?.venue || venue} at={new Date()} onClose={() => setRate(false)} onDone={() => { setRate(false); setRated(true); }} /> : null}
       </Sheet>
     </View>
     </TextScale.Provider>

@@ -33,7 +33,8 @@ export default function Complaints() {
                     {c.reply && <div className="t-s" style={{ background: "var(--bg-subtle)", borderRadius: 10, padding: "8px 12px" }}>{c.reply}</div>}
                     {c.status === "new" ? (
                       <div className="row wrap">
-                        <button className="btn primary s" onClick={() => setAct({ c, a: "refund" })}>{L("Бірлікті қайтару", "Вернуть единицу")}</button>
+                        {c.usedAt ? <button className="btn primary s" onClick={() => setAct({ c, a: "refund" })}>{L("Бірлікті қайтару", "Вернуть единицу")}</button>
+                          : c.reason === "refused" ? <Chip tone="blue">{L("Бірлік шегерілмеген · мерзім +7 күн", "Единица не списывалась · срок +7 дн.")}</Chip> : null}
                         <button className="btn secondary s" onClick={() => setAct({ c, a: "reject" })}>{L("Бас тарту", "Отказать")}</button>
                         <span className={`t-cap row ${hrs < 6 ? "cr" : "c3"}`} style={{ gap: 4 }}><Clock size={12} />{L(`${hrs} сағ қалды`, `осталось ${hrs} ч`)}</span>
                       </div>

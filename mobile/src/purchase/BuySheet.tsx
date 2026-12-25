@@ -37,6 +37,8 @@ import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
 import { Toggle } from '@/ui/Toggle';
 import { sc, usePageScale } from '@/ui/scale';
+import { useCity } from '@/location/city';
+import { cityKey, cityLabel } from '@/onboarding/cities';
 import { HalykLogo, HalykMark, Mastercard, Visa } from './logos';
 import { newKey, payError, paymentStatus, startPurchase, testConfirm, useBonus, useCards, usePayConfig, type GiftReq, type Method, type PayResult } from './api';
 import { RollNumber } from '@/ui/RollNumber';
@@ -44,7 +46,7 @@ import { isSafeUrl } from '@/lib/safeUrl';
 import { fmtFull, fmtNational, maskPhone, nationalDigits } from '@/lib/phone';
 import { BigButton } from '@/profile/ui';
 
-type Offer = { slug: string; name: string; venueName: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
+type Offer = { slug: string; name: string; venueName: string; venueCity?: string; kind: Kind; photo: string | null; validDays: number; qtyWord: string; installment: number[] | null };
 type Size = { units: number; price: number; old: number };
 type Paid = Extract<PayResult, { status: 'paid' }>;
 /** Duet 2 · 26 (Figma 916:4652 / 4810 / 4965 / 5094): form.err — сол парақтағы қате жолағы (v3-e); paid — сол парақта «Төленді» (v3-b);
@@ -67,6 +69,8 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
   const { c } = useTheme();
   const k = usePageScale();
   const { t, tt, lang } = useT();
+  const [userCity] = useCity();
+  const otherCity = Boolean(offer.venueCity && cityKey(offer.venueCity) !== cityKey(userCity));
   const ins = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const qc = useQueryClient();
@@ -366,6 +370,14 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
                 extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады') : null].filter(Boolean).join('. ')}
               </Text>
             )}
+            {otherCity ? (
+              <View testID="buy-other-city" style={[s.row, { gap: z(10), padding: z(12), borderRadius: z(14), backgroundColor: c.warningSoft }]}>
+                <Icon name="info" size={z(18)} color="warning" />
+                <Text type="caption" color="warning" style={{ flex: 1 }}>
+                  {tt('Назар аударыңыз: бұл мекеме {0} қаласында орналасқан.', [t(cityLabel(offer.venueCity))])}
+                </Text>
+              </View>
+            ) : null}
             <Button title={stage.k === 'busy' ? stage.text : tt('Төлеу · {0}', [money(total)])} loading={stage.k === 'busy'} onPress={() => void pay()} testID="pay-submit" />
             {stage.k === 'busy' && stage.bank ? (
               <View style={[s.row, { gap: z(8) }]}>

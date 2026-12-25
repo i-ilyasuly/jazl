@@ -21,9 +21,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { useLocation } from '@/location/LocationProvider';
+import { useCity } from '@/location/city';
+import { cityKey, cityLabel } from '@/onboarding/cities';
 import { useCatalogModel, useCatalog } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { closedText, dailyHours, discountOf, fmtKm, isOpen, packTexts, productLine, unitWord, untilText } from '@/catalog/model';
+import { buildOfferVM, closedText, dailyHours, discountOf, fmtKm, isOpen, packTexts, productLine, unitWord, untilText } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
 import { content, decimal, money, useT } from '@/i18n';
@@ -80,9 +83,11 @@ export default function OfferScreen() {
   const { requireAuth } = useAuth();
   const cat = useCatalog();
   const { model } = useCatalogModel();
+  const { coords } = useLocation();
+  const [userCity] = useCity();
   const raw = cat.data?.offers.find((o) => o.slug === slug);
   const venue = cat.data?.venues.find((v) => v.slug === raw?.venueSlug);
-  const vm = model?.offers.find((o) => o.slug === slug);
+  const vm = model?.offers.find((o) => o.slug === slug) ?? (raw && venue ? buildOfferVM(raw, venue, lang, coords) : undefined);
   const vvm = model?.venues.find((v) => v.slug === raw?.venueSlug);
   const packs = usePacks();
   const mine = activePacks(packs.data).find((p) => p.offerSlug === slug);
@@ -97,7 +102,7 @@ export default function OfferScreen() {
   const toggleFav = useToggleFavorite();
   const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<ReviewsData>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
-  const sizes = useMemo(() => sizesOf(raw, true), [raw]);
+  const sizes = sizesOf(raw, true);
   // Төменгі панель: жиек 1 + 12 + батырма 52 + астыңғы шегініс (Figma 34 — қауіпсіз аймақпен бірге)
   const padB = Math.max(ins.bottom, sc(34, k));
   const barH = 1 + sc(12 + 52, k) + padB;
@@ -132,6 +137,19 @@ export default function OfferScreen() {
   }, [nav]);
 
   if (!raw || !vm) {
+    if (cat.data && !cat.isLoading) {
+      return (
+        <View style={{ flex: 1, backgroundColor: c.dBg, justifyContent: 'center', alignItems: 'center', paddingHorizontal: sc(24, k), gap: sc(14, k) }} testID="offer-unavailable">
+          <ParallaxBar y={px.y} from={1e6} top={ins.top} title="" onBack={goBack} idPrefix="offer" k={k} />
+          <Icon name="info" size={sc(40, k)} color="ink3" />
+          <Text type="h2" align="center">{t('Ұсыныс уақытша қолжетімсіз')}</Text>
+          <Text type="body" color="ink2" align="center">{t('Сатып алған пакеттеріңіз «Пакеттерім» бөлімінде қалады.')}</Text>
+          <View style={{ alignSelf: 'stretch', maxWidth: sc(240, k), marginTop: sc(4, k) }}>
+            <Button title={t('Артқа')} onPress={goBack} testID="offer-unavailable-back" />
+          </View>
+        </View>
+      );
+    }
     return (
       <View style={{ flex: 1, backgroundColor: c.dBg }} testID="offer-loading">
         {/* Қаңқа нақты беттің пішінімен (Reacticx Shimmer сабағы): фото · атау · мета · баға · мерзім · 3 өлшем · бөліп төлеу (қосулы болса) —
@@ -288,6 +306,14 @@ export default function OfferScreen() {
               </View>
             ) : null}
           </View>
+          {venue?.city && cityKey(venue.city) !== cityKey(userCity) ? (
+            <View testID="offer-other-city" style={[S.row, { gap: sc(10, k), padding: sc(12, k), borderRadius: sc(14, k), backgroundColor: c.warningSoft }]}>
+              <Icon name="info" size={sc(18, k)} color="warning" />
+              <Text type="caption" color="warning" style={{ flex: 1 }}>
+                {tt('Назар аударыңыз: бұл мекеме {0} қаласында орналасқан.', [t(cityLabel(venue.city))])}
+              </Text>
+            </View>
+          ) : null}
           {mine ? (
             <ActivePack left={mine.unitsLeft} total={mine.unitsTotal} meta={tt('{0}-тен {1} {2} қалды · мерзімі {3} күн', [mine.unitsTotal, mine.unitsLeft, unitWord(raw.unitName, mine.unitsLeft, lang), daysLeft(mine.validUntil)])} />
           ) : (
@@ -431,7 +457,7 @@ export default function OfferScreen() {
           </View>
         </Sheet>
       ) : null}
-      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size}
+      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, venueCity: venue?.city, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size}
         fromPackId={mine?.id} carry={{ n: left, word: unitWord(raw.unitName, left, lang) }} />
       </> : null}
       {useSheet}

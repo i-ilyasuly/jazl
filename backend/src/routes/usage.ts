@@ -19,6 +19,7 @@ import { branchStatus, todayHours } from "../hours.js";
 import { inOffPeak, type OffPeakT } from "../offpeak.js";
 import { takeValue, unitPrice as unitPriceOf } from "../value.js";
 import { iikoCancel, iikoEnqueue, kickIiko } from "../iiko/index.js";
+import { pruneUnusedPackRating } from "../venueScore.js";
 import { bookingsOf, busySlots, capacityOf, closedKey, fits, isClosedPlan, LIVE, lockVenue, newCode, returnUnit, serviceMs, settlePlans, type OrderRow as DbOrder } from "../orders.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -153,7 +154,18 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (ss && units !== ss.s.units) return c.json({ ok: false, error: "units_mismatch", expectedUnits: ss.s.units }, 409);
     const branchId = ss ? ss.s.branchId : stk ? stk.branchId : (q as { branchId: string }).branchId;
     const prev = await db.select().from(redemptions).where(and(eq(redemptions.packId, b.data.packId), eq(redemptions.idempotencyKey, b.data.idempotencyKey))).limit(1);
-    if (prev[0]) { const [rc] = await db.select({ id: receipts.id, no: receipts.no }).from(receipts).where(and(eq(receipts.packId, b.data.packId), eq(receipts.kind, "use"), sql`${receipts.internal}->>'redemptionId' = ${prev[0].id}`)).limit(1); return c.json({ ok: true, repeated: true, receipt: rc ? { id: rc.id, no: "MD-" + rc.no } : null }); }
+    if (prev[0]) {
+      const [rc] = await db.select({ id: receipts.id, no: receipts.no }).from(receipts).where(and(eq(receipts.packId, b.data.packId), eq(receipts.kind, "use"), sql`${receipts.internal}->>'redemptionId' = ${prev[0].id}`)).limit(1);
+      const [pk] = await db.select({ left: packs.unitsLeft }).from(packs).where(eq(packs.id, b.data.packId)).limit(1);
+      const [pbr] = await db.select({ address: branches.address, venue: venues.name }).from(branches).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(branches.id, prev[0].branchId)).limit(1);
+      const at = prev[0].createdAt;
+      return c.json({
+        ok: true, repeated: true, left: pk?.left ?? 0, units: prev[0].units,
+        at: at.toISOString(), address: pbr?.address ?? null,
+        receipt: rc ? { id: rc.id, no: "MD-" + rc.no } : null,
+        ...(q.kind === "sticker" ? { confirm: { at: at.toISOString(), until: new Date(at.getTime() + 5 * 60_000).toISOString(), venue: pbr?.venue ?? "", address: pbr?.address ?? "" } } : {}),
+      });
+    }
     const [br] = await db.select({ b: branches, v: venues }).from(branches).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(branches.id, branchId)).limit(1);
     if (!br || !br.b.active) return c.json({ ok: false, error: "branch_not_found" }, 404);
     const bs = branchStatus(br.b);
@@ -184,14 +196,14 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         const [rd] = await tx.insert(redemptions).values({ packId: p.id, branchId, units, idempotencyKey: b.data.idempotencyKey, cashierId: ss?.s.createdBy ?? null, amount: p.amount, feePct: p.feePct }).returning();
         if (ss) await tx.update(qrSessions).set({ redemptionId: rd.id }).where(eq(qrSessions.id, ss.s.id));
         await tx.insert(packEvents).values({ packId: p.id, type: "use", unitsDelta: -units, meta: { via: "scan", qr: q.kind, branchId, redemptionId: rd.id } });
-        const now = new Date();
+        const at = rd.createdAt;
         const [rc] = await tx.insert(receipts).values({ kind: "use", userId: user.id, packId: p.id, venueId: br.v.id, branchId, total: p.amount,
-          public: { title: units > 1 ? `${units} бірлік пайдаланылды` : "Бірлік пайдаланылды", status: "Расталды", dateLocal: almaty(now), seller: { name: br.v.name, address: br.b.address, bin: null },
+          public: { title: units > 1 ? `${units} бірлік пайдаланылды` : "Бірлік пайдаланылды", status: "Расталды", dateLocal: almaty(at), seller: { name: br.v.name, address: br.b.address, bin: null },
             item: { title: p.title, units, unitName: p.unitName, pricePerUnit: p.unitPrice }, left: p.left, via: q.kind === "amount" ? "Банк терминалының QR-ы" : q.kind === "sticker" ? "Мекеме жапсырмасы" : "Кассадағы Medeo QR", extra: ss && ss.s.extra ? { amount: ss.s.extra, note: "кассада бөлек төленеді" } : null },
           internal: { version: 1, redemptionId: rd.id, ...meta(c, user), item: { title: p.title, units, unitName: p.unitName, packSlug: p.slug },
-            fulfillment: { type: "scan", slot: null, code: null, branchId, qr: q.kind, qrAmount: q.kind === "amount" ? q.amount : null, sessionId: ss?.s.id ?? null, cashierId: ss?.s.createdBy ?? null, extra: ss?.s.extra ?? 0 }, status: { current: "done", history: [{ status: "done", at: now }] }, unitsLeftAfter: p.left, rating: null } }).returning();
+            fulfillment: { type: "scan", slot: null, code: null, branchId, qr: q.kind, qrAmount: q.kind === "amount" ? q.amount : null, sessionId: ss?.s.id ?? null, cashierId: ss?.s.createdBy ?? null, extra: ss?.s.extra ?? 0 }, status: { current: "done", history: [{ status: "done", at }] }, unitsLeftAfter: p.left, rating: null } }).returning();
         // Жапсырмамен қолданғанда клиент кассирге «тірі растау» экранын көрсетеді: уақыты мен мерзімі (5 мин) серверден
-        return { left: p.left, units, receipt: { id: rc.id, no: "MD-" + rc.no }, rid: rd.id, settled, ...(q.kind === "sticker" ? { confirm: { at: now.toISOString(), until: new Date(now.getTime() + 5 * 60_000).toISOString(), venue: br.v.name, address: br.b.address } } : {}) };
+        return { left: p.left, units, at: at.toISOString(), address: br.b.address, receipt: { id: rc.id, no: "MD-" + rc.no }, rid: rd.id, settled, ...(q.kind === "sticker" ? { confirm: { at: at.toISOString(), until: new Date(at.getTime() + 5 * 60_000).toISOString(), venue: br.v.name, address: br.b.address } } : {}) };
       });
       const { rid, settled, ...res } = out;
       await notify?.used(rid, res.receipt.no);
@@ -406,6 +418,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.execute(sql`update app.packs set units_left = units_left + ${rd.units}, status = case when status = 'used' then 'active' else status end where id = ${rd.pack_id}`);
         await tx.insert(packEvents).values({ packId: rd.pack_id, type: "use_cancelled", unitsDelta: rd.units, meta: { redemptionId: rd.id, by: staff.id } });
         await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${staff.id}::text)) where internal->>'redemptionId' = ${rd.id}`);
+        await pruneUnusedPackRating(tx, rd.pack_id);
         return { returned: rd.units };
       });
       await iikoCancel(db, cfg, "redemption", c.req.param("id")); kickIiko(db, cfg);

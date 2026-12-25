@@ -72,6 +72,7 @@ function PackPage({ k }: { k: number }) {
   const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain' | 'why'>(rateParam === '1' ? 'more' : null);
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [nowMs] = useState(() => Date.now());
   const padB = Math.max(ins.bottom, z(34));
   const barH = 1 + z(12) + z(52) + padB;
 
@@ -262,6 +263,10 @@ function PackPage({ k }: { k: number }) {
               <Row last testID="pack-complain" title={t('Мекеме қабылдамады ма?')} sub={t('Мәселе туралы жазу')} onPress={() => setSheet('complain')} />
             </View>
           </>
+        ) : (st === 'used' || st === 'expired') && nowMs - Date.parse(pack.usedAt ?? pack.validUntil) <= 7 * 86_400_000 ? (
+          <View style={[card16, { paddingVertical: z(4) }]}>
+            <Row last testID="pack-complain" title={t('Мәселе болды ма?')} sub={t('Мәселе туралы жазу')} onPress={() => setSheet('complain')} />
+          </View>
         ) : null}
       </ScrollView>
 
@@ -432,25 +437,56 @@ function History({ events, unitWord, loading }: { events: PackEvent[] | undefine
   );
 }
 
-/** «Мекеме қабылдамады ма?» — мекемеге шағым (24 сағатта жауап; қабылдамаса — ақша қайтарылады) */
+const REASONS = [
+  ['refused', 'Қабылдамады'],
+  ['wrong_charge', 'Артық шегерді'],
+  ['quality', 'Сапасы нашар'],
+] as const;
+
+/** «Мекеме қабылдамады ма?» — мекемеге шағым (24 сағатта жауап; қабылдамаса — мерзім +7 күн) */
 function Complain({ open, packId, onClose }: { open: boolean; packId: string; onClose: () => void }) {
   const { c } = useTheme();
-  const { t } = useT();
+  const { t, tt } = useT();
   const k = usePageScale();
   const toast = useToast();
+  const refresh = useRefreshPacks();
+  const [reason, setReason] = useState<(typeof REASONS)[number][0]>('refused');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
-    try { await api.post('/v1/complaints', { packId, reason: 'refused', text: text.trim() }); setText(''); onClose(); haptic.success(); toast(t('Шағым жіберілді. Мекеме 24 сағатта жауап береді')); }
-    catch (e) { haptic.error(); toast(t(e instanceof ApiError && e.code === 'already_open' ? 'Бұл пакет бойынша шағым қаралуда' : 'Жіберілмеді. Қайталап көріңіз'), 'error'); }
-    finally { setBusy(false); }
+    try {
+      const r = await api.post<{ extended?: number }>('/v1/complaints', { packId, reason, text: text.trim() });
+      setText('');
+      setReason('refused');
+      void refresh();
+      onClose();
+      haptic.success();
+      toast(r.extended && r.extended > 0
+        ? tt('Шағым жіберілді. Пакет мерзімі +{0} күнге ұзартылды', [r.extended])
+        : t('Шағым жіберілді. Мекеме 24 сағатта жауап береді'));
+    } catch (e) {
+      haptic.error();
+      toast(t(e instanceof ApiError && e.code === 'already_open' ? 'Бұл пакет бойынша шағым қаралуда' : e instanceof ApiError && e.code === 'pack_not_paid' ? 'Бұл пакет төленбеген' : 'Жіберілмеді. Қайталап көріңіз'), 'error');
+    } finally { setBusy(false); }
   };
   return (
     <Sheet open={open} onClose={() => { if (!busy) onClose(); }}>
       <View style={{ gap: sc(12, k) }} testID="complain-sheet">
-        <Text type="h2">{t('Мекеме қабылдамады ма?')}</Text>
-        <Text type="body" color="ink2">{t('Не болғанын жазыңыз. Мекеме 24 сағатта жауап береді; шешілмесе — Medeo ақшаны қайтарады.')}</Text>
+        <Text type="h2">{t('Мәселе туралы жазу')}</Text>
+        <Text type="body" color="ink2">{t('Не болғанын жазыңыз. Мекеме 24 сағатта жауап береді; шешілмесе — Medeo қарайды.')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sc(8, k) }}>
+          {REASONS.map(([key, label]) => {
+            const on = reason === key;
+            return (
+              <Pressable key={key} testID={`complain-reason-${key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.97}
+                onPress={() => { haptic.selection(); setReason(key); }}
+                style={{ paddingHorizontal: sc(14, k), paddingVertical: sc(8, k), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : c.dSurface }}>
+                <Text exact size={14} weight="medium" color={on ? 'accentInk' : 'ink'}>{t(label)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <TextInput testID="complain-text" value={text} onChangeText={setText} multiline maxLength={500} placeholder={t('Мысалы: кассир Medeo пакетін қабылдамады')} placeholderTextColor={c.ink3}
           style={[s.input, { minHeight: sc(110, k), borderRadius: sc(12, k), padding: sc(14, k), fontSize: sc(15, k), backgroundColor: c.dSurface, color: c.ink }]} />
         <Button testID="complain-send" loading={busy} disabled={busy || text.trim().length < 5} title={t('Жіберу')} onPress={() => void send()} />

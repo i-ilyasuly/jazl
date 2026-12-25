@@ -291,8 +291,15 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     toVenue: async (venueId: string, text: string) => { const to = await staff(venueId, ["owner"]); await sendAll(to, { text: `✉️ Medeo: ${text}`, button: { text: L("Ашу", "Открыть"), start: "v_home" } }); return to.length; },
     toUser: async (userId: string, text: string, start?: string) => {
       const [u] = await rows<{ tg: string; uid?: string }>(sql`select telegram_id as tg, id as uid from app.users where id = ${userId}`);
-      if (u) await send({ chatId: Number(u.tg), userId: u.uid, text: `✉️ Medeo: ${text}`, ...(start ? { button: { text: L("Ашу", "Открыть"), start } } : {}) }).catch(() => null);
+      if (u) await send({ chatId: Number(u.tg), userId: u.uid, text: `✉️ Medeo: ${text}`, ...(start ? { button: { text: L("Ашу", "Открыть", "Open"), start } } : {}) }).catch(() => null);
     },
+    /** Клиентке: қолдау қызметі PIN-кодты тастады */
+    pinReset: (userId: string) => safe("pinReset", async () => {
+      const [u] = await rows<{ tg: string | null; uid: string }>(sql`select telegram_id as tg, id as uid from app.users where id = ${userId}`);
+      if (u) await send({ chatId: Number(u.tg ?? 0), userId: u.uid, text: L("🔓 Қолдау қызметі өтінішіңіз бойынша PIN-кодыңызды тастады. Қаласаңыз, «Қауіпсіздік» бөлімінде жаңасын қоя аласыз. Бұл сіз емес болсаңыз — қолдауға хабарласыңыз.",
+        "🔓 Поддержка сбросила ваш PIN-код по вашему обращению. При желании задайте новый в разделе «Безопасность». Если это были не вы — свяжитесь с поддержкой.",
+        "🔓 Support reset your PIN as requested. You can set a new one in Security anytime. If this wasn't you, please contact support.") });
+    }),
     /** Мекемеге: ұсыныс тексерілді (жарияланды / түзету керек / тоқтатылды) */
     offerReviewed: (offerId: string, result: "approved" | "fix" | "stopped", note?: string) => safe("offerReviewed", async () => {
       const [o] = await rows<{ venue_id: string; title: string }>(sql`select venue_id, title from app.offers where id = ${offerId}`);

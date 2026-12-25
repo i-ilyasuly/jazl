@@ -167,10 +167,19 @@ d("Жаңа мүмкіндіктер", () => {
     await q("update app.offers set price = price - 500 where slug='doner'");
   });
 
-  it("комиссия деңгейі: рейтинг 4,8 + 25 пікір → 8%; жаңа қолдану 8%-бен, ескісі өзгермейді; Басқару қойғаны басым", async () => {
+  it("комиссия деңгейі: рейтинг 4,8 + 20 бірегей клиент пікірі → 8%; жаңа қолдану 8%-бен, ескісі өзгермейді; Басқару қойғаны басым", async () => {
     const p = (await buy({}, 906)).pack.id;
     await pj("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 906);
-    await q("update app.venues set rating = 4.8, reviews_count = 25, fee_pct = null where slug='damdi'");
+    const vRow = (await q("select id from app.venues where slug='damdi'"))[0].id as string;
+    const oRow = (await q("select id from app.offers where slug='doner'"))[0].id as string;
+    const uIds: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const uid = (await q("insert into app.users (telegram_id, first_name) values ($1, $2) on conflict (telegram_id) do update set first_name=excluded.first_name returning id", [9500 + i, "U" + i]))[0].id as string;
+      const pk = (await q("insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, value_total, valid_until, status) values ($1, $2, 1, 0, 1000, 1000, now() + interval '30 days', 'used') returning id", [uid, oRow]))[0].id as string;
+      await q("insert into app.ratings (user_id, venue_id, pack_id, stars) values ($1, $2, $3, $4)", [uid, vRow, pk, i < 16 ? 5 : 4]);
+      uIds.push(uid);
+    }
+    await q("update app.venues set rating = 4.8, reviews_count = 20, fee_pct = null where slug='damdi'");
     await refreshVenueScores(dbh.db, cfg);
     expect((await q("select auto_fee_pct from app.venues where slug='damdi'"))[0].auto_fee_pct).toBe(8);
     await pj("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 906);
@@ -178,6 +187,9 @@ d("Жаңа мүмкіндіктер", () => {
     await q("update app.venues set fee_pct = 7 where slug='damdi'");
     await pj("/v1/redeem", { packId: p, qr: makeDynamicQr(TOKEN, damdi, 1).payload, units: 1, idempotencyKey: key() }, 906);
     expect((await q("select fee_pct from app.redemptions where pack_id=$1 order by created_at desc limit 1", [p]))[0].fee_pct).toBe(7);
+    await q("delete from app.ratings where user_id = any($1::uuid[])", [uIds]);
+    await q("delete from app.packs where user_id = any($1::uuid[])", [uIds]);
+    await q("delete from app.users where id = any($1::uuid[])", [uIds]);
     await q("update app.venues set fee_pct = null, rating = null, reviews_count = 0, auto_fee_pct = null where slug='damdi'");
   });
 

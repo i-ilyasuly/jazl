@@ -157,7 +157,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
 
   r.get("/packs", async (c) => {
     const user = c.get("user");
-    const rows = await db.select({ p: packs, o: offers }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id))
+    const rows = await db.select({ p: packs, o: offers, v: venues }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(venues, eq(offers.venueId, venues.id))
       .where(and(eq(packs.userId, user.id), inArray(packs.status, ["active", "used", "expired"]))).orderBy(desc(packs.createdAt));
     const ids = rows.map((x) => x.p.id);
     const rcs = ids.length ? await db.select({ id: receipts.id, no: receipts.no, packId: receipts.packId }).from(receipts).where(and(inArray(receipts.packId, ids), eq(receipts.kind, "purchase"))) : [];
@@ -172,8 +172,8 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const rate = ids.length ? (await db.execute(sql`select p.id as pack_id, (select stars::int from app.ratings r where r.pack_id = p.id and r.user_id = ${user.id} limit 1) as stars,
         (select max(at) from (select created_at as at from app.redemptions where pack_id = p.id and cancelled_at is null union all select created_at from app.orders where pack_id = p.id and status = 'done') u) as used_at
       from app.packs p where p.id in ${ids}`)).rows as { pack_id: string; stars: number | null; used_at: Date | string | null }[] : [];
-    return c.json({ ok: true, packs: rows.map(({ p, o }) => { const rt = rate.find((x) => x.pack_id === p.id);
-      return { ...packDto(p, o.slug, rcs.find((x) => x.packId === p.id)), extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null,
+    return c.json({ ok: true, packs: rows.map(({ p, o, v }) => { const rt = rate.find((x) => x.pack_id === p.id);
+      return { ...packDto(p, o, v, rcs.find((x) => x.packId === p.id)), extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null,
         burned: Number(burns.find((x) => x.pack_id === p.id)?.n ?? 0), rebuyClosed: closed.has(p.id) }; }) });
   });
 
@@ -389,18 +389,30 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
 }
 
 type PackRow = typeof packs.$inferSelect;
-function packDto(p: PackRow, offerSlug: string, rc?: { id: string; no: number }) {
-  return { id: p.id, offerSlug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
+type OfferRow = typeof offers.$inferSelect;
+type VenueRow = typeof venues.$inferSelect;
+function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: number }) {
+  const d = (o.details ?? {}) as { packName?: string | null; packNameRu?: string | null; packNameEn?: string | null };
+  const r = (o.rules ?? {}) as { planOnly?: boolean; preorder?: boolean };
+  return { id: p.id, offerSlug: o.slug, unitsTotal: p.unitsTotal, unitsLeft: p.unitsLeft, pricePaid: p.pricePaid, validUntil: p.validUntil, status: packStatusNow(p), source: p.source, freeExtendUsed: p.freeExtendUsed, createdAt: p.createdAt, autoRenew: p.autoRenew, offPeak: p.offPeak ?? null,
     /** Мерзімі өткен бірлікпен не болады: none — күйеді, venue | any — құны бонусқа жазылады (сатылғандағы шарт) */
     bonusScope: p.bonusScope,
-    receipt: rc ? { id: rc.id, no: receiptNo(rc.no) } : null };
+    receipt: rc ? { id: rc.id, no: receiptNo(rc.no) } : null,
+    /** Мекеме/ұсыныс паузада не жабылған болса да бұрын сатылған пакет өз атауымен, мекемесімен және ережесімен жұмыс істейді */
+    offer: {
+      title: o.title, titleRu: o.titleRu ?? null, titleEn: o.titleEn ?? null,
+      packName: d.packName ?? null, packNameRu: d.packNameRu ?? null, packNameEn: d.packNameEn ?? null,
+      kind: o.kind, unitName: o.unitName, photo: o.photos?.[0] ?? null, price: o.price, regularUnitPrice: o.regularUnitPrice,
+      status: o.status, planOnly: Boolean(r.planOnly), preorder: r.preorder !== false,
+      venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status,
+    } };
 }
 
 async function packAndReceipt(db: Db, userId: string, packId: string) {
-  const [row] = await db.select({ p: packs, o: offers }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(and(eq(packs.id, packId), eq(packs.userId, userId))).limit(1);
+  const [row] = await db.select({ p: packs, o: offers, v: venues }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).innerJoin(venues, eq(offers.venueId, venues.id)).where(and(eq(packs.id, packId), eq(packs.userId, userId))).limit(1);
   const [rc] = await db.select().from(receipts).where(and(eq(receipts.packId, packId), eq(receipts.kind, "purchase"))).limit(1);
   return {
-    pack: packDto(row.p, row.o.slug, rc ? { id: rc.id, no: rc.no } : undefined),
+    pack: packDto(row.p, row.o, row.v, rc ? { id: rc.id, no: rc.no } : undefined),
     receipt: rc ? { id: rc.id, no: receiptNo(rc.no), kind: rc.kind, total: rc.total, currency: rc.currency, createdAt: rc.createdAt, ...(rc.public as object) } : null,
   };
 }

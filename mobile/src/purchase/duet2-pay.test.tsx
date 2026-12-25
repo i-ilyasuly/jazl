@@ -24,6 +24,7 @@ jest.mock('@/lib/prefs', () => ({ prefs: { get: jest.fn(() => Promise.resolve('7
 let mockN = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockN).padStart(12, '0')}` }));
 jest.mock('@/lib/track', () => ({ track: jest.fn() }));
+jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'guest', user: null, updateMe: jest.fn() }) }));
 
 const mockStart = jest.fn();
 const mockStatus = jest.fn();

@@ -16,6 +16,13 @@ import { useFeature } from '@/lib/features';
 import { lastPacks, readPacks, savePacks } from './cache';
 import type { Holiday, OffPeak } from './hours';
 
+export type PackOfferMeta = {
+  title: string; titleRu?: string | null; titleEn?: string | null;
+  packName?: string | null; packNameRu?: string | null; packNameEn?: string | null;
+  kind: 'food' | 'coffee' | 'hair'; unitName: string; photo?: string | null; price: number; regularUnitPrice?: number;
+  status: string; planOnly?: boolean; preorder?: boolean;
+  venueSlug: string; venueName: string; venueCity?: string; venueStatus?: string;
+};
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; validUntil: string;
   status: 'active' | 'used' | 'expired'; source: string; createdAt: string;
@@ -24,6 +31,7 @@ export type Pack = {
   /** Мерзімі өткен бірлік не болады: none — күйеді, venue / any — Medeo бонусына айналады (сатып алғандағы шарт) */
   bonusScope?: 'none' | 'venue' | 'any'; /** күйген бірлік саны */ burned?: number; /** қайта алу дәл қазір жабық (ұсыныс жабылған, шегі толған) */ rebuyClosed?: boolean;
   /** Бос сағатпен алынған пакет: тек осы терезеде, тек жоспармен (сатып алғандағы шарт) */ offPeak?: OffPeak | null;
+  /** Пакеттің өз ұсыныс/мекеме дерегі (паузадағы не жабылған ұсыныстар үшін) */ offer?: PackOfferMeta;
 };
 export type PackEvent = { id: string; type: string; units: number; at: string; price: number | null; days: number | null; orderNo: number | null; scheduledAt: string | null; via: string | null };
 export type Order = {
@@ -143,7 +151,8 @@ export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toSt
 export type QrInfo = { kind: 'dynamic' | 'static' | 'amount'; sticker: boolean; venue: { slug: string; name: string }; branch: { id: string; address: string }; units: number | null; offer: { slug: string; title: string } | null; amount: number | null; valid: boolean; expired: boolean };
 export const resolveQr = (qr: string) => api.post<QrInfo>('/v1/qr/resolve', { qr });
 export const qrByCode = (code: string) => api.post<{ qr: string }>('/v1/qr/code', { code }).then((r) => r.qr);
-export type RedeemOut = { repeated: boolean; left: number; units: number; receipt: { id: string; no: string } | null };
+export type RedeemConfirm = { at: string; until: string; venue: string; address: string };
+export type RedeemOut = { repeated: boolean; left: number; units: number; at?: string; address?: string | null; confirm?: RedeemConfirm; receipt: { id: string; no: string } | null };
 export const redeem = (b: { packId: string; qr: string; units: number; idempotencyKey: string }) => api.post<RedeemOut>('/v1/redeem', b, { headers: pinHeaders() });
 export type OrderOut = { order: Order; left: number; receipt: { id: string; no: string } };
 /** moveFrom — ауыстырылатын жоспар: сервер ескісін жауып, жаңасын сол бірлікпен бір әрекетте жасайды (соңғы бірлікпен де болады) */

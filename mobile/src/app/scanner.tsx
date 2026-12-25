@@ -171,7 +171,7 @@ export default function Scanner() {
   };
 
   // Duet 2 · 10 v2-c «Дайын!» + 28 v3-l бағалау парағы (packs/ScanDone)
-  if (stage.k === 'done') return <ScanDone vm={stage.vm} out={stage.out} venue={stage.info.venue.name} />;
+  if (stage.k === 'done') return <ScanDone vm={stage.vm} out={stage.out} venue={stage.info.venue.name} address={stage.info.branch.address} />;
 
   // Рұқсат бұрын берілсе (lib/camera — қосымша ашылғанда білінген) — хук жауабын күтпей бірден камера
   const showCam = (perm ? perm.granted : cameraGranted() === true) && Platform.OS !== 'web';

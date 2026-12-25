@@ -39,12 +39,12 @@ export default function Cashier() {
             )}
             <div className="field"><span>{L("Клиенттің пакеті", "Пакет клиента")}</span>
               <Load q={offers} skeleton={<Skeleton rows={3} />}>{(list) => {
-                const act = list.filter((o) => o.status === "active" || o.status === "paused");
+                const act = list.filter((o) => o.status === "active" || o.status === "paused" || (o.status === "ended" && (o.activePacks ?? 0) > 0));
                 return act.length ? (
                   <div className="col" style={{ gap: 8 }}>{act.map((o) => (
                     <button key={o.id} disabled={!!sess} onClick={() => setOffer(o.id)} className="row" style={{ padding: 12, borderRadius: 12, textAlign: "left", background: offerId === o.id ? "var(--blue-soft)" : "var(--bg-surface)", border: `1px solid ${offerId === o.id ? "var(--blue)" : "var(--border)"}` }}>
                       <div className="avatar" style={{ borderRadius: 10 }}>{o.photo ? <img src={o.photo} alt="" /> : <QrCode size={16} />}</div>
-                      <div className="grow"><div className="t-strong t-s">{o.title}</div><div className="t-cap c3">{money(o.unitPrice)} / {o.unitName}</div></div>
+                      <div className="grow"><div className="t-strong t-s">{o.title}</div><div className="t-cap c3">{money(o.unitPrice)} / {o.unitName}{o.status === "ended" ? ` · ${L("Аяқталған · белсенді пакеті бар", "Завершено · есть активные пакеты")}` : o.status === "paused" ? ` · ${L("Паузада", "На паузе")}` : ""}</div></div>
                     </button>
                   ))}</div>
                 ) : <div className="t-s c3">{L("Белсенді ұсыныс жоқ.", "Нет активных предложений.")}</div>;

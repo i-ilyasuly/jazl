@@ -142,6 +142,13 @@ function Form({ first, onSent }: { first: Application | null; onSent: (a: Applic
 
         {part("about", <>
           <Seg value={(d.kind ?? "") as Kind} onChange={(kind) => up({ kind })} items={[["food", L("Тағам", "Еда")], ["coffee", L("Кофе", "Кофе")], ["hair", L("Шаштараз", "Стрижки")]]} />
+          <Field label={L("Қала", "Город")}>
+            <select value={d.city ?? "karaganda"} onChange={(e) => up({ city: e.target.value })}>
+              <option value="karaganda">{L("Қарағанды", "Караганда")}</option>
+              <option value="astana">{L("Астана", "Астана")}</option>
+              <option value="almaty">{L("Алматы", "Алматы")}</option>
+            </select>
+          </Field>
           <Field label={L("Мекеме атауы", "Название заведения")} hint={L("Клиенттер осы атауды көреді", "Это название увидят клиенты")}><input maxLength={60} value={d.name ?? ""} onChange={(e) => up({ name: e.target.value })} placeholder="Dämdi Doner" /></Field>
           <Field label={L("Қысқаша сипаттама", "Краткое описание")} hint={`${L("Кемінде 20 таңба", "Не менее 20 символов")} · ${(d.about ?? "").trim().length}/120`}><textarea rows={2} maxLength={120} value={d.about ?? ""} onChange={(e) => up({ about: e.target.value })} placeholder={L("Мысалы: үй донері, лаваш, фирмалық соустар", "Например: домашний донер, лаваш, фирменные соусы")} /></Field>
           <Field label={L("Instagram немесе сайт (міндетті емес)", "Instagram или сайт (необязательно)")}><input maxLength={100} value={d.link ?? ""} onChange={(e) => up({ link: e.target.value })} placeholder="@damdi.doner" /></Field>

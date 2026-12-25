@@ -24,6 +24,7 @@ const mockCatalog = {
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useFocusEffect: jest.fn() }));
 jest.mock('@/location/LocationProvider', () => ({ useLocation: () => ({ perm: 'granted', asked: true, coords: { lat: 51.12, lng: 71.43 } }) }));
+jest.mock('@/location/city', () => ({ useCity: () => ['astana', jest.fn()] }));
 jest.mock('@/map/SafeMap', () => ({ MapCanvas: jest.requireActual('./MapCanvas.web').MapCanvas, mapAvailable: true }));
 jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'guest', user: null, updateMe: jest.fn() }) }));
 jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: jest.fn(() => Promise.resolve(mockCatalog)), post: jest.fn() } }));

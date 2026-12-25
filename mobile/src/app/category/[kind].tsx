@@ -13,11 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalogModel } from '@/catalog/api';
 import { SUB_KEYS } from '@/catalog/dict';
 import { useFavorites } from '@/catalog/favorites';
-import { sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
+import { inCity, sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import { MapFab, useFabScroll } from '@/ui/MapFab';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
+import { useCity } from '@/location/city';
 import { useLocation } from '@/location/LocationProvider';
 import { Nav } from '@/packs/parts';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -67,6 +68,7 @@ export default function CategoryScreen() {
   const { t } = useT();
   const ins = useSafeAreaInsets();
   const fab = useFabScroll();
+  const [city] = useCity();
   const { model } = useCatalogModel();
   const favs = useFavorites();
   const { coords } = useLocation();
@@ -77,7 +79,7 @@ export default function CategoryScreen() {
   const [f, setF] = useState<F>(NONE);
   const [sheet, setSheet] = useState(false);
 
-  const base = useMemo(() => (model?.offers ?? []).filter((o) => o.kind === kind), [model, kind]);
+  const base = useMemo(() => inCity(model?.offers ?? [], city).filter((o) => o.kind === kind), [model, city, kind]);
   const pass = (o: OfferVM, x: F) => (!x.price || o.price <= x.price) && (!x.dist || (o.km != null && o.km <= x.dist)) && o.discount >= x.save;
   const list = useMemo(() => {
     const qq = q.trim().toLowerCase();

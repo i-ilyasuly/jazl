@@ -28,7 +28,7 @@ export function googleError(e: unknown, link = false): { key: string; vals?: unk
 }
 
 /** Google терезесі. Клиент жауып тастаса — null (қате емес). */
-async function askGoogle(clientId: string): Promise<GoogleToken | null> {
+export async function askGoogle(clientId: string): Promise<GoogleToken | null> {
   const nonce = Crypto.randomUUID();
   try { return { idToken: await nativeGoogle!.idToken(clientId, nonce), nonce }; } catch (e) {
     if ((e as { code?: string }).code === 'ERR_GOOGLE_CANCELLED') return null;
@@ -72,5 +72,12 @@ export function useGoogle() {
     toast(t('Google байланды'));
   }), [run, t, toast]);
 
-  return { ready: Boolean(clientId), busy, login, link };
+  const verify = useCallback(async (): Promise<GoogleToken | null> => {
+    if (!clientId || busy) return null;
+    setBusy(true);
+    try { return await askGoogle(clientId); }
+    finally { setBusy(false); }
+  }, [clientId, busy]);
+
+  return { ready: Boolean(clientId), busy, login, link, verify };
 }

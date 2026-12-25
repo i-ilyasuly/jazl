@@ -14,7 +14,7 @@ import { FlatList, Linking, Platform, ScrollView, StyleSheet, TextInput, View, u
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCatalogModel } from '@/catalog/api';
-import { fmtKm, norm } from '@/catalog/model';
+import { fmtKm, inCity, norm } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
@@ -78,16 +78,16 @@ export default function MapScreen() {
   const hit = useMemo(() => {
     const s = norm(q).trim();
     if (!s) return null;
-    return new Set((model?.offers ?? []).filter((o) => norm(o.name).includes(s)).map((o) => o.venueSlug));
-  }, [model, q]);
+    return new Set(inCity(model?.offers ?? [], city).filter((o) => norm(o.name).includes(s)).map((o) => o.venueSlug));
+  }, [model, city, q]);
   // Орын белгісіз болса — «Танымал» (рейтинг), белгілі болса — «Жақыннан»
   const sort: Sort = sortPick === 'name' ? 'name' : sortPick === 'popular' || !coords ? 'popular' : 'near';
-  const pins: Pin[] = useMemo(() => (model?.venues ?? [])
+  const pins: Pin[] = useMemo(() => inCity(model?.venues ?? [], city)
     .filter((v) => v.branch?.lat != null && v.branch?.lng != null)
     .filter((v) => chip === 'all' || (chip === 'open' ? v.open === true : v.kind === chip))
     .filter((v) => !hit || hit.has(v.slug) || norm(v.name).includes(norm(q).trim()))
     .map((v) => ({ ...v, lat: v.branch!.lat!, lng: v.branch!.lng! }))
-    .sort(SORTERS[sort]), [model, chip, hit, q, sort]);
+    .sort(SORTERS[sort]), [model, city, chip, hit, q, sort]);
   const selIdx = Math.max(0, pins.findIndex((p) => p.slug === sel));
   const current = pins[selIdx] ?? null;
 

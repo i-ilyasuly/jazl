@@ -9,7 +9,7 @@ import { useCatalog } from '@/catalog/api';
 import { norm } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
-import { CITIES } from '@/onboarding/cities';
+import { CITIES, isCityOpen } from '@/onboarding/cities';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -52,21 +52,22 @@ export function CityBody({ value, onDone }: { value: string; onDone: (key: strin
       </View>
       <View accessibilityRole="radiogroup">
         {list.map((x) => {
-          const on = x.open && pick === x.key;
+          const open = isCityOpen(x.key, cat.data?.venues);
+          const on = open && pick === x.key;
           const n = count.get(x.key) ?? 0;
           return (
-            <Pressable key={x.key} testID={`city-pick-${x.key}`} disabled={!x.open} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !x.open }} scaleTo={0.99}
+            <Pressable key={x.key} testID={`city-pick-${x.key}`} disabled={!open} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: !open }} scaleTo={0.99}
               onPress={() => { haptic.selection(); setPick(x.key); }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), paddingHorizontal: z(4), paddingVertical: z(13) }}>
               <View style={{ flex: 1, gap: z(2) }}>
-                <Text exact size={16} weight="semibold" tracking={0} color={x.open ? 'ink' : 'ink2'}>{t(x.label)}</Text>
-                <Text exact size={13} tracking={0} color={x.open ? 'ink2' : 'ink3'}>{x.open ? tt('{0} мекеме', [n]) : t('Жуырда')}</Text>
+                <Text exact size={16} weight="semibold" tracking={0} color={open ? 'ink' : 'ink2'}>{t(x.label)}</Text>
+                <Text exact size={13} tracking={0} color={open ? 'ink2' : 'ink3'}>{open ? tt('{0} мекеме', [n]) : t('Жуырда')}</Text>
               </View>
               {on ? (
                 <View style={{ width: z(24), height: z(24), borderRadius: 999, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="checkBold" size={z(14)} color="dOnAccent" />
                 </View>
-              ) : x.open ? <View style={{ width: z(24), height: z(24), borderRadius: 999, borderWidth: 2, borderColor: c.line }} /> : null}
+              ) : open ? <View style={{ width: z(24), height: z(24), borderRadius: 999, borderWidth: 2, borderColor: c.line }} /> : null}
             </Pressable>
           );
         })}

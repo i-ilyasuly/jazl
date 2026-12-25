@@ -52,11 +52,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
 
   // ── Телефон: SMS-код ──
   /** Код жіберу. Шектер: 60 с сайын бір, сағатына 5, тәулігіне 10 (нөмір бойынша) + IP шегі (app.ts). */
-  async function startOtp(c: Context<Env>) {
-    const b = await body(c, PhoneStart);
-    if (!b.success) return bad(c);
-    const phone = normalizePhone(b.data.phone);
-    if (!phone) return bad(c, "bad_phone");
+  async function sendOtpForPhone(c: Context<Env>, phone: string, prefer: "auto" | "telegram" | "whatsapp" | "sms" = "auto", lang?: "kk" | "ru" | "en") {
     if (isReview(phone)) return c.json({ ok: true, phone: maskPhone(phone), ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC });
     if (!sms) return c.json({ ok: false, error: "phone_disabled" }, 503);
     const [st] = (await db.execute(sql`select
@@ -71,7 +67,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     await db.update(otpCodes).set({ consumedAt: new Date() }).where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)));
     const [row] = await db.insert(otpCodes).values({ phone, codeHash: codeHash(cfg, phone, code), ip: clientIp(c), expiresAt: new Date(Date.now() + OTP_TTL_SEC * 1000) }).returning({ id: otpCodes.id });
     let channel: "telegram" | "whatsapp" | "sms";
-    try { ({ channel } = await sms({ phone, code, prefer: b.data.channel ?? "auto", lang: b.data.lang, text: b.data.lang === "en" ? `Medeo code: ${code}. Don't share it with anyone.` : `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
+    try { ({ channel } = await sms({ phone, code, prefer, lang, text: lang === "en" ? `Medeo code: ${code}. Don't share it with anyone.` : `Medeo коды: ${code}. Ешкімге айтпаңыз. / Код Medeo: ${code}. Никому не сообщайте.` })); }
     catch (e) {
       // Код жетпеді — жазбаны өшіреміз: сәтсіз жіберу 60 с күтуге де, сағаттық/тәуліктік шекке де есептелмейді (шолу, 2026-11-30)
       await db.delete(otpCodes).where(eq(otpCodes.id, row.id));
@@ -83,6 +79,13 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     const dev = cfg.SMS_PROVIDER === "test" && cfg.NODE_ENV !== "production" ? { devCode: code } : {};
     // channel: қайда кетті — қосымша «Кодты Telegram-ға / WhatsApp-қа жібердік · басқа жолмен алу» көрсетеді (қайта сұрау: channel: "sms" т.б.)
     return c.json({ ok: true, phone: maskPhone(phone), channel, ttl: OTP_TTL_SEC, resendIn: OTP_RESEND_SEC, ...dev });
+  }
+  async function startOtp(c: Context<Env>) {
+    const b = await body(c, PhoneStart);
+    if (!b.success) return bad(c);
+    const phone = normalizePhone(b.data.phone);
+    if (!phone) return bad(c, "bad_phone");
+    return sendOtpForPhone(c, phone, b.data.channel ?? "auto", b.data.lang);
   }
   /** Кодты тексеру: ok | қате себебі. Қате әрекет санағы кодқа жазылады (5-тен кейін код жабылады). */
   async function checkOtp(phone: string, code: string): Promise<{ ok: true } | { ok: false; status: 400 | 429; error: string; left?: number }> {
@@ -319,6 +322,84 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     if (methods <= 1) return c.json({ ok: false, error: "last_method" }, 409);
     await db.delete(userIdentities).where(and(eq(userIdentities.userId, u.id), eq(userIdentities.provider, p as Provider)));
     if (p === "phone") await db.update(users).set({ phone: null }).where(eq(users.id, u.id));
+    return c.json({ ok: true });
+  });
+
+  // ── PIN-кодты ұмытқанда қалпына келтіру (Патша, 2026-12-25) ──
+  // Байланған телефон (SMS/OTP), Telegram (бот немесе OIDC), Google немесе Apple арқылы өз аккаунты екенін растап, PIN-ді тастайды.
+  const clearUserPin = async (userId: string) => {
+    await db.update(users).set({ pinHash: null, bioHash: null, pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, userId));
+  };
+  const userPhone = async (u: User): Promise<string | null> => {
+    const [row] = await db.select({ s: userIdentities.subject }).from(userIdentities).where(and(eq(userIdentities.userId, u.id), eq(userIdentities.provider, "phone"))).limit(1);
+    return row?.s ?? (u.phone ? normalizePhone(u.phone) : null);
+  };
+  r.get("/me/pin/reset-options", async (c) => {
+    const u = me(c);
+    const rows = await db.select({ provider: userIdentities.provider }).from(userIdentities).where(eq(userIdentities.userId, u.id));
+    const has = (p: string) => rows.some((x) => x.provider === p);
+    const phone = await userPhone(u);
+    return c.json({
+      ok: true,
+      hasPin: Boolean(u.pinHash),
+      methods: {
+        phone: phone ? maskPhone(phone) : null,
+        phoneEnabled: Boolean(sms || (phone && isReview(phone))),
+        telegram: Boolean(u.telegramId || has("telegram")),
+        google: has("google") && googleIds.length > 0,
+        apple: has("apple") && appleIds.length > 0,
+      },
+    });
+  });
+  r.post("/me/pin/reset/phone/start", async (c) => {
+    const b = await body(c, z.object({ channel: z.enum(["auto", "telegram", "whatsapp", "sms"]).optional(), lang: z.enum(["kk", "ru", "en"]).optional() }).strict());
+    if (!b.success) return bad(c);
+    const phone = await userPhone(me(c));
+    if (!phone) return c.json({ ok: false, error: "no_phone" }, 409);
+    return sendOtpForPhone(c, phone, b.data.channel ?? "auto", b.data.lang);
+  });
+  const PinResetBody = z.discriminatedUnion("method", [
+    z.object({ method: z.literal("phone"), code: z.string().regex(/^\d{6}$/) }).strict(),
+    z.object({ method: z.literal("google"), idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional() }).strict(),
+    z.object({ method: z.literal("apple"), idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional() }).strict(),
+    z.object({ method: z.literal("telegram_oidc"), idToken: z.string().min(20).max(4096) }).strict(),
+  ]);
+  r.post("/me/pin/reset", async (c) => {
+    const b = await body(c, PinResetBody);
+    if (!b.success) return bad(c);
+    const u = me(c);
+    if (b.data.method === "phone") {
+      const phone = await userPhone(u);
+      if (!phone) return c.json({ ok: false, error: "no_phone" }, 409);
+      if (!sms && !isReview(phone)) return c.json({ ok: false, error: "phone_disabled" }, 503);
+      const ch = await checkOtp(phone, b.data.code);
+      if (!ch.ok) return c.json({ ok: false, error: ch.error, ...(ch.left !== undefined ? { left: ch.left } : {}) }, ch.status);
+      const owner = await ownerOf("phone", phone);
+      if (owner && owner !== u.id) return c.json({ ok: false, error: "wrong_account" }, 403);
+    } else if (b.data.method === "telegram_oidc") {
+      const o = await tgOidc(c, b.data.idToken);
+      if (!o.ok) return o.res;
+      if ((await ownerOf("telegram", o.subject)) !== u.id) return c.json({ ok: false, error: "wrong_account" }, 403);
+    } else {
+      const o = await oidc(c, b.data.method, b.data);
+      if (!o.ok) return o.res;
+      if ((await ownerOf(b.data.method, o.subject)) !== u.id) return c.json({ ok: false, error: "wrong_account" }, 403);
+    }
+    await clearUserPin(u.id);
+    return c.json({ ok: true });
+  });
+  r.post("/me/pin/reset/telegram/poll", async (c) => {
+    const b = await body(c, z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,60}$/) }).strict());
+    if (!b.success) return bad(c);
+    const h = tlHash(b.data.token);
+    const row = (await db.execute(sql`select id, tg_user, expires_at, confirmed_at, consumed_at from app.tg_logins where token_hash = ${h} limit 1`)).rows[0] as { id: string; tg_user: { id: number; username: string | null } | null; expires_at: Date; confirmed_at: Date | null; consumed_at: Date | null } | undefined;
+    if (!row || row.consumed_at || (!row.confirmed_at && new Date(row.expires_at).getTime() <= Date.now())) return c.json({ ok: false, error: "expired" }, 410);
+    if (!row.confirmed_at || !row.tg_user) return c.json({ ok: false, error: "pending" }, 202);
+    const took = (await db.execute(sql`update app.tg_logins set consumed_at = now() where id = ${row.id} and consumed_at is null and confirmed_at > now() - interval '5 minutes' returning id`)).rows.length > 0;
+    if (!took) return c.json({ ok: false, error: "expired" }, 410);
+    const u = me(c);
+    if ((await ownerOf("telegram", String(row.tg_user.id))) !== u.id) return c.json({ ok: false, error: "wrong_account" }, 403);
+    await clearUserPin(u.id);
     return c.json({ ok: true });
   });
 

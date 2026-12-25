@@ -14,7 +14,7 @@ export interface Use { id: string; kind: "scan" | "order"; at: string; units: nu
 export interface Dashboard { total?: number; record?: number; offers?: number; cashiers?: number; complaints?: number; today: number; yesterday: number; series: number[]; revenueToday: number; revenueYesterday: number; cashierToday: number; cashierRevenue: number; activePacks: number; unitsLeft: number; recent: Use[] }
 export interface VOrder { id: string; no: number; type: "now" | "plan"; status: string; scheduledAt: string | null; courier: boolean; title: string; customer: string; branch: string; branchId: string; createdAt: string; code: string; slug: string; doneAt: string | null; choice?: Record<string, string> | null }
 export type OfferStatus = "active" | "paused" | "draft" | "review" | "ended";
-export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number }
+export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; activePacks?: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number }
 /** Қосымша мүмкіндіктер (сервердегі settings.features). Мән келмесе — өшірулі */
 export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree" | "installment", boolean>>;
 /** carry мен extend — серверде сақталған мән: өңдегенде өзгермей қайтады */

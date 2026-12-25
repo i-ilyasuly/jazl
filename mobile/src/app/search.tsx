@@ -23,13 +23,14 @@ import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { DEAL_MIN, NO_FILTER, SearchChip, SORT_LABEL, SortFilterSheet, distLabel, type SearchFilter } from '@/catalog/Filters';
-import { score, sortOffers, type OfferVM, type SortKey } from '@/catalog/model';
+import { inCity, score, sortOffers, type OfferVM, type SortKey } from '@/catalog/model';
 import { OfferCard } from '@/catalog/OfferCard';
 import { maskPii, track } from '@/lib/track';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
 import { useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
+import { useCity } from '@/location/city';
 import { useLocation } from '@/location/LocationProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
@@ -63,6 +64,7 @@ export default function Search() {
   const z = (n: number) => sc(n, k);
   const reduceMotion = useReducedMotion();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [city] = useCity();
   const { model } = useCatalogModel();
   const { perm, asked, coords } = useLocation();
   // Басты беттен: санат (?kind=food) не «ең тиімділері» (?sort=best) — сұраусыз да тізім көрінеді
@@ -82,7 +84,7 @@ export default function Search() {
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { void readRecent().then(setRecent); }, []);
 
-  const offers = useMemo(() => model?.offers ?? [], [model]);
+  const offers = useMemo(() => inCity(model?.offers ?? [], city), [model, city]);
   // Мекеме күйі (сүзгі үшін): қазір ашық па, жеткізуі бар ма (ең жақын филиал бойынша — каталог моделі)
   const venue = useMemo(() => new Map((model?.venues ?? []).map((v) => [v.slug, { open: v.open === true, courier: Boolean(v.branch?.allowsCourier) }])), [model]);
   const counts = useMemo(() => { const r: Record<Kind, number> = { food: 0, coffee: 0, hair: 0 }; for (const o of offers) r[o.kind]++; return r; }, [offers]);

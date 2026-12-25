@@ -14,6 +14,7 @@ import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { providerByName } from "./payments/index.js";
 import type { RefundResult } from "./payments/types.js";
+import { pruneUnusedPackRating } from "./venueScore.js";
 
 export const REFUND_DAYS = 14;
 const BONUS_GRACE_DAYS = 30;
@@ -91,6 +92,7 @@ export async function refundPack(db: Db, cfg: Config, userId: string, packId: st
           meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ bonusRefunded: (m.bonusRefunded ?? 0) + bonusBack, lastRefund: cash })}::jsonb where id = ${pay.id}`);
     }
     await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${p.id}, 'refund', ${-p.units_left}, ${JSON.stringify({ amount: p.price_paid, cash, bonus: bonusBack, paymentId: pay?.id ?? null, by: userId, carriedBack })}::jsonb)`);
+    await pruneUnusedPackRating(tx, p.id);
     const now = new Date();
     const note = [cash ? `${fmt(cash)} төлем тәсіліңе 1–3 жұмыс күнінде түседі` : "", bonusBack ? `${fmt(bonusBack)} Medeo бонусыңа қайтты` : ""].filter(Boolean).join(". ");
     const rc = await one<{ id: string; no: number }>(tx, sql`insert into app.receipts (kind, user_id, pack_id, payment_id, venue_id, total, public, internal) values ('refund', ${userId}, ${p.id}, ${pay?.id ?? null}, ${p.venue_id}, ${-p.price_paid},

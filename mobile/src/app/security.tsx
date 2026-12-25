@@ -19,6 +19,7 @@ import { useSensitive } from '@/lib/sensitive';
 import { prefs } from '@/lib/prefs';
 import { bioAvailable, dropBio, enrollBio } from '@/packs/bio';
 import { clearPinToken, verifyPin } from '@/packs/api';
+import { PinResetSheet } from '@/packs/PinResetSheet';
 import { dropPin, setPin } from '@/profile/api';
 import { Card, Page, Section, Sep } from '@/profile/ui';
 import { useDeleteAccount } from '@/profile/useDeleteAccount';
@@ -53,6 +54,7 @@ export default function Security() {
   const [pin, setP] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const shake = useShake();
   const del = useDeleteAccount(); // Duet 07: «Аккаунтты жою» Профильден осында көшті
   useEffect(() => {
@@ -166,9 +168,15 @@ export default function Security() {
             <PinField key={`${flow.kind}-${flow.step}-${flow.pins.length}`} testID="pin-setup-input" value={pin} editable={!busy} shakeStyle={shake.style} label={t('PIN-код')}
               onChange={(d) => { setP(d); if (d.length === 4) { setP(''); enter(d); } }} />
             {err ? <Text type="caption" color="dDanger" align="center">{err}</Text> : null}
+            {flow.step === 0 && (flow.kind === 'off' || flow.kind === 'change') ? (
+              <Pressable testID="sec-pin-forgot" accessibilityRole="button" hitSlop={8} onPress={() => { setFlow(null); setErr(null); setP(''); if (Platform.OS === 'ios') setTimeout(() => setForgot(true), 260); else setForgot(true); }}>
+                <Text type="body" color="accentInk">{t('PIN-кодты ұмыттым')}</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </Sheet>
+      <PinResetSheet open={forgot} onClose={() => setForgot(false)} onReset={() => setForgot(false)} />
       {del.sheet}
     </Page>
   );

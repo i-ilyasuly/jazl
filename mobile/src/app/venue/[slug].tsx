@@ -91,7 +91,26 @@ export default function VenueScreen() {
   const following = (follows.data ?? []).includes(slug);
 
   if (!v) {
-    return <View style={{ flex: 1, backgroundColor: c.dBg }}><Skeleton height={hero} radius={0} /><View style={{ padding: 16, gap: 12 }}><Skeleton height={52} width="60%" /><Skeleton height={36} /></View></View>;
+    if (cat.isLoading && !cat.data) {
+      return (
+        <View style={{ flex: 1, backgroundColor: c.dBg }} testID="venue-loading">
+          <Skeleton height={hero} radius={0} />
+          <View style={{ padding: 16, gap: 12 }}><Skeleton height={52} width="60%" /><Skeleton height={36} /></View>
+          <ParallaxBar y={px.y} from={1e6} top={ins.top} title="" onBack={goBack} idPrefix="venue" k={k} />
+        </View>
+      );
+    }
+    return (
+      <View style={{ flex: 1, backgroundColor: c.dBg, justifyContent: 'center', alignItems: 'center', paddingHorizontal: sc(24, k), gap: sc(14, k) }} testID="venue-unavailable">
+        <ParallaxBar y={px.y} from={1e6} top={ins.top} title="" onBack={goBack} idPrefix="venue" k={k} />
+        <Icon name="info" size={sc(40, k)} color="ink3" />
+        <Text type="h2" align="center">{t('Мекеме уақытша қолжетімсіз')}</Text>
+        <Text type="body" color="ink2" align="center">{t('Сатып алған пакеттеріңіз «Пакеттерім» бөлімінде қалады.')}</Text>
+        <View style={{ alignSelf: 'stretch', maxWidth: sc(240, k), marginTop: sc(4, k) }}>
+          <Button title={t('Артқа')} onPress={goBack} testID="venue-unavailable-back" />
+        </View>
+      </View>
+    );
   }
   const branch = vm?.branch ?? v.branches[0] ?? null;
   const open = branch ? isOpen(branch.hours) : null;

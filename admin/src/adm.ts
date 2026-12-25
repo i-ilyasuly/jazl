@@ -11,7 +11,7 @@ export interface VenueRow { id: string; name: string; kind: string; kindName: st
 export interface AppRow { id: string; name: string; kind: string; kindName: string; bin: string | null; submitted_at: string }
 export interface VenueFull {
   id: string; name: string; kind: string; kindName: string; city: string; status: "active" | "paused" | "closed"; statusNote: string | null; createdAt: string; rating: number | null; reviews: number;
-  feePct: number; feeCustom: boolean; sales30: number; salesGrowth: number | null; fee30: number; complaintShare: number; branches: number; offers: number; team: number; complaints: number; notes: number; activePacks: number;
+  feePct: number; autoFeePct?: number | null; feeCustom: boolean; sales30: number; salesGrowth: number | null; fee30: number; complaintShare: number; branches: number; offers: number; team: number; complaints: number; notes: number; activePacks: number;
   burnShare: number; burnAvg: number; refused30: number; eligible8: boolean; outstanding: number; liabilityCap: number | null; monthlyRevenue: number | null; capCustom: boolean;
 }
 export interface Note { id: string; text: string; at: string; author: string }
@@ -26,7 +26,7 @@ export interface AppFull { id: string; status: string; note: string | null; subm
 export interface OfferRow { id: string; title: string; units: number; unitName: string; price: number; regular: number; discount: number; unitPrice: number; status: string; venue: string; venueId: string; kind: string; sold: number; isNew: boolean; reviewNote: { text: string; field: string } | null; photos: number; validDays: number; createdAt: string }
 export interface OfferFull extends OfferRow { about: string; photosList: string[] | null; regularUnitPrice: number; kindName: string; checks: { t: string; sub: string; s: "ok" | "check" | "fail" }[] }
 export interface PackRow { id: string; ref: string; title: string; kind: string; left: number; total: number; validUntil: string; status: string; customer: string; venue: string; daysLeft: number }
-export interface PackFull { id: string; ref: string; title: string; unitName: string; units: number; left: number; total: number; validUntil: string; status: string; customer: string; venue: string; venueId: string; unitPrice: number; pricePaid: number; createdAt: string; method: string | null;
+export interface PackFull { id: string; ref: string; title: string; unitName: string; units: number; left: number; total: number; validUntil: string; status: string; userId?: string; hasPin?: boolean; customer: string; venue: string; venueId: string; unitPrice: number; pricePaid: number; createdAt: string; method: string | null;
   timeline: { type: string; at: string; units: number; redemptionId: string | null; cancelled: boolean; address: string | null; cashier: string | null; venueAmount: number | null; fee: number | null; days: number | null }[] }
 export interface MoneyOv { sales: number; salesGrowth: number | null; fee: number; feeGrowth: number | null; venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; burned?: number; testMode?: boolean }
 export interface Payment { id: string; amount: number; status: string; method: string | null; at: string; customer: string; title: string }
@@ -59,7 +59,7 @@ export const Adm = {
 
   venues: (q = "") => A<{ venues: VenueRow[]; applications: AppRow[] }>(`/venues?q=${encodeURIComponent(q)}`),
   venue: (id: string) => A<{ venue: VenueFull }>(`/venues/${id}`).then((r) => r.venue),
-  setFee: (id: string, feePct: 8 | 10, pin: string) => post(`/venues/${id}/fee`, { feePct, pin }),
+  setFee: (id: string, feePct: 8 | 10 | null, pin: string) => post(`/venues/${id}/fee`, { feePct, pin }),
   setStatus: (id: string, status: "active" | "paused" | "closed", reason: string, pin: string) => post(`/venues/${id}/status`, { status, reason, pin }),
   setRisk: (id: string, monthlyRevenue: number | null, liabilityCap: number | null, pin: string) => post(`/venues/${id}/risk`, { monthlyRevenue, liabilityCap, pin }),
   message: (id: string, text: string) => post<{ ok: true; sent: number }>(`/venues/${id}/message`, { text }),
@@ -93,6 +93,7 @@ export const Adm = {
   extend: (id: string, days: number, reason: string, pin: string) => post(`/packs/${id}/extend`, { days, reason, pin }),
   bonus: (id: string, amount: number, reason: string, pin: string) => post(`/packs/${id}/bonus`, { amount, reason, pin }),
   refundUse: (id: string, reason: string, pin: string, redemptionId?: string) => post<{ ok: true; returned: number }>(`/packs/${id}/refund-use`, { reason, pin, ...(redemptionId ? { redemptionId } : {}) }),
+  resetUserPin: (userId: string, reason: string, pin: string) => post<{ ok: true }>(`/users/${userId}/reset-pin`, { reason, pin }),
 
   money: (p: Period) => A<{ money: MoneyOv }>(`/money?period=${p}`).then((r) => r.money),
   payments: (tab: string) => A<{ counts: { failed: number }; payments: Payment[] }>(`/payments?tab=${tab}`),

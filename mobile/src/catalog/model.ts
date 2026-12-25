@@ -9,6 +9,7 @@
 //   Ағылшынша іздеу: «coffee», «haircut», «burger» — өнім сөздігінің ағылшынша атауы және санат сөздері (KIND_WORDS) арқылы қазақша/орысша ұсынысты да табады.
 //   Сервердегі /v1/catalog/search пакет атауы мен кілт сөздерді іздемейді — сондықтан клиентте (каталог шағын, пилотқа жеткілікті).
 import { byLang, content, currentLang, decimal, plural, pluralEn, translate, type Lang } from '@/i18n';
+import { cityKey } from '@/onboarding/cities';
 import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, PRODUCTS, UNIT_EN, UNIT_RU, WEEKDAY_EN } from './dict';
 import type { Catalog, Day, Hours, Kind, OfferDetails, Seg, SrvBranch, SrvOffer, SrvVenue } from './types';
 
@@ -16,7 +17,7 @@ export type LatLng = { lat: number; lng: number };
 export type Promo = 'hot' | 'top' | null;
 
 export type OfferVM = {
-  slug: string; kind: Kind; venueSlug: string; venueName: string;
+  slug: string; kind: Kind; venueSlug: string; venueName: string; city?: string;
   name: string; product: string; base: string; qty: string; unitWord: string; units: number;
   /** «4 донер», «10 американо» (орысшада көпше түрімен) — Duet 16 «Сізге ұнауы мүмкін» жолы */
   unitsText: string;
@@ -30,10 +31,16 @@ export type OfferVM = {
   search: { name: string; title: string; cat: string; comp: string; venue: string };
 };
 export type VenueVM = {
-  slug: string; name: string; kind: Kind; rating: number | null; reviews: number;
+  slug: string; name: string; kind: Kind; city?: string; rating: number | null; reviews: number;
   branch: SrvBranch | null; km: number | null; open: boolean | null; offers: number; fromPrice: number | null; maxDiscount: number | null;
   /** Белгі/тізім суреті: мекеме логотипі каталогта жоқ — бірінші ұсынысының фотосы (жоқ болса — санат суреті) */
   photo: string | null;
+};
+
+/** Таңдалған қала бойынша сүзу (city өрісі жоқ ескі мок деректерге де қауіпсіз) */
+export const inCity = <T extends { city?: string }>(list: T[], city: string) => {
+  const k = cityKey(city);
+  return list.filter((x) => !x.city || cityKey(x.city) === k);
 };
 
 const norm1 = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -111,32 +118,34 @@ export function isOpen(h: Hours, now = new Date()): boolean | null {
   return null;
 }
 
+export function buildOfferVM(o: SrvOffer, v: SrvVenue, lang: Lang, here: LatLng | null, order = 0): OfferVM {
+  const { km } = nearest(v, here);
+  const d = o.details ?? {};
+  const pkKk = d.packName?.trim() || '', pkRu = d.packNameRu?.trim() || '', pkEn = d.packNameEn?.trim() || '';
+  const product = productLine(o, lang);
+  const base = o.title.split(' · ')[0];
+  const oldPrice = o.regularUnitPrice * o.units;
+  return {
+    slug: o.slug, kind: o.kind, venueSlug: o.venueSlug, venueName: v.name, city: v.city,
+    name: content(lang, pkKk, pkRu, pkEn) || product.split(' · ')[0],
+    product, base: product.split(' · ')[0], qty: product.split(' · ')[1] ?? `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
+    unitWord: unitWord(o.unitName, 1, lang), units: o.units, unitsText: `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
+    price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
+    promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
+    photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km, validDays: o.validDays, createdAt: o.createdAt, order,
+    left: o.limit?.monthly != null ? (o.limit.left ?? 0) : null, monthly: o.limit?.monthly ?? null, installment: o.rules?.installment?.length ? o.rules.installment : null,
+    rating: v.rating, reviews: v.reviewsCount,
+    search: {
+      name: [pkKk, pkRu, pkEn].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base), o.titleEn, enOf(base)].filter(Boolean).join(' '),
+      cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
+      comp: [d.composition, d.compositionRu, d.compositionEn].filter(Boolean).join(' '), venue: v.name,
+    },
+  };
+}
+
 export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null): OfferVM[] {
-  const venues = new Map(cat.venues.map((v) => [v.slug, { v, ...nearest(v, here) }]));
-  return cat.offers.filter((o) => o.status === 'active' && venues.has(o.venueSlug)).map((o, i) => {
-    const vv = venues.get(o.venueSlug)!;
-    const d = o.details ?? {};
-    const pkKk = d.packName?.trim() || '', pkRu = d.packNameRu?.trim() || '', pkEn = d.packNameEn?.trim() || '';
-    const product = productLine(o, lang);
-    const base = o.title.split(' · ')[0];
-    const oldPrice = o.regularUnitPrice * o.units;
-    return {
-      slug: o.slug, kind: o.kind, venueSlug: o.venueSlug, venueName: vv.v.name,
-      name: content(lang, pkKk, pkRu, pkEn) || product.split(' · ')[0],
-      product, base: product.split(' · ')[0], qty: product.split(' · ')[1] ?? `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
-      unitWord: unitWord(o.unitName, 1, lang), units: o.units, unitsText: `${o.units} ${unitWord(o.unitName, o.units, lang)}`,
-      price: o.price, oldPrice, discount: discountOf(o.price, oldPrice), unitPrice: Math.round(o.price / Math.max(1, o.units)),
-      promo: d.promo === 'hot' || d.promo === 'top' ? d.promo : null,
-      photo: o.photos?.[0] ?? null, sold: o.stats?.sold ?? 0, active: o.stats?.active ?? 0, km: vv.km, validDays: o.validDays, createdAt: o.createdAt, order: i,
-      left: o.limit?.monthly != null ? (o.limit.left ?? 0) : null, monthly: o.limit?.monthly ?? null, installment: o.rules?.installment?.length ? o.rules.installment : null,
-      rating: vv.v.rating, reviews: vv.v.reviewsCount,
-      search: {
-        name: [pkKk, pkRu, pkEn].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base), o.titleEn, enOf(base)].filter(Boolean).join(' '),
-        cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
-        comp: [d.composition, d.compositionRu, d.compositionEn].filter(Boolean).join(' '), venue: vv.v.name,
-      },
-    };
-  });
+  const venues = new Map(cat.venues.map((v) => [v.slug, v]));
+  return cat.offers.filter((o) => o.status === 'active' && venues.has(o.venueSlug)).map((o, i) => buildOfferVM(o, venues.get(o.venueSlug)!, lang, here, i));
 }
 
 export function buildVenues(cat: Catalog, offers: OfferVM[], here: LatLng | null, now = new Date()): VenueVM[] {
@@ -144,7 +153,7 @@ export function buildVenues(cat: Catalog, offers: OfferVM[], here: LatLng | null
     const { branch, km } = nearest(v, here);
     const mine = offers.filter((o) => o.venueSlug === v.slug);
     return {
-      slug: v.slug, name: v.name, kind: v.kind, rating: v.rating, reviews: v.reviewsCount, branch, km,
+      slug: v.slug, name: v.name, kind: v.kind, city: v.city, rating: v.rating, reviews: v.reviewsCount, branch, km,
       open: branch ? isOpen(branch.hours, now) : null, offers: mine.length,
       fromPrice: mine.length ? Math.min(...mine.map((o) => o.price)) : null,
       maxDiscount: mine.length ? Math.max(...mine.map((o) => o.discount)) : null,
