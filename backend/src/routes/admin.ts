@@ -10,7 +10,8 @@ import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues } from "../db/schema.js";
+import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues, venueStaff } from "../db/schema.js";
+import { onPackChanged } from "../bot/packCard.js";
 import { accrued, almatyDayStart, balance, balances, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
 import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
@@ -456,7 +457,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [row] = await db.insert(venuePayouts).values({ venueId: v.id, payeeId: pe?.id ?? null, amount: b.data.amount, periodFrom: b.data.from, periodTo: b.data.to, paidAt: b.data.paidAt,
       ref: b.data.ref || null, note: b.data.note || null, createdBy: c.get("user").id }).returning({ id: venuePayouts.id });
     await log(c, "Мекемеге аударым", `${v.name}${pe ? " · " + pe.legalName : ""} · ${b.data.amount} ₸ · ${b.data.from}…${b.data.to}`, { venueId: v.id, payoutId: row.id, payeeId: pe?.id ?? null, amount: b.data.amount });
-    await notify?.toVenue(v.id, `💸 Medeo ${ps.length > 1 && pe ? `«${pe.legalName}» шотына ` : "сізге "}${b.data.amount.toLocaleString("ru-RU")} ₸ аударды (${b.data.from} — ${b.data.to} кезеңі)${b.data.ref ? `. Құжат: ${b.data.ref}` : ""}.`);
+    await notify?.toVenue(v.id, `💸 Medeo ${ps.length > 1 && pe ? `«${pe.legalName}» шотына ` : "сізге "}${b.data.amount.toLocaleString("ru-RU")} ₸ аударды (${b.data.from} — ${b.data.to} кезеңі)${b.data.ref ? `. Құжат: ${b.data.ref}` : ""}.`, { pref: "paymentSent" });
     return c.json({ ok: true, id: row.id });
   });
 
@@ -525,7 +526,22 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true });
   });
   r.get("/admin/venues/:id/branches", async (c) => c.json({ ok: true, branches: await rows(sql`select id, address, active, is_247, closed_until from app.branches where venue_id = ${c.req.param("id")} order by created_at`) }));
-  r.get("/admin/venues/:id/team", async (c) => c.json({ ok: true, team: await rows(sql`select u.first_name, u.last_name, u.username, s.role, s.status from app.venue_staff s join app.users u on u.id = s.user_id where s.venue_id = ${c.req.param("id")} order by s.role, u.first_name`) }));
+  r.get("/admin/venues/:id/team", async (c) => c.json({ ok: true, team: await rows(sql`select u.id as user_id, u.first_name, u.last_name, u.username, s.role, s.status from app.venue_staff s join app.users u on u.id = s.user_id where s.venue_id = ${c.req.param("id")} order by s.role, u.first_name`) }));
+  // Иені тағайындау (PIN-мен, #26): егер мекемеде жалғыз ие қалса не аккаунтын жоюы керек болса
+  r.post("/admin/venues/:id/owner", async (c) => {
+    const b = z.object({ userId: z.string().uuid(), pin: z.string() }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const bad = await danger(c, b.data.pin); if (bad) return bad;
+    const venueId = c.req.param("id");
+    const [v] = await db.select({ id: venues.id, name: venues.name }).from(venues).where(eq(venues.id, venueId)).limit(1);
+    if (!v) return c.json({ ok: false, error: "not_found" }, 404);
+    const [u] = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, deletedAt: users.deletedAt }).from(users).where(eq(users.id, b.data.userId)).limit(1);
+    if (!u || u.deletedAt) return c.json({ ok: false, error: "user_not_found" }, 404);
+    await db.insert(venueStaff).values({ venueId, userId: u.id, role: "owner", status: "active", branchId: null })
+      .onConflictDoUpdate({ target: [venueStaff.venueId, venueStaff.userId], set: { role: "owner", status: "active", branchId: null } });
+    await log(c, "Мекеме иесі тағайындалды", `${v.name} · ${short(u.firstName, u.lastName)}`, { venueId, userId: u.id });
+    return c.json({ ok: true });
+  });
 
   // Өтінімдер (Figma «Өтінімдер», «Өтінім беті», «Қайтару себебі», «Өтінім бекітілді»)
   r.get("/admin/applications", async (c) => {
@@ -565,7 +581,12 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const adm = admission(a.data as AppData, await getSettings(db));
     const ov = z.object({ override: z.literal(true), reason: z.string().trim().min(3).max(200) }).safeParse(await c.req.json().catch(() => null));
     if (!adm.ok && !ov.success) return c.json({ ok: false, error: "admission_failed", failed: adm.checks.filter((x) => !x.ok).map((x) => x.label) }, 409);
-    const venueId = await approve(db, a);
+    let venueId: string;
+    try { venueId = await approve(db, a); }
+    catch (e) {
+      if (e instanceof Error && e.message === "applicant_deleted") return c.json({ ok: false, error: "applicant_deleted" }, 409);
+      throw e;
+    }
     await log(c, "Өтінім бекітілді", (a.data as AppData).name ?? "—", { applicationId: a.id, venueId, ...(adm.ok ? {} : { override: ov.success ? ov.data.reason : null, failed: adm.checks.filter((x) => !x.ok).map((x) => x.key) }) });
     await notify?.application(a.id);
     return c.json({ ok: true, venueId });
@@ -716,6 +737,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     await db.execute(sql`update app.packs set valid_until = greatest(valid_until, now()) + make_interval(days => ${b.data.days}), status = case when status = 'expired' and units_left > 0 then 'active' else status end where id = ${id}`);
     await db.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${id}, 'extend', 0, ${JSON.stringify({ days: b.data.days, by: c.get("user").id, via: "admin", reason: b.data.reason })}::jsonb)`);
     await log(c, "Мерзім ұзартылды", `${p.ref ?? id.slice(0, 8)} · +${b.data.days} күн`, { packId: id, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "extend", { days: b.data.days });
+    void onPackChanged(id);
     return c.json({ ok: true });
   });
   // Бонус беру (2026-11-18): өтемақы не сынақ — пакет иесіне Medeo бонусы (kind manual). Ақша әрекеті — PIN-мен, журналға жазылады
@@ -730,6 +753,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const months = (await getSettings(db)).bonusMonths;
     const [x] = await rows<{ id: string }>(sql`insert into app.bonuses (user_id, kind, amount, "left", units, expires_at) values (${p.user_id}, 'manual', ${b.data.amount}, ${b.data.amount}, 0, now() + make_interval(months => ${months})) returning id`);
     await log(c, "Бонус берілді", `${p.ref ?? id.slice(0, 8)} · ${b.data.amount} ₸`, { packId: id, bonusId: x.id, amount: b.data.amount, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "bonus", { amount: b.data.amount });
     return c.json({ ok: true, bonusId: x.id });
   });
   // Қолдануды қайтару (Figma «Қолдануды қайтару»): соңғы (не көрсетілген) қолдану жойылып, бірлік пакетке оралады
@@ -751,6 +775,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!out) return c.json({ ok: false, error: "no_use" }, 409);
     const [p] = await rows<{ ref: string | null }>(sql`select ${packRef} as ref from app.packs p where p.id = ${id}`);
     await log(c, "Қолдану қайтарылды", `${p?.ref ?? id.slice(0, 8)} · ${out.units} бірлік`, { packId: id, redemptionId: out.id, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "refund_use", { units: out.units });
+    void onPackChanged(id);
     return c.json({ ok: true, returned: out.units });
   });
 

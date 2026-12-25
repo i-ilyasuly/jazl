@@ -45,13 +45,18 @@ export function useGoogle() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
-  const run = useCallback(async (link: boolean, submit: (g: GoogleToken) => Promise<void>) => {
+  const run = useCallback(async (link: boolean, submit: (g: GoogleToken) => Promise<void>, onInUse?: (info: { mergeable: boolean; ticket: string | null }) => void) => {
     if (!clientId || busy) return;
     setBusy(true);
     try {
       const g = await askGoogle(clientId);
       if (g) { await submit(g); haptic.success(); }
     } catch (e) {
+      if (link && onInUse && e instanceof ApiError && e.code === 'identity_in_use') {
+        onInUse({ mergeable: Boolean(e.data?.mergeable), ticket: typeof e.data?.ticket === 'string' ? e.data.ticket : null });
+        haptic.error();
+        return;
+      }
       const m = googleError(e, link);
       toast(m.vals ? tt(m.key, m.vals) : t(m.key), 'error'); haptic.error();
     } finally { setBusy(false); }
@@ -66,11 +71,11 @@ export function useGoogle() {
     if (r.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
   }), [run, signIn, t, toast]);
 
-  const link = useCallback((onLinked: () => void) => run(true, async (g) => {
+  const link = useCallback((onLinked: () => void, onInUse?: (info: { mergeable: boolean; ticket: string | null }) => void) => run(true, async (g) => {
     await linkGoogle(g);
     onLinked();
     toast(t('Google байланды'));
-  }), [run, t, toast]);
+  }, onInUse), [run, t, toast]);
 
   const verify = useCallback(async (): Promise<GoogleToken | null> => {
     if (!clientId || busy) return null;

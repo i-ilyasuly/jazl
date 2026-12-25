@@ -83,10 +83,14 @@ function PrefsCard({ vid, role }: { vid: string; role: string }) {
     ...(role === "owner" ? [["paymentSent", "Төлем жіберілді", "Выплата отправлена", "Ақша шотқа аударылғанда", "Когда деньги переведены на счёт"]] as [keyof Prefs, string, string, string, string][] : []),
   ];
   return (
-    <Card title={L("Хабарландырулар", "Уведомления")} extra={<span className="t-cap c3">Telegram</span>} pad={false}>
+    <Card title={L("Хабарландырулар", "Уведомления")} extra={<span className="t-cap c3">{L("Telegram / Push", "Telegram / Push")}</span>} pad={false}>
       {p ? items.map(([k, kk, ru, hk, hr]) => (
         <div key={k} className="setting"><div className="grow"><div className="t-s t-strong">{L(kk, ru)}</div><div className="t-cap c3">{L(hk, hr)}</div></div><Toggle on={!!p[k]} onChange={(v) => set(k, v)} label={L(kk, ru)} /></div>
       )) : <Load q={q} skeleton={<Skeleton rows={4} />}>{() => null}</Load>}
+      <div className="t-cap c3" style={{ padding: "10px 18px 14px", borderTop: "1px solid var(--border)" }}>
+        {L("Telegram байланбаған қызметкерлер хабарламаларды Medeo қосымшасының push хабарландыруынан және осы панельдің қоңырауынан алады.",
+          "Сотрудники без привязанного Telegram получают уведомления через push в приложении Medeo и в колокольчике этой панели.")}
+      </div>
     </Card>
   );
 }

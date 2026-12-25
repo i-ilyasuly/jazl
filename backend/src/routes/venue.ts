@@ -193,6 +193,28 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     await db.update(venueStaff).set({ branchId: b.data.branchId }).where(and(eq(venueStaff.venueId, o.venueId), eq(venueStaff.userId, o.uid)));
     return c.json({ ok: true });
   });
+  // #26: Мекеме иелігін басқа белсенді қызметкерге беру (содан кейін бұрынғы иесі аккаунтын жоя алады)
+  r.post("/venue/:venueId/transfer-owner", async (c) => {
+    const venueId = c.req.param("venueId");
+    if (!(await guard(c, venueId, ["owner"]))) return deny(c);
+    const b = z.object({ userId: z.string().uuid(), leave: z.boolean().optional() }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const meId = c.get("user").id;
+    if (b.data.userId === meId) return c.json({ ok: false, error: "same_user" }, 409);
+    const out = await db.transaction(async (tx) => {
+      const [target] = (await tx.execute(sql`select s.user_id, u.deleted_at from app.venue_staff s join app.users u on u.id = s.user_id where s.venue_id = ${venueId} and s.user_id = ${b.data.userId} and s.status = 'active' for update`)).rows as { user_id: string; deleted_at: Date | null }[];
+      if (!target || target.deleted_at) return { ok: false, error: "not_found" } as const;
+      await tx.update(venueStaff).set({ role: "owner", branchId: null }).where(and(eq(venueStaff.venueId, venueId), eq(venueStaff.userId, b.data.userId)));
+      if (b.data.leave) {
+        await tx.delete(venueStaff).where(and(eq(venueStaff.venueId, venueId), eq(venueStaff.userId, meId)));
+      } else {
+        await tx.update(venueStaff).set({ role: "manager" }).where(and(eq(venueStaff.venueId, venueId), eq(venueStaff.userId, meId)));
+      }
+      return { ok: true } as const;
+    });
+    if (!out.ok) return c.json(out, 404);
+    return c.json({ ok: true });
+  });
 
   // ── 04 · Басты және 05 · Кассир (басты) ───────────────────────
   r.get("/venue/:venueId/dashboard", async (c) => {
@@ -624,8 +646,11 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!(await guard(c, venueId, ["owner", "manager"]))) return deny(c);
     const b = z.object({ text: z.string().trim().min(2).max(300) }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
-    const res = await db.execute(sql`update app.ratings set reply = ${b.data.text}, replied_at = now() where id = ${c.req.param("id")} and venue_id = ${venueId} returning id`);
-    return res.rows.length ? c.json({ ok: true }) : c.json({ ok: false, error: "not_found" }, 404);
+    const res = await db.execute(sql`update app.ratings set reply = ${b.data.text}, replied_at = now() where id = ${c.req.param("id")} and venue_id = ${venueId} returning id, user_id`);
+    if (!res.rows.length) return c.json({ ok: false, error: "not_found" }, 404);
+    const row = res.rows[0] as { id: string; user_id: string };
+    await notify?.reviewReplied(venueId, row.user_id, b.data.text);
+    return c.json({ ok: true });
   });
 
   // ── 12 · Мекеме профилі, баптаулар (Figma 14012:9193, 9260) ──
@@ -718,6 +743,29 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true, now: new Date().toISOString(),
       counts: cashier ? { ordersOpen: k.orders_open } : { ordersOpen: k.orders_open, offers: k.offers, reviewsUnanswered: k.reviews_unanswered, complaintsNew: k.complaints_new, branches: k.branches, staff: k.staff },
       newOrders: fresh.map((x) => ({ id: x.id, no: x.no, type: x.type, scheduledAt: x.scheduled_at, createdAt: x.created_at, title: x.title, address: x.address })) });
+  });
+
+  // Мекеме панелінің хабарламалар жәшігі (#27): audience = 'venue' (клиент жәшігінен бөлек)
+  r.get("/venue/:venueId/inbox", async (c) => {
+    const venueId = c.req.param("venueId");
+    if (!(await guard(c, venueId))) return deny(c);
+    const uid = c.get("user").id;
+    const list = (await db.execute(sql`select id, text_kk, text_ru, text_en, start, url, read_at, created_at from app.user_inbox
+      where user_id = ${uid} and audience = 'venue' and (venue_id = ${venueId} or venue_id is null) and hidden_at is null
+      order by created_at desc limit 40`)).rows as { id: string; text_kk: string; text_ru: string; text_en: string | null; start: string | null; url: string | null; read_at: Date | null; created_at: Date }[];
+    const [u] = (await db.execute(sql`select count(*)::int as n from app.user_inbox
+      where user_id = ${uid} and audience = 'venue' and (venue_id = ${venueId} or venue_id is null) and hidden_at is null and read_at is null`)).rows as { n: number }[];
+    return c.json({ ok: true, unread: u?.n ?? 0, items: list.map((x) => ({ id: x.id, kk: x.text_kk, ru: x.text_ru, en: x.text_en, start: x.start, url: x.url, read: Boolean(x.read_at), at: x.created_at })) });
+  });
+  r.post("/venue/:venueId/inbox/read", async (c) => {
+    const venueId = c.req.param("venueId");
+    if (!(await guard(c, venueId))) return deny(c);
+    const uid = c.get("user").id;
+    const b = z.object({ id: z.string().uuid().optional() }).strict().safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    if (b.data.id) await db.execute(sql`update app.user_inbox set read_at = coalesce(read_at, now()) where id = ${b.data.id} and user_id = ${uid} and audience = 'venue'`);
+    else await db.execute(sql`update app.user_inbox set read_at = now() where user_id = ${uid} and audience = 'venue' and (venue_id = ${venueId} or venue_id is null) and read_at is null`);
+    return c.json({ ok: true });
   });
 
   // «Excel-ге жүктеу» (Figma 33): қолдану тарихы CSV (UTF-8 BOM — Excel кириллицаны дұрыс ашады). Тек иесі мен менеджері.

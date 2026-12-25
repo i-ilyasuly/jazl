@@ -21,12 +21,25 @@ const withColors = (plugins = []) => plugins.map((p) => {
 const TG_LOGIN_HOST = 'app2029949726-login.tg.dev';
 const tgLinks = TG_LOGIN_HOST ? [{ action: 'VIEW', autoVerify: true, data: [{ scheme: 'https', host: TG_LOGIN_HOST, pathPrefix: '/tglogin' }], category: ['BROWSABLE', 'DEFAULT'] }] : [];
 
+const API_HOST = (() => {
+  const raw = process.env.EXPO_PUBLIC_API_URL || 'https://medeo-api-595435045772.europe-west3.run.app';
+  try { return new URL(raw).host; } catch { return 'medeo-api-595435045772.europe-west3.run.app'; }
+})();
+const appLinks = API_HOST ? [{
+  action: 'VIEW',
+  autoVerify: true,
+  data: ['/b/', '/r/pay/', '/app/', '/gift/', '/o/', '/v/'].map((pathPrefix) => ({ scheme: 'https', host: API_HOST, pathPrefix })),
+  category: ['BROWSABLE', 'DEFAULT'],
+}] : [];
+
 module.exports = ({ config }) => {
   const key = process.env.GOOGLE_MAPS_API_KEY;
+  const domains = [...new Set([...(config.ios?.associatedDomains ?? []), ...(API_HOST ? [`applinks:${API_HOST}`] : [])])];
   return {
     ...config,
     plugins: withColors(withArchs(config.plugins)),
-    android: { ...config.android, intentFilters: [...(config.android?.intentFilters ?? []), ...tgLinks], adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: logo.bg }, ...(key ? { config: { ...(config.android?.config ?? {}), googleMaps: { apiKey: key } } } : {}) },
+    ios: { ...config.ios, associatedDomains: domains },
+    android: { ...config.android, intentFilters: [...(config.android?.intentFilters ?? []), ...tgLinks, ...appLinks], adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: logo.bg }, ...(key ? { config: { ...(config.android?.config ?? {}), googleMaps: { apiKey: key } } } : {}) },
     extra: { ...config.extra, androidMaps: Boolean(key), tgLoginHost: TG_LOGIN_HOST || null, demo: process.env.EXPO_PUBLIC_DEMO === '1' },
   };
 };

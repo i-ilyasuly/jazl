@@ -26,7 +26,7 @@ export async function autoRenewTick(db: Db, cfg: Config, notify?: Notifier): Pro
         exists (select 1 from app.payment_cards c where c.id = p.auto_renew_card and c.user_id = p.user_id and c.removed_at is null) as card_ok,
         o.slug, o.title, o.title_ru, o.title_en, o.status as o_status, v.status as v_status, o.price, o.units, o.sizes, o.rules
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id
-      where p.auto_renew and p.renewed_to is null and (p.renew_retry_at is null or p.renew_retry_at <= now()) and p.status in ('active','used','expired') and (p.units_left = 0 or p.valid_until < now())
+      where p.auto_renew and u.deleted_at is null and p.renewed_to is null and (p.renew_retry_at is null or p.renew_retry_at <= now()) and p.status in ('active','used','expired') and (p.units_left = 0 or p.valid_until < now())
         -- Соңғы бірлік жоспарға жазылған болса — қызмет көрсетілгенше күтеміз
         and not exists (select 1 from app.orders o where o.pack_id = p.id and o.status in ('sent','accepted','ready'))
         -- Осы пакетке төлемі әлі жүріп жатқан жаңарту болса — OFF->ON ауыстырып қос төлем жасамаймыз (#21)

@@ -153,7 +153,7 @@ d("жоспарлау", () => {
     expect(await closeStaleOrders(dbh.db, cfg, notify)).toEqual({ failed: 2, missed: 2 });
     expect([await ord(ignored), await ord(accepted), await ord(planned), await ord(closed)]).toEqual(["failed", "missed", "missed", "failed"]);
     const x = await pack(p); expect(x).toMatchObject({ units_left: 2, status: "active" }); expect(new Date(x.valid_until).getTime()).toBeGreaterThan(Date.now() + 6 * 24 * H); // мекеме кінәсі — пайдалануға уақыт бар
-    expect(sent.filter((m) => m.chatId === 91)).toHaveLength(2);
+    expect(sent.filter((m) => m.chatId === 91)).toHaveLength(4); // 2 failed + 2 missed (4-кезең #27)
     expect(await closeStaleOrders(dbh.db, cfg, notify)).toEqual({ failed: 0, missed: 0 }); expect((await pack(p)).units_left).toBe(2);
     // 7 күннен ескі ашық тапсырысқа тимейді: жабық пакет қайта ашылмайды, өткен есеп өзгермейді
     const p2 = await buy("doner", 92); const old = (await post("/v1/orders", { packId: p2, type: "now", idempotencyKey: key() }, 92)).order.id as string;

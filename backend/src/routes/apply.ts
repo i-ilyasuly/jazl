@@ -182,6 +182,8 @@ const translit = (t: string) => {
 export async function approve(db: Db, a: typeof venueApplications.$inferSelect) {
   const d = a.data as AppData;
   return db.transaction(async (tx) => {
+    const [applicant] = (await tx.execute(sql`select id, deleted_at from app.users where id = ${a.userId} for update`)).rows as { id: string; deleted_at: Date | null }[];
+    if (!applicant || applicant.deleted_at) throw new Error("applicant_deleted");
     const [v] = await tx.insert(venues).values({ slug: `${translit(d.name ?? "venue")}-${randomInt(1000, 10000)}`, name: d.name!, kind: d.kind!, city: d.city || "karaganda", about: d.about ?? null,
       logoUrl: d.logoUrl ?? null, coverUrl: d.coverUrl ?? null, gallery: d.gallery ?? [], status: "active", monthlyRevenue: d.monthlyRevenue ?? null }).returning();
     // Негізгі ақша алушы (0034) — өтінімдегі заңды тұлға; франшиза филиалдарына Басқару кейін бөлек алушы қосады

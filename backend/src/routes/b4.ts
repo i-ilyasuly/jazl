@@ -189,7 +189,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   // ── Сыйлық ──
-  const expireGift = (id: string) => returnGift(db, id);
+  const expireGift = (id: string) => returnGift(db, id, false, notify);
 
   r.get("/gifts", async (c) => {
     const u = c.get("user");
@@ -269,9 +269,10 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.update(gifts).set({ status: "accepted", toUserId: u.id }).where(eq(gifts.id, g.id));
         await tx.update(packs).set({ userId: u.id, status: "active", validUntil: until, source: "gift" }).where(eq(packs.id, g.pack_id));
         await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_accepted", meta: { giftId: g.id, from: g.from_user_id, to: u.id } });
-        return { packId: g.pack_id, validUntil: until };
+        return { packId: g.pack_id, validUntil: until, giftId: g.id };
       });
-      return c.json({ ok: true, ...out });
+      void notify?.giftUpdated(out.giftId, "accepted");
+      return c.json({ ok: true, packId: out.packId, validUntil: out.validUntil });
     } catch (e) { return fail(c, e); }
   });
 
@@ -323,8 +324,8 @@ export { GIFT_DAYS };
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 /** Қабылданбаған сыйлықты жіберушіге қайтару: мерзімі өткенде не (force) сыйлау өшірілгенде */
-async function returnGift(db: Db, id: string, force = false) {
-  return db.transaction(async (tx) => {
+async function returnGift(db: Db, id: string, force = false, notify?: Notifier) {
+  const returned = await db.transaction(async (tx) => {
     const res = await tx.execute(sql`select * from app.gifts where id = ${id} for update`);
     const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string } | undefined;
     if (!g || g.status !== "sent" || (!force && new Date(g.expires_at).getTime() > Date.now())) return false;
@@ -334,12 +335,14 @@ async function returnGift(db: Db, id: string, force = false) {
     await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_returned", meta: { giftId: g.id } });
     return true;
   });
+  if (returned) void notify?.giftUpdated(id, "returned");
+  return returned;
 }
 /** Жоспарлы жұмыс: сыйлау өшірулі болса, жолда қалған сыйлықты алушы аша алмайды — төленген пакет жоғалмасын деп жіберушіге қайтады */
-export async function returnPendingGifts(db: Db): Promise<number> {
+export async function returnPendingGifts(db: Db, notify?: Notifier): Promise<number> {
   if (await featureOn(db, "gifts")) return 0;
   let n = 0;
-  for (const g of (await db.execute(sql`select id from app.gifts where status = 'sent' order by created_at limit 200`)).rows as { id: string }[]) if (await returnGift(db, g.id, true)) n++;
+  for (const g of (await db.execute(sql`select id from app.gifts where status = 'sent' order by created_at limit 200`)).rows as { id: string }[]) if (await returnGift(db, g.id, true, notify)) n++;
   return n;
 }
 /** Ұзартуды қолдану (транзакция ішінде): мерзім, тарих, чек */
@@ -362,8 +365,9 @@ export async function finalizeExtend(db: Db, cfg: Config, paymentId: string): Pr
     const lk = (await tx.execute(sql`select id, status, pack_id, meta from app.payments where id = ${paymentId} for update`)).rows[0] as { id: string; status: string; pack_id: string; meta: { days: number; price: number } } | undefined;
     if (!lk) return { error: "not_found" };
     if (lk.status === "failed" || lk.status === "refunded") return { error: "payment_" + lk.status };
-    const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title from app.packs p join app.offers o on o.id = p.offer_id where p.id = ${lk.pack_id} for update of p`);
-    const p = res.rows[0] as { id: string; valid_until: Date; free_extend_used: boolean; venueId: string; title: string };
+    const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, u.deleted_at as "userDeletedAt" from app.packs p join app.offers o on o.id = p.offer_id join app.users u on u.id = p.user_id where p.id = ${lk.pack_id} for update of p`);
+    const p = res.rows[0] as { id: string; valid_until: Date; free_extend_used: boolean; venueId: string; title: string; userDeletedAt: Date | null };
+    if (!p || p.userDeletedAt) return { error: "account_deleted" };
     if (lk.status === "paid") return { validUntil: p.valid_until };
     await tx.update(payments).set({ status: "paid", paidAt: new Date() }).where(eq(payments.id, lk.id));
     const out = await applyExtend(tx, p, lk.meta.days, lk.meta.price, lk.id);

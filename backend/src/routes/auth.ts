@@ -9,7 +9,8 @@ import type { Env } from "../app.js";
 import { clientIp } from "../rateLimit.js";
 import { safeEqual, signKey } from "../secret.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { deleteAccount, isEmptyAccount, mergeEmptyInto } from "../account.js";
+import { deleteAccount, deletePreview, isEmptyAccount, mergeEmptyInto } from "../account.js";
+import type { Notifier } from "../notify.js";
 import { pinTokenOk } from "./pin.js";
 import { APPLE, GOOGLE, TELEGRAM, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
 import {
@@ -18,7 +19,7 @@ import {
 } from "../auth/native.js";
 
 import { makeCodeSender, type CodeSender } from "../auth/sms.js";
-export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS провайдерінің HTTP шақыруы (тесттерге) */ fetch?: typeof fetch };
+export type AuthDeps = { jwks?: JwksFetcher; sms?: SmsSender; /** SMS провайдерінің HTTP шақыруы (тесттерге) */ fetch?: typeof fetch; notify?: Notifier };
 
 const Client = z.object({ platform: z.enum(["ios", "android", "web"]), device: z.string().trim().max(80).optional(), appVersion: z.string().trim().max(20).optional() }).strict();
 const Name = z.string().trim().max(60).optional();
@@ -227,10 +228,11 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     return c.json({ ok: false, error: l.error, mergeable, ...(mergeable ? { ticket: mergeTicket(u.id, owner!, provider, subject) } : {}) }, 409);
   };
   async function ownerOf(provider: Provider, subject: string): Promise<string | null> {
-    const [i] = await db.select({ u: userIdentities.userId }).from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
+    const [i] = await db.select({ u: userIdentities.userId }).from(userIdentities).innerJoin(users, eq(users.id, userIdentities.userId))
+      .where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject), isNull(users.deletedAt))).limit(1);
     if (i) return i.u;
-    if (provider === "telegram") { const [x] = await db.select({ id: users.id }).from(users).where(eq(users.telegramId, Number(subject))).limit(1); return x?.id ?? null; }
-    if (provider === "phone") { const [x] = await db.select({ id: users.id }).from(users).where(eq(users.phone, subject)).limit(1); return x?.id ?? null; }
+    if (provider === "telegram") { const [x] = await db.select({ id: users.id }).from(users).where(and(eq(users.telegramId, Number(subject)), isNull(users.deletedAt))).limit(1); return x?.id ?? null; }
+    if (provider === "phone") { const [x] = await db.select({ id: users.id }).from(users).where(and(eq(users.phone, subject), isNull(users.deletedAt))).limit(1); return x?.id ?? null; }
     return null;
   }
   const ticketSig = (data: string) => createHmac("sha256", signKey(cfg)).update(`merge:${data}`).digest("base64url");
@@ -300,13 +302,16 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     return c.json({ ok: true, user: publicUser(target), session });
   });
 
-  /** Аккаунтты жою (Патша, 2026-11-29): пакеттер мен бонус өшеді, ақша қайтарылмайды. PIN қойылған болса — PIN растауы міндетті. */
+  /** Аккаунтты жою алдындағы нақты көрініс (#26): пакеттер, 3 күндік көшіру, сыйлық, тапсырыс, қайтару, бонус, бұғаттаушылар */
+  r.get("/me/delete-preview", async (c) => c.json(await deletePreview(db, me(c).id)));
+
+  /** Аккаунтты жою (Патша, 2026-11-29; #26 A нұсқасы). PIN қойылған болса — PIN растауы міндетті. */
   r.delete("/me", async (c) => {
     const b = await body(c, z.object({ confirm: z.literal("DELETE") }).strict());
     if (!b.success) return bad(c, "confirm_required");
     const u = me(c);
     if (u.pinHash && !pinTokenOk(cfg, u.id, c.req.header("X-Pin-Token"))) return c.json({ ok: false, error: "pin_required" }, 403);
-    const res = await deleteAccount(db, u.id);
+    const res = await deleteAccount(db, u.id, { cfg, notify: deps.notify });
     if (!res.ok) return c.json({ ok: false, error: res.error }, res.error === "not_found" ? 404 : 409);
     return c.json({ ok: true, forfeited: res.forfeited });
   });

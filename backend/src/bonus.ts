@@ -85,8 +85,8 @@ export async function creditBreakage(db: Db, now = new Date(), defFee = 10) {
     const due = await rows<{ id: string; user_id: string; offer_id: string; units_left: number; left_value: number; title: string; title_ru: string | null; title_en: string | null; venue_id: string; scope: string; venue: string; fee_pct: number }>(tx, sql`
       select p.id, p.user_id, p.offer_id, p.units_left, ${leftValueSql()} as left_value, o.title, o.title_ru, o.title_en, o.venue_id, p.bonus_scope as scope, v.name as venue,
         coalesce(v.fee_pct, v.auto_fee_pct, ${defFee})::int as fee_pct
-      from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id
-      where p.status = 'active' and p.units_left > 0
+      from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id
+      where p.status = 'active' and p.units_left > 0 and u.deleted_at is null
         and p.valid_until < ${now}::timestamptz - make_interval(days => case when p.bonus_scope = 'none' then ${Math.max(s.graceDays, CARRY_DAYS)}::int else ${s.graceDays}::int end)
         and (p.bonus_scope = 'none' or (p.value_total > 0 and not exists (select 1 from app.bonuses b where b.pack_id = p.id)))
         and not exists (select 1 from app.packs q where q.user_id = p.user_id and q.offer_id = p.offer_id and q.status = 'pending_payment' and q.created_at > now() - interval '2 hours'

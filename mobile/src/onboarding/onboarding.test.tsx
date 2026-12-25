@@ -54,25 +54,28 @@ describe('Сәлемдесу', () => {
     await wait(700); await wait(50); expect(screen.getByLabelText('Сәлем!')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeTruthy();
   });
 
-  it('кіру батырмалары барлық суретте тұрады: Google үлкен, Apple мен Telegram қатар', async () => {
+  it('кіру батырмалары барлық суретте тұрады: Google үлкен, Telegram мен Телефон қатар (Apple stub жоқ)', async () => {
     await open(); await wait(800);
     for (let i = 0; i < SHOW.length; i++) {
       expect(screen.getByText('Google арқылы кіру')).toBeTruthy();
-      for (const id of ['welcome-google', 'welcome-apple', 'welcome-telegram', 'welcome-guest']) expect(screen.getByTestId(id)).toBeTruthy();
+      for (const id of ['welcome-google', 'welcome-telegram', 'welcome-phone', 'welcome-guest']) expect(screen.getByTestId(id)).toBeTruthy();
+      expect(hidden('welcome-apple')).toBeNull();
       await fireEvent.press(screen.getByTestId('welcome-next'));
     }
     expect(hidden('welcome-0')).toBeTruthy(); // айналып келді
     await fireEvent.press(screen.getByTestId('welcome-prev')); expect(hidden('welcome-3')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('welcome-telegram')); expect(mockPush).toHaveBeenCalledWith('/telegram');
+    await fireEvent.press(screen.getByTestId('welcome-phone')); expect(mockPush).toHaveBeenCalledWith({ pathname: '/phone', params: {} });
     await fireEvent.press(screen.getByTestId('welcome-google')); await act(async () => { mockGoogle.mock.calls[0][0](); });
     expect(mockFinish).toHaveBeenCalledTimes(1); expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
-  it('Google мен Apple қосылмаған телефонда — тек Telegram, үлкен батырма', async () => {
+  it('Google қосылмаған телефонда — Telegram үлкен батырма, Apple stub жоқ', async () => {
     Object.assign(mockState, { google: false, auth: { apple: false, telegram: true } });
     await open();
     expect(screen.getByText('Telegram арқылы кіру')).toBeTruthy();
     expect(hidden('welcome-google')).toBeNull(); expect(hidden('welcome-apple')).toBeNull();
+    expect(screen.getByTestId('welcome-phone')).toBeTruthy();
   });
 
   it('қонақ болып кіреді: ашық қала сақталады, Басты бет бір рет ашылады', async () => {
@@ -112,7 +115,8 @@ describe('Қонақ «Кіру» басқанда', () => {
   it('дәл сол бет ашылады: адамдар тұрған суреттен басталады, үш сурет пен түймедақ айналады', async () => {
     await open(<Login />);
     expect(screen.getByText('Бір рет төлеп,\nалты кофе алыңыз')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeNull();
-    for (const id of ['login-google', 'login-apple', 'login-telegram', 'login-guest']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['login-google', 'login-telegram', 'login-phone', 'login-guest']) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(hidden('login-apple')).toBeNull();
     expect(hidden('login-phone-field')).toBeNull();
     for (const [i, ms] of [[2, SHOW[1]], [3, SHOW[2]], [0, SHOW[3] + REST]] as const) { await wait(ms + 50); expect(hidden(`login-${i}`)).toBeTruthy(); }
     await wait(50); expect(screen.getByLabelText('Сәлем!')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeTruthy();

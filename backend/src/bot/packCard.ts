@@ -51,7 +51,7 @@ const titleOf = (p: PackRow, l: BotLang) => loc(l, p.title, p.title_ru, p.title_
 export function cardState(p: PackRow) {
   const l = botLang(p.lang);
   const expired = new Date(p.valid_until).getTime() < Date.now();
-  const s = p.status === "refunded" ? "r" : p.units_left <= 0 || p.status === "used" ? "u" : expired || p.status === "expired" ? "e" : "a";
+  const s = p.status === "refunded" ? "r" : p.status === "expired" ? "e" : p.units_left <= 0 || p.status === "used" ? "u" : expired ? "e" : "a";
   const title = titleOf(p, l).slice(0, 80);
   return JSON.stringify({ id: p.id, t: title, v: p.venue.slice(0, 60), l: p.units_left, n: p.units_total, d: untilText(new Date(p.valid_until), l), s });
 }

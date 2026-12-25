@@ -448,6 +448,10 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       if (cur?.status === b.data.status) return c.json({ ok: true }); // екі рет басылды
       return c.json({ ok: false, error: "order_" + cur?.status, status: cur?.status }, 409);
     }
+    if (b.data.status === "missed") {
+      await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"missed"'), '{status,history}', coalesce(internal->'status'->'history', '[]'::jsonb) || jsonb_build_object('status','missed','at', now())) where internal->>'orderId' = ${row.o.id}`);
+      await notify?.orderMissed(row.o.id);
+    }
     if (b.data.status === "ready") await notify?.orderReady(row.o.id);
     return c.json({ ok: true });
   });
@@ -497,10 +501,12 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.insert(packEvents).values({ packId: rd.pack_id, type: "use_cancelled", unitsDelta: rd.units, meta: { redemptionId: rd.id, by: staff.id } });
         await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${staff.id}::text)) where internal->>'redemptionId' = ${rd.id}`);
         await pruneUnusedPackRating(tx, rd.pack_id);
-        return { returned: rd.units };
+        return { returned: rd.units, packId: rd.pack_id, redemptionId: rd.id };
       });
-      await iikoCancel(db, cfg, "redemption", c.req.param("id")); kickIiko(db, cfg, notify);
-      return c.json({ ok: true, ...out });
+      await iikoCancel(db, cfg, "redemption", out.redemptionId); kickIiko(db, cfg, notify);
+      await notify?.redemptionCancelled(out.packId, out.returned);
+      void onPackChanged(out.packId);
+      return c.json({ ok: true, returned: out.returned });
     } catch (e) { return fail(c, e); }
   });
 

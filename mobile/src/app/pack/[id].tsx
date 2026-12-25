@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { byLang, money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
@@ -49,6 +50,7 @@ function PackPage({ k }: { k: number }) {
   const { id, rate: rateParam } = useLocalSearchParams<{ id: string; rate?: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const { status, requireAuth } = useAuth();
   const z = (n: number) => sc(n, k);
   const ins = useSafeAreaInsets();
   const toast = useToast();
@@ -76,6 +78,17 @@ function PackPage({ k }: { k: number }) {
   const padB = Math.max(ins.bottom, z(34));
   const barH = 1 + z(12) + z(52) + padB;
 
+  if (status !== 'signedIn') {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top }} testID="pack-guest">
+        <Nav title={t('Пакет')} />
+        <View style={{ padding: z(24), alignItems: 'center', gap: z(12) }}>
+          <Text type="h2" align="center">{t('Көру үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} onPress={() => requireAuth(`/pack/${encodeURIComponent(id ?? '')}`)} />
+        </View>
+      </View>
+    );
+  }
   if (!pack || !vm) {
     return (
       <View style={{ flex: 1, backgroundColor: c.dBg, paddingTop: ins.top }} testID="pack-loading">

@@ -72,7 +72,8 @@ export function pinRoutes(cfg: Config, db: Db) {
     if (!b.success || (!b.data.pin && !b.data.bio)) return c.json({ ok: false, error: "bad_request" }, 400);
     const u = await fresh(c.get("user").id);
     if (b.data.bio) {
-      if (!u.bioHash || u.pinLockedUntil && u.pinLockedUntil.getTime() > Date.now()) return c.json({ ok: false, error: "bio_off" }, 403);
+      if (u.pinLockedUntil && u.pinLockedUntil.getTime() > Date.now()) return c.json({ ok: false, error: "locked", until: u.pinLockedUntil }, 423);
+      if (!u.bioHash) return c.json({ ok: false, error: "bio_off" }, 403);
       const a = Buffer.from(sha(b.data.bio)), h = Buffer.from(u.bioHash);
       if (a.length !== h.length || !timingSafeEqual(a, h)) return c.json({ ok: false, error: "bio_off" }, 403);
       return c.json({ ok: true, pinToken: pinToken(cfg, u.id) });
@@ -87,6 +88,11 @@ export function pinRoutes(cfg: Config, db: Db) {
     const secret = randomBytes(32).toString("hex");
     await db.update(users).set({ bioHash: sha(secret) }).where(eq(users.id, u.id));
     return c.json({ ok: true, bio: secret });
+  });
+  // Биометрияны серверде өшіру (#25)
+  r.delete("/me/pin/bio", async (c) => {
+    await db.update(users).set({ bioHash: null }).where(eq(users.id, c.get("user").id));
+    return c.json({ ok: true });
   });
   // PIN-ді алып тастау (PIN-мен)
   r.delete("/me/pin", async (c) => {

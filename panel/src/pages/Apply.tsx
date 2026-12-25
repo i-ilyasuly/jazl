@@ -9,7 +9,7 @@ import { Full, TopBar } from "../auth/Frame";
 import { errText, useL, useLang } from "../i18n";
 import { SITE, SUPPORT } from "../links";
 import { Card, Chip, Field, PageSkeleton, Seg, useAction, useToast } from "../ui";
-import { loadStaff, when } from "../venue";
+import { loadStaff, pickVenue, when } from "../venue";
 import { clean, localMissing, type Application, type Branch, type Data, type Kind, type Part, type Pos } from "./applyData";
 
 const POS: [Pos, string, string][] = [["iiko", "iiko", "iiko"], ["r_keeper", "r_keeper", "r_keeper"], ["poster", "Poster", "Poster"], ["syrve", "Syrve", "Syrve"], ["paloma", "Paloma365", "Paloma365"], ["other", "Басқа", "Другая"], ["none", "Жоқ", "Нет"]];
@@ -37,7 +37,7 @@ function Status({ a }: { a: Application }) {
   if (a.status === "approved") return (
     <Full icon={<PartyPopper size={22} />} tone="green" title={L("Мекеме тіркелді", "Заведение зарегистрировано")}
       text={L(`«${name}» енді Medeo қосымшасында. Келесі қадам — бірінші ұсынысты құру, филиалдың картадағы орнын белгілеу және кассир шақыру.`, `«${name}» теперь в приложении Medeo. Дальше: создайте первое предложение, отметьте филиал на карте и пригласите кассира.`)}
-      action={<button className="btn primary" onClick={async () => { await loadStaff().catch(() => null); nav("/offers/new", { replace: true }); }}>{L("Ұсыныс құру", "Создать предложение")}</button>} />
+      action={<button className="btn primary" onClick={async () => { await loadStaff().catch(() => null); if (a.venueId) pickVenue(a.venueId); nav("/offers/new", { replace: true }); }}>{L("Ұсыныс құру", "Создать предложение")}</button>} />
   );
   if (a.status === "rejected") return (
     <Full icon={<XCircle size={22} />} tone="red" title={L("Өтінім қабылданбады", "Заявка отклонена")} text={a.note ?? L("Себебін қолдау қызметінен біле аласыз.", "Причину можно узнать в службе поддержки.")}

@@ -129,6 +129,8 @@ export function shareRoutes(cfg: Config, db: Db) {
   // Аккаунтты жою (Google Play). Бет статикалық; барлық тексеріс — серверде (API арқылы). Кілттер/токендер бетте сақталмайды (тек жадта).
   r.get("/account/delete", async (c) => {
     const bonus = await featureOn(db, "bonus").catch(() => false);
+    const gift = await featureOn(db, "gifts").catch(() => false);
+    const pvExtra = `${gift ? `if(pv.pendingGifts&&pv.pendingGifts.count)t.push("Сыйлық: "+pv.pendingGifts.count);` : ""}${bonus ? `if(pv.bonus)t.push("Бонус: "+pv.bonus+" ₸");` : ""}`;
     c.header("Cache-Control", "no-store");
     return c.html(page({ title: "Medeo аккаунтын жою · Удаление аккаунта", desc: "Medeo аккаунтын және барлық деректерін жою", url: c.req.url, noindex: true, body: `
 <div class="card"><div class="in">
@@ -139,21 +141,23 @@ export function shareRoutes(cfg: Config, db: Db) {
 <div id="s1"><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><button class="btn pri" id="b1">Код алу · Получить код</button></div>
 <div id="s2" class="hide"><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"><button class="btn pri" id="b2">Растау · Подтвердить</button></div>
 <div id="s3" class="hide"><input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN"><button class="btn pri" id="b3">PIN растау · Подтвердить PIN</button></div>
-<div id="s4" class="hide"><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button></div>
+<div id="s4" class="hide"><p id="pv" class="m" style="margin:8px 0"></p><button class="btn pri" id="b4" style="background:#d93025;color:#fff">Иә, жою · Да, удалить</button></div>
 <div id="ok" class="hide"><h1 style="margin-top:12px">Аккаунт жойылды</h1><p class="m">Аккаунт удалён</p></div>
 <div class="err" id="err"></div></div></div>
 <script>
 (function(){var S=null,P=null,ph="";var $=function(i){return document.getElementById(i)};
 function show(i){["s1","s2","s3","s4","ok"].forEach(function(x){$(x).classList.toggle("hide",x!==i)});$("err").textContent=""}
 var M={bad_phone:"Нөмір қате · Неверный номер",too_soon:"Сәл күтіңіз · Подождите немного",too_many:"Тым көп әрекет · Слишком много попыток",bad_code:"Код қате · Неверный код",
-code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеме иесі/менеджері алдымен рөлін береді · Сначала передайте роль владельца/менеджера",
+code_expired:"Код ескірді · Код устарел",phone_disabled:"Уақытша қолжетімсіз · Временно недоступно",venue_staff:"Мекеменің жалғыз иесі алдымен рөлін береді · Сначала передайте роль владельца",
+active_orders:"Алдымен белсенді тапсырысты аяқтаңыз · Сначала завершите активный заказ",pending_refunds:"Банк қайтаруы өңделуде, аяқталғанша күтіңіз · Возврат ещё обрабатывается",
 admin:"Басқару аккаунты · Аккаунт администратора",account_not_found:"Бұл нөмірге Medeo аккаунты табылмады. Басқа жолмен кірген болсаңыз — қосымшадан жойыңыз · Аккаунт с этим номером не найден. Если входили другим способом — удалите в приложении",pin_bad:"PIN қате · Неверный PIN"};
 function err(e){$("err").textContent=M[e]||("Қате · Ошибка: "+e)}
 function api(p,b,m,h){return fetch(p,{method:m||"POST",headers:Object.assign({"Content-Type":"application/json"},S?{Authorization:"Bearer "+S}:{},h||{}),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{ok:false,error:"network"}})})}
+function loadPv(){api("/v1/me/delete-preview",null,"GET").then(function(pv){if(!pv||!pv.ok)return;var t=[];if(pv.activePacks&&pv.activePacks.count)t.push("Пакет: "+pv.activePacks.count+" ("+pv.activePacks.value+" ₸)");if(pv.carryPacks&&pv.carryPacks.count)t.push("Көшіруде: "+pv.carryPacks.count+" ("+pv.carryPacks.value+" ₸)");${pvExtra}if(pv.blockers&&pv.blockers.length){err(pv.blockers[0]);$("b4").disabled=true}else{$("b4").disabled=false}$("pv").textContent=t.join(" · ")})}
 $("b1").onclick=function(){ph=$("phone").value;api("/v1/auth/phone/start",{phone:ph,channel:"auto"}).then(function(j){j.ok?show("s2"):err(j.error)})};
 $("b2").onclick=function(){api("/v1/auth/phone/verify",{phone:ph,code:$("code").value,existingOnly:true,client:{platform:"web",device:"account-delete"}}).then(function(j){if(!j.ok)return err(j.error);S=j.session.accessToken;
-  api("/v1/me",null,"GET").then(function(m){show(m.user&&m.user.hasPin?"s3":"s4")})})};
-$("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4")})};
+  api("/v1/me",null,"GET").then(function(m){if(m.user&&m.user.hasPin){show("s3")}else{show("s4");loadPv()}})})};
+$("b3").onclick=function(){api("/v1/me/pin/verify",{pin:$("pin").value}).then(function(j){if(!j.ok)return err(j.error==="bad_pin"?"pin_bad":j.error);P=j.pinToken;show("s4");loadPv()})};
 $("b4").onclick=function(){api("/v1/me",{confirm:"DELETE"},"DELETE",P?{"X-Pin-Token":P}:{}).then(function(j){if(j.ok){S=null;P=null;show("ok")}else if(j.error==="pin_required"){show("s3")}else err(j.error)})};
 })();
 </script>` }));

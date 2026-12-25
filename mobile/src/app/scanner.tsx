@@ -181,7 +181,11 @@ export default function Scanner() {
     if (bio) {
       // PIN қойылған және биометрия құпиясы бар — бір рет саусақ/бет: сервер токенін де алады (PIN парағы шықпайды)
       if (await hasBioSecret()) {
-        if ((await tryBio(t('Бірлікті жұмсауды растау'), t('Бас тарту'))) === 'cancel') { inFlight.current = false; setSubmitting(false); return; }
+        const b = await tryBio(t('Бірлікті жұмсауды растау'), t('Бас тарту'));
+        if (b === 'cancel' || b === 'locked') {
+          if (b === 'locked') fail(t('Қате'), t('Тым көп қате. Біраз уақыттан кейін қайталаңыз'));
+          inFlight.current = false; setSubmitting(false); return;
+        }
       } else {
         const r = await LocalAuthentication.authenticateAsync({ promptMessage: t('Бірлікті жұмсауды растау'), cancelLabel: t('Бас тарту') }).catch(() => ({ success: false }));
         if (!r.success) { inFlight.current = false; setSubmitting(false); return; }

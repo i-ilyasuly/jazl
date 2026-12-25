@@ -235,7 +235,7 @@ export default function VenueScreen() {
               <ListGroup>
                 {ht.schedule ? <ListRow icon="gClock" title={t('Жұмыс кестесі')} subtitle={ht.schedule} /> : null}
                 {phone ? <ListRow icon="gPhone" title={phone} subtitle={t('Қоңырау')} onPress={call} /> : null}
-                {support ? <ListRow icon="gChat" title={t('Мәселе туралы жазу')} onPress={() => void Linking.openURL(`https://t.me/${support.replace(/^@/, '')}`)} /> : null}
+                {support ? <ListRow icon="gChat" title={t('Мәселе туралы жазу')} onPress={() => void Linking.openURL(/^(https?:|tg:)\/\//i.test(support) ? support : `https://t.me/${support.replace(/^@/, '')}`)} /> : null}
               </ListGroup>
               <ListGroup title={v.branches.length > 1 ? tt('Барлық филиалдар · {0}', [v.branches.length]).toUpperCase() : t('Мекенжай').toUpperCase()}>
                 {v.branches.map((b) => (

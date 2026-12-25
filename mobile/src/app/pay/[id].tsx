@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
@@ -26,12 +27,14 @@ export default function PayResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const { status, requireAuth } = useAuth();
   const ins = useSafeAreaInsets();
   const qc = useQueryClient();
   const { model } = useCatalogModel();
   const q = useQuery<PayResult, Error>({
     queryKey: ['payment', id],
     queryFn: () => paymentStatus(id),
+    enabled: status === 'signedIn' && Boolean(id),
     refetchInterval: (query) => {
       if (query.state.data?.status === 'paid') return false;
       if (isTerminalError(query.state.error)) return false;
@@ -71,6 +74,14 @@ export default function PayResultScreen() {
 
   const offer = paid?.pack ? model?.offers.find((o) => o.slug === paid.pack!.offerSlug) : undefined;
 
+  if (status !== 'signedIn') {
+    return (
+      <View style={[s.wrap, { backgroundColor: c.bg, paddingTop: ins.top + 80 }]} testID="pay-guest">
+        <Text size={24} weight="bold" align="center">{t('Көру үшін кіріңіз')}</Text>
+        <Button title={t('Кіру')} onPress={() => requireAuth(`/pay/${encodeURIComponent(id ?? '')}`)} style={{ marginTop: 12 }} />
+      </View>
+    );
+  }
   if (terminal) {
     const reason = (terminal.data as { reason?: string } | undefined)?.reason;
     return (

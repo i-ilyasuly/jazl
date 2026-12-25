@@ -17,6 +17,7 @@ import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api';
+import { useAuth } from '@/auth/AuthProvider';
 import { useCatalog } from '@/catalog/api';
 import { WEEKDAY_EN, WEEKDAY_KK, WEEKDAY_RU } from '@/catalog/dict';
 import { distanceKm, fmtKm, nameOf } from '@/catalog/model';
@@ -32,6 +33,7 @@ import { dayMonth, hhmm, useNow, wall } from '@/packs/time';
 import { usePackVM } from '@/packs/view';
 import { BigButton, NavCircle, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
+import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
 import { HoldButton } from '@/ui/HoldButton';
 import { Icon } from '@/ui/Icon';
@@ -49,6 +51,7 @@ export default function TicketScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const { t, tt, lang } = useT();
+  const { status, requireAuth } = useAuth();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const reduce = useReducedMotion();
@@ -94,7 +97,27 @@ export default function TicketScreen() {
     </Pressable>
   );
 
+  if (status !== 'signedIn') {
+    return (
+      <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-guest">
+        <View style={{ alignItems: 'center', paddingVertical: z(40), gap: z(12) }}>
+          <Text type="h2" align="center">{t('Көру үшін кіріңіз')}</Text>
+          <Button title={t('Кіру')} onPress={() => requireAuth(`/ticket/${encodeURIComponent(id ?? '')}`)} />
+        </View>
+      </Page>
+    );
+  }
   if (!o) {
+    if (ordersQ.isSuccess || ordersQ.isError) {
+      return (
+        <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-missing">
+          <View style={{ alignItems: 'center', paddingVertical: z(40), gap: z(12) }}>
+            <Text type="h2" align="center">{t('Тапсырыс табылмады')}</Text>
+            <Button variant="secondary" title={t('Артқа')} onPress={close} />
+          </View>
+        </Page>
+      );
+    }
     return (
       <Page title={t('Тапсырыс')} lead={lead} right={help} top={16} gap={16} testID="ticket-loading">
         <Skeleton height={z(104)} radius={z(16)} /><Skeleton height={z(32)} /><Skeleton height={z(164)} radius={z(24)} />

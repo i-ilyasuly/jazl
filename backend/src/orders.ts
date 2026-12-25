@@ -191,9 +191,12 @@ export async function closeStaleOrders(db: Db, cfg: Config, notify?: Notifier): 
     }).catch((e) => { console.error("stale order", id, (e as Error).message); return null; });
     if (!res) continue;
     out[res.failed ? "failed" : "missed"]++;
-    if (!res.failed) continue;
+    if (!res.failed) { await notify?.orderMissed(id); continue; }
     await iikoCancel(db, cfg, "order", id);
-    if (res.at!.getTime() > Date.now() - 3 * 86400_000) await notify?.orderFailed(id); // ертеден қалғаны туралы кеш хабар жібермейміз
+    if (res.at!.getTime() > Date.now() - 3 * 86400_000) {
+      await notify?.orderFailed(id); // ертеден қалғаны туралы кеш хабар жібермейміз
+      await notify?.venueOrderFailed(id);
+    }
   }
   return out;
 }

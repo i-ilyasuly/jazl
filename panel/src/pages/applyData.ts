@@ -9,7 +9,7 @@ export interface Data {
   opened?: string; rating2gis?: number; quietHours?: string; monthlyRevenue?: number; otherFinancing?: boolean;
 }
 export interface Doc { kind: string; fileName: string; size: number; mime: string }
-export interface Application { id: string; status: "draft" | "review" | "need_info" | "rejected" | "approved"; data: Data; note: string | null; submittedAt: string | null; docs: Doc[]; missing: string[] }
+export interface Application { id: string; status: "draft" | "review" | "need_info" | "rejected" | "approved"; data: Data; note: string | null; submittedAt: string | null; venueId?: string | null; docs: Doc[]; missing: string[] }
 export type Part = "about" | "legal" | "contact" | "branches" | "photos" | "bank" | "docs" | "terms";
 
 /** Серверге жіберілетін түрі: жарты жазылған филиал қосылмайды (сервер бүкіл сақтауды қайтарар еді) */

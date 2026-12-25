@@ -536,6 +536,9 @@ export const complaints = app.table("complaints", {
 export const userInbox = app.table("user_inbox", {
   id: id(),
   userId: uuid("user_id").notNull().references(() => users.id),
+  /** Аудитория (#27): client (клиент жәшігі), venue (мекеме панелі), admin */
+  audience: text("audience").notNull().default("client"),
+  venueId: uuid("venue_id").references(() => venues.id, { onDelete: "cascade" }),
   textKk: text("text_kk").notNull(),
   textRu: text("text_ru").notNull(),
   /** Ағылшынша мәтін (0057): ескі жазбада бос — орысшасы көрсетіледі */
@@ -546,7 +549,10 @@ export const userInbox = app.table("user_inbox", {
   /** клиент жасырған (солға сырғытып «Алып тастау»): жәшікте көрінбейді, экспортта қалады */
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   createdAt: created(),
-}, (t) => [index("user_inbox_user_time").on(t.userId, t.createdAt)]);
+}, (t) => [
+  index("user_inbox_user_time").on(t.userId, t.createdAt),
+  index("user_inbox_user_audience_time").on(t.userId, t.audience, t.createdAt),
+]);
 
 /** Бот хабарламаларының журналы (notify.ts): кілт бойынша бір рет жіберу — күндік қорытынды, мерзім ескертуі, өтінім нәтижесі қайталанбайды. */
 export const notifyLog = app.table("notify_log", {

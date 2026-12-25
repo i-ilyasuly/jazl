@@ -36,7 +36,8 @@ export interface Review { id: string; stars: number; text: string | null; reply:
 export interface Complaint { id: string; status: "new" | "refunded" | "rejected" | string; text: string; reason: string | null; reply: string | null; at: string; decidedAt: string | null; customer: string; offer: string; usedAt: string | null; units: number; amount: number; dueAt: string }
 export interface Prefs { newOrder?: boolean; daily?: boolean; newReview: boolean; paymentSent: boolean; orderFailed: boolean; offerEnding: boolean; pin: boolean }
 export interface Profile { name: string; about: string; logoUrl: string | null; coverUrl: string | null; gallery: string[]; tags: string[] }
-export interface Pulse { now: string; counts: { ordersOpen: number; offers?: number; reviewsUnanswered?: number; complaintsNew?: number; branches?: number; staff?: number } }
+export interface Pulse { now: string; counts: { ordersOpen: number; offers?: number; reviewsUnanswered?: number; complaintsNew?: number; branches?: number; staff?: number }; newOrders?: { id: string; no: number; type: string; scheduledAt: string | null; createdAt: string; title: string; address: string }[] }
+export interface InboxItem { id: string; kk: string; ru: string; en: string | null; start: string | null; url: string | null; read: boolean; at: string }
 export interface VReportData {
   today: number; total: number; prevTotal: number | null; feePct: number; testMode: boolean;
   bars: { label: string; amount: number }[];
@@ -84,7 +85,9 @@ const q = (o: Record<string, string | number | undefined | null>) => { const s =
 export const V = {
   features: () => api<{ features?: Features }>("/v1/app/config").then((r) => r.features ?? {}),
   dashboard: (vid: string, branch?: string) => api<{ dashboard: Dashboard }>(`/v1/venue/${vid}/dashboard${q({ branch })}`).then((r) => r.dashboard),
-  pulse: (vid: string) => api<Pulse>(`/v1/venue/${vid}/pulse`),
+  pulse: (vid: string, since?: string | null) => api<Pulse>(`/v1/venue/${vid}/pulse${q({ since })}`),
+  inbox: (vid: string) => api<{ unread: number; items: InboxItem[] }>(`/v1/venue/${vid}/inbox`),
+  readInbox: (vid: string, id?: string) => post(`/v1/venue/${vid}/inbox/read`, id ? { id } : {}),
   history: (vid: string, days: number, branch?: string) => api<{ summary: { count: number; amount: number; refunds: number }; items: Use[] }>(`/v1/venue/${vid}/history${q({ days, branch })}`),
   historyCsv: async (vid: string, days: number, branch?: string) => {
     const r = await api<Response>(`/v1/venue/${vid}/history.csv${q({ days, branch })}`, { raw: true });

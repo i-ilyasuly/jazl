@@ -209,13 +209,16 @@ d("2-кезең (46-құжат) интеграциялық регрессиял�
     const p2 = (await buy(C1)).pack;
     await q("update app.packs set valid_until = $2 where id = $1", [p2.id, nearExpiry]);
     const o2 = await pj("/v1/orders", { packId: p2.id, type: "plan", branchId, scheduledAt: new Date(Date.now() + 6 * 3600_000).toISOString(), idempotencyKey: key() }, C1);
-    await post(`/v1/venue/${venueId}/branches/${branchId}/close`, { for: "today", reason: "Жарық жоқ" }, OWNER);
-    const newSlot = new Date(Date.now() + 4 * 86_400_000).toISOString();
-    const mv = await pj("/v1/orders", { packId: p2.id, type: "plan", branchId, scheduledAt: newSlot, moveFrom: o2.order.id, idempotencyKey: key() }, C1);
-    expect(mv.ok).toBe(true);
-    const [pk2] = await q("select valid_until from app.packs where id = $1", [p2.id]);
-    expect(new Date(pk2.valid_until).getTime()).toBeGreaterThan(Date.now() + 6.5 * 86_400_000);
-    await post(`/v1/venue/${venueId}/branches/${branchId}/open`, {}, OWNER);
+    await post(`/v1/venue/${venueId}/branches/${branchId}/close`, { for: "tomorrow", reason: "Жарық жоқ" }, OWNER);
+    try {
+      const newSlot = new Date(Date.now() + 4 * 86_400_000).toISOString();
+      const mv = await pj("/v1/orders", { packId: p2.id, type: "plan", branchId, scheduledAt: newSlot, moveFrom: o2.order.id, idempotencyKey: key() }, C1);
+      expect(mv.ok).toBe(true);
+      const [pk2] = await q("select valid_until from app.packs where id = $1", [p2.id]);
+      expect(new Date(pk2.valid_until).getTime()).toBeGreaterThan(Date.now() + 6.5 * 86_400_000);
+    } finally {
+      await post(`/v1/venue/${venueId}/branches/${branchId}/open`, {}, OWNER);
+    }
   });
 
   it("#12 (Option A): уақытша жабу → қайта ашу UI белгісін алады, хабарлама жібереді, бірақ келмесе failed қылып бірлікті қайтарады", async () => {

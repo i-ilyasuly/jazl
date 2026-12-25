@@ -61,7 +61,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const cards = opts.botCall ? packCards(cfg, db, opts.botCall) : cfg.NODE_ENV === "test" ? null : packCards(cfg, db, tgApi(cfg));
   setPackCards(cards);
   // Бот хабарламалары: тестте — ештеңе жібермейді (не тест өз жинағышын береді)
-  const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_URL, feePct: cfg.MEDEO_FEE_PCT,
+  const notify = makeNotifier(db, opts.send ?? (cfg.NODE_ENV === "test" ? noopSender : telegramSender(cfg)), { adminIds: cfg.ADMIN_IDS, adminUrl: cfg.ADMIN_URL, panelUrl: cfg.PANEL_URL, feePct: cfg.MEDEO_FEE_PCT,
     // Push: тестте — тек тест өз жинағышын берсе
     push: opts.push ?? (cfg.NODE_ENV === "test" ? undefined : makePush(db, expoPost(cfg), expoReceipts(cfg))) });
   const origins = cfg.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
@@ -102,7 +102,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.route("/files", adminFileRoutes(cfg, db));
   app.route("/admin-web", adminWebRoutes(cfg, db));
   app.route("/bot", botRoutes(cfg, db)); // Medeo боты: Telegram вебхугы (құпия тақырыпшамен)
-  app.route("/payments/webhook", paymentWebhookRoutes(cfg, db));
+  app.route("/payments/webhook", paymentWebhookRoutes(cfg, db, notify));
   app.route("/iiko", iikoWebhookRoutes(cfg, db, notify)); // iiko кассасының вебхугы (мекеменің токенімен) // төлем провайдерінің вебхугы (қолтаңбамен) // Басқаруға веб арқылы кіру (Telegram Login Widget + PIN)
   void refreshFees(db).catch(() => null); // мекеме комиссиялары (Medeo Басқару «Комиссия»)
   app.route("/media", localMediaRoutes(cfg)); // тек MEDIA_DIR болғанда (жергілікті)
@@ -130,7 +130,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   // Жоспарлы жұмыс: Cloud Scheduler 15 минут сайын шақырады (өтінім нәтижелері, 22:00 қорытынды, мерзім ескертуі)
   app.post("/cron/tick", async (c) => {
     if (!cfg.CRON_KEY || !safeEqual(c.req.header("X-Cron-Key") ?? "", cfg.CRON_KEY)) return c.json({ ok: false, error: "not_found" }, 404);
-    await returnPendingGifts(db).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
+    await returnPendingGifts(db, notify).catch((e) => { console.error("returnPendingGifts", e); return 0; }); // сыйлау өшірулі болса — қабылданбағаны жіберушіге
     await keepHiddenBonus(db).catch((e) => { console.error("keepHiddenBonus", e); return 0; }); // бонус өшірулі болса — жазылған бонус мерзімі бітіп кетпейді
     const expiredPay = await expireStalePayments(db, cfg).catch((e) => { console.error("expireStalePayments", e); return null; }); // ескірген аяқталмаған төлемдер (#18)
     const stale = await closeStaleOrders(db, cfg, notify).catch((e) => { console.error("closeStaleOrders", e); return null; }); // бір тәулік жабылмаған тапсырыс, жоспар
@@ -240,7 +240,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/orders", guard);
   app.use("/v1/packs/:id/refund", guard);
   app.route("/v1", pinRoutes(cfg, db));
-  app.route("/v1", authRoutes(cfg, db, opts.auth)); // нативті қосымша: /v1/auth/* (ашық), /v1/me/identities|sessions|push-token
+  app.route("/v1", authRoutes(cfg, db, { ...opts.auth, notify })); // нативті қосымша: /v1/auth/* (ашық), /v1/me/identities|sessions|push-token
   app.route("/v1", meExtraRoutes(db)); // хабарламалар жәшігі, айлық үнем (Figma 19-B, 17-B)
 
 

@@ -25,9 +25,9 @@ async function read(prompt: string): Promise<string | null | 'cancel'> {
   if (web) return mem;
   try { return await SecureStore.getItemAsync(KEY, OPTS(prompt)); } catch (e) { return cancelled(e) ? 'cancel' : null; }
 }
-async function write(v: string) {
-  if (web) { mem = v; await prefs.set('bioSet', '1'); return; }
-  try { await SecureStore.setItemAsync(KEY, v, OPTS()); await prefs.set('bioSet', '1'); } catch { /* сақталмаса — PIN-мен жалғасады */ }
+async function write(v: string): Promise<boolean> {
+  if (web) { mem = v; await prefs.set('bioSet', '1'); return true; }
+  try { await SecureStore.setItemAsync(KEY, v, OPTS()); await prefs.set('bioSet', '1'); return true; } catch { return false; }
 }
 export async function dropBio() {
   mem = null;
@@ -41,15 +41,24 @@ export async function bioAvailable(): Promise<boolean> {
   try { return (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync()); } catch { return false; }
 }
 
-/** Жарамды PIN токені болғанда (PIN енгізілген соң) — серверден биометрия құпиясын алып сақтау */
-export async function enrollBio(): Promise<void> {
-  if (!(await bioAvailable()) || !pinHeaders()['X-Pin-Token']) return;
-  try { const r = await api.post<{ bio: string }>('/v1/me/pin/bio', {}, { headers: pinHeaders() }); await write(r.bio); } catch { /* келесі PIN енгізгенде қайталанады */ }
+/** Жарамды PIN токені болғанда (PIN енгізілген соң) — серверден биометрия құпиясын алып сақтау (#25) */
+export async function enrollBio(): Promise<boolean> {
+  if (!(await bioAvailable()) || !pinHeaders()['X-Pin-Token']) return false;
+  try {
+    const r = await api.post<{ bio: string }>('/v1/me/pin/bio', {}, { headers: pinHeaders() });
+    return await write(r.bio);
+  } catch {
+    return false;
+  }
 }
 
-/** 'ok' — PIN токені алынды; 'cancel' — клиент бас тартты; 'none' — биометрия жоқ/өшірулі (PIN парағына көшу) */
-export async function tryBio(promptMessage: string, cancelLabel: string): Promise<'ok' | 'cancel' | 'none'> {
+let lastLockUntil: string | undefined;
+export const takeBioLockUntil = () => { const v = lastLockUntil; lastLockUntil = undefined; return v; };
+
+/** 'ok' — PIN токені алынды; 'cancel' — клиент бас тартты; 'locked' — PIN уақытша бұғатталды (биометрия өшірілмейді); 'none' — биометрия жоқ/өшірулі */
+export async function tryBio(promptMessage: string, cancelLabel: string): Promise<'ok' | 'cancel' | 'locked' | 'none'> {
   void cancelLabel; // жүйелік терезенің өз «Бас тарту» батырмасы бар
+  lastLockUntil = undefined;
   if (!(await hasBioSecret()) || !(await bioAvailable())) return 'none';
   const secret = await read(promptMessage); // мұнда ОЖ саусақ/бетті сұрайды
   if (secret === 'cancel') return 'cancel';
@@ -59,6 +68,10 @@ export async function tryBio(promptMessage: string, cancelLabel: string): Promis
     setPinToken(v.pinToken);
     return 'ok';
   } catch (e) {
+    if (e instanceof ApiError && e.code === 'locked') {
+      lastLockUntil = typeof e.data?.until === 'string' ? e.data.until : undefined;
+      return 'locked';
+    }
     if (e instanceof ApiError && e.code === 'bio_off') await dropBio();
     return 'none';
   }

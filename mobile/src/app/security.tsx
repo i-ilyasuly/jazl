@@ -17,10 +17,10 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { useSensitive } from '@/lib/sensitive';
 import { prefs } from '@/lib/prefs';
-import { bioAvailable, dropBio, enrollBio } from '@/packs/bio';
-import { clearPinToken, verifyPin } from '@/packs/api';
+import { bioAvailable, dropBio, enrollBio, hasBioSecret } from '@/packs/bio';
+import { clearPinToken, pinHeaders, verifyPin } from '@/packs/api';
 import { PinResetSheet } from '@/packs/PinResetSheet';
-import { dropPin, setPin } from '@/profile/api';
+import { dropBioServer, dropPin, setPin } from '@/profile/api';
 import { Card, Page, Section, Sep } from '@/profile/ui';
 import { useDeleteAccount } from '@/profile/useDeleteAccount';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -35,7 +35,7 @@ import { PinField } from '@/ui/PinField';
 import { Text } from '@/ui/Text';
 import { Toggle } from '@/ui/Toggle';
 
-type Flow = { kind: 'on' | 'off' | 'change'; step: number; pins: string[] } | null;
+type Flow = { kind: 'on' | 'off' | 'change' | 'bio'; step: number; pins: string[] } | null;
 
 export default function Security() {
   useSensitive('security'); // H5 · P3: PIN орнату/ауыстыру
@@ -48,7 +48,7 @@ export default function Security() {
   const on = Boolean(user?.hasPin);
   // «Кірген құрылғылар» оң жағындағы сан (Құрылғылар бетімен бір сұрау, кэштен)
   const sessions = useQuery({ queryKey: ['sessions'], enabled: status === 'signedIn', queryFn: () => api.get<{ sessions: unknown[] }>('/v1/me/sessions').then((r) => r.sessions) });
-  const [bio, setBio] = useState(true);
+  const [bio, setBio] = useState(false);
   const [bioHw, setBioHw] = useState(false);
   const [flow, setFlow] = useState<Flow>(null);
   const [pin, setP] = useState('');
@@ -58,13 +58,14 @@ export default function Security() {
   const shake = useShake();
   const del = useDeleteAccount(); // Duet 07: «Аккаунтты жою» Профильден осында көшті
   useEffect(() => {
-    void prefs.get('bio').then((v) => setBio(v !== '0'));
+    void Promise.all([prefs.get('bio'), hasBioSecret()]).then(([v, secret]) => setBio(v !== '0' && secret));
     void LocalAuthentication.hasHardwareAsync().then((h) => (h ? LocalAuthentication.isEnrolledAsync() : false)).then(setBioHw).catch(() => setBioHw(false));
   }, []);
 
-  const steps: Record<'on' | 'off' | 'change', string[]> = {
+  const steps: Record<'on' | 'off' | 'change' | 'bio', string[]> = {
     on: [t('Жаңа PIN-кодты ойлап табыңыз'), t('PIN-кодты қайталаңыз')],
     off: [t('Қазіргі PIN-кодты енгізіңіз')],
+    bio: [t('Қазіргі PIN-кодты енгізіңіз')],
     change: [t('Қазіргі PIN-кодты енгізіңіз'), t('Жаңа PIN-кодты ойлап табыңыз'), t('PIN-кодты қайталаңыз')],
   };
   const fail = (e: unknown) => {
@@ -75,13 +76,30 @@ export default function Security() {
   const finish = async (f: NonNullable<Flow>, pins: string[]) => {
     setBusy(true);
     try {
-      if (f.kind === 'off') { await dropPin(pins[0]); await dropBio(); }
-      else {
+      if (f.kind === 'off') { await dropPin(pins[0]); await dropBio(); setBio(false); }
+      else if (f.kind === 'bio') {
+        await verifyPin(pins[0]);
+        await prefs.set('bio', '1');
+        const ok = await enrollBio();
+        clearPinToken();
+        setBio(ok);
+        if (!ok) toast(t('Биометрияны қосу мүмкін болмады'), 'error');
+        else { haptic.success(); toast(t('Биометрия қосылды')); }
+        setFlow(null);
+        return;
+      } else {
         // Жаңа PIN: сервер биометрия құпиясын тазалайды → жаңа токенмен қайта тіркейміз (биометрия қосулы болса)
         if (f.kind === 'on') await setPin(pins[1]); else await setPin(pins[2], pins[0]);
         await dropBio();
         // Тіркеу үшін алынған токен бірден тазаланады: келесі жұмсау бәрібір растау сұрайды
-        void bioAvailable().then((ok) => (ok ? verifyPin(f.kind === 'on' ? pins[1] : pins[2]).then(() => enrollBio()) : undefined)).catch(() => undefined).finally(clearPinToken);
+        const wantBio = await bioAvailable();
+        if (wantBio) {
+          try {
+            await verifyPin(f.kind === 'on' ? pins[1] : pins[2]);
+            setBio(await enrollBio());
+          } catch { setBio(false); }
+          finally { clearPinToken(); }
+        } else setBio(false);
       }
       await updateMe({}); // hasPin жаңарады
       haptic.success();
@@ -89,13 +107,32 @@ export default function Security() {
       setFlow(null);
     } catch (e) { fail(e); setFlow({ ...f, step: 0, pins: [] }); } finally { setBusy(false); }
   };
+  const toggleBio = async (v: boolean) => {
+    if (!on || !bioHw) return;
+    if (!v) {
+      setBio(false);
+      await prefs.set('bio', '0');
+      void dropBioServer().catch(() => undefined);
+      await dropBio();
+      return;
+    }
+    if (pinHeaders()['X-Pin-Token']) {
+      await prefs.set('bio', '1');
+      const ok = await enrollBio();
+      setBio(ok);
+      if (!ok) toast(t('Биометрияны қосу мүмкін болмады'), 'error');
+      return;
+    }
+    setErr(null); setP('');
+    setFlow({ kind: 'bio', step: 0, pins: [] });
+  };
   const enter = (v: string) => {
     if (!flow) return;
     const pins = [...flow.pins, v];
     const total = steps[flow.kind].length;
     // Қайталау сәйкес келмесе — жаңасынан
     const newIdx = flow.kind === 'change' ? 1 : 0;
-    if (flow.kind !== 'off' && pins.length === total && pins[newIdx] !== pins[newIdx + 1]) { setErr(t('PIN-кодтар сәйкес емес')); haptic.error(); shake.run(); setFlow({ ...flow, step: newIdx, pins: pins.slice(0, newIdx) }); return; }
+    if ((flow.kind === 'on' || flow.kind === 'change') && pins.length === total && pins[newIdx] !== pins[newIdx + 1]) { setErr(t('PIN-кодтар сәйкес емес')); haptic.error(); shake.run(); setFlow({ ...flow, step: newIdx, pins: pins.slice(0, newIdx) }); return; }
     setErr(null);
     if (pins.length === total) void finish(flow, pins);
     else setFlow({ ...flow, step: flow.step + 1, pins });
@@ -140,8 +177,8 @@ export default function Security() {
           {row('gShield', t('Бірлікті жұмсағанда растау'), t('Пакеттен алған сайын сұралады'),
             <Toggle testID="sec-pin" label={t('Бірлікті жұмсағанда растау')} value={on} onChange={(v) => { setErr(null); setP(''); setFlow({ kind: v ? 'on' : 'off', step: 0, pins: [] }); }} />)}
           <Sep />
-          {row('gFace', t('Биометрия'), t('Саусақ ізі / Face ID, болмаса PIN'),
-            <Toggle testID="sec-bio" label={t('Биометрия')} value={bio && bioHw} disabled={!bioHw} onChange={(v) => { setBio(v); void prefs.set('bio', v ? '1' : '0').then(() => (v ? enrollBio() : dropBio())); }} />)}
+          {row('gFace', t('Биометрия'), !on ? t('Алдымен PIN-кодты қосыңыз') : !bioHw ? t('Құрылғыда биометрия бапталмаған') : t('Саусақ ізі / Face ID, болмаса PIN'),
+            <Toggle testID="sec-bio" label={t('Биометрия')} value={on && bio && bioHw} disabled={!on || !bioHw} onChange={(v) => void toggleBio(v)} />)}
           {on ? <><Sep />{row('gKey', t('PIN-кодты өзгерту'), null, chev, () => { setErr(null); setP(''); setFlow({ kind: 'change', step: 0, pins: [] }); }, 'sec-change')}</> : null}
         </Card>
       </View>
@@ -168,7 +205,7 @@ export default function Security() {
             <PinField key={`${flow.kind}-${flow.step}-${flow.pins.length}`} testID="pin-setup-input" value={pin} editable={!busy} shakeStyle={shake.style} label={t('PIN-код')}
               onChange={(d) => { setP(d); if (d.length === 4) { setP(''); enter(d); } }} />
             {err ? <Text type="caption" color="dDanger" align="center">{err}</Text> : null}
-            {flow.step === 0 && (flow.kind === 'off' || flow.kind === 'change') ? (
+            {flow.step === 0 && (flow.kind === 'off' || flow.kind === 'change' || flow.kind === 'bio') ? (
               <Pressable testID="sec-pin-forgot" accessibilityRole="button" hitSlop={8} onPress={() => { setFlow(null); setErr(null); setP(''); if (Platform.OS === 'ios') setTimeout(() => setForgot(true), 260); else setForgot(true); }}>
                 <Text type="body" color="accentInk">{t('PIN-кодты ұмыттым')}</Text>
               </Pressable>
@@ -176,7 +213,7 @@ export default function Security() {
           </View>
         ) : null}
       </Sheet>
-      <PinResetSheet open={forgot} onClose={() => setForgot(false)} onReset={() => setForgot(false)} />
+      <PinResetSheet open={forgot} onClose={() => setForgot(false)} onReset={() => { setBio(false); setForgot(false); }} />
       {del.sheet}
     </Page>
   );

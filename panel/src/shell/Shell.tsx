@@ -5,14 +5,43 @@ import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, Search, Sun, Us
 import { me, signOut } from "../api";
 import { setLang, useLang, useL } from "../i18n";
 import { toggleTheme, useTheme } from "../theme";
-import { activeOf, pickVenue, roleName, useCurrent, useData, useStaffList, V, type Pulse, type StaffOf } from "../venue";
+import { useToast } from "../ui";
+import { activeOf, pickVenue, roleName, useCurrent, useData, useStaffList, V, type InboxItem, type Pulse, type StaffOf } from "../venue";
 import { allItems, HELP, NAV, TABS, type NavItem } from "./nav";
 
 export function usePulse(vid: string | undefined) {
-  const q = useData<Pulse>(vid ? `pulse:${vid}` : null, () => V.pulse(vid!));
+  const L = useL();
+  const toast = useToast();
+  const since = useRef<string | null>(null);
+  const q = useData<Pulse>(vid ? `pulse:${vid}` : null, () => V.pulse(vid!, since.current));
+  useEffect(() => {
+    since.current = null;
+  }, [vid]);
+  useEffect(() => {
+    if (!q.data) return;
+    const fresh = q.data.newOrders ?? [];
+    if (since.current && fresh.length) {
+      toast(fresh.length === 1
+        ? L(`🛒 Жаңа тапсырыс №${fresh[0].no}: ${fresh[0].title.split(" · ")[0]}`, `🛒 Новый заказ №${fresh[0].no}: ${fresh[0].title.split(" · ")[0]}`)
+        : L(`🛒 Жаңа тапсырыстар: ${fresh.length}`, `🛒 Новых заказов: ${fresh.length}`));
+    }
+    since.current = q.data.now;
+  }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!vid) return; const t = setInterval(() => void q.reload(), 30_000); return () => clearInterval(t); }, [vid, q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   return q.data?.counts;
 }
+
+const routeForStart = (start: string | null): string => {
+  if (!start) return "/";
+  if (start.startsWith("vo_")) return "/orders";
+  if (start.startsWith("vc_")) return "/complaints";
+  if (start === "v_reviews") return "/reviews";
+  if (start === "v_team") return "/staff";
+  if (start === "v_iiko") return "/iiko";
+  if (start === "v_offers") return "/offers";
+  if (start === "v_report") return "/reports";
+  return "/";
+};
 
 export function Shell({ children }: { children: ReactNode }) {
   const L = useL(); const lang = useLang(); const theme = useTheme();
@@ -20,10 +49,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const list = useStaffList();
   const loc = useLocation(); const nav = useNavigate();
   const counts = usePulse(cur.venue.id);
+  const inboxQ = useData<{ unread: number; items: InboxItem[] }>(`inbox:${cur.venue.id}`, () => V.inbox(cur.venue.id));
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
   useEffect(() => { setOpen(false); setMenu(false); setBell(false); }, [loc.pathname]);
+  useEffect(() => { if (bell) void inboxQ.reload(); }, [bell]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const can = (x: NavItem) => x.roles.includes(cur.role);
   const items = allItems().filter(can);
@@ -40,6 +71,8 @@ export function Shell({ children }: { children: ReactNode }) {
       {badge(x) > 0 && (x.badge === "complaints" ? <i className="dot" aria-label={String(badge(x))} /> : <span className="count">{badge(x)}</span>)}
     </NavLink>
   );
+
+  const hasBadge = Boolean(counts?.ordersOpen || counts?.complaintsNew || counts?.reviewsUnanswered || (inboxQ.data?.unread ?? 0) > 0);
 
   return (
     <div className="shell">
@@ -84,8 +117,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <nav className="crumbs grow" aria-label="breadcrumb"><span>{cur.venue.name}</span>{here && <><ChevronRight size={14} /><b>{L(here.kk, here.ru)}</b></>}</nav>
           <SearchBox items={items} />
           <div style={{ position: "relative" }}>
-            <button className="iconbtn" onClick={() => setBell((x) => !x)} aria-label={L("Хабарландырулар", "Уведомления")} aria-expanded={bell}><Bell size={16} />{(counts?.ordersOpen || counts?.complaintsNew || counts?.reviewsUnanswered) ? <i className="badge" /> : null}</button>
-            {bell && <Bells counts={counts} cur={cur} onGo={(p) => nav(p)} />}
+            <button className="iconbtn" onClick={() => setBell((x) => !x)} aria-label={L("Хабарландырулар", "Уведомления")} aria-expanded={bell}><Bell size={16} />{hasBadge ? <i className="badge" /> : null}</button>
+            {bell && <Bells counts={counts} cur={cur} inbox={inboxQ.data?.items ?? []} unread={inboxQ.data?.unread ?? 0} onReadAll={() => void V.readInbox(cur.venue.id).then(() => inboxQ.reload())} onGo={(p, id) => { if (id) void V.readInbox(cur.venue.id, id).then(() => inboxQ.reload()); setBell(false); nav(p); }} />}
           </div>
           <button className="iconbtn" onClick={toggleTheme} aria-label={L("Тақырып", "Тема")}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
         </header>
@@ -104,7 +137,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function Bells({ counts, cur, onGo }: { counts: Pulse["counts"] | undefined; cur: StaffOf; onGo: (p: string) => void }) {
+function Bells({ counts, cur, inbox, unread, onReadAll, onGo }: { counts: Pulse["counts"] | undefined; cur: StaffOf; inbox: InboxItem[]; unread: number; onReadAll: () => void; onGo: (p: string, id?: string) => void }) {
   const L = useL();
   const rows = [
     { n: counts?.ordersOpen ?? 0, kk: "ашық тапсырыс", ru: "открытых заказов", to: "/orders" },
@@ -114,9 +147,23 @@ function Bells({ counts, cur, onGo }: { counts: Pulse["counts"] | undefined; cur
     ] : []),
   ].filter((x) => x.n > 0);
   return (
-    <div className="menu" role="menu" style={{ right: 0, top: "calc(100% + 6px)", minWidth: 260 }}>
-      {rows.length ? rows.map((r) => <button key={r.to} role="menuitem" onClick={() => onGo(r.to)}><span><b>{r.n}</b> {L(r.kk, r.ru)}</span><ChevronRight size={14} className="c3" /></button>)
-        : <div className="t-s c3" style={{ padding: "10px" }}>{L("Жаңа хабар жоқ", "Новых уведомлений нет")}</div>}
+    <div className="menu" role="menu" style={{ right: 0, top: "calc(100% + 6px)", minWidth: 300, maxHeight: 420, overflowY: "auto" }}>
+      {rows.map((r) => <button key={r.to} role="menuitem" onClick={() => onGo(r.to)}><span><b>{r.n}</b> {L(r.kk, r.ru)}</span><ChevronRight size={14} className="c3" /></button>)}
+      {inbox.length > 0 && (
+        <>
+          <div className="row" style={{ padding: "8px 10px 4px", borderTop: rows.length ? "1px solid var(--border)" : undefined }}>
+            <span className="t-cap c3 grow">{L("Хабарламалар", "Сообщения")}</span>
+            {unread > 0 && <button className="t-cap" style={{ border: 0, background: "none", color: "var(--accent)", cursor: "pointer", padding: 0 }} onClick={onReadAll}>{L("Бәрін оқылды", "Прочитать все")}</button>}
+          </div>
+          {inbox.slice(0, 12).map((x) => (
+            <button key={x.id} role="menuitem" onClick={() => onGo(routeForStart(x.start), x.read ? undefined : x.id)} style={{ alignItems: "flex-start", gap: 8 }}>
+              <span className="grow t-s" style={{ textAlign: "left", whiteSpace: "normal", fontWeight: x.read ? 400 : 600 }}>{L(x.kk, x.ru)}</span>
+              {!x.read && <i className="dot" style={{ marginTop: 6 }} />}
+            </button>
+          ))}
+        </>
+      )}
+      {!rows.length && !inbox.length && <div className="t-s c3" style={{ padding: "10px" }}>{L("Жаңа хабар жоқ", "Новых уведомлений нет")}</div>}
     </div>
   );
 }

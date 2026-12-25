@@ -57,6 +57,34 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
     return { ok: true };
   }
   if (ev.status === "paid") {
+    // #26: жойылған аккаунтқа кеш төлем келсе — карта сақтамай, пакет жасамай бір рет автоқайтарамыз
+    if (pay.userId) {
+      const [usr] = (await db.execute(sql`select deleted_at from app.users where id = ${pay.userId} limit 1`)).rows as { deleted_at: Date | null }[];
+      if (!usr || usr.deleted_at) {
+        const claimed = await db.transaction(async (tx) => {
+          const [lk] = (await tx.execute(sql`select id, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; amount: number; external_id: string | null; meta: { paidAfterDelete?: boolean } | null }[];
+          if (!lk || lk.meta?.paidAfterDelete) return null;
+          await tx.execute(sql`update app.payments set status = 'failed', failure = 'account_deleted', meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ paidAfterDelete: true, paidAfterDeleteAt: new Date() })}::jsonb where id = ${lk.id}`);
+          return lk;
+        });
+        if (!claimed) return { ok: true };
+        const sum = Number(ev.amount ?? claimed.amount);
+        let refunded = false;
+        let reason = "account_deleted";
+        try {
+          const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
+          refunded = Boolean(rr && (rr.ok || rr.pending));
+          if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
+        } catch (e) { console.error("deleted account refund", pay.id, (e as Error).message); }
+        if (refunded) {
+          await db.execute(sql`update app.payments set meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+        } else {
+          await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason},
+            meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ autoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+        }
+        return { ok: true };
+      }
+    }
     if (ev.card && pay.userId) await saveCard(db, p.name, pay.userId, ev.card);
     const out = await finalizePayment(db, cfg, pay);
     if ("error" in out) { console.error("payment finalize", pay.id, out.error); return { ok: false, error: out.error, status: 409 }; }
@@ -203,7 +231,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
   return r;
 }
 
-export function paymentWebhookRoutes(cfg: Config, db: Db) {
+export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../notify.js").Notifier) {
   const r = new Hono();
   r.post("/:provider", async (c) => {
     if (cfg.PAYMENTS_MODE === "live" && c.req.param("provider") === "test") return c.json({ ok: false, error: "not_found" }, 404);
@@ -228,9 +256,11 @@ export function paymentWebhookRoutes(cfg: Config, db: Db) {
             where id = ${pay.id} and refund_status is not null`);
           await settleFiscal(db, cfg);
         }
+        await notify?.refundResolved(pay.id, "done");
       } else {
         await db.execute(sql`update app.payments set refund_status = ${st}, refund_failure = ${ev.refund.reason ?? "declined"}
           where id = ${pay.id} and refund_status is not null and refund_status <> 'done'`);
+        if (st === "failed") await notify?.refundResolved(pay.id, "failed");
       }
       return c.json({ ok: true });
     }

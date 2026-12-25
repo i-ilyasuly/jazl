@@ -38,6 +38,27 @@ export function startFromUrl(url: string): string | null {
   return p ? decodeURIComponent(p[1]) : null;
 }
 
+/** Universal Links / App Links жолдарын қосымша бетіне айналдыру (#29) */
+export function pathFromUrl(url: string): string | null {
+  const raw = url.trim();
+  const start = startFromUrl(raw);
+  if (start) return pathForStart(start) ?? '/';
+  if (/^medeo:\/\/open\/?(?:\?[^#]*)?(?:#.*)?$/i.test(raw)) return '/';
+  const u = /^https?:\/\/[^/]+(\/[^?#]*)/.exec(raw)?.[1] ?? (raw.startsWith('/') ? raw.split(/[?#]/)[0] : null);
+  if (!u) return null;
+  const offer = /^\/o\/([\w-]{1,80})\/?$/.exec(u);
+  if (offer) return `/offer/${encodeURIComponent(offer[1])}`;
+  const venue = /^\/v\/([a-z0-9-]{1,80})\/?$/i.exec(u);
+  if (venue) return `/venue/${encodeURIComponent(venue[1])}`;
+  const gift = /^\/gift\/([\w-]{4,40})\/?$/.exec(u);
+  if (gift) return off('gifts') ? '/' : `/gift-open/${encodeURIComponent(gift[1])}`;
+  const sticker = /^\/b\/([a-z0-9]{4,8})\/?$/i.exec(u);
+  if (sticker) return `/scanner?qr=${encodeURIComponent(`${API_BASE}/b/${sticker[1].toUpperCase()}`)}`;
+  const pay = /^\/r\/pay\/([0-9a-f-]{36})\/?$/i.exec(u);
+  if (pay) return `/pay/${encodeURIComponent(pay[1])}`;
+  return null;
+}
+
 /** Telegram-ның ресми кіруінен қайту сілтемесі (auth/telegramLogin.ts) → қосымшаның беті. Басқа сілтеме болса — null */
 export function tgReturnPath(url: string): string | null {
   const m = /^https:\/\/app[\w-]+-login\.tg\.dev\/tglogin\/?(\?[^#]*)?(?:#.*)?$/.exec(url);
