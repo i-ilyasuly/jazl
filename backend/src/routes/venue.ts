@@ -383,8 +383,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
       saleUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       /** Бөліп төлеу (Патша, 2026-11-24, 11.4-құжат): мекеме қосады, қанша айға — өзі таңдайды (3/6/12/24). null не бос — өшірулі */
       installment: z.array(z.union([z.literal(3), z.literal(6), z.literal(12), z.literal(24)])).max(4).nullable().optional() }).transform((r) => {
-      const inst = r.installment?.length ? [...new Set(r.installment)].sort((a, b) => a - b) : null;
-      const r1 = { ...r, installment: inst };
+      const { installment, ...rest } = r;
+      const r1 = installment === undefined ? rest : { ...rest, installment: installment?.length ? [...new Set(installment)].sort((a, b) => a - b) : null };
       const x = r1.planOnly ? { ...r1, preorder: true } : r1;
       return x.planOnly && x.offPeak ? x : { ...x, offPeak: undefined };
     }),
@@ -458,10 +458,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true, offer: { id: o.id, status: o.status } });
   });
 
-  /** Панель жібермейтін ережелердің сақталған мәні (carry, extend, pausedByVenue, pausedByAdmin) (#32.2, #32.5) */
+  /** Панель жібермейтін ережелердің сақталған мәні (carry, extend, installment, pausedByVenue, pausedByAdmin) (#32.2, #32.5, #36) */
   const keptRules = (r: unknown) => {
-    const x = (r ?? {}) as { carry?: boolean; extend?: boolean; pausedByVenue?: boolean; pausedByAdmin?: boolean };
-    return { carry: x.carry ?? true, extend: x.extend ?? true, ...(x.pausedByVenue ? { pausedByVenue: true } : {}), ...(x.pausedByAdmin ? { pausedByAdmin: true } : {}) };
+    const x = (r ?? {}) as { carry?: boolean; extend?: boolean; installment?: number[] | null; pausedByVenue?: boolean; pausedByAdmin?: boolean };
+    return { carry: x.carry ?? true, extend: x.extend ?? true, ...(x.installment !== undefined ? { installment: x.installment } : {}), ...(x.pausedByVenue ? { pausedByVenue: true } : {}), ...(x.pausedByAdmin ? { pausedByAdmin: true } : {}) };
   };
   r.put("/venue/:venueId/offers/:offerId", async (c) => {
     const venueId = c.req.param("venueId");

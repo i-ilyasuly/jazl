@@ -16,7 +16,7 @@ export type SrvOffer = {
   unitName: string; units: number; price: number; regularUnitPrice: number; validDays: number;
   sizes: { units: number; price: number }[] | null;
   details: OfferDetails | null;
-  rules: { planOnly?: boolean; /** false — мекеме алдын ала тапсырысты өшірген: тек кассадағы QR */ preorder?: boolean; installment?: number[]; branches?: string[] | null; offPeak?: { days: number[]; from: string; to: string; pct: number } } | null;
+  rules: { planOnly?: boolean; /** false — мекеме алдын ала тапсырысты өшірген: тек кассадағы QR */ preorder?: boolean; /** false — мекеме мерзімді ұзартуды өшірген */ extend?: boolean; installment?: number[]; branches?: string[] | null; offPeak?: { days: number[]; from: string; to: string; pct: number } } | null;
   limit: { monthly: number | null; left: number | null; perUser: number | null } | null;
   photos: string[]; promoted: boolean; status: 'active' | 'ended';
   stats: { sold: number; active: number }; saleUntil: string | null; createdAt: string;

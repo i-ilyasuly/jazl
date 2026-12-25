@@ -7,7 +7,8 @@
 // → көмек (баға беру, шағым) → төменде бір негізгі батырма «Қолдану» (elevated жолақ; тәсілін Пайдалану парағы таңдатады).
 // Күйлер (К1 ≤ 3 күн, К2 толық пайдаланылды, К3 мерзімі өтті, К4 ақшаны қайтару, К6 пакет жабылды — қалғаны күйді, К7 қайта алу жабық) — осы беттің тілімен (Duet түстері, сары — шұғылдық).
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -19,14 +20,15 @@ import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { openLegal } from '@/lib/links';
 import { goBack } from '@/lib/nav';
-import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, ringTone, usePackEvents, usePacks, useRefreshPacks, type PackEvent } from '@/packs/api';
+import { isSafeUrl } from '@/lib/safeUrl';
+import { actionError, burnedUnits, canRefund, carryOpen, daysLeft, extendPack, packState, ratePack, refundPack, ringTone, usePackEvents, usePacks, useRefreshPacks, type ExtendCard, type PackEvent } from '@/packs/api';
 import { Stars, Thumb, Units } from '@/packs/parts';
 import { usePinGate } from '@/packs/PinSheet';
 import { dayMonth, ddmm, wall, when } from '@/packs/time';
 import { useUse } from '@/packs/UseSheet';
 import { canRebuy, usePackVM } from '@/packs/view';
 import { usePurchases } from '@/profile/api';
-import { useCards } from '@/purchase/api';
+import { newKey as newPayKey, useCards, usePayConfig } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type ColorName, alpha, fixed } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
@@ -63,15 +65,19 @@ function PackPage({ k }: { k: number }) {
   const { start, sheet: useSheet } = useUse();
   // Төлем тәсілі (Figma «Ақпарат»): сатып алу тарихынан осы пакеттің төлемі табылса ғана көрінеді (мыс. «Visa •• 4417», «Kaspi Pay»)
   const purchases = usePurchases();
-  const bought = useMemo(() => purchases.data?.pages.flatMap((p) => p.items).find((x) => x.packId === id) ?? null, [purchases.data, id]);
+  const bought = useMemo(() => purchases.data?.pages.flatMap((p) => p?.items ?? []).find((x) => x?.packId === id) ?? null, [purchases.data, id]);
   const paidWith = bought?.label ?? null;
   const bonusOn = useFeature('bonus');
   const canExtendFree = useFeature('extendFree');
   const canExtendPaid = useFeature('extendPaid');
   // rate=1 — ұсыныс бетіндегі «Бірінші болып бағалау»: бағалау парағы бірден ашылады
   const cards = useCards();
+  const payCfg = usePayConfig();
   const [renewSet, setRenew] = useState<boolean | null>(null);
   const [sheet, setSheet] = useState<null | 'more' | 'refund' | 'extend' | 'complain' | 'why'>(rateParam === '1' ? 'more' : null);
+  const [extDays, setExtDays] = useState<7 | 14 | 30 | null>(null);
+  const [extCardKey, setExtCardKey] = useState<string>('halyk');
+  const extKey = useRef(newPayKey());
   const [stars, setStars] = useState(0);
   const [busy, setBusy] = useState(false);
   const [nowMs] = useState(() => Date.now());
@@ -103,7 +109,34 @@ function PackPage({ k }: { k: number }) {
   const d = daysLeft(pack.validUntil);
   const until = wall(pack.validUntil);
   const refundable = canRefund(pack);
-  const extendable = canExtendFree && st === 'soon' && !pack.freeExtendUsed && (pack.extendLeft ?? 7) >= 7;
+  const offerCanExtend = pack.offer?.extend !== false;
+  const extendLeft = pack.extendLeft ?? 60;
+  const freeWindow = (st === 'active' && d <= 5) || st === 'soon' || st === 'expired';
+  const paidWindow = st === 'active' || st === 'soon' || st === 'expired';
+  const canFreeNow = canExtendFree && offerCanExtend && freeWindow && !pack.freeExtendUsed && extendLeft >= 7;
+  const canPaid14 = canExtendPaid && offerCanExtend && paidWindow && extendLeft >= 14;
+  const canPaid30 = canExtendPaid && offerCanExtend && paidWindow && extendLeft >= 30;
+  const canPaidNow = canPaid14 || canPaid30;
+  const extOpts: { days: 7 | 14 | 30; price: number }[] = [
+    ...(canFreeNow ? [{ days: 7 as const, price: 0 }] : []),
+    ...(canPaid14 ? [{ days: 14 as const, price: 1000 }] : []),
+    ...(canPaid30 ? [{ days: 30 as const, price: 2000 }] : []),
+  ];
+  const selExt = extOpts.find((o) => o.days === extDays) ?? extOpts[0] ?? null;
+  const extendable = extOpts.length > 0;
+  const halykExtend = Boolean(payCfg.data?.hosted?.some((h) => h.id === 'halyk'));
+  const extWays: { key: string; label: string; card?: ExtendCard }[] = [
+    ...(cards.data ?? []).map((x) => ({ key: `saved:${x.id}`, label: `${x.brand} •• ${x.last4}`, card: { id: x.id } })),
+    ...(halykExtend ? [{ key: 'halyk', label: t('Банк картасы') + ' · Halyk', card: { hosted: true, provider: 'halyk' as const } }] : []),
+    ...(!payCfg.data?.live && !halykExtend ? [{ key: 'test', label: t('Сынақ төлемі') }] : []),
+  ];
+  const selWay = extWays.find((w) => w.key === extCardKey) ?? extWays[0] ?? null;
+  const openExtend = () => {
+    extKey.current = newPayKey();
+    setExtDays(extOpts[0]?.days ?? null);
+    setExtCardKey(extWays[0]?.key ?? 'halyk');
+    setSheet('extend');
+  };
   const rated = pack.rated ?? stars;
   // Қалған бірлік көше алса — «Қайта алу» беті (Figma 20 R1), әйтпесе ұсыныс беті
   const rebuy = canRebuy(vm);
@@ -165,10 +198,32 @@ function PackPage({ k }: { k: number }) {
     { title: t('Ақшаны қайтару'), onCancel: () => setBusy(false) });
   };
   const doExtend = async () => {
+    if (!selExt) return;
     setBusy(true);
-    try { await extendPack(pack.id, 7); setSheet(null); haptic.success(); toast(t('Мерзімі 7 күнге ұзартылды')); await refresh(); }
-    catch (e) { haptic.error(); toast(t(e instanceof ApiError && (e.code === 'extend_limit' || e.code === 'free_used') ? 'Ұзарту шегі толды' : e instanceof ApiError && e.code === 'feature_off' ? 'Бұл мүмкіндік қазір өшірулі' : 'Ұзартылмады. Қайталап көріңіз'), 'error'); }
-    finally { setBusy(false); }
+    try {
+      const card = selExt.price > 0 ? selWay?.card : undefined;
+      const res = await extendPack(pack.id, selExt.days, { card, idempotencyKey: extKey.current });
+      if (res.status === 'action_required' && res.paymentId) {
+        setSheet(null);
+        if (res.confirmUrl && isSafeUrl(res.confirmUrl)) void WebBrowser.openBrowserAsync(res.confirmUrl).catch(() => undefined);
+        router.push({ pathname: '/pay/[id]', params: { id: res.paymentId } });
+        return;
+      }
+      setSheet(null); haptic.success();
+      toast(tt('Мерзімі {0} күнге ұзартылды', [selExt.days]));
+      await refresh();
+    } catch (e) {
+      haptic.error();
+      const code = e instanceof ApiError ? e.code : undefined;
+      if (code === 'payment_failed') extKey.current = newPayKey();
+      const msg = code === 'extend_disabled' ? 'Бұл ұсыныста мерзімді ұзарту өшірулі'
+        : code === 'extend_limit' || code === 'free_used' ? 'Ұзарту шегі толды'
+          : code === 'feature_off' ? 'Бұл мүмкіндік қазір өшірулі'
+            : code === 'payment_in_progress' ? 'Алдыңғы төлем тексерілуде. Сәл күтіңіз'
+              : code === 'payment_failed' ? 'Төлем өтпеді. Қайталап көріңіз'
+                : 'Ұзартылмады. Қайталап көріңіз';
+      toast(t(msg), 'error');
+    } finally { setBusy(false); }
   };
 
   // Күй белгісі (Figma: successSoft, бұрыш 8, шегініс 5/10, 12 SemiBold). Жақын — қызыл (≤ 3 күн, басты бетпен бірдей; Патша, 2026-12-25), өткен/біткен — сұр.
@@ -263,9 +318,9 @@ function PackPage({ k }: { k: number }) {
           </View>
         )}
 
-        {st === 'soon' && extendable ? (
+        {extendable ? (
           <View style={[card16, { paddingVertical: z(4) }]}>
-            <Row last testID="pack-extend" title={t('Мерзімін ұзарту')} sub={canExtendPaid ? t('Бір рет тегін, кейін ақылы') : t('Бір рет тегін')} onPress={() => setSheet('extend')} />
+            <Row last testID="pack-extend" title={t('Мерзімін ұзарту')} sub={canFreeNow && canPaidNow ? t('Бір рет тегін, кейін ақылы') : canFreeNow ? t('Бір рет тегін') : t('14 күн — 1 000 ₸ · 30 күн — 2 000 ₸')} onPress={openExtend} />
           </View>
         ) : null}
         {/* «Ақшаны қайтару» — тек ⋯ мәзірінде (Патша, 2026-12-01: көзге түспесін) */}
@@ -364,13 +419,49 @@ function PackPage({ k }: { k: number }) {
         </View>
       </Sheet>
 
-      {/* К1 — мерзімін ұзарту (бір рет тегін 7 күн) */}
-      {canExtendFree ? (
+      {/* К1 — мерзімін ұзарту (7 күн тегін / 14 күн 1 000 ₸ / 30 күн 2 000 ₸) */}
+      {(canExtendFree || canExtendPaid) && selExt ? (
         <Sheet open={sheet === 'extend'} onClose={() => { if (!busy) setSheet(null); }}>
           <View style={{ gap: z(14) }} testID="extend-sheet">
             <Text type="h2">{t('Мерзімін ұзарту')}</Text>
-            <Text type="body" color="ink2">{tt('Пакет мерзімі 7 күнге ұзарады: {0} дейін. Бұл — бір реттік тегін ұзарту.', [ddmm(wall(Date.parse(pack.validUntil) + 7 * 86_400_000))])}</Text>
-            <Button testID="extend-yes" loading={busy} disabled={busy} title={t('7 күнге тегін ұзарту')} onPress={() => void doExtend()} />
+            {extOpts.length > 1 ? (
+              <View style={{ gap: z(8) }}>
+                {extOpts.map((o) => {
+                  const on = selExt.days === o.days;
+                  return (
+                    <Pressable key={o.days} testID={`extend-opt-${o.days}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.98}
+                      onPress={() => { if (selExt.days !== o.days) { setExtDays(o.days); extKey.current = newPayKey(); } }}
+                      style={[s.row, { borderRadius: z(14), paddingVertical: z(12), paddingHorizontal: z(14), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: 1, borderColor: on ? c.accent : c.line }]}>
+                      <Text exact size={15} weight="semibold" color={on ? 'accentInk' : 'ink'} style={{ flex: 1 }}>{tt('+{0} күн', [o.days])}</Text>
+                      <Text exact size={15} weight="semibold" color={on ? 'accentInk' : o.price === 0 ? 'success' : 'ink'}>{o.price === 0 ? t('Тегін') : money(o.price)}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+            <Text type="body" color="ink2">
+              {selExt.price === 0
+                ? tt('Пакет мерзімі {0} күнге ұзарады: {1} дейін. Бұл — бір реттік тегін ұзарту.', [selExt.days, ddmm(wall(Math.max(nowMs, Date.parse(pack.validUntil)) + selExt.days * 86_400_000))])
+                : tt('Пакет мерзімі {0} күнге ұзарады: {1} дейін.', [selExt.days, ddmm(wall(Math.max(nowMs, Date.parse(pack.validUntil)) + selExt.days * 86_400_000))])}
+            </Text>
+            {selExt.price > 0 && extWays.length > 0 ? (
+              <View style={{ gap: z(8) }}>
+                <Text type="caption" color="ink2">{t('Төлем тәсілі')}</Text>
+                {extWays.map((w) => {
+                  const on = selWay?.key === w.key;
+                  return (
+                    <Pressable key={w.key} testID={`extend-way-${w.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.98}
+                      onPress={() => { if (selWay?.key !== w.key) { setExtCardKey(w.key); extKey.current = newPayKey(); } }}
+                      style={[s.row, { borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: 1, borderColor: on ? c.accent : c.line }]}>
+                      <Text exact size={14} weight="medium" color={on ? 'accentInk' : 'ink'} style={{ flex: 1 }}>{w.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+            <Button testID="extend-yes" loading={busy} disabled={busy}
+              title={selExt.price === 0 ? t('7 күнге тегін ұзарту') : tt('{0} күнге ұзарту · {1}', [selExt.days, money(selExt.price)])}
+              onPress={() => void doExtend()} />
             <Button variant="secondary" title={t('Жоқ')} onPress={() => setSheet(null)} />
           </View>
         </Sheet>

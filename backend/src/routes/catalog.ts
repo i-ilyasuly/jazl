@@ -10,13 +10,14 @@ import { SITE_MIN_CONFIDENCE } from "../reviewAi.js";
 
 /** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі; «Алдын ала тапсырыс» өшірулі болса — preorder: false (қалғаны — ішкі) */
 const rulesOut = (r: unknown, installmentOn: boolean, activeBranchIds?: Set<string>) => {
-  const x = (r ?? {}) as { planOnly?: boolean; preorder?: boolean; offPeak?: unknown; installment?: number[] | null; branches?: unknown };
+  const x = (r ?? {}) as { planOnly?: boolean; preorder?: boolean; extend?: boolean; offPeak?: unknown; installment?: number[] | null; branches?: unknown };
   // Бөліп төлеу — қосымша мүмкіндік (settings.features.installment): өшірулі кезде мекеменің сақталған айлары клиентке берілмейді.
   // Төлем бетіне жіберу үшін оған қоса HALYK_INSTALLMENT=on керек (purchases.ts).
   const inst = installmentOn && x.installment?.length ? { installment: x.installment } : {};
   const rawBr = Array.isArray(x.branches) ? x.branches.filter((id): id is string => typeof id === "string" && (!activeBranchIds || activeBranchIds.has(id))) : [];
   const br = rawBr.length > 0 && (!activeBranchIds || rawBr.length < activeBranchIds.size) ? { branches: rawBr } : {};
-  const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : x.preorder === false ? { preorder: false } : {}), ...inst, ...br };
+  const ext = x.extend === false ? { extend: false } : {};
+  const out = { ...(x.planOnly ? { planOnly: true, ...(x.offPeak ? { offPeak: x.offPeak } : {}) } : x.preorder === false ? { preorder: false } : {}), ...ext, ...inst, ...br };
   return Object.keys(out).length ? out : null;
 };
 

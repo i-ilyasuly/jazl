@@ -12,6 +12,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { ratePack, useHistory, usePacks } from '@/packs/api';
 import { HistoryTab } from '@/packs/tabs';
 import { dayMonth, monthName } from '@/packs/time';
@@ -90,6 +91,7 @@ function Row({ x }: { x: Purchase }) {
   const { t, lang } = useT();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
+  const bonusOn = useFeature('bonus');
   const refunded = x.status === 'refunded';
   const refunding = x.status === 'refunding';
   const refundFailed = x.status === 'refund_failed';
@@ -98,7 +100,7 @@ function Row({ x }: { x: Purchase }) {
   const tag = refunded ? <StatusTag tone="grey" text={t('Қайтарылды')} />
     : refunding ? <StatusTag tone="grey" text={t('Қайтару өңделуде')} />
     : refundFailed ? <StatusTag tone="grey" text={t('Қайтаруда қате')} />
-    : x.bonus > 0 ? <StatusTag tone="green" text={`−${money(x.bonus)} ${t('бонус')}`} />
+    : bonusOn && x.bonus > 0 ? <StatusTag tone="green" text={`−${money(x.bonus)} ${t('бонус')}`} />
     : x.auto ? <StatusTag tone="grey" text={t('Автожаңарту')} /> : null;
   const rowStyle = [s.row, { paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12) }];
   const body = (

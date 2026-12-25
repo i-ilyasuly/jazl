@@ -238,21 +238,24 @@ export function meExtraRoutes(db: Db) {
       where y.user_id = ${u.id} and y.status in ('paid', 'refunded') ${before ? sql`and coalesce(y.paid_at, y.created_at) < ${before}` : sql``}
       order by 2 desc, y.id desc limit ${limit + 1}`);
     const page = list.slice(0, limit);
+    const { features } = await getSettings(db);
+    const bonusOn = features.bonus;
     return c.json({
       ok: true,
       items: page.map((x) => {
         const m = x.meta ?? {};
-        const bonus = Number((m.bonus as { used?: number } | undefined)?.used ?? 0);
+        const rawBonus = Number((m.bonus as { used?: number } | undefined)?.used ?? 0);
+        const bonus = bonusOn ? rawBonus : 0;
         const count = Number(m.count ?? 1);
-        const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? "Medeo бонусы" : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
-        const status = x.status === "refunded" || (x.refund_status === "done" && x.refunded > 0 && x.refunded >= x.amount)
+        const label = x.last4 ? `${x.brand ?? "Card"} •• ${x.last4}` : x.method === "kaspi" ? "Kaspi Pay" : x.method === "bonus" ? (bonusOn ? "Medeo бонусы" : "Medeo") : x.method === "card" ? "Банк картасы" : String(m.methodLabel ?? x.method);
+        const status = x.status === "refunded" || (x.refund_status === "done" && ((x.amount === 0 && rawBonus > 0) || (x.refunded > 0 && x.refunded >= x.amount)))
           ? "refunded"
           : x.refund_status === "pending"
             ? "refunding"
             : x.refund_status === "failed"
               ? "refund_failed"
               : "paid";
-        return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + bonus, method: x.method, label, auto: Boolean(m.auto),
+        return { id: x.id, at: new Date(x.at).toISOString(), amount: x.amount, bonus, total: x.amount + rawBonus, method: x.method, label, auto: Boolean(m.auto),
           status, refundStatus: x.refund_status, refunded: x.refunded, count,
           title: x.title ? loc(langOf(u.lang), x.title, x.title_ru, x.title_en).split(" · ")[0] : null, units: x.units, unitName: x.unit_name, venue: x.venue, kind: x.kind, photo: x.photo, packId: x.pack_id };
       }),

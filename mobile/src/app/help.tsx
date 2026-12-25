@@ -42,11 +42,15 @@ export default function Help() {
   const giftsOn = useFeature('gifts');
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
+  const extendPaidOn = useFeature('extendPaid');
   const list = useMemo(() => {
     const s = q.trim().toLocaleLowerCase();
-    const answer = (x: (typeof FAQ)[number]) => (!x.expiry ? t(x.a) : `${t(bonusOn ? EXPIRY_BONUS : x.a)}${extendOn ? ` ${t('Бір рет 7 күнге тегін ұзартуға болады')}.` : ''}`);
+    const extText = extendOn && extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).')
+      : extendOn ? `${t('Бір рет 7 күнге тегін ұзартуға болады')}.`
+        : extendPaidOn ? t('Мерзімін ақылы ұзартуға болады: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸.') : '';
+    const answer = (x: (typeof FAQ)[number]) => (!x.expiry ? t(x.a) : `${t(bonusOn ? EXPIRY_BONUS : x.a)}${extText ? ` ${extText}` : ''}`);
     return FAQ.filter((x) => giftsOn || !x.gift).map((x, i) => ({ i, q: t(x.q), a: answer(x) })).filter((x) => !s || x.q.toLocaleLowerCase().includes(s) || x.a.toLocaleLowerCase().includes(s));
-  }, [q, t, giftsOn, bonusOn, extendOn]);
+  }, [q, t, giftsOn, bonusOn, extendOn, extendPaidOn]);
   const body = roles.body;
   return (
     <Page title={t('Көмек')} gap={14} testID="help-page">

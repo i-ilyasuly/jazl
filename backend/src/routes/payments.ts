@@ -87,7 +87,33 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
     }
     if (ev.card && pay.userId) await saveCard(db, p.name, pay.userId, ev.card);
     const out = await finalizePayment(db, cfg, pay);
-    if ("error" in out) { console.error("payment finalize", pay.id, out.error); return { ok: false, error: out.error, status: 409 }; }
+    if ("error" in out) {
+      console.error("payment finalize", pay.id, out.error);
+      if ((pay.meta as { kind?: string } | null)?.kind === "extend") {
+        const claimed = await db.transaction(async (tx) => {
+          const [lk] = (await tx.execute(sql`select id, amount, external_id, meta from app.payments where id = ${pay.id} for update`)).rows as { id: string; amount: number; external_id: string | null; meta: { extendAutoRefunded?: boolean } | null }[];
+          if (!lk || lk.meta?.extendAutoRefunded !== undefined) return null;
+          await tx.execute(sql`update app.payments set status = 'failed', failure = ${out.error}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, extendAutoRefundAt: new Date() })}::jsonb where id = ${lk.id}`);
+          return lk;
+        });
+        if (claimed) {
+          const sum = Number(ev.amount ?? claimed.amount);
+          let refunded = false;
+          let reason = out.error;
+          try {
+            const rr = claimed.external_id && p.refund ? await p.refund(claimed.external_id, sum) : null;
+            refunded = Boolean(rr && (rr.ok || rr.pending));
+            if (rr && !rr.ok && !rr.pending && rr.reason) reason = rr.reason;
+          } catch (e) { console.error("extend finalize refund", pay.id, (e as Error).message); }
+          if (refunded) {
+            await db.execute(sql`update app.payments set refund_status = 'done', refunded = ${sum}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: true, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          } else {
+            await db.execute(sql`update app.payments set refund_status = 'failed', refund_failure = ${reason}, meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ extendAutoRefunded: false, lastRefund: sum, refundAt: new Date() })}::jsonb where id = ${pay.id}`);
+          }
+        }
+      }
+      return { ok: false, error: out.error, status: 409 };
+    }
     kickFiscal(db, cfg);
   } else {
     // paid/refunded күйінің үстінен failed жазылмайды, бонус тек нақты failed-ке өткенде қайтады (#23)
@@ -153,7 +179,7 @@ export function paymentRoutes(cfg: Config, db: Db) {
     return c.json({ ok: true });
   });
 
-  r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr) })) }));
+  r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr), installment: p.name === "halyk" && cfg.HALYK_INSTALLMENT === "on" })) }));
 
   r.post("/payments/qr-lookup", async (c) => {
     const b = z.object({ qr: z.string().min(10).max(1000) }).strict().safeParse(await c.req.json().catch(() => null));

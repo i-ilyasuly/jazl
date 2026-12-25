@@ -46,7 +46,7 @@ import { sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
 import { usePackVM } from '@/packs/view';
 import { useNow } from '@/packs/time';
-import { setWait, useWaits } from '@/purchase/api';
+import { setWait, usePayConfig, useWaits } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, alpha, fixed } from '@/theme/tokens';
 import { Skeleton, useToast } from '@/ui/Feedback';
@@ -92,6 +92,9 @@ export default function OfferScreen() {
   const extendOn = useFeature('extendFree');
   const extendPaidOn = useFeature('extendPaid');
   const instOn = useFeature('installment');
+  const payCfg = usePayConfig();
+  const halykRow = payCfg.data?.hosted.find((h) => h.id === 'halyk');
+  const halykInst = !payCfg.data ? true : Boolean(halykRow && halykRow.installment !== false);
   const mineVm = usePackVM(mine);
   const { start, sheet: useSheet } = useUse();
   const favs = useFavorites();
@@ -116,6 +119,7 @@ export default function OfferScreen() {
   const [gallery, setGallery] = useState<number | null>(null);
   const [contact, setContact] = useState(false);
   const [buy, setBuy] = useState(false);
+  const [buyMethod, setBuyMethod] = useState<string | undefined>(undefined);
   const waitsQ = useWaits();
   const [waitSet, setWaiting] = useState<boolean | null>(null);
   const waiting = waitSet ?? Boolean(waitsQ.data?.includes(slug));
@@ -172,8 +176,8 @@ export default function OfferScreen() {
   const qtyWord = m ? m[2] : raw.unitName; // «дана»
   const ended = raw.status === 'ended' || isOfferSaleExpired(raw, new Date(now));
   const limit = raw.limit?.monthly != null ? raw.limit : null;
-  // Бөліп төлеу өшірулі болса — жол, қадам мәтіні, төлем тәсілі де жоқ (телефонда сақталған ескі каталогта айлар болса да)
-  const realInst = instOn && raw.rules?.installment?.length ? raw.rules.installment : null;
+  // Бөліп төлеу өшірулі болса — жол, қадам мәтіні, төлем тәсілі де жоқ (HALYK_INSTALLMENT=off болса да #36)
+  const realInst = instOn && halykInst && raw.rules?.installment?.length ? raw.rules.installment : null;
   const instList = realInst;
   const soldOut = !ended && isOfferSoldOut(raw);
   const inst = instList ? Math.max(...instList) : null;
@@ -230,9 +234,13 @@ export default function OfferScreen() {
         <Pressable testID="terms-refund-more" accessibilityRole="link" onPress={() => openLegal(lang, 'refund')} hitSlop={6}><Text exact size={14} weight="semibold" tracking={0} color="accentInk">{`${t('Толық ереже')} ›`}</Text></Pressable>
       </>
     ) },
-    { title: extendOn ? t('Мерзімі және ұзарту') : t('Мерзімі'), body: <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{[
+    { title: (extendOn || extendPaidOn) && raw.rules?.extend !== false ? t('Мерзімі және ұзарту') : t('Мерзімі'), body: <Text exact size={14} lineHeight={20} tracking={0} color="ink2">{[
       tt('Пакет {0} күн жарамды.', [raw.validDays]),
-      extendOn ? (extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы.') : t('Мерзімін бір рет 7 күнге тегін ұзартуға болады.')) : null,
+      raw.rules?.extend !== false
+        ? (extendOn && extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).')
+          : extendOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады.')
+            : extendPaidOn ? t('Мерзімін ақылы ұзартуға болады: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸.') : null)
+        : null,
       bonusOn ? t('Мерзімі біткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе олардың құны осы мекемеде 3 ай жарамды бонус болып қайтады.')
         : t('Мерзімі біткен соң 3 күн ішінде қайта алсаңыз, қалған бірліктер жаңа пакетке көшеді. Әйтпесе күйеді.'),
     ].filter(Boolean).join(' ')}</Text> },
@@ -257,9 +265,9 @@ export default function OfferScreen() {
     if (!requireAuth()) return;
     try { await setWait(slug, !waiting); setWaiting(!waiting); void waitsQ.refetch(); toast(!waiting ? t('Ашылғанда хабарлаймыз') : t('Хабарлама өшірілді')); } catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
   };
-  const onBuy = () => {
+  const onBuy = (method?: string) => {
     if (ended || soldOut) return;
-    if (requireAuth()) setBuy(true);
+    if (requireAuth()) { setBuyMethod(method); setBuy(true); }
   };
   const onGift = () => {
     if (ended || soldOut) return;
@@ -365,8 +373,8 @@ export default function OfferScreen() {
                   </View>
                 </>
               ) : null}
-              {inst && !ended ? (
-                <Pressable testID="offer-installment" onPress={onBuy} scaleTo={0.98} style={[S.row, S.inst, { backgroundColor: c.dSurface }]}>
+              {inst && !ended && !soldOut ? (
+                <Pressable testID="offer-installment" onPress={() => onBuy('installment')} scaleTo={0.98} style={[S.row, S.inst, { backgroundColor: c.dSurface }]}>
                   <View style={{ flex: 1, gap: sc(2, k) }}>
                     <Text type="bodyStrong">{t('Бөліп төлеу')}</Text>
                     <Text type="caption" color="ink2">{tt('{0} × {1}, үстемесіз', [inst, money(Math.round(size.price / inst))])}</Text>
@@ -428,7 +436,7 @@ export default function OfferScreen() {
           <Button variant={waiting ? 'secondary' : 'primary'} title={waiting ? t('Хабарлама қосулы') : t('Ашылғанда хабарлау')} onPress={onWait} testID="offer-wait" style={{ flex: 1 }} />
         ) : (
           <>
-            <PayBar price={money(size.price)} save={size.old && size.old > size.price ? tt('{0} үнем', [money(size.old - size.price)]) : null} onBuy={onBuy} onGift={giftsOn ? onGift : undefined} />
+            <PayBar price={money(size.price)} save={size.old && size.old > size.price ? tt('{0} үнем', [money(size.old - size.price)]) : null} onBuy={() => onBuy()} onGift={giftsOn ? onGift : undefined} />
           </>
         )}
       </View>
@@ -458,12 +466,12 @@ export default function OfferScreen() {
         <Sheet open={moreOpen} onClose={() => setMore(false)}>
           <View style={{ gap: sc(10, k) }} testID="offer-more-menu">
             <Text type="h2" accessibilityRole="header" style={{ marginBottom: sc(4, k) }}>{t('Тағы алу')}</Text>
-            <MoreRow icon="bag" title={t('Өзіме алу')} sub={t('Пакет Пакеттерімге қосылады')} onPress={() => pickMore(onBuy)} testID="offer-more-self" />
+            <MoreRow icon="bag" title={t('Өзіме алу')} sub={t('Пакет Пакеттерімге қосылады')} onPress={() => pickMore(() => onBuy())} testID="offer-more-self" />
             <MoreRow icon="gift" title={t('Сыйлау')} sub={t('Сілтемені досыңызға жібересіз')} onPress={() => pickMore(onGift)} testID="offer-more-gift" />
           </View>
         </Sheet>
       ) : null}
-      <BuySheet open={buy} onClose={() => setBuy(false)} offer={{ slug, name: vm.name, venueName: vm.venueName, venueCity: venue?.city, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size}
+      <BuySheet open={buy} onClose={() => setBuy(false)} initialMethod={buyMethod} offer={{ slug, name: vm.name, venueName: vm.venueName, venueCity: venue?.city, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst }} size={size}
         fromPackId={mine?.id} carry={{ n: left, word: unitWord(raw.unitName, left, lang) }} />
       </> : null}
       {useSheet}

@@ -65,7 +65,7 @@ export const KASPI_WAIT_MS = 5 * 60_000;
 /** gift — сыйлыққа алу (Figma 20 G1): төленген соң «Сілтеме дайын» (G2) беті ашылады; count > 1 — бағасы × адам саны */
 /** fromPackId — қайта алу (Figma 20 R1): ескі пакеттің қалған бірлігі жаңасына көшеді, төленген соң R2 беті */
 /** carry — жаңа пакетке көшетін бірлік (packs/api carryUnits) және сөзі: «1 донер» */
-export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; carry?: { n: number; word: string } }) {
+export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, initialMethod }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; carry?: { n: number; word: string }; initialMethod?: string }) {
   const { c } = useTheme();
   const k = usePageScale();
   const { t, tt, lang } = useT();
@@ -79,8 +79,11 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
+  const extendPaidOn = useFeature('extendPaid');
   const instOn = useFeature('installment');
-  const halyk = Boolean(cfg.data?.hosted.some((h) => h.id === 'halyk'));
+  const halykRow = cfg.data?.hosted.find((h) => h.id === 'halyk');
+  const halyk = Boolean(halykRow);
+  const halykInst = Boolean(halykRow && halykRow.installment !== false);
   const cards = useCards();
   const [kaspiPhone, setKaspiPhone] = useState('');
   const [phone, setPhone] = useState('7');
@@ -89,16 +92,18 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     if (!open) return;
     void prefs.get('kaspiPhone').then((v) => { setKaspiPhone(v ?? ''); setPhone(v || '7'); });
   }, [open]);
+  const [method, setMethod] = useState<string>('kaspi');
+  const [useBon, setUseBon] = useState(true);
+  const bonus = bonusOn && useBon ? usable : 0;
+  const total = Math.max(0, size.price - bonus);
   const ways: PayWay[] = [
     { key: 'kaspi', id: 'kaspi', title: 'Kaspi Pay', sub: kaspiPhone ? tt('Шот {0} нөміріне', [mask(kaspiPhone)]) : t('Kaspi.kz қосымшасында растайсыз') },
     ...(cards.data ?? []).map((x) => ({ key: `saved:${x.id}`, id: 'card' as const, cardId: x.id, title: `${x.brand} •• ${x.last4}`, sub: t('Сақталған карта') })),
-    ...(cfg.data?.hosted.some((h) => h.id === 'halyk' && h.qr) ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
+    ...(halykRow?.qr ? [{ key: 'homebank', id: 'homebank' as const, title: 'Halyk · Homebank', sub: t('Homebank қосымшасында растайсыз') }] : []),
     ...(halyk ? [{ key: 'card', id: 'card' as const, title: t('Банк картасы'), sub: 'Halyk ePay · Visa, Mastercard' }] : []),
-    ...(instOn && halyk && offer.installment?.length ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
+    ...(instOn && halykInst && offer.installment?.length && total > 0 ? [{ key: 'installment', id: 'installment' as const, title: t('Бөліп төлеу'), sub: tt('Halyk · {0} айға, үстемесіз', [offer.installment.join(', ')]) }] : []),
     ...(cfg.data && !cfg.data.live && !halyk ? [{ key: 'test', id: 'test' as const, title: t('Банк картасы'), sub: 'Visa, Mastercard' }] : []),
   ];
-  const [method, setMethod] = useState<string>('kaspi');
-  const [useBon, setUseBon] = useState(true);
   const [stage, setStage] = useState<Stage>({ k: 'form' });
   const [saveCard, setSaveCard] = useState(true);
   const key = useRef(newKey());
@@ -108,7 +113,10 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
   useEffect(() => { stageRef.current = stage.k; }, [stage.k]);
   if (open !== shown) {
     setShown(open);
-    if (open) setStage({ k: 'form' });
+    if (open) {
+      setStage({ k: 'form' });
+      setMethod(initialMethod ?? 'kaspi');
+    }
   }
   useEffect(() => {
     if (!open) return;
@@ -117,8 +125,6 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
     track(gift ? 'gift_start' : 'buy_start', offer.slug);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bonus = useBon ? usable : 0;
-  const total = Math.max(0, size.price - bonus);
   const cur = ways.find((m) => m.key === method) ?? ways[0];
 
   // Сатып алу параметрлері өзгерсе — ескі idempotencyKey жарамсыз болады (#17)
@@ -417,7 +423,9 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry }
               <Text type="caption" color="ink2" testID="pay-term">
                 {[bonusOn ? tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе Medeo бонусына айналады', [offer.validDays])
                   : tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе күйеді', [offer.validDays]),
-                extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады') : null].filter(Boolean).join('. ')}
+                extendOn && extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).')
+                  : extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады')
+                    : extendPaidOn ? t('Мерзімін ақылы ұзартуға болады: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸.') : null].filter(Boolean).join('. ')}
               </Text>
             )}
             {otherCity ? (

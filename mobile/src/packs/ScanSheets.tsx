@@ -17,6 +17,7 @@ import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { isOfferSaleExpired, isOfferSoldOut } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
+import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { sizesOf, type OfferSize } from '@/offer/sizes';
 import { BigButton } from '@/profile/ui';
@@ -205,8 +206,9 @@ export function EmptyBody({ vm, onBuy, onSkip }: { vm: PackVM; onBuy: (size: Off
   const raw = cat.data?.offers.find((o) => o.slug === vm.pack.offerSlug);
   const sizes = sizesOf(raw);
   const size = sizes.find((x) => x.units === vm.pack.unitsTotal) ?? sizes[0];
+  const bonusOn = useFeature('bonus');
   const bonus = useBonus(vm.pack.offerSlug);
-  const usable = size ? Math.min(bonus.data?.usable ?? 0, size.price) : 0;
+  const usable = bonusOn && size ? Math.min(bonus.data?.usable ?? 0, size.price) : 0;
   const total = vm.pack.unitsTotal;
   const saved = raw ? raw.regularUnitPrice * total - vm.pack.pricePaid : 0;
   const can = Boolean(raw && raw.status === 'active' && !isOfferSaleExpired(raw) && !isOfferSoldOut(raw) && size);

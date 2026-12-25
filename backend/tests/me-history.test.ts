@@ -8,6 +8,7 @@ import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { makePush } from "../src/push.js";
+import { setFeature } from "../src/settings.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -65,10 +66,15 @@ d("Тарих, тапсырыстар сүзгісі, push түбіртекте�
     await q(`insert into app.payments (user_id, pack_id, provider, amount, status, method, paid_at, meta, card_id) values ($1, $2, 'test', 5600, 'paid', 'card', now() - interval '1 day', '{"bonus":{"used":400},"count":1}', $3)`, [uid, pack, card]);
     await q(`insert into app.payments (user_id, pack_id, provider, amount, status, method, paid_at, refunded) values ($1, $2, 'test', 4000, 'refunded', 'kaspi', now() - interval '2 days', 4000)`, [uid, pack]);
     await q(`insert into app.payments (user_id, provider, amount, status, method) values ($1, 'test', 999, 'failed', 'card')`, [uid]);
+    // #37 A: bonus өшірулі кезде bonus: 0, total толық сақталады; қосулыда bonus: 400
+    const rOff = await (await app.request("/v1/me/purchases", { headers: tma(8205) })).json();
+    expect(rOff.items[0]).toMatchObject({ amount: 5600, bonus: 0, total: 6000, label: "Visa •• 4417", status: "paid", kind: "food" });
+    await setFeature(dbh.db, "bonus", true);
     const r = await (await app.request("/v1/me/purchases", { headers: tma(8205) })).json();
     expect(r.items).toHaveLength(2);
     expect(r.items[0]).toMatchObject({ amount: 5600, bonus: 400, total: 6000, label: "Visa •• 4417", status: "paid", kind: "food" });
     expect(r.items[1]).toMatchObject({ status: "refunded", label: "Kaspi Pay" });
+    await setFeature(dbh.db, "bonus", false);
     expect((await (await app.request("/v1/me/purchases", { headers: tma(8206, "Бөгде") })).json()).items).toHaveLength(0);
     await q("insert into app.redemptions (pack_id, branch_id, units, amount) values ($1, $2, 2, $3)", [pack, o.branch, 2 * (o.r - 500)]);
     const sv = await (await app.request("/v1/me/savings", { headers: tma(8205) })).json();

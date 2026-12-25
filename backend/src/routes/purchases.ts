@@ -307,11 +307,15 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   }
   // Ақша алынбай тұрып тексерілетін қателер (төленген соң пакет берілмей қалмауы үшін)
   const count = body.gift?.count ?? 1;
-  if (count > 1 && (body.gift?.toUsername || body.gift?.toPhone || body.fromPackId)) return err("bad_request", 400);
+  if (body.gift && body.fromPackId) return err("bad_request", 400);
+  if (count > 1 && (body.gift?.toUsername || body.gift?.toPhone)) return err("bad_request", 400);
   if (body.gift?.toUsername && body.gift?.toPhone) return err("bad_request", 400);
   const toPhone = body.gift?.toPhone ? normalizePhone(body.gift.toPhone) : null;
   if (body.gift?.toPhone && !toPhone) return err("bad_phone");
-  if (toPhone && user.phone && toPhone === user.phone) return err("gift_to_self");
+  if (toPhone) {
+    const selfPhone = user.phone === toPhone || (await db.execute(sql`select 1 from app.user_identities where user_id = ${user.id} and provider = 'phone' and subject = ${toPhone} limit 1`)).rows.length > 0;
+    if (selfPhone) return err("gift_to_self");
+  }
   const toUsername = body.gift?.toUsername?.replace(/^@/, "").toLowerCase() ?? null;
   if (toUsername && user.username && toUsername === user.username.toLowerCase()) return err("gift_to_self");
   if (body.fromPackId) {
@@ -334,6 +338,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   if (body.method === "card" && body.card && (body.card.id || body.card.cryptogram || body.card.hosted)) {
     const rc = await resolveCard(db, cfg, user.id, body.card);
     if ("error" in rc) return err(rc.error, rc.status);
+    if (rc.card.installment && (cfg.HALYK_INSTALLMENT !== "on" || !rules.installment?.length)) return err("installment_unavailable", 409);
     provider = rc.provider; card = rc.card;
   }
   // Kaspi Pay нақты Kaspi арқылы (xPayment кілті бапталған болса): шот не сілтеме. Кілті жоқ болса — бұрынғы сынақ жолы
@@ -459,7 +464,7 @@ type OfferRow = typeof offers.$inferSelect;
 type VenueRow = typeof venues.$inferSelect;
 function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: number }) {
   const d = (o.details ?? {}) as { packName?: string | null; packNameRu?: string | null; packNameEn?: string | null; choices?: unknown; portion?: unknown };
-  const r = (o.rules ?? {}) as { planOnly?: boolean; preorder?: boolean };
+  const r = (o.rules ?? {}) as { planOnly?: boolean; preorder?: boolean; extend?: boolean };
   const snap = (p.offerSnapshot ?? null) as Partial<OfferSnapshot> | null;
   const choices = snap?.choices !== undefined ? snap.choices : d.choices;
   const portion = snap?.portion !== undefined ? snap.portion : d.portion;
@@ -475,6 +480,7 @@ function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: nu
       ...(portion ? { portion } : {}),
       kind: o.kind, unitName: snap?.unitName ?? o.unitName, photo: o.photos?.[0] ?? null, price: o.price, regularUnitPrice: snap?.regularUnitPrice ?? o.regularUnitPrice,
       status: o.status, planOnly: snap?.planOnly !== undefined ? Boolean(snap.planOnly) : Boolean(r.planOnly), preorder: r.preorder !== false,
+      extend: snap?.extend !== undefined ? Boolean(snap.extend) : r.extend !== false,
       ...(snap?.branches?.length ? { branches: snap.branches } : {}),
       venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status,
     } };
@@ -553,7 +559,7 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
       await tx.update(packs).set({ validUntil }).where(eq(packs.id, packId));
       const pack = { id: packId, validUntil };
       // B4 · көшіру (тек жалғыз пакетте): белсенді тапсырысы бар пакетке тимейміз (#22b), off-peak пен кәдімгіні араластырмаймыз (#22c)
-      if (!bulk && (body.fromPackId || !body.gift)) {
+      if (!bulk && !body.gift) {
         const res = await tx.execute(sql`select * from app.packs where user_id = ${user.id} and offer_id = ${o.id} and id <> ${pack.id}
             and not exists (select 1 from app.orders ord where ord.pack_id = app.packs.id and ord.status in ('sent','accepted','ready'))
             and (off_peak is not null) = ${Boolean(m.offPeak)}::boolean

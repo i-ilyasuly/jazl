@@ -37,6 +37,7 @@ type PayMeta = {
   packIds?: string[];
   bonus?: { used: number; from: { id: string; n: number }[] };
   bonusRefunded?: number;
+  bonusRestoredById?: Record<string, number>;
   refundAttempts?: number;
   lastRefund?: number;
   pendingRefund?: PendingRefund;
@@ -70,12 +71,17 @@ export type FinalizedRefund = {
 /** Қайтаруды транзакция ішінде аяқтау: бонус, carry_back (#22a A), пакет 'refunded', сыйлықты жабу, чек. */
 async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; amount: number; refunded: number; status: string; meta: PayMeta | null } | null): Promise<FinalizedRefund> {
   const m = pay?.meta ?? {};
-  // Бонус бөлігін бонус шотына қайтару (мерзімі өткен болса — 30 күнге ұзартылады)
+  // Бонус бөлігін бонус шотына қайтару (мерзімі өткен болса — 30 күнге ұзартылады; көп пакетті қайтаруда әр жол бөлек есептеледі #37)
+  const prevRestored: Record<string, number> = { ...(m.bonusRestoredById ?? {}) };
   let restore = pr.bonus;
   for (const x of m.bonus?.from ?? []) {
     if (restore <= 0) break;
-    const n = Math.min(x.n, restore);
+    const already = Number(prevRestored[x.id] ?? 0);
+    const canGive = Math.max(0, x.n - already);
+    if (canGive <= 0) continue;
+    const n = Math.min(canGive, restore);
     await tx.execute(sql`update app.bonuses set "left" = least(amount, "left" + ${n}), expires_at = greatest(expires_at, now() + make_interval(days => ${BONUS_GRACE_DAYS})) where id = ${x.id}`);
+    prevRestored[x.id] = already + n;
     restore -= n;
   }
   const bonusBack = pr.bonus - restore;
@@ -100,12 +106,18 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
   if (pr.giftId) await tx.execute(sql`update app.gifts set status = 'cancelled' where id = ${pr.giftId} and status = 'sent'`);
   if (pay) {
     const refundedAll = Number(pay.refunded) + pr.cash;
-    const patchMeta = { bonusRefunded: (m.bonusRefunded ?? 0) + bonusBack, lastRefund: pr.cash };
+    let allRefunded = refundedAll >= Number(pay.amount) && (m.count ?? 1) <= 1;
+    if ((m.count ?? 1) > 1 && m.packIds?.length) {
+      const idsSql = sql.join(m.packIds.map((id) => sql`${id}::uuid`), sql`, `);
+      const rem = await one<{ n: number }>(tx, sql`select count(*)::int as n from app.packs where id in (${idsSql}) and status <> 'refunded'`);
+      allRefunded = Number(rem?.n ?? 0) === 0;
+    }
+    const patchMeta = { bonusRefunded: (m.bonusRefunded ?? 0) + bonusBack, bonusRestoredById: prevRestored, lastRefund: pr.cash };
     await tx.execute(sql`update app.payments set
       refunded = ${refundedAll},
       refund_status = 'done',
       refund_failure = null,
-      status = ${refundedAll >= Number(pay.amount) && (m.count ?? 1) <= 1 ? "refunded" : pay.status}::app.payment_status,
+      status = ${allRefunded ? "refunded" : pay.status}::app.payment_status,
       meta = (coalesce(meta, '{}'::jsonb) - 'pendingRefund') || ${JSON.stringify(patchMeta)}::jsonb
       where id = ${pay.id}`);
   }
@@ -176,17 +188,31 @@ export async function refundPack(db: Db, cfg: Config, userId: string, packId: st
     if (p.units_left !== p.units_total) throw new RefundError("units_used");
     if (Date.now() - new Date(p.created_at).getTime() > REFUND_DAYS * 86400_000) throw new RefundError("too_late");
 
-    const pay = await one<{ id: string; amount: number; refunded: number; provider: string; external_id: string | null; meta: PayMeta | null; status: string }>(tx,
-      sql`select id, amount, refunded, provider, external_id, meta, status from app.payments
+    const pay = await one<{ id: string; amount: number; refunded: number; provider: string; external_id: string | null; meta: PayMeta | null; status: string; refund_status: string | null }>(tx,
+      sql`select id, amount, refunded, provider, external_id, meta, status, refund_status from app.payments
           where status in ('paid','refunded') and coalesce(meta->>'kind','purchase') = 'purchase' and (pack_id = ${p.id} or coalesce(meta->'packIds','[]'::jsonb) ? ${p.id}::text)
           order by created_at limit 1 for update`);
     const m = pay?.meta ?? {};
+    if (pay && (pay.refund_status === "pending" || m.pendingRefund)) throw new RefundError("refund_pending", 409);
     const bonusUsed = m.bonus?.used ?? 0;
     const total = pay ? Number(pay.amount) + bonusUsed : p.price_paid;
-    let cash = pay && total > 0 ? Math.round((Number(pay.amount) * p.price_paid) / total) : 0;
-    cash = Math.min(cash, pay ? Number(pay.amount) - Number(pay.refunded) : 0);
-    let bonus = Math.max(0, p.price_paid - cash);
-    bonus = Math.min(bonus, bonusUsed - (m.bonusRefunded ?? 0));
+    let cash = 0;
+    let bonus = 0;
+    let isLastBulk = false;
+    if (pay && (m.count ?? 1) > 1 && m.packIds?.length) {
+      const idsSql = sql.join(m.packIds.map((id) => sql`${id}::uuid`), sql`, `);
+      const rem = await one<{ n: number }>(tx, sql`select count(*)::int as n from app.packs where id in (${idsSql}) and status <> 'refunded'`);
+      isLastBulk = Number(rem?.n ?? 0) === 1;
+    }
+    if (pay && isLastBulk) {
+      cash = Math.max(0, Number(pay.amount) - Number(pay.refunded));
+      bonus = Math.max(0, bonusUsed - (m.bonusRefunded ?? 0));
+    } else {
+      cash = pay && total > 0 ? Math.round((Number(pay.amount) * p.price_paid) / total) : 0;
+      cash = Math.min(cash, pay ? Number(pay.amount) - Number(pay.refunded) : 0);
+      bonus = Math.max(0, p.price_paid - cash);
+      bonus = Math.min(bonus, bonusUsed - (m.bonusRefunded ?? 0));
+    }
 
     // Halyk 10 ₸-ден аз соманы қайтармайды — дерекқорды өзгертпей тоқтатамыз (#23)
     if (cash > 0 && cash < 10 && pay?.provider === "halyk") throw new RefundError("refund_min_amount", 409);

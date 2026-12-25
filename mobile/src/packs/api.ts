@@ -23,7 +23,7 @@ export type PackOfferMeta = {
   packName?: string | null; packNameRu?: string | null; packNameEn?: string | null;
   choices?: OfferChoice[] | null; portion?: { value?: number; unit?: string } | null;
   kind: 'food' | 'coffee' | 'hair'; unitName: string; photo?: string | null; price: number; regularUnitPrice?: number;
-  status: string; planOnly?: boolean; preorder?: boolean;
+  status: string; planOnly?: boolean; preorder?: boolean; extend?: boolean;
   venueSlug: string; venueName: string; venueCity?: string; venueStatus?: string;
 };
 export type Pack = {
@@ -171,7 +171,10 @@ export const placeOrder = (b: { packId: string; type: 'now' | 'plan'; branchId?:
 export const cancelOrder = (id: string) => api.post<{ returned: number }>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {}, { headers: pinHeaders() });
 export const ratePack = (packId: string, stars: number, tags: string[] = [], text?: string) => api.post('/v1/ratings', { packId, stars, tags, ...(text?.trim() ? { text: text.trim() } : {}) });
 export const refundPack = (id: string) => api.post<{ refunded?: number; refundStatus?: 'done' | 'pending' | 'failed' }>(`/v1/packs/${encodeURIComponent(id)}/refund`, {}, { headers: pinHeaders() });
-export const extendPack = (id: string, days: 7 | 14 | 30) => api.post(`/v1/packs/${encodeURIComponent(id)}/extend`, { days, idempotencyKey: newKey() });
+export type ExtendCard = { id?: string; hosted?: boolean; provider?: 'halyk'; save?: boolean };
+export type ExtendResult = { ok?: boolean; status?: 'paid' | 'action_required'; paymentId?: string; confirmUrl?: string | null; validUntil?: string; repeated?: boolean; receipt?: { id: string; no: string } | null };
+export const extendPack = (id: string, days: 7 | 14 | 30, opts?: { card?: ExtendCard; idempotencyKey?: string }) =>
+  api.post<ExtendResult>(`/v1/packs/${encodeURIComponent(id)}/extend`, { days, idempotencyKey: opts?.idempotencyKey ?? newKey(), ...(opts?.card ? { card: opts.card } : {}) });
 
 /** Жұмсау не тапсырыстан кейін: пакеттер, тапсырыстар, тарих, басты бет сақиналары және каталог бірге жаңарады */
 export function useRefreshPacks() {

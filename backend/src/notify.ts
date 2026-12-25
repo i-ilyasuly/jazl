@@ -6,7 +6,7 @@ import { creditBreakage } from "./bonus.js";
 import { branchOpenFor } from "./hours.js";
 import { limitsOf, soldThisMonth } from "./limits.js";
 import { CARRY_DAYS, rebuyClosed } from "./rebuy.js";
-import { getSettings } from "./settings.js";
+import { featureOn, getSettings } from "./settings.js";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import { panelPath, startUrl } from "./links.js";
@@ -309,8 +309,10 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     }),
     /** Жіберушіге: сыйлық қабылданды не мерзімі өтіп қайтты (#28) */
     giftUpdated: (giftId: string, kind: "accepted" | "returned") => safe("giftUpdated", async () => {
-      const [g] = await rows<{ tg: string | null; uid: string; code: string; pack_id: string; title: string; title_ru: string | null; title_en: string | null; first_name: string | null; last_name: string | null }>(sql`
-        select s.telegram_id as tg, s.id as uid, g.code, g.pack_id, f.title, f.title_ru, f.title_en, r.first_name, r.last_name
+      if (!(await featureOn(db, "gifts"))) return;
+      const [g] = await rows<{ tg: string | null; uid: string; code: string; pack_id: string; days: number; title: string; title_ru: string | null; title_en: string | null; first_name: string | null; last_name: string | null }>(sql`
+        select s.telegram_id as tg, s.id as uid, g.code, g.pack_id, greatest(1, round(extract(epoch from (g.expires_at - g.created_at)) / 86400))::int as days,
+          f.title, f.title_ru, f.title_en, r.first_name, r.last_name
         from app.gifts g join app.users s on s.id = g.from_user_id join app.packs p on p.id = g.pack_id join app.offers f on f.id = p.offer_id
         left join app.users r on r.id = g.to_user_id where g.id = ${giftId} and s.deleted_at is null`);
       if (!g) return;
@@ -320,7 +322,8 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         await send({ chatId: Number(g.tg ?? 0), userId: g.uid, text: L(`🎉 ${who ?? "Алушы"} сыйлығыңызды қабылдады: «${t}».`, `🎉 ${who ?? "Получатель"} принял ваш подарок: «${tr}».`, `🎉 ${who ?? "The recipient"} accepted your gift: “${te}”.`),
           button: { text: L("Сыйлықты ашу", "Открыть подарок", "Open gift"), start: `gift_${g.code}` } });
       } else {
-        await send({ chatId: Number(g.tg ?? 0), userId: g.uid, text: L(`↩️ «${t}» сыйлығы 7 күнде қабылданбады — пакет өзіңізге қайтты.`, `↩️ Подарок «${tr}» не приняли за 7 дней — пакет вернулся к вам.`, `↩️ Your “${te}” gift wasn’t accepted within 7 days — the pack is back in your account.`),
+        const d = Number(g.days || 7);
+        await send({ chatId: Number(g.tg ?? 0), userId: g.uid, text: L(`↩️ «${t}» сыйлығы ${d} күнде қабылданбады — пакет өзіңізге қайтты.`, `↩️ Подарок «${tr}» не приняли за ${d} дней — пакет вернулся к вам.`, `↩️ Your “${te}” gift wasn’t accepted within ${d} days — the pack is back in your account.`),
           button: { text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `pk_${g.pack_id}` } });
       }
     }),
@@ -629,7 +632,9 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         type Exp = { id: string; offer_id: string; user_id: string; tg: string; uid?: string; title: string; title_ru: string | null; title_en: string | null; left: number; unit_name: string; valid_until: Date; can_extend: boolean; notify: Partial<typeof clientPrefDefaults> | null };
         const expiring = async (key: string, cond: ReturnType<typeof sql>) => rows<Exp>(sql`
           select p.id, p.offer_id, p.user_id, u.telegram_id as tg, u.id as uid, f.title, f.title_ru, f.title_en, p.units_left as left, f.unit_name, p.valid_until, u.notify,
-            (not p.free_extend_used and coalesce((f.rules->>'extend')::boolean, true)) as can_extend
+            (not p.free_extend_used
+              and coalesce((p.offer_snapshot->>'extend')::boolean, (f.rules->>'extend')::boolean, true)
+              and coalesce((select sum((e.meta->>'days')::int) from app.pack_events e where e.pack_id = p.id and e.type = 'extend' and e.meta->>'via' is null), 0) + 7 <= ${settings.extendMaxDays}) as can_extend
           from app.packs p join app.offers f on f.id = p.offer_id join app.users u on u.id = p.user_id
           where p.status = 'active' and p.units_left > 0 and ${cond}
             and not exists (select 1 from app.notify_log l where l.key = ${key + ":"} || p.id || ':' || to_char(p.valid_until at time zone 'Asia/Almaty', 'YYYY-MM-DD')) limit 500`);

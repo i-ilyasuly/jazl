@@ -9,7 +9,7 @@ import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useFeature } from '@/lib/features';
 
-export type PayConfig = { live: boolean; /** xPayment қосулы: Kaspi нақты Kaspi арқылы өтеді */ kaspi?: boolean; hosted: { id: string; test: boolean; qr: boolean }[] };
+export type PayConfig = { live: boolean; /** xPayment қосулы: Kaspi нақты Kaspi арқылы өтеді */ kaspi?: boolean; hosted: { id: string; test: boolean; qr: boolean; installment?: boolean }[] };
 /** homebank — «Halyk арқылы төлеу»: Homebank қосымшасында растау (сервер HALYK_QR=on болса, payments/config hosted[].qr) */
 export type Method = 'kaspi' | 'card' | 'installment' | 'homebank' | 'test';
 
