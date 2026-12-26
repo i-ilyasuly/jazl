@@ -30,7 +30,7 @@ export function useBonus(slug: string) {
 }
 
 export type PackOut = { id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; valueTotal?: number; validUntil: string; source?: string; offer?: { planOnly?: boolean } };
-export type Receipt = { id: string; no: string; total: number } | null;
+export type Receipt = { id: string; no: string; total: number; item?: { units?: number; carried?: number; saving?: number } } | null;
 export type PayResult =
   | { status: 'paid'; paymentId: string; kind?: string; extend?: { days: number; price: number }; pack: PackOut | null; receipt: Receipt; carried?: number; gift?: { code: string } | null; gifts?: { code: string; expiresAt: string }[] }
   | { status: 'action_required'; paymentId: string; confirmUrl: string | null };

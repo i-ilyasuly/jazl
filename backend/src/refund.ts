@@ -87,10 +87,16 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
   }
   const bonusBack = pr.bonus - restore;
 
+  // Автожаңартумен алынған пакет қайтарылса — ескі пакеттің автожаңартуын өшіреміз (жалған «төлем өтпеді» хабары кетпеуі үшін, AUD-005)
+  const autoParents = (await tx.execute(sql`update app.packs set auto_renew = false where renewed_to = ${pr.packId} and auto_renew returning id`)).rows as { id: string }[];
+  for (const ap of autoParents) {
+    await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${ap.id}, 'auto_renew_off', 0, ${JSON.stringify({ via: "refund", packId: pr.packId })}::jsonb)`);
+  }
+
   // Көшірілген бірліктер ескі пакетке оралады (#22a A)
   const carries = (await tx.execute(sql`select (meta->>'fromPackId') as "from", units_delta::int as units from app.pack_events where pack_id = ${pr.packId} and type = 'carry_in' order by created_at, id`)).rows as { from: string | null; units: number }[];
   let carriedBack = 0;
-  const carriedBackIds: string[] = [];
+  const carriedBackIds = new Set<string>(autoParents.map((ap) => ap.id));
   for (const x of carries) {
     if (!x.from) continue;
     await tx.execute(sql`select id from app.packs where id = ${x.from} for update`);
@@ -102,7 +108,7 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
       where id = ${x.from}`);
     await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${x.from}, 'carry_back', ${x.units}, ${JSON.stringify({ fromPackId: pr.packId, reason: "refund" })}::jsonb)`);
     carriedBack += x.units;
-    carriedBackIds.push(x.from);
+    carriedBackIds.add(x.from);
   }
 
   const before = await one<{ units_left: number }>(tx, sql`select units_left from app.packs where id = ${pr.packId}`);
@@ -133,7 +139,7 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
   const rc = await one<{ id: string; no: number }>(tx, sql`insert into app.receipts (kind, user_id, pack_id, payment_id, venue_id, total, public, internal) values ('refund', ${pr.userId}, ${pr.packId}, ${pay?.id ?? null}, ${pr.venueId}, ${-pr.pricePaid},
     ${JSON.stringify({ title: "Ақша қайтарылды", status: "Қайтарылды", dateLocal: almaty(now), seller: { name: pr.venueName, address: pr.address, bin: null }, item: { title: pr.title, units: pr.unitsTotal, unitName: pr.unitName }, refund: { cash: pr.cash, bonus: bonusBack, carriedBack }, note })}::jsonb,
     ${JSON.stringify({ version: 1, amount: pr.pricePaid, cash: pr.cash, bonus: bonusBack, reason: "unused_within_" + REFUND_DAYS + "d", gift: pr.giftId, status: { current: "refunded", history: [{ status: "refunded", at: now }] } })}::jsonb) returning id, no`);
-  return { result: { paymentId: pr.cash > 0 ? pay?.id ?? null : null, refunded: pr.pricePaid, cash: pr.cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } } as FinalizedRefund, packId: pr.packId, carriedBackIds };
+  return { result: { paymentId: pr.cash > 0 ? pay?.id ?? null : null, refunded: pr.pricePaid, cash: pr.cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } } as FinalizedRefund, packId: pr.packId, carriedBackIds: [...carriedBackIds] };
 }
 
 /** Вебхук не pushRefund арқылы күтудегі қайтаруды аяқтау (идемпотентті). */
@@ -144,7 +150,16 @@ export async function finalizeRefund(db: Db, cfg: Config, paymentId: string): Pr
     if (!pay) return null;
     const pr = pay.meta?.pendingRefund;
     if (!pr) {
-      await tx.execute(sql`update app.payments set refund_status = 'done', refund_failure = null where id = ${pay.id} and refund_status is not null`);
+      await tx.execute(sql`update app.payments set
+        refund_status = 'done',
+        refund_failure = null,
+        refunded = greatest(refunded, coalesce((meta->>'lastRefund')::int, amount)),
+        meta = case
+          when meta ? 'extendAutoRefunded' then coalesce(meta, '{}'::jsonb) || jsonb_build_object('extendAutoRefunded', true, 'autoRefundPending', false)
+          when meta ? 'autoRefunded' or meta ? 'paidAfterFail' or meta ? 'paidAfterDelete' then coalesce(meta, '{}'::jsonb) || jsonb_build_object('autoRefunded', true, 'autoRefundPending', false)
+          else meta
+        end
+        where id = ${pay.id} and refund_status is not null and refund_status <> 'done'`);
       return null;
     }
     await one(tx, sql`select id from app.packs where id = ${pr.packId} for update`);
@@ -284,7 +299,10 @@ export async function pushRefundDetailed(
   else if (!provider.refund) res = { ok: false, reason: "refund_not_supported" };
   else if (!pay.external_id) res = { ok: false, reason: "no_external_id" };
   else {
-    try { res = await provider.refund(pay.external_id, sum); }
+    const refundKey = pay.meta?.pendingRefund?.packId
+      ? `pack_${pay.meta.pendingRefund.packId}`
+      : `auto_${pay.id}_${sum}`;
+    try { res = await provider.refund(pay.external_id, sum, refundKey); }
     catch {
       await db.execute(sql`update app.payments set refund_failure = 'provider_no_answer',
           meta = coalesce(meta, '{}'::jsonb) || ${JSON.stringify({ refundAttempts: (pay.meta?.refundAttempts ?? 0) + 1, refundAt: new Date(), refundUnknown: true })}::jsonb where id = ${pay.id}`);

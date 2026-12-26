@@ -69,7 +69,7 @@ export interface PaymentProvider {
   /** Провайдердің вебхугын тексеру (қолтаңба!) және оқу. Жарамсыз болса — null */
   webhook(req: { headers: Record<string, string>; body: string; /** postLink сілтемесінің параметрлері (Halyk QR: inv, h) */ query?: Record<string, string> }): Promise<WebhookEvent | null>;
   /** Қайтару (толық не жартылай): клиенттің картасына/Kaspi-іне ақшаны қайтару. Нақты провайдер міндетті түрде жүзеге асырады. */
-  refund?(externalId: string, amount: number): Promise<RefundResult>;
+  refund?(externalId: string, amount: number, refundKey?: string): Promise<RefundResult>;
 }
 
 /** pending — провайдер қайтаруды қабылдады, бірақ нәтижесі әлі жоқ (кейін вебхукпен келеді). Ақша қайтты деп САНАЛМАЙДЫ. */

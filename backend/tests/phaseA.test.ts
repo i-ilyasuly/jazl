@@ -175,7 +175,7 @@ d("A-кезең (47-құжат) интеграциялық регрессиял�
     const refundSpy = vi.fn(async () => ({ ok: false as const, pending: true as const, reason: "refund_pending" }));
     const fake = { ...providerByName(cfg, "test")!, refund: refundSpy };
     await applyEvent(dbh.db, cfg, fake, row, { externalId: "xp-late-1", status: "paid", amount: 5000 });
-    expect(refundSpy).toHaveBeenCalledWith("xp-late-1", 5000);
+    expect(refundSpy).toHaveBeenCalledWith("xp-late-1", 5000, `auto_${payId}_5000`);
     const [after1] = await q("select external_id, refund_status, refund_failure, refunded from app.payments where id=$1", [payId]);
     expect(after1).toEqual({ external_id: "xp-late-1", refund_status: "pending", refund_failure: null, refunded: 0 });
 

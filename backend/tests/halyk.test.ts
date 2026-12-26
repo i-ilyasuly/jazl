@@ -159,4 +159,29 @@ describe("Halyk ePay", () => {
     expect((await q([3, 6, 12])).get("installmentConditions")).toBe(encodeParams([3, 6, 12]));
     expect((await q()).get("installmentConditions")).toBeNull();
   });
+
+  it("AUD-001: сақталған картада 502 не желі қатесі болса — қате лақтырмай, externalId сақтап pending қайтарады", async () => {
+    const f502 = (async (u: string | URL) => String(u).includes("oauth2")
+      ? new Response(JSON.stringify({ access_token: "t", expires_in: 100 }), { status: 200 })
+      : new Response("bad gateway", { status: 502 })) as typeof fetch;
+    expect(await halykProvider(cfg(f502)).charge({ ...input, card: { token: "card-1" } }))
+      .toEqual({ status: "action_required", externalId: "100000123", confirmUrl: null, pending: true });
+
+    const fNet = (async (u: string | URL) => {
+      if (String(u).includes("oauth2")) return new Response(JSON.stringify({ access_token: "t", expires_in: 100 }), { status: 200 });
+      throw new Error("socket hang up");
+    }) as typeof fetch;
+    expect(await halykProvider(cfg(fNet)).charge({ ...input, card: { token: "card-1" } }))
+      .toEqual({ status: "action_required", externalId: "100000123", confirmUrl: null, pending: true });
+  });
+
+  it("AUD-004: қайтару externalID кілті тұрақты (қайталауда бірдей, әр пакетте бөлек)", async () => {
+    const a = fakeBank({ status: "CHARGE", amount: 6000 });
+    const p = halykProvider(cfg(a.f));
+    await p.refund!("100000123", 3000, "pack_abc");
+    await p.refund!("100000123", 3000, "pack_abc");
+    await p.refund!("100000123", 3000, "pack_def");
+    const ids = a.calls.filter((x) => x.url.includes("/refund")).map((x) => new URL(x.url).searchParams.get("externalID"));
+    expect(ids).toEqual(["medeo-pack_abc", "medeo-pack_abc", "medeo-pack_def"]);
+  });
 });

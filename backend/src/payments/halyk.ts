@@ -118,24 +118,30 @@ export function halykProvider(c: HalykConfig): PaymentProvider {
         const sleep = c.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
         const t = await oauth({ invoiceID: invoiceId, amount: String(i.amount), currency: "KZT", secret_hash: hashOf(invoiceId) });
         const cardHook = hook ? `${hook}?inv=${invoiceId}&h=${hashOf(invoiceId)}` : i.returnUrl;
-        const r = await http(H.api + "/payments/cards/auth", { method: "POST", headers: { Authorization: "Bearer " + t.access_token, "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: i.amount, currency: "KZT", name: "MEDEO CLIENT", terminalId: c.terminalId, invoiceId, description: i.description.slice(0, 120), accountId: i.user.id,
-            backLink: i.returnUrl, failureBackLink: i.returnUrl, postLink: cardHook, failurePostLink: cardHook,
-            language: "rus", paymentType: "cardId", recurrent: true, cardId: { id: i.card.token } }) });
-        if (r.status >= 500) throw new Error("halyk_" + r.status);
-        const j = (await r.json().catch(() => ({}))) as { status?: string; code?: number };
-        if (j.status === "3D") return { status: "failed", externalId: invoiceId, reason: "3ds_required" };
-        if (j.status === "CHARGE" || j.status === "AUTH") {
-          for (let attempt = 0; attempt < 3; attempt++) {
-            const ev = await settle(invoiceId, await status(invoiceId));
-            if (ev.status === "paid") return { status: "paid", externalId: invoiceId };
-            if (ev.status === "failed") return { status: "failed", externalId: invoiceId, reason: ev.reason ?? "declined" };
-            if (attempt < 2) await sleep(400);
+        try {
+          const r = await http(H.api + "/payments/cards/auth", { method: "POST", headers: { Authorization: "Bearer " + t.access_token, "Content-Type": "application/json" },
+            body: JSON.stringify({ amount: i.amount, currency: "KZT", name: "MEDEO CLIENT", terminalId: c.terminalId, invoiceId, description: i.description.slice(0, 120), accountId: i.user.id,
+              backLink: i.returnUrl, failureBackLink: i.returnUrl, postLink: cardHook, failurePostLink: cardHook,
+              language: "rus", paymentType: "cardId", recurrent: true, cardId: { id: i.card.token } }) });
+          if (r.status >= 500) return { status: "action_required", externalId: invoiceId, confirmUrl: null, pending: true };
+          const j = (await r.json().catch(() => ({}))) as { status?: string; code?: number };
+          if (j.status === "3D") return { status: "failed", externalId: invoiceId, reason: "3ds_required" };
+          if (j.status === "CHARGE" || j.status === "AUTH") {
+            for (let attempt = 0; attempt < 3; attempt++) {
+              const ev = await settle(invoiceId, await status(invoiceId));
+              if (ev.status === "paid") return { status: "paid", externalId: invoiceId };
+              if (ev.status === "failed") return { status: "failed", externalId: invoiceId, reason: ev.reason ?? "declined" };
+              if (attempt < 2) await sleep(400);
+            }
+            // Банк AUTH/CHARGE беріп қойды, статус кідірді — ешқашан declined демейміз, pending күйінде қалдырамыз (#23)
+            return { status: "action_required", externalId: invoiceId, confirmUrl: null, pending: true };
           }
-          // Банк AUTH/CHARGE беріп қойды, статус кідірді — ешқашан declined демейміз, pending күйінде қалдырамыз (#23)
+          return { status: "failed", externalId: invoiceId, reason: "declined" };
+        } catch (e) {
+          // Банкке сұрау кетіп үлгерген болуы мүмкін — externalId сақтап, pending күйінде қалдырамыз (AUD-001, AUD-Q01)
+          console.error("halyk card auth unknown", invoiceId, (e as Error).message);
           return { status: "action_required", externalId: invoiceId, confirmUrl: null, pending: true };
         }
-        return { status: "failed", externalId: invoiceId, reason: "declined" };
       }
       // «Halyk арқылы төлеу»: QR → Homebank (карта енгізілмейді)
       if (i.card.qr) {
@@ -181,7 +187,7 @@ export function halykProvider(c: HalykConfig): PaymentProvider {
       if (!tx && (await qrClosed(externalId))) { qrTok.delete(externalId); return { externalId, status: "failed", reason: "declined" }; }
       return settle(externalId, tx);
     },
-    async refund(externalId, amount) {
+    async refund(externalId, amount, refundKey) {
       const tx = await status(externalId);
       if (!tx) return { ok: false, reason: "not_found" };
       if ((tx.statusName === "REFUND" || tx.statusName === "CANCEL") && amount >= Number(tx.amount)) return { ok: true };
@@ -191,7 +197,8 @@ export function halykProvider(c: HalykConfig): PaymentProvider {
         return r.ok ? { ok: true } : { ok: false, reason: "declined" };
       }
       if (tx.statusName === "AUTH") { const ch = await api(`/operation/${tx.id}/charge`, { method: "POST" }); if (!ch.ok) return { ok: false, reason: "declined" }; }
-      const r = await api(`/operation/${tx.id}/refund?amount=${amount}&externalID=${encodeURIComponent("medeo-" + externalId + "-" + Date.now())}`, { method: "POST" });
+      const extKey = ("medeo-" + (refundKey ?? `${externalId}-${amount}`)).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const r = await api(`/operation/${tx.id}/refund?amount=${amount}&externalID=${encodeURIComponent(extKey)}`, { method: "POST" });
       return r.ok ? { ok: true } : { ok: false, reason: "declined" };
     },
   };

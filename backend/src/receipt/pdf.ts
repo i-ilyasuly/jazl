@@ -11,7 +11,7 @@ export interface PublicReceipt {
   seller?: { name: string; address: string | null; bin: string | null; kind?: string } | null;
   item: { title: string; units?: number; unitName?: string; days?: number; pricePerUnit?: number; regularPricePerUnit?: number; regularTotal?: number; saving?: number; discountPct?: number };
   /** Тек сатып алу чегінде; қолдану/тапсырыс чегінде жоқ */
-  payment?: { label: string; ref: string; mode: string };
+  payment?: { label: string; ref?: string | null; mode: string };
   pack?: { validFrom: string; validUntil: string; validDays: number; howToUse: string };
   newUntil?: string;
   refund?: { cash?: number; bonus?: number; carriedBack?: number };
@@ -129,7 +129,7 @@ export async function receiptPdf(r: PublicReceipt): Promise<Buffer> {
     row("Тәсілі", r.payment.label);
     row("Уақыты", r.dateLocal);
     row("Чек №", r.no, true);
-    row("Транзакция", r.payment.ref.slice(0, 22), true);
+    row("Транзакция", (r.payment.ref ?? "—").slice(0, 22), true);
 
     section("Пакет мерзімі");
     row("Басталды", r.pack.validFrom);

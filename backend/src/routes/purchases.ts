@@ -443,7 +443,7 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
   if (res.status === "action_required" && opts.background && !res.pending) res = { status: "failed", externalId: res.externalId, reason: "3ds_required" };
   if (res.status === "failed") {
-    const [upd] = await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null })
+    const [upd] = await db.update(payments).set({ status: "failed", failure: res.reason, externalId: sql`coalesce(${payments.externalId}, ${res.externalId ?? null})` })
       .where(and(eq(payments.id, created.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
     if (upd) {
       await releaseBonus(db, created.id);
@@ -455,6 +455,10 @@ export async function startPurchase(db: Db, cfg: Config, user: BuyUser, body: Bu
   const [upd] = await db.update(payments).set({ externalId: res.externalId, status: res.status === "paid" ? "created" : "pending" })
     .where(and(eq(payments.id, created.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
   if (!upd) {
+    if (res.externalId) {
+      await db.update(payments).set({ externalId: res.externalId })
+        .where(and(eq(payments.id, created.id), isNull(payments.externalId)));
+    }
     const [fresh] = await db.select().from(payments).where(eq(payments.id, created.id));
     return { type: "repeated", pay: fresh };
   }

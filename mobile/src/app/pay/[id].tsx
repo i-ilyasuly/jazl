@@ -138,7 +138,12 @@ export default function PayResultScreen() {
   const until = pk ? new Date(pk.validUntil) : null;
   const untilText = until ? tt('{0} дейін', [dayTo(until, lang)]) : '';
   const name = offer && units ? `${offer.name} · ${units} ${offer.qty.replace(/^\d+ /, '')}` : t('Пакет');
-  const saved = offer && pk ? Math.max(0, Math.round((offer.oldPrice / offer.units) * units) - pk.pricePaid) : 0;
+  const boughtUnits = Math.max(0, units - (paid.carried ?? paid.receipt?.item?.carried ?? 0));
+  const saved = paid.receipt?.item?.saving != null
+    ? Math.max(0, Math.round(paid.receipt.item.saving))
+    : offer && pk && boughtUnits > 0
+      ? Math.max(0, Math.round((offer.oldPrice / offer.units) * boughtUnits) - pk.pricePaid)
+      : 0;
 
   return (
     <View style={[s.wrap, { backgroundColor: c.dBg, paddingTop: ins.top + 80, paddingBottom: ins.bottom + 24 }]} testID="pay-success">

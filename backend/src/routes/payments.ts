@@ -35,7 +35,7 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
     let outcome: "done" | "pending" | "failed" = "failed";
     let reason = fallbackReason;
     try {
-      const rr = extId && p.refund ? await p.refund(extId, sum) : null;
+      const rr = extId && p.refund ? await p.refund(extId, sum, `auto_${pay.id}_${sum}`) : null;
       if (rr?.ok) outcome = "done";
       else if (rr?.pending) outcome = "pending";
       else if (rr && rr.reason) reason = rr.reason;
@@ -86,6 +86,11 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
         return { ok: true };
       }
     }
+    if (ev.externalId && !pay.externalId) {
+      await db.update(payments).set({ externalId: ev.externalId })
+        .where(and(eq(payments.id, pay.id), isNull(payments.externalId)));
+      pay = { ...pay, externalId: ev.externalId };
+    }
     if (ev.card && pay.userId) await saveCard(db, p.name, pay.userId, ev.card);
     const out = await finalizePayment(db, cfg, pay);
     if ("error" in out) {
@@ -112,8 +117,11 @@ export async function applyEvent(db: Db, cfg: Config, p: PaymentProvider, pay: t
     }
   } else {
     // paid/refunded күйінің үстінен failed жазылмайды, бонус тек нақты failed-ке өткенде қайтады (#23)
-    const [upd] = await db.update(payments).set({ status: "failed", failure: ev.reason ?? "declined" })
-      .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
+    const [upd] = await db.update(payments).set({
+      status: "failed",
+      failure: ev.reason ?? "declined",
+      externalId: sql`coalesce(${payments.externalId}, ${ev.externalId ?? null})`,
+    }).where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
     if (upd) await releaseBonus(db, pay.id);
   }
   return { ok: true };
@@ -276,9 +284,17 @@ export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../no
     const headers: Record<string, string> = {}; c.req.raw.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
     const ev = await p.webhook({ headers, body: raw, query: c.req.query() });
     if (!ev) return c.json({ ok: false, error: "bad_signature" }, 401);
-    const [pay] = ev.paymentId
+    let [pay] = ev.paymentId
       ? await db.select().from(payments).where(and(eq(payments.id, ev.paymentId), eq(payments.provider, p.name))).limit(1)
       : await db.select().from(payments).where(and(eq(payments.externalId, ev.externalId), eq(payments.provider, p.name))).limit(1);
+    if (!pay && !ev.paymentId && p.name === "halyk" && /^\d{6,15}$/.test(ev.externalId)) {
+      const orderNo = Number(ev.externalId);
+      if (Number.isSafeInteger(orderNo)) {
+        [pay] = await db.select().from(payments)
+          .where(and(eq(payments.no, orderNo), eq(payments.provider, "halyk"), isNull(payments.externalId)))
+          .limit(1);
+      }
+    }
     if (!pay) return c.json({ ok: true, ignored: true });
     if (ev.refund) {
       const st = ev.refund.status;
@@ -291,11 +307,12 @@ export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../no
             refund_status = 'done',
             refund_failure = null,
             refunded = greatest(refunded, coalesce((meta->>'lastRefund')::int, amount)),
-            meta = coalesce(meta, '{}'::jsonb) || case
-              when meta ? 'extendAutoRefunded' then jsonb_build_object('extendAutoRefunded', true, 'autoRefundPending', false)
-              else jsonb_build_object('autoRefunded', true, 'autoRefundPending', false)
+            meta = case
+              when meta ? 'extendAutoRefunded' then coalesce(meta, '{}'::jsonb) || jsonb_build_object('extendAutoRefunded', true, 'autoRefundPending', false)
+              when meta ? 'autoRefunded' or meta ? 'paidAfterFail' or meta ? 'paidAfterDelete' then coalesce(meta, '{}'::jsonb) || jsonb_build_object('autoRefunded', true, 'autoRefundPending', false)
+              else meta
             end
-            where id = ${pay.id} and refund_status is not null`);
+            where id = ${pay.id} and refund_status is not null and refund_status <> 'done'`);
           await settleFiscal(db, cfg);
         }
         await notify?.refundResolved(pay.id, "done");

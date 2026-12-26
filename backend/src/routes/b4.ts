@@ -147,13 +147,17 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
           card: { token: card.token, cryptogram: card.cryptogram, save: card.save, hosted: card.hosted, qr: card.qr }, returnUrl: payReturnUrl(cfg, pay.id, new URL(c.req.url).origin) });
       } catch (e) { res = { status: "failed", reason: e instanceof PaymentError && e.code === "bad_card" ? "declined" : "provider_error" }; }
       if (res.status === "failed") {
-        await db.update(payments).set({ status: "failed", failure: res.reason, externalId: res.externalId ?? null })
+        await db.update(payments).set({ status: "failed", failure: res.reason, externalId: sql`coalesce(${payments.externalId}, ${res.externalId ?? null})` })
           .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"])));
         return c.json({ ok: false, error: "payment_failed", reason: res.reason, paymentId: pay.id }, 402);
       }
       const [upd] = await db.update(payments).set({ externalId: res.externalId, status: res.status === "paid" ? "created" : "pending" })
         .where(and(eq(payments.id, pay.id), inArray(payments.status, ["created", "pending"]))).returning({ id: payments.id });
       if (!upd) {
+        if (res.externalId) {
+          await db.update(payments).set({ externalId: res.externalId })
+            .where(and(eq(payments.id, pay.id), isNull(payments.externalId)));
+        }
         const [fresh] = await db.select().from(payments).where(eq(payments.id, pay.id));
         return c.json(...(await paymentReply(db, user.id, fresh, true)));
       }
@@ -173,7 +177,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         if (claimed) {
           let outcome: "done" | "pending" | "failed" = "failed"; let reason = out.error;
           try {
-            const rr = res.externalId && provider.refund ? await provider.refund(res.externalId, opt.price) : null;
+            const rr = res.externalId && provider.refund ? await provider.refund(res.externalId, opt.price, `auto_${pay.id}_${opt.price}`) : null;
             if (rr?.ok) outcome = "done";
             else if (rr?.pending) outcome = "pending";
             else if (rr && rr.reason) reason = rr.reason;

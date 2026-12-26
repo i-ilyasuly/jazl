@@ -12,7 +12,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { adminLog, admins, authSessions, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues, venueStaff } from "../db/schema.js";
 import { onPackChanged } from "../bot/packCard.js";
-import { accrued, almatyDayStart, balance, balances, earliestAccruedDay, payeesOf, payoutsOf } from "../venueMoney.js";
+import { accrued, almatyDayStart, balance, balances, earliestAccruedDay, lastPayoutOfGroup, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
 import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
@@ -467,8 +467,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       const coveredEarned = await accrued(db, id, null, coveredEnd, g.branches.map((b) => b.id));
       const remDue = Math.max(0, coveredEarned - g.paid);
       if (remDue <= 0) return null;
-      const mine = list.filter((p) => (g.payee ? (g.payee.isMain ? (p.payeeId === g.payee.id || p.payeeId === null) : p.payeeId === g.payee.id) : true));
-      const last = mine[0];
+      const last = await lastPayoutOfGroup(db, id, g.payee, gs.length);
       return last ? { from: last.from, to: last.to, amount: remDue } : null;
     };
     const groups = await Promise.all(gs.map(async (g) => ({ ...g, suggest: await suggestFor(g.paidThrough, g.branches.map((b) => b.id)), remainder: await remainderFor(g) })));

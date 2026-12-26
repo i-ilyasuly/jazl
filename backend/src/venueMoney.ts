@@ -51,10 +51,11 @@ export async function payoutsOf(db: Db, venueId: string, limit = 50, payee?: { i
 export async function balance(db: Db, venueId: string) {
   const [earned, paidRow] = await Promise.all([
     accrued(db, venueId),
-    db.execute(sql`select coalesce(sum(amount), 0)::int as v, to_char(max(period_to), 'YYYY-MM-DD') as last from app.venue_payouts where venue_id = ${venueId}`),
+    db.execute(sql`select coalesce(sum(amount), 0)::bigint as v, to_char(max(period_to), 'YYYY-MM-DD') as last from app.venue_payouts where venue_id = ${venueId}`),
   ]);
-  const p = paidRow.rows[0] as { v: number; last: string | null };
-  return { earned, paid: p.v, due: Math.max(0, earned - p.v), paidThrough: p.last };
+  const p = paidRow.rows[0] as { v: string | number; last: string | null };
+  const paid = Number(p.v);
+  return { earned, paid, due: Math.max(0, earned - paid), paidThrough: p.last };
 }
 
 export async function payeesOf(db: Db, venueId: string): Promise<Payee[]> {
@@ -80,14 +81,37 @@ export async function payeeGroups(db: Db, venueId: string) {
   return groups;
 }
 
+function groupPayoutFilter(payee: { id: string; isMain: boolean } | null, totalGroups: number) {
+  if (payee) return payee.isMain ? sql`and (payee_id = ${payee.id} or payee_id is null)` : sql`and payee_id = ${payee.id}`;
+  return totalGroups === 1 ? sql`` : sql`and payee_id is null`;
+}
+
+/** Топтың соңғы аударымы (кезең бойынша, 100 жазба шегінсіз, AUD-006) */
+export async function lastPayoutOfGroup(
+  db: Db,
+  venueId: string,
+  payee: { id: string; isMain: boolean } | null,
+  totalGroups: number,
+): Promise<{ from: string; to: string } | null> {
+  const only = groupPayoutFilter(payee, totalGroups);
+  const r = (await db.execute(sql`select to_char(period_from, 'YYYY-MM-DD') as "from", to_char(period_to, 'YYYY-MM-DD') as "to"
+    from app.venue_payouts where venue_id = ${venueId} ${only} order by period_to desc, created_at desc limit 1`)).rows[0] as { from: string; to: string } | undefined;
+  return r ?? null;
+}
+
 /** Әр алушының есебі: есептелді, аударылды, қалдық, қай күнге дейін аударылды */
 export async function balances(db: Db, venueId: string) {
   const groups = await payeeGroups(db, venueId);
   return Promise.all(groups.map(async (g) => {
-    const list = g.payee ? await payoutsOf(db, venueId, 500, g.payee) : groups.length === 1 ? await payoutsOf(db, venueId, 500) : [];
-    const earned = await accrued(db, venueId, null, null, g.branches.map((b) => b.id));
-    const paid = list.reduce((a, x) => a + Number(x.amount), 0);
-    return { ...g, earned, paid, due: Math.max(0, earned - paid), paidThrough: list.map((x) => x.to).sort().at(-1) ?? null };
+    const only = groupPayoutFilter(g.payee, groups.length);
+    const [paidRow, earned] = await Promise.all([
+      db.execute(sql`select coalesce(sum(amount), 0)::bigint as paid, to_char(max(period_to), 'YYYY-MM-DD') as last
+        from app.venue_payouts where venue_id = ${venueId} ${only}`),
+      accrued(db, venueId, null, null, g.branches.map((b) => b.id)),
+    ]);
+    const p = paidRow.rows[0] as { paid: string | number; last: string | null };
+    const paid = Number(p.paid);
+    return { ...g, earned, paid, due: Math.max(0, earned - paid), paidThrough: p.last };
   }));
 }
 

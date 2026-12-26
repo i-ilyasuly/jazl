@@ -133,9 +133,10 @@ export function xpaymentProvider(c: XPaymentConfig): PaymentProvider & { simulat
       const p = await getPayment(j.payment_id); // желі/5xx → қате лақтырады → 500 → xPayment қайта жібереді (3 рет)
       return p ? eventOf(p) : { externalId: j.payment_id, status: "pending" };
     },
-    async refund(externalId, amount) {
+    async refund(externalId, amount, refundKey) {
       // Желі/5xx/таймаут қатесін жұтпаймыз — лақтырамыз: pushRefund оны «белгісіз» (pending) деп сақтайды, қос қайтару болмайды (#23)
-      const r = await call("/payments/" + encodeURIComponent(externalId) + "/refund", { method: "POST", idem: `ref_${externalId}_${amount}`, body: { amount, reason: "Medeo refund" } });
+      const idem = refundKey ? `ref_${refundKey}` : `ref_${externalId}_${amount}`;
+      const r = await call("/payments/" + encodeURIComponent(externalId) + "/refund", { method: "POST", idem, body: { amount, reason: "Medeo refund" } });
       if (!r.ok) return { ok: false, reason: r.status === 409 ? "not_refundable" : r.status === 404 ? "not_found" : "declined" };
       // Қайтару асинхронды: бірнеше секунд күтіп, нәтижесін көреміз. Әлі біткен жоқ болса — «күтуде» (pending): ақша қайтты деп
       // белгіленбейді, соңғы нәтиже вебхукпен келеді (payment.refunded / payment.refund_failed), келмесе Пульсте «ескірген қайтару»
