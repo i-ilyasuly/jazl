@@ -27,8 +27,9 @@ function Particle({ i, t, size }: { i: number; t: SharedValue<number>; size: num
 }
 
 /** Сызығы Figma icon/heart-тағыдай 1,8 нүкте — белгіше өлшеміне қарамай (22-де де, 28-де де бірдей жуандық) */
-/** offOpacity — таңдалмаған жүректің мөлдірлігі (Duet 04: фото үстінде 60%, кіші карточкада 45%) */
-export function HeartPop({ on, size, offColor = 'ink', offOpacity = 1 }: { on: boolean; size: number; offColor?: ColorName; offOpacity?: number }) {
+/** offOpacity — таңдалмаған жүректің мөлдірлігі. photo — жүрек дөңгелексіз, тікелей фотоның үстінде (Патша, 2026-12-26): сызығы ақ, іші жартылай қою,
+ *  таңдалса қызыл — ашық фотода да, күңгірт фотода да көрінеді */
+export function HeartPop({ on, size, offColor = 'ink', offOpacity = 1, photo }: { on: boolean; size: number; offColor?: ColorName; offOpacity?: number; photo?: boolean }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const sc = useSharedValue(1);
@@ -53,7 +54,14 @@ export function HeartPop({ on, size, offColor = 'ink', offOpacity = 1 }: { on: b
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View pointerEvents="none" style={[s.ring, { width: size * 1.6, height: size * 1.6, borderRadius: size, borderColor: c.red }, ring]} />
       {Array.from({ length: PARTS }, (_, i) => <Particle key={i} i={i} t={burst} size={size} />)}
-      <Animated.View style={[ia, { opacity: on ? 1 : offOpacity }]}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'heart' : offColor} strokePx={1.8} /></Animated.View>
+      {photo ? (
+        <Animated.View style={[ia, { width: size, height: size }]}>
+          <View style={[StyleSheet.absoluteFill, { opacity: on ? 1 : 0.45 }]}><Icon name="heartFill" size={size} color={on ? 'heart' : 'black'} /></View>
+          <View style={StyleSheet.absoluteFill}><Icon name="heart" size={size} color="onAccent" strokePx={2} /></View>
+        </Animated.View>
+      ) : (
+        <Animated.View style={[ia, { opacity: on ? 1 : offOpacity }]}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'heart' : offColor} strokePx={1.8} /></Animated.View>
+      )}
     </View>
   );
 }

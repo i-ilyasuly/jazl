@@ -1,9 +1,9 @@
 // Жазылым карточкалары — Патша бекіткен дизайн (2026-12-26): Figma «Жазылым карточкасы · Толық жиекті фото», «Тіке бұрыш», жеңіл белгілер.
 // Барлық сан — Figma-дағы нүкте × k (k = экран ені / 393, ≤ 1; useCardScale). Карточка ақ (dSurface), бұрышы 16, жұмсақ көлеңкесі бар (cardShadow).
 // • row (377×136): фото 128, үсті-асты мен сол жағы шетіне дейін, оң бұрыштары тік; фотода ★ (сол 8, үсті 8) пен 👥 (сол 8, асты 8).
-//   Мәтін бағаны (шегініс 12/14) екі шетке тартылған: жоғарғы топ (аралық 4) — [атау 15 Semi Bold + ТОП/Ыстық ОҢ жағында] + ♥ 22; өнім 13;
+//   Мәтін бағаны (шегініс 12/14) екі шетке тартылған: жоғарғы топ (аралық 4) — [атау 15 Semi Bold + ТОП/Ыстық ОҢ жағында] + ♥ 30; өнім 13;
 //   мекеме · км 13; төменгі топ — сол жақта баға 20 Bold (ескі баға жоқ, Патша 2026-12-18); оң жақта −N% үстінде, бір бірлік 12 Medium астында.
-// • large (377×285): фото 188, үш жағынан шетіне дейін, төменгі бұрыштары тік; ★ (сол 11, үсті 11), ♥ ақ дөңгелек 36 (оң 11, үсті 11), 👥 (сол 11, асты 11).
+// • large (377×285): фото 188, үш жағынан шетіне дейін, төменгі бұрыштары тік; ★ (сол 11, үсті 11), ♥ 28 (дөңгелексіз, ақ сызық; басу аймағы 44), 👥 (сол 11, асты 11).
 //   Мәтін (шегініс 12/15, аралық 4): [атау 17 Semi Bold + ТОП/Ыстық оңында] … 0·0·N, −N% оң шетте; өнім · мекеме · км 13 (сыймаса 2-жолға);
 //   баға 20 … бір бірлік.
 // • ТОП/Ыстық белгісі — әрқашан атаудың ОҢ жағында (Патша, 2026-12-11). Белгілердің фоны ашық, жазуы сол түстің қоюы; карточканың фоны
@@ -107,21 +107,20 @@ function Photo({ o, style, children, boxRef }: { o: OfferVM; style: StyleProp<Vi
 }
 
 function Heart({ o, photo }: { o: OfferVM; photo?: boolean }) {
-  const { c, scheme } = useTheme();
   const { t } = useT();
   const S = useS();
   const favs = useFavorites();
   const toggle = useToggleFavorite();
   const on = favs.has(o.slug);
-  // Figma «А»: кіші карточкада — icon/heart 22 (сызығы 1,8, қара); фото үстінде — ақ дөңгелек 36 ішінде icon/heart 20
+  // Патша бекіткен «Үлкен» жүрек (2026-12-26): кіші карточкада — 30; үлкенінде — 28, фотоның үстінде дөңгелексіз
   return (
     <Pressable
       testID={`fav-${o.slug}`}
       accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
-      feedback="selection" hitSlop={photo ? 6 : 13} onPress={() => toggle(o.slug, !on)} // басу аймағы ≥ 48 (22 + 13·2; 36 + 6·2)
-      style={photo ? [S.heartPhoto, { backgroundColor: c.elevated, boxShadow: chipShadow(scheme) }] : S.heartRow}
+      feedback="selection" hitSlop={photo ? 4 : 9} onPress={() => toggle(o.slug, !on)} // басу аймағы ≥ 48 (30 + 9·2; 44 + 4·2)
+      style={photo ? S.heartPhoto : S.heartRow}
     >
-      <HeartPop on={on} size={(photo ? 20 : 22) * S.k} offColor="ink" offOpacity={photo ? 0.6 : 0.45} />
+      <HeartPop on={on} size={(photo ? 28 : 30) * S.k} offOpacity={0.6} photo={photo} />
     </Pressable>
   );
 }
@@ -335,8 +334,9 @@ function makeStyles(k: number) {
     largePrice: { flexDirection: 'row', alignItems: 'flex-end', gap: z(8, k), paddingTop: z(4, k) },
     largePrices: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: z(8, k) },
     unit: { flexShrink: 1, textAlign: 'right' },
-    heartL: { position: 'absolute', top: z(11, k), right: z(11, k) },
-    heartPhoto: { width: z(36, k), height: z(36, k), borderRadius: z(18, k), alignItems: 'center', justifyContent: 'center' },
+    // Жүрек басу аймағының (44) ортасында: көрінетін жүрек ★ белгісімен бір биіктікте, оң шеттен ~13
+    heartL: { position: 'absolute', top: 0, right: 0 },
+    heartPhoto: { width: z(44, k), height: z(44, k), alignItems: 'center', justifyContent: 'center' },
     photoTLL: { position: 'absolute', left: z(11, k), top: z(11, k) },
     photoBottomL: { position: 'absolute', left: z(11, k), bottom: z(11, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     // Кіші (377×136): фото сол жақта, үсті-асты шетіне дейін, оң бұрыштары тік
@@ -345,7 +345,8 @@ function makeStyles(k: number) {
     rowBody: { flex: 1, minHeight: z(136, k), paddingVertical: z(12, k), paddingHorizontal: z(14, k), justifyContent: 'space-between', gap: z(10, k) },
     rowTop: { gap: z(4, k) },
     titleLine: { flexDirection: 'row', alignItems: 'center', gap: z(6, k), minHeight: z(22, k) },
-    heartRow: { width: z(22, k), height: z(22, k), alignItems: 'center', justifyContent: 'center' },
+    // 30-дық жүрек атау жолын (22) биіктетпейді, көрінетін шеті −N% белгісімен бір сызықта
+    heartRow: { width: z(30, k), height: z(30, k), marginVertical: z(-4, k), marginRight: z(-4, k), alignItems: 'center', justifyContent: 'center' },
     rowBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: z(8, k) },
     rowPrices: { flexShrink: 0 },
     rowRight: { flex: 1, alignItems: 'flex-end', gap: z(4, k) },

@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LangProvider, type Lang } from '@/i18n';
@@ -87,5 +88,22 @@ describe('Жазылым карточкасы · мекеме бетінде', (
     expect(screen.queryByText('30 күн жарамды')).toBeNull();
     expect(screen.getByText('4,9')).toBeTruthy();
     expect(screen.getByText('Dämdi Doner · 1,2 км')).toBeTruthy();
+  });
+});
+
+// Патша бекіткен «Үлкен» жүрек (2026-12-26): үлкен карточкада дөңгелексіз, басу аймағы кемі 44; кіші карточкада жүрек 30.
+describe('Жазылым карточкасы · жүрек', () => {
+  const box = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style) as { width: number; height: number; backgroundColor?: string };
+  it('үлкен: фоны (дөңгелегі) жоқ, басу аймағы 44', async () => {
+    await wrap(<OfferCard o={o} variant="large" />);
+    const b = box('fav-doner');
+    expect(b.backgroundColor).toBeUndefined();
+    expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44 * 0.9); // карточка масштабы экран еніне қарай (k ≤ 1)
+  });
+  it('кіші: жүрек 30, фоны жоқ', async () => {
+    await wrap(<OfferCard o={o} />);
+    const b = box('fav-doner');
+    expect(b.backgroundColor).toBeUndefined();
+    expect(b.width).toBeGreaterThanOrEqual(30 * 0.9);
   });
 });
