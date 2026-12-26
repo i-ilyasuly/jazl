@@ -60,6 +60,25 @@ d("Нативті кіру", () => {
     return v.json();
   }
 
+  // Патша, 2026-12-26: төменгі мәзірде клиенттің өз суреті — қай жолмен кірсе, сол жердегі суреті
+  it("суреті — соңғы кірген жолынікі: қайта кіргенде жаңарады, жол сурет бермесе бұрынғысы қалады", async () => {
+    const G = "https://lh3.googleusercontent.com/a/AAA=s96-c", T = "https://cdn4.telesco.pe/file/abc.jpg";
+    const first = await googleLogin("photo-1");
+    expect(first.user.photoUrl).toBeNull(); // суретсіз ашылған аккаунт
+    const again = await googleLogin("photo-1", { picture: G });
+    expect(again.isNew).toBe(false);
+    expect(again.user.photoUrl).toBe("https://lh3.googleusercontent.com/a/AAA=s256-c"); // үлкенірек нұсқасы
+    const tgTok = (x: Record<string, unknown>) => idToken({ iss: "https://oauth.telegram.org", aud: "7700112233", sub: "555000111", id: 555000111, name: "Арман", iat: now(), exp: now() + 600, ...x });
+    // Telegram байлау бар суретті ауыстырмайды, ал Telegram-мен кіру — ауыстырады
+    expect((await app.request("/v1/me/identities/telegram/oidc", json({ idToken: tgTok({ picture: T }) }, bearer(again.session.accessToken)))).status).toBe(200);
+    const me = async (t: string) => (await (await app.request("/v1/me", { headers: bearer(t) })).json()).user.photoUrl;
+    expect(await me(again.session.accessToken)).toMatch(/s256-c$/);
+    const tg = async (x: Record<string, unknown>) => (await app.request("/v1/auth/telegram/oidc", json({ idToken: tgTok(x), client }))).json();
+    expect((await tg({ picture: T })).user.photoUrl).toBe(T);
+    expect((await tg({})).user.photoUrl).toBe(T); // суреті жабық — бұрынғысы
+    for (const bad of ["http://evil.test/a.jpg", "javascript:alert(1)", "https://x.test/" + "a".repeat(600)]) expect((await tg({ picture: bad })).user.photoUrl).toBe(T);
+  });
+
   it("нөмірді қалыпқа келтіру (Kaspi Pay / сыйлық үшін): тек Қазақстан ұялы нөмірі", () => {
     expect(normalizePhone("+7 701 234 45 12")).toBe("+77012344512");
     expect(normalizePhone("87012344512")).toBe("+77012344512");

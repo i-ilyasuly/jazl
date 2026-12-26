@@ -6,6 +6,9 @@
 //   капсула — elevated + line жиек, белгішелер ink / ink3.
 // • QR — басқалар сияқты қарапайым белгіше (қара дөңгелек алынды, Патша 2026-12-14): сұр, сканер ашық кезде қара және астында көлеңке.
 //   Көлеңке QR үстінен басқа ұялар сияқты өтеді. QR таб емес: басса не үстінде жіберсе — сканер ашылады.
+// • Профиль — кірген клиенттің өз суреті (Патша, 2026-12-26): дөңгелек AVA, көрінетін өлшемі көрші белгішелермен тең. Telegram-мен кірсе Telegram-дағы,
+//   Google-мен кірсе Google-дағы суреті (сервер соңғы кірген жолдың суретін береді). Суреті жоқ, жүктелмесе не қонақ болса — бұрынғы белгіше.
+//   Таңдалғанда айналасында ink сақина (белгішенің қара күйінің орнына).
 // • Жүрек белгішесі ×1,25 (icon-data: tabHeart/tabHeartOn) — көзге Басты мен Пакеттерімге теңеседі.
 // • Басқанда (TAP_MODE = 'fade') көлеңке жүгірмейді: ескі орнында сөніп, жаңасында пайда болады; белгішелер 220 мс-та ағарып/қараяды.
 // • Сырғытқанда (Патша «Иә», 2026-12-14):
@@ -25,6 +28,7 @@
 // • Сканер ашық кезде де осы навигация тұрады (ScannerTabBar): көлеңке QR астында, QR белгішесі қара.
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { router } from 'expo-router';
+import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -35,6 +39,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from './Icon';
@@ -55,6 +60,8 @@ const TABS: Record<string, { label: string; kind: Kind; icon: IconName; iconOn: 
 /** Таб-бар реті (сканер экранындағы көшірмесі де осыны қолданады) */
 export const TAB_ORDER = ['index', 'favorites', 'packs', 'profile'] as const;
 const EDGE = 12, PAD = 8, MAX_W = 360, PILL_W = 61, PILL_H = 43, ICON = 22, SCAN = 2;
+/** Профильдегі сурет: дөңгелектің өлшемі, таңдалғандағы сақинаның қалыңдығы мен суретке дейінгі саңылауы */
+const AVA = 22, RING = 1.75, RING_GAP = 1.75;
 export const TAB_BAR_HEIGHT = 64;
 /** Экран астынан таб-бардың үстіңгі шетіне дейін (тізімдердің астыңғы шегінісі, «Картада» батырмасы үшін) */
 export const tabBarSpace = (bottomInset: number) => Math.max(bottomInset, 12) + TAB_BAR_HEIGHT;
@@ -115,6 +122,7 @@ export function ScannerTabBar() {
 export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) {
   const { c } = useTheme();
   const { t } = useT();
+  const { status, user } = useAuth();
   const { width } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -324,7 +332,7 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
 
   const icon = (k: number, kind: Kind, ic: IconName, icOn: IconName, play: boolean) => (
     <TabIcon idx={k} cx={slots[k]} slot={slot} px={px} drag={drag} sel={sel} prevSel={prevSel} selT={selT}
-      play={play} tick={tick} kind={kind} icon={ic} iconOn={icOn} />
+      play={play} tick={tick} kind={kind} icon={ic} iconOn={icOn} photo={kind === 'profile' && status === 'signedIn' ? user?.photoUrl : null} />
   );
   const tabBtn = (i: number) => {
     const name = names[i];
@@ -428,12 +436,14 @@ function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<n
 
 // Таб белгішесі: төрт қабат — сұр сызық, қара сызық (сырғытқанда көлеңке астында 30%), толған сұр, толған қара.
 // Қара (толған) күй көлеңкеге ЕМЕС, белсенді белгіге (sel) қарайды — сондықтан сырғытқанда белсенді белгіше орнында қалады.
-function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind, icon, iconOn }: {
+function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind, icon, iconOn, photo }: {
   idx: number; cx: number; slot: number; px: SharedValue<number>; drag: SharedValue<number>;
   sel: SharedValue<number>; prevSel: SharedValue<number>; selT: SharedValue<number>;
-  play: boolean; tick: number; kind: Kind; icon: IconName; iconOn: IconName;
+  play: boolean; tick: number; kind: Kind; icon: IconName; iconOn: IconName; photo?: string | null;
 }) {
+  const { c } = useTheme();
   const reduce = useReducedMotion();
+  const [broken, setBroken] = useState<string | null>(null); // жүктелмеген сурет — белгішеге қайтамыз
   const a = useSharedValue(0); // қимыл: 0 — тыныш
   // Қимыл tick өскенде ғана (басу / саусақты жіберу); сырғыту кезінде focus өзгермейді — қимыл жоқ
   useEffect(() => {
@@ -464,6 +474,17 @@ function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind
   });
   const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, onK(sel.get(), prevSel.get(), selT.get()) * 2.5) }));
   const ink = useAnimatedStyle(() => { const k = onK(sel.get(), prevSel.get(), selT.get()); return { opacity: k * k * (3 - 2 * k) }; });
+  if (photo && photo !== broken) {
+    return (
+      <Animated.View testID="tab-photo" style={[s.ava, move]}>
+        <Animated.View style={[s.ring, { borderColor: c.ink }, lineInk]} />
+        <Animated.View style={[s.ring, { borderColor: c.ink }, ink]} />
+        <View style={[s.face, { backgroundColor: c.accentSoft }]}>
+          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={120} onError={() => setBroken(photo)} accessible={false} />
+        </View>
+      </Animated.View>
+    );
+  }
   return (
     <Animated.View style={[{ width: ICON, height: ICON }, move]}>
       <Animated.View style={[StyleSheet.absoluteFill, line]}><Icon name={icon} size={ICON} color="ink3" /></Animated.View>
@@ -479,6 +500,9 @@ const s = StyleSheet.create({
   shadow: { borderRadius: 32, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   capsule: { height: TAB_BAR_HEIGHT, borderRadius: 32, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: PAD },
   pill: { position: 'absolute', left: 0, top: (TAB_BAR_HEIGHT - 2 - PILL_H) / 2, height: PILL_H, borderRadius: PILL_H / 2 },
+  ava: { width: AVA, height: AVA },
+  face: { width: AVA, height: AVA, borderRadius: AVA / 2, overflow: 'hidden' },
+  ring: { position: 'absolute', left: -(RING + RING_GAP), top: -(RING + RING_GAP), width: AVA + 2 * (RING + RING_GAP), height: AVA + 2 * (RING + RING_GAP), borderRadius: AVA, borderWidth: RING },
   tab: { height: TAB_H, alignItems: 'center', justifyContent: 'center' },
   tipAnchor: { position: 'absolute', left: 0, right: 0, bottom: TAB_BAR_HEIGHT + 12, height: 32 },
   measure: { position: 'absolute', left: 0, top: 0, opacity: 0, flexDirection: 'row', width: 400 },

@@ -101,13 +101,24 @@ export async function authenticate(db: Db, cfg: Config, token: string): Promise<
 
 export type Profile = { firstName?: string | null; lastName?: string | null; email?: string | null; photoUrl?: string | null; telegram?: { id: number; username?: string; photoUrl?: string } };
 
-/** Провайдер+subject бойынша пайдаланушы. Жоқ болса: Telegram — бұрынғы аккаунтқа (telegram_id) байланады; әйтпесе жаңа пайдаланушы. */
+/** Кіру жолы берген сурет (Google / Telegram): тек https. Google 96 нүктелік кішісін береді — профильдегі дөңгелекке жететін 256 сұраймыз */
+export const photoOf = (p: Profile): string | null => {
+  const url = p.telegram?.photoUrl ?? p.photoUrl;
+  if (!url || url.length > 500 || !/^https:\/\/[^\s"'<>]+$/i.test(url)) return null;
+  return url.replace(/^(https:\/\/[a-z0-9-]+\.googleusercontent\.com\/.+)=s96-c$/i, "$1=s256-c");
+};
+
+/** Провайдер+subject бойынша пайдаланушы. Суреті — соңғы кірген жолынікі (Патша, 2026-12-26): Telegram-нан кірсе Telegram-дағысы, Google-дан кірсе
+ *  Google-дағысы; жол сурет бермесе (бот арқылы растау, Apple, жабық сурет) — бұрынғысы қалады. Жоқ болса: Telegram — бұрынғы аккаунтқа (telegram_id) байланады; әйтпесе жаңа пайдаланушы. */
 export async function signInIdentity(db: Db, provider: Provider, subject: string, profile: Profile, client: ClientInfo, from: UserSource = parseSource(null)): Promise<{ user: User; isNew: boolean }> {
+  const photo = photoOf(profile);
   for (let attempt = 0; attempt < 2; attempt++) {
     const [idn] = await db.select().from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
     if (idn) {
       await db.update(userIdentities).set({ lastUsedAt: new Date(), ...(profile.email ? { email: profile.email } : {}) }).where(eq(userIdentities.id, idn.id));
-      const [u] = await db.select().from(users).where(eq(users.id, idn.userId)).limit(1);
+      const [u] = photo
+        ? await db.update(users).set({ photoUrl: photo }).where(eq(users.id, idn.userId)).returning()
+        : await db.select().from(users).where(eq(users.id, idn.userId)).limit(1);
       return { user: u, isNew: false };
     }
     try {
@@ -119,10 +130,10 @@ export async function signInIdentity(db: Db, provider: Provider, subject: string
           [user] = await tx.insert(users).values({
             firstName: (profile.firstName ?? "").trim().slice(0, 60), lastName: profile.lastName?.trim().slice(0, 60) || null,
             telegramId: provider === "telegram" ? profile.telegram!.id : null, username: profile.telegram?.username ?? null,
-            photoUrl: profile.telegram?.photoUrl ?? profile.photoUrl ?? null,
+            photoUrl: photo,
             phone: null, ...from, firstPlatform: client.platform,
           }).returning();
-        }
+        } else if (photo) [user] = await tx.update(users).set({ photoUrl: photo }).where(eq(users.id, user.id)).returning();
         await tx.insert(userIdentities).values({ userId: user.id, provider, subject, email: profile.email ?? null });
         return { user, isNew: !existing };
       });
@@ -152,6 +163,9 @@ export async function linkIdentity(db: Db, user: User, provider: Provider, subje
     await db.transaction(async (tx) => {
       await tx.insert(userIdentities).values({ userId: user.id, provider, subject, email: profile.email ?? null });
       if (provider === "telegram") await tx.update(users).set({ telegramId: profile.telegram!.id, username: profile.telegram!.username ?? user.username }).where(eq(users.id, user.id));
+      // Суреті жоқ аккаунтқа жаңа жолдың суреті қойылады; бар суретті байлау ауыстырмайды
+      const photo = photoOf(profile);
+      if (photo && !user.photoUrl) await tx.update(users).set({ photoUrl: photo }).where(eq(users.id, user.id));
     });
   } catch (e) {
     if (/unique|duplicate/i.test(String((e as Error).message) + String((e as { cause?: Error }).cause?.message ?? ""))) return { ok: false, error: "identity_in_use" };
