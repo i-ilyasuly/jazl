@@ -78,7 +78,7 @@ export async function refreshSession(db: Db, cfg: Config, token: string): Promis
 
 export async function revokeSession(db: Db, sid: string, reason: string, userId?: string) {
   const where = userId ? and(eq(authSessions.id, sid), eq(authSessions.userId, userId), isNull(authSessions.revokedAt)) : and(eq(authSessions.id, sid), isNull(authSessions.revokedAt));
-  return (await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: reason }).where(where).returning({ id: authSessions.id })).length > 0;
+  return (await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: reason, bioHash: null }).where(where).returning({ id: authSessions.id })).length > 0;
 }
 
 /** «Authorization: Bearer m1…» — пайдаланушы мен сессия, не null. last_used_at 5 минутта бір рет жаңарады. */
@@ -135,11 +135,13 @@ export async function signInIdentity(db: Db, provider: Provider, subject: string
   throw new Error("signInIdentity: unreachable");
 }
 
-export type LinkResult = { ok: true } | { ok: false; error: "identity_in_use" | "telegram_mismatch" };
+export type LinkResult = { ok: true } | { ok: false; error: "identity_in_use" | "telegram_mismatch" | "already_linked" };
 /** Кірген пайдаланушыға жаңа кіру жолын қосу. Басқа аккаунтқа тиесілі болса — 409. */
 export async function linkIdentity(db: Db, user: User, provider: Provider, subject: string, profile: Profile): Promise<LinkResult> {
   const [idn] = await db.select().from(userIdentities).where(and(eq(userIdentities.provider, provider), eq(userIdentities.subject, subject))).limit(1);
   if (idn) return idn.userId === user.id ? { ok: true } : { ok: false, error: "identity_in_use" };
+  const [mine] = await db.select({ subject: userIdentities.subject }).from(userIdentities).where(and(eq(userIdentities.userId, user.id), eq(userIdentities.provider, provider))).limit(1);
+  if (mine && mine.subject !== subject) return { ok: false, error: provider === "telegram" ? "telegram_mismatch" : "already_linked" };
   if (provider === "telegram") {
     const tgId = profile.telegram!.id;
     if (user.telegramId && user.telegramId !== tgId) return { ok: false, error: "telegram_mismatch" };

@@ -26,7 +26,7 @@ import { useCity } from '@/location/city';
 import { cityKey, cityLabel } from '@/onboarding/cities';
 import { useCatalogModel, useCatalog } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { allowedBranches, buildOfferVM, closedText, dailyHours, discountOf, fmtKm, isOfferSaleExpired, isOfferSoldOut, isOpen, packTexts, productLine, unitWord, untilText } from '@/catalog/model';
+import { allowedBranches, buildOfferVM, closedText, dailyHours, discountOf, fmtKm, isOfferSaleExpired, isOfferSoldOut, isOpen, packTexts, pickOfferBranch, productLine, unitWord, untilText } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Seg } from '@/catalog/types';
 import { content, decimal, money, useT } from '@/i18n';
@@ -84,7 +84,6 @@ export default function OfferScreen() {
   const raw = cat.data?.offers.find((o) => o.slug === slug);
   const venue = cat.data?.venues.find((v) => v.slug === raw?.venueSlug);
   const vm = model?.offers.find((o) => o.slug === slug) ?? (raw && venue ? buildOfferVM(raw, venue, lang, coords) : undefined);
-  const vvm = model?.venues.find((v) => v.slug === raw?.venueSlug);
   const packs = usePacks();
   const mine = activePacks(packs.data).find((p) => p.offerSlug === slug);
   const giftsOn = useFeature('gifts');
@@ -194,10 +193,10 @@ export default function OfferScreen() {
   const { about, take, use, service, duration, includes: incl } = packTexts(d, lang);
   const offerBranches = venue ? allowedBranches(venue, raw) : [];
   const restricted = Boolean(venue && raw.rules?.branches?.length && offerBranches.length < venue.branches.length);
-  const branch = (vvm?.branch && offerBranches.some((b) => b.id === vvm.branch!.id) ? vvm.branch : null) ?? offerBranches[0] ?? null;
   const nowDate = new Date(now);
+  const branch = pickOfferBranch(offerBranches, coords, nowDate).branch;
   const open = branch ? isOpen(branch, nowDate) : null;
-  const openText = !branch ? null : open ? untilText(branch, lang, nowDate) : closedText(branch, lang, nowDate);
+  const openText = !branch || open == null ? null : open ? untilText(branch, lang, nowDate) : closedText(branch, lang, nowDate);
   const rows: [string, string][] = [
     [t('Бірлік'), tt('{0} {1}, әрқайсысы бөлек', [size.units, unitWord(raw.unitName, size.units, lang)])],
     ...(d.portion ? [[raw.kind === 'hair' ? t('Ұзақтығы') : t('Порция'), `${d.portion.value} ${d.portion.unit === 'g' ? t('г') : d.portion.unit === 'ml' ? t('мл') : d.portion.unit === 'min' ? t('мин') : d.portion.unit}${raw.kind === 'hair' ? '' : tt(', бір {0}', [unitWord(raw.unitName, 1, lang)])}`] as [string, string]] : []),

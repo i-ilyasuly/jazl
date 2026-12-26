@@ -234,12 +234,19 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
     const p = c.req.param("provider");
     if (!["phone", "apple", "google"].includes(p)) return bad(c, p === "telegram" ? "telegram_fixed" : "bad_request");
     const u = me(c);
-    const rows = await db.select({ provider: userIdentities.provider }).from(userIdentities).where(eq(userIdentities.userId, u.id));
-    const methods = rows.length + (u.telegramId && !rows.some((x) => x.provider === "telegram") ? 1 : 0);
-    if (!rows.some((x) => x.provider === p)) return c.json({ ok: false, error: "not_found" }, 404);
-    if (methods <= 1) return c.json({ ok: false, error: "last_method" }, 409);
-    await db.delete(userIdentities).where(and(eq(userIdentities.userId, u.id), eq(userIdentities.provider, p as Provider)));
-    if (p === "phone") await db.update(users).set({ phone: null }).where(eq(users.id, u.id));
+    if (u.pinHash && !pinTokenOk(cfg, u.id, c.req.header("X-Pin-Token"))) return c.json({ ok: false, error: "pin_required" }, 403);
+    const out = await db.transaction(async (tx) => {
+      const [locked] = (await tx.execute(sql`select id, telegram_id from app.users where id = ${u.id} for update`)).rows as { id: string; telegram_id: string | number | null }[];
+      if (!locked) return { status: 404 as const, error: "not_found" };
+      const rows = await tx.select({ provider: userIdentities.provider }).from(userIdentities).where(eq(userIdentities.userId, u.id));
+      const methods = rows.length + (locked.telegram_id != null && !rows.some((x) => x.provider === "telegram") ? 1 : 0);
+      if (!rows.some((x) => x.provider === p)) return { status: 404 as const, error: "not_found" };
+      if (methods <= 1) return { status: 409 as const, error: "last_method" };
+      await tx.delete(userIdentities).where(and(eq(userIdentities.userId, u.id), eq(userIdentities.provider, p as Provider)));
+      if (p === "phone") await tx.update(users).set({ phone: null }).where(eq(users.id, u.id));
+      return { status: 200 as const };
+    });
+    if (out.status !== 200) return c.json({ ok: false, error: out.error }, out.status);
     return c.json({ ok: true });
   });
 
@@ -247,6 +254,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   // Байланған Telegram (ресми OIDC не бот), Google немесе Apple арқылы өз аккаунты екенін растап, PIN-ді тастайды.
   const clearUserPin = async (userId: string) => {
     await db.update(users).set({ pinHash: null, bioHash: null, pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, userId));
+    await db.update(authSessions).set({ bioHash: null }).where(eq(authSessions.userId, userId));
   };
   r.get("/me/pin/reset-options", async (c) => {
     const u = me(c);
@@ -318,7 +326,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   r.post("/me/sessions/revoke-others", async (c) => {
     const cur = c.get("sessionId");
     if (!cur) return bad(c, "no_session");
-    const gone = (await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: "user_others" })
+    const gone = (await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: "user_others", bioHash: null })
       .where(and(eq(authSessions.userId, me(c).id), isNull(authSessions.revokedAt), ne(authSessions.id, cur)))
       .returning({ id: authSessions.id })).map((x) => x.id);
     if (gone.length) await db.delete(pushTokens).where(inArray(pushTokens.sessionId, gone));

@@ -56,7 +56,7 @@ export const userIdentities = app.table("user_identities", {
   email: text("email"),
   createdAt: created(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("user_identities_subject").on(t.provider, t.subject), index("user_identities_user").on(t.userId)]);
+}, (t) => [uniqueIndex("user_identities_subject").on(t.provider, t.subject), uniqueIndex("user_identities_user_provider").on(t.userId, t.provider), index("user_identities_user").on(t.userId)]);
 
 /** Нативті қосымша сессиялары (0044): refresh токенінің тек хэші сақталады, әр жаңартуда ауысады */
 export const authSessions = app.table("auth_sessions", {
@@ -65,6 +65,7 @@ export const authSessions = app.table("auth_sessions", {
   provider: text("provider").notNull(),
   refreshHash: text("refresh_hash").notNull(),
   prevHash: text("prev_hash"),
+  bioHash: text("bio_hash"),
   platform: text("platform"),
   device: text("device"),
   appVersion: text("app_version"),

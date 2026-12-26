@@ -540,6 +540,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (b.data.price < cur.price * 0.5 && !b.data.confirmDrop) return c.json({ ok: false, error: "big_drop", old: cur.price }, 409);
     if (lowDiscount([{ units: b.data.units, price: b.data.price }], o.regularUnitPrice)) return c.json({ ok: false, error: "low_discount" }, 409);
     { const max = await bigDiscount([{ units: b.data.units, price: b.data.price }], o.regularUnitPrice); if (max) return bigErr(c, max); }
+    const offPeak = (o.rules as { offPeak?: { pct: number } | null } | null)?.offPeak ?? null;
+    { const max = await bigOffPeak([{ units: b.data.units, price: b.data.price }], o.regularUnitPrice, offPeak); if (max) return c.json({ ok: false, error: "big_off_peak", max }, 409); }
     const next = sizes.map((x) => (x.units === b.data.units ? { ...x, price: b.data.price } : x));
     await db.update(offers).set({ sizes: o.sizes ? next : null, ...(b.data.units === o.units ? { price: b.data.price } : {}) }).where(eq(offers.id, o.id));
     if (b.data.price < cur.price * 0.7) await notify?.adminPriceDrop(o.id, cur.price, b.data.price); // Figma 18: 30%-дан артық түссе

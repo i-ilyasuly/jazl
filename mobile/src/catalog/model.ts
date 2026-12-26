@@ -30,6 +30,9 @@ export type OfferVM = {
   rating: number | null; reviews: number;
   /** Шектелген филиал ID тізімі (null — барлық филиалда жарамды) */
   branches?: string[] | null;
+  /** Рұқсат етілген филиалдар бойынша ашық күйі мен жеткізу (#22) */
+  open?: boolean | null;
+  courier?: boolean;
   search: { name: string; title: string; cat: string; comp: string; venue: string };
 };
 export type VenueVM = {
@@ -173,8 +176,22 @@ export function isOpen(target: SrvBranch | Hours, now = new Date()): boolean | n
   return null;
 }
 
-export function buildOfferVM(o: SrvOffer, v: SrvVenue, lang: Lang, here: LatLng | null, order = 0): OfferVM {
-  const { km } = nearestIn(allowedBranches(v, o), here);
+export function pickOfferBranch(list: SrvBranch[], here: LatLng | null, now = new Date()): { branch: SrvBranch | null; km: number | null } {
+  if (!list.length) return { branch: null, km: null };
+  if (here) {
+    const withCoords = list.filter((b) => b.lat !== null && b.lng !== null);
+    if (withCoords.length) return nearestIn(withCoords, here);
+  }
+  const openList = list.filter((b) => branchOpenStatus(b, now).open === true);
+  return nearestIn(openList.length ? openList : list, null);
+}
+
+export function buildOfferVM(o: SrvOffer, v: SrvVenue, lang: Lang, here: LatLng | null, order = 0, now = new Date()): OfferVM {
+  const allowed = allowedBranches(v, o);
+  const { km } = pickOfferBranch(allowed, here, now);
+  const statuses = allowed.map((b) => branchOpenStatus(b, now).open);
+  const open = !statuses.length ? null : statuses.some((s) => s === true) ? true : statuses.some((s) => s === false) ? false : null;
+  const courier = allowed.some((b) => Boolean(b.allowsCourier));
   const d = o.details ?? {};
   const pkKk = d.packName?.trim() || '', pkRu = d.packNameRu?.trim() || '', pkEn = d.packNameEn?.trim() || '';
   const product = productLine(o, lang);
@@ -191,6 +208,7 @@ export function buildOfferVM(o: SrvOffer, v: SrvVenue, lang: Lang, here: LatLng 
     left: o.limit?.monthly != null ? (o.limit.left ?? 0) : null, monthly: o.limit?.monthly ?? null, installment: o.rules?.installment?.length ? o.rules.installment : null,
     rating: v.rating, reviews: v.reviewsCount,
     branches: Array.isArray(o.rules?.branches) && o.rules!.branches!.length > 0 ? o.rules!.branches : null,
+    open, courier,
     search: {
       name: [pkKk, pkRu, pkEn].filter(Boolean).join(' '), title: [base, o.titleRu, ruOf(base), o.titleEn, enOf(base)].filter(Boolean).join(' '),
       cat: [o.category, ...(d.keywords ?? []), KIND_WORDS[o.kind]].filter(Boolean).join(' '),
@@ -203,7 +221,7 @@ export function buildOffers(cat: Catalog, lang: Lang, here: LatLng | null, now =
   const venues = new Map(cat.venues.map((v) => [v.slug, v]));
   return cat.offers
     .filter((o) => o.status === 'active' && !isOfferSaleExpired(o, now) && !isOfferSoldOut(o) && venues.has(o.venueSlug))
-    .map((o, i) => buildOfferVM(o, venues.get(o.venueSlug)!, lang, here, i));
+    .map((o, i) => buildOfferVM(o, venues.get(o.venueSlug)!, lang, here, i, now));
 }
 
 export function buildVenues(cat: Catalog, offers: OfferVM[], here: LatLng | null, now = new Date()): VenueVM[] {

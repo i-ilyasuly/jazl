@@ -104,12 +104,15 @@ export function searchRoutes(db: Db) {
       where b.active and v.status = 'active' and b.lat between ${minLat} and ${maxLat} and b.lng between ${minLng} and ${maxLng} ${city ? sql`and v.city = ${city}` : sql``} ${k ? sql`and v.kind = ${k}` : sql``}
       group by b.id, v.id limit 500`);
     const now = new Date();
-    const mapped = pins.map((p) => ({
-      open: branchDisplayStatus({ hours: p.hours, is247: p.is_247, closedUntil: p.closed_until ? new Date(p.closed_until) : null, closedReason: p.closed_reason, holidays: p.holidays }, now).open,
-      branchId: p.branch_id, lat: p.lat, lng: p.lng, address: p.address,
-      venue: { slug: p.slug, name: p.name, kind: p.kind, logoUrl: p.logo_url }, offers: p.offers, fromPrice: p.from_price, maxDiscount: p.max_discount,
-    }));
-    return c.json({ ok: true, pins: openNow ? mapped.filter((p) => p.open) : mapped }, 200, { "Cache-Control": "public, max-age=60" });
+    const mapped = pins.map((p) => {
+      const st = branchDisplayStatus({ hours: p.hours, is247: p.is_247, closedUntil: p.closed_until ? new Date(p.closed_until) : null, closedReason: p.closed_reason, holidays: p.holidays }, now);
+      return {
+        open: st.kind === "unknown" ? null : st.open,
+        branchId: p.branch_id, lat: p.lat, lng: p.lng, address: p.address,
+        venue: { slug: p.slug, name: p.name, kind: p.kind, logoUrl: p.logo_url }, offers: p.offers, fromPrice: p.from_price, maxDiscount: p.max_discount,
+      };
+    });
+    return c.json({ ok: true, pins: openNow ? mapped.filter((p) => p.open === true) : mapped }, 200, { "Cache-Control": "public, max-age=60" });
   });
   return r;
 }

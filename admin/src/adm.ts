@@ -19,7 +19,7 @@ export interface Payee { id: string; legalName: string; bin: string | null; iban
 export interface PayoutRow { id: string; amount: number; from: string; to: string; paidAt: string; ref: string | null; note: string | null; payeeId: string | null }
 export interface Suggest { from: string | null; to: string; amount: number }
 export interface Balance { earned: number; paid: number; due: number; paidThrough: string | null }
-export interface PayGroup { payee: Payee | null; branches: { id: string; address: string }[]; earned: number; paid: number; due: number; paidThrough: string | null; suggest: Suggest | null }
+export interface PayGroup { payee: Payee | null; branches: { id: string; address: string }[]; earned: number; paid: number; due: number; paidThrough: string | null; suggest: Suggest | null; remainder?: Suggest | null }
 export interface Sticker { id: string; address: string; active: boolean; code: string; scans30: number; uses30: number; url: string }
 export interface Application { id: string; status: string; name: string; kind: string; kindName: string; legal_name: string | null; submitted_at: string | null; decided_at: string | null; note: string | null; form: string }
 export interface AppFull { id: string; status: string; note: string | null; submittedAt: string | null; venueId: string | null; data: Record<string, unknown> & { name?: string; kindName: string; bank: string | null; posName: string | null }; docs: { id: string; kind: string; file_name: string; mime: string; size: number }[]; admission: { ok: boolean; checks: { key: string; label: string; ok: boolean; value?: unknown }[] } }
@@ -66,7 +66,7 @@ export const Adm = {
   notes: (id: string) => A<{ notes: Note[] }>(`/venues/${id}/notes`).then((r) => r.notes),
   addNote: (id: string, text: string) => post(`/venues/${id}/notes`, { text }),
   payouts: (id: string) => A<{ balance: Balance; payouts: PayoutRow[]; suggest: Suggest | null; groups: PayGroup[] }>(`/venues/${id}/payouts`),
-  addPayout: (id: string, b: { amount: number; from: string; to: string; paidAt: string; ref?: string; note?: string; payeeId?: string; pin: string }) => post(`/venues/${id}/payouts`, b),
+  addPayout: (id: string, b: { amount: number; from: string; to: string; paidAt: string; ref?: string; note?: string; payeeId?: string; remainder?: boolean; pin: string }) => post(`/venues/${id}/payouts`, b),
   delPayout: (id: string, pid: string, pin: string) => post(`/venues/${id}/payouts/${pid}/delete`, { pin }),
   payees: (id: string) => A<{ payees: Payee[]; branches: { id: string; address: string; payeeId: string | null; active: boolean }[] }>(`/venues/${id}/payees`),
   savePayee: (id: string, b: { id?: string; legalName: string; bin?: string; iban?: string; contractNo?: string; isMain?: boolean; branchIds: string[]; pin: string }) => post(`/venues/${id}/payees`, b),

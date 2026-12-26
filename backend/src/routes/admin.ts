@@ -10,9 +10,9 @@ import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { adminLog, admins, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues, venueStaff } from "../db/schema.js";
+import { adminLog, admins, authSessions, branches, financeEntries, users, venueApplications, venueNotes, venuePayees, venuePayouts, venues, venueStaff } from "../db/schema.js";
 import { onPackChanged } from "../bot/packCard.js";
-import { accrued, almatyDayStart, balance, balances, payeesOf, payoutsOf } from "../venueMoney.js";
+import { accrued, almatyDayStart, balance, balances, earliestAccruedDay, payeesOf, payoutsOf } from "../venueMoney.js";
 import { metricsReport, snapshot } from "../metrics.js";
 import { ANALYTICS_LINES, offerNeedsCheck, pilotReport } from "../pilot.js";
 import { adminPrefDefaults, type Notifier } from "../notify.js";
@@ -454,16 +454,28 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const day0 = almatyDayStart();
     const toDay = new Date(day0 - 86400_000 + 5 * 3600_000).toISOString().slice(0, 10); // кеше (Алматы)
     const suggestFor = async (paidThrough: string | null, branchIds?: string[]) => {
-      const fromDay = paidThrough ? new Date(Date.parse(paidThrough) + 86400_000).toISOString().slice(0, 10) : null;
+      const fromDay = paidThrough
+        ? new Date(Date.parse(paidThrough) + 86400_000).toISOString().slice(0, 10)
+        : await earliestAccruedDay(db, id, new Date(day0), branchIds);
       return fromDay && fromDay > toDay ? null : { from: fromDay, to: toDay,
         amount: await accrued(db, id, fromDay ? new Date(Date.parse(fromDay) - 5 * 3600_000) : null, new Date(day0), branchIds) };
     };
     const gs = await balances(db, id);
-    const groups = await Promise.all(gs.map(async (g) => ({ ...g, suggest: await suggestFor(g.paidThrough, g.branches.map((b) => b.id)) })));
+    const remainderFor = async (g: (typeof gs)[number]) => {
+      if (!g.paidThrough) return null;
+      const coveredEnd = new Date(Date.parse(g.paidThrough) + 86400_000 - 5 * 3600_000);
+      const coveredEarned = await accrued(db, id, null, coveredEnd, g.branches.map((b) => b.id));
+      const remDue = Math.max(0, coveredEarned - g.paid);
+      if (remDue <= 0) return null;
+      const mine = list.filter((p) => (g.payee ? (g.payee.isMain ? (p.payeeId === g.payee.id || p.payeeId === null) : p.payeeId === g.payee.id) : true));
+      const last = mine[0];
+      return last ? { from: last.from, to: last.to, amount: remDue } : null;
+    };
+    const groups = await Promise.all(gs.map(async (g) => ({ ...g, suggest: await suggestFor(g.paidThrough, g.branches.map((b) => b.id)), remainder: await remainderFor(g) })));
     return c.json({ ok: true, balance: bal, payouts: list, suggest: await suggestFor(bal.paidThrough), groups });
   });
   const Payout = z.object({ amount: z.number().int().min(1).max(1_000_000_000), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ref: z.string().trim().max(80).optional(), note: z.string().trim().max(200).optional(), payeeId: z.string().uuid().optional(), pin: z.string() });
+    paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), ref: z.string().trim().max(80).optional(), note: z.string().trim().max(200).optional(), payeeId: z.string().uuid().optional(), remainder: z.boolean().optional(), pin: z.string() });
   r.post("/admin/venues/:id/payouts", async (c) => {
     const b = Payout.safeParse(await c.req.json().catch(() => null));
     if (!b.success || b.data.from > b.data.to) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -475,12 +487,19 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const pe = b.data.payeeId ? ps.find((p) => p.id === b.data.payeeId) : ps.find((p) => p.isMain);
     if (b.data.payeeId && !pe) return c.json({ ok: false, error: "bad_payee" }, 400);
     if (ps.length > 1 && !b.data.payeeId) return c.json({ ok: false, error: "payee_required" }, 400);
-    const same = pe ? (pe.isMain ? sql`and (payee_id = ${pe.id} or payee_id is null)` : sql`and payee_id = ${pe.id}`) : sql``;
-    const overlap = (await rows<{ n: number }>(sql`select count(*)::int as n from app.venue_payouts where venue_id = ${v.id} ${same} and period_from <= ${b.data.to}::date and period_to >= ${b.data.from}::date`))[0].n;
-    if (overlap) return c.json({ ok: false, error: "overlap" }, 409);
+    if (b.data.remainder) {
+      const gs = await balances(db, v.id);
+      const grp = gs.find((g) => (pe ? g.payee?.id === pe.id : ps.length === 0)) ?? (gs.length === 1 ? gs[0] : undefined);
+      if (!grp || grp.due <= 0) return c.json({ ok: false, error: "already_paid" }, 409);
+      if (b.data.amount > grp.due) return c.json({ ok: false, error: "exceeds_due", due: grp.due }, 409);
+    } else {
+      const same = pe ? (pe.isMain ? sql`and (payee_id = ${pe.id} or payee_id is null)` : sql`and payee_id = ${pe.id}`) : sql``;
+      const overlap = (await rows<{ n: number }>(sql`select count(*)::int as n from app.venue_payouts where venue_id = ${v.id} ${same} and period_from <= ${b.data.to}::date and period_to >= ${b.data.from}::date`))[0].n;
+      if (overlap) return c.json({ ok: false, error: "overlap" }, 409);
+    }
     const [row] = await db.insert(venuePayouts).values({ venueId: v.id, payeeId: pe?.id ?? null, amount: b.data.amount, periodFrom: b.data.from, periodTo: b.data.to, paidAt: b.data.paidAt,
       ref: b.data.ref || null, note: b.data.note || null, createdBy: c.get("user").id }).returning({ id: venuePayouts.id });
-    await log(c, "Мекемеге аударым", `${v.name}${pe ? " · " + pe.legalName : ""} · ${b.data.amount} ₸ · ${b.data.from}…${b.data.to}`, { venueId: v.id, payoutId: row.id, payeeId: pe?.id ?? null, amount: b.data.amount });
+    await log(c, b.data.remainder ? "Мекемеге аударым (қалдық)" : "Мекемеге аударым", `${v.name}${pe ? " · " + pe.legalName : ""} · ${b.data.amount} ₸ · ${b.data.from}…${b.data.to}`, { venueId: v.id, payoutId: row.id, payeeId: pe?.id ?? null, amount: b.data.amount, ...(b.data.remainder ? { remainder: true } : {}) });
     await notify?.toVenue(v.id, `💸 Medeo ${ps.length > 1 && pe ? `«${pe.legalName}» шотына ` : "сізге "}${b.data.amount.toLocaleString("ru-RU")} ₸ аударды (${b.data.from} — ${b.data.to} кезеңі)${b.data.ref ? `. Құжат: ${b.data.ref}` : ""}.`, { pref: "paymentSent" });
     return c.json({ ok: true, id: row.id });
   });
@@ -771,6 +790,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!u) return c.json({ ok: false, error: "not_found" }, 404);
     if (!u.pinHash) return c.json({ ok: false, error: "no_pin" }, 409);
     await db.update(users).set({ pinHash: null, bioHash: null, pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, u.id));
+    await db.update(authSessions).set({ bioHash: null }).where(eq(authSessions.userId, u.id));
     await log(c, "Клиент PIN-коды тасталды", `${short(u.firstName, u.lastName)} · ${b.data.reason}`, { userId: u.id, reason: b.data.reason });
     await notify?.pinReset?.(u.id);
     return c.json({ ok: true });
@@ -780,12 +800,18 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const bad = await danger(c, b.data.pin); if (bad) return bad;
     const id = c.req.param("id");
-    const [p] = await rows<{ valid_until: Date; ref: string | null; units_left: number }>(sql`select p.valid_until, p.units_left, ${packRef} as ref from app.packs p where p.id = ${id}`);
-    if (!p) return c.json({ ok: false, error: "not_found" }, 404);
-    // Мерзімі өтіп кеткен болса — бүгіннен бастап санаймыз
-    await db.execute(sql`update app.packs set valid_until = greatest(valid_until, now()) + make_interval(days => ${b.data.days}), status = case when status = 'expired' and units_left > 0 then 'active' else status end where id = ${id}`);
-    await db.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${id}, 'extend', 0, ${JSON.stringify({ days: b.data.days, by: c.get("user").id, via: "admin", reason: b.data.reason })}::jsonb)`);
-    await log(c, "Мерзім ұзартылды", `${p.ref ?? id.slice(0, 8)} · +${b.data.days} күн`, { packId: id, reason: b.data.reason });
+    const out = await db.transaction(async (tx) => {
+      const p = (await tx.execute(sql`select p.id, p.status, p.valid_until, p.units_left, p.renewed_to, ${packRef} as ref from app.packs p where p.id = ${id} for update`)).rows[0] as { id: string; status: string; valid_until: Date; units_left: number; renewed_to: string | null; ref: string | null } | undefined;
+      if (!p) return { status: 404 as const, error: "not_found" };
+      if (!["active", "expired"].includes(p.status) || p.renewed_to != null) return { status: 409 as const, error: "pack_not_extendable" };
+      if (Number(p.units_left) <= 0) return { status: 409 as const, error: "no_units" };
+      // Мерзімі өтіп кеткен болса — бүгіннен бастап санаймыз
+      await tx.execute(sql`update app.packs set valid_until = greatest(valid_until, now()) + make_interval(days => ${b.data.days}), status = case when status = 'expired' and units_left > 0 then 'active' else status end where id = ${id}`);
+      await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${id}, 'extend', 0, ${JSON.stringify({ days: b.data.days, by: c.get("user").id, via: "admin", reason: b.data.reason })}::jsonb)`);
+      return { status: 200 as const, ref: p.ref };
+    });
+    if (out.status !== 200) return c.json({ ok: false, error: out.error }, out.status);
+    await log(c, "Мерзім ұзартылды", `${out.ref ?? id.slice(0, 8)} · +${b.data.days} күн`, { packId: id, reason: b.data.reason });
     void notify?.adminPackChanged(id, "extend", { days: b.data.days });
     void onPackChanged(id);
     return c.json({ ok: true });
@@ -812,21 +838,28 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const bad = await danger(c, b.data.pin); if (bad) return bad;
     const id = c.req.param("id"); const by = c.get("user").id;
     const out = await db.transaction(async (tx) => {
+      const pk = (await tx.execute(sql`select id, status, valid_until, renewed_to from app.packs where id = ${id} for update`)).rows[0] as { id: string; status: string; valid_until: Date; renewed_to: string | null } | undefined;
+      if (!pk) return { status: 404 as const, error: "not_found" };
+      if (["refunded", "refunding", "pending_payment", "gifted"].includes(pk.status) || pk.renewed_to != null) return { status: 409 as const, error: "pack_closed" };
       const rd = (await tx.execute(sql`select id, units from app.redemptions where pack_id = ${id} and cancelled_at is null ${b.data.redemptionId ? sql`and id = ${b.data.redemptionId}` : sql``} order by created_at desc limit 1 for update`)).rows[0] as { id: string; units: number } | undefined;
-      if (!rd) return null;
+      if (!rd) return { status: 409 as const, error: "no_use" };
       await tx.execute(sql`update app.redemptions set cancelled_at = now(), cancelled_by = ${by} where id = ${rd.id}`);
-      await tx.execute(sql`update app.packs set units_left = least(units_total, units_left + ${rd.units}), status = case when status = 'used' then 'active' else status end where id = ${id}`);
+      await tx.execute(sql`update app.packs set
+          units_left = least(units_total, units_left + ${rd.units}),
+          status = case when status in ('used','expired') or valid_until <= now() then 'active' else status end,
+          valid_until = case when status = 'expired' or valid_until <= now() then greatest(valid_until, now()) + interval '7 days' else valid_until end
+        where id = ${id}`);
       await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${id}, 'use_cancelled', ${rd.units}, ${JSON.stringify({ redemptionId: rd.id, by, via: "admin", reason: b.data.reason })}::jsonb)`);
       await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${by}::text, 'via', 'admin')) where internal->>'redemptionId' = ${rd.id}`);
       await pruneUnusedPackRating(tx, id);
-      return rd;
+      return { status: 200 as const, rd };
     });
-    if (!out) return c.json({ ok: false, error: "no_use" }, 409);
+    if (out.status !== 200) return c.json({ ok: false, error: out.error }, out.status);
     const [p] = await rows<{ ref: string | null }>(sql`select ${packRef} as ref from app.packs p where p.id = ${id}`);
-    await log(c, "Қолдану қайтарылды", `${p?.ref ?? id.slice(0, 8)} · ${out.units} бірлік`, { packId: id, redemptionId: out.id, reason: b.data.reason });
-    void notify?.adminPackChanged(id, "refund_use", { units: out.units });
+    await log(c, "Қолдану қайтарылды", `${p?.ref ?? id.slice(0, 8)} · ${out.rd.units} бірлік`, { packId: id, redemptionId: out.rd.id, reason: b.data.reason });
+    void notify?.adminPackChanged(id, "refund_use", { units: out.rd.units });
     void onPackChanged(id);
-    return c.json({ ok: true, returned: out.units });
+    return c.json({ ok: true, returned: out.rd.units });
   });
 
   // ── 07 · Ақша (шолу) ────────────────────────────────────────────
@@ -855,13 +888,9 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true, counts: n, payments: list.map((x) => ({ id: x.id, amount: x.amount, status: x.status, method: x.method, at: x.created_at, customer: short(String(x.first_name), x.last_name as string | null), title: x.title ? head(String(x.title)) : "—" })) });
   });
   // Есеп айырысу (Figma «Мекемелермен есеп»): айлар бойынша — ақша әр қолданған сайын мекемеге өтеді
-  const settlements = async (month: string) => {
-    const [y, mo] = month.split("-").map(Number);
-    const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
-    const from = new Date(`${month}-01T00:00:00+05:00`);
-    const to = new Date(`${ny}-${String(nm).padStart(2, "0")}-01T00:00:00+05:00`);
+  const settlementsRange = (from: Date, to: Date) =>
     // Мекемеге төленетін қызмет: кассадағы қолдану (бас тартылмаған) + тапсырыс/жоспар (орындалған не клиент келмеген — бірлік жұмсалды)
-    return rows<{ id: string; name: string; status: string; fee: number; uses: number; amount: number; gross: number }>(sql`
+    rows<{ id: string; name: string; status: string; fee: number; uses: number; amount: number; gross: number }>(sql`
       with u as (
         select b.venue_id, r.units, r.amount, r.fee_pct from app.redemptions r join app.branches b on b.id = r.branch_id where r.cancelled_at is null and r.created_at >= ${from} and r.created_at < ${to}
         union all
@@ -871,6 +900,12 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
         coalesce(sum(round(u.amount * (100 - u.fee_pct) / 100.0)), 0)::int as amount
       from app.venues v left join u on u.venue_id = v.id
       where v.status in ('active','paused','closed') group by v.id order by amount desc, v.name`);
+  const settlements = (month: string) => {
+    const [y, mo] = month.split("-").map(Number);
+    const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
+    const from = new Date(`${month}-01T00:00:00+05:00`);
+    const to = new Date(`${ny}-${String(nm).padStart(2, "0")}-01T00:00:00+05:00`);
+    return settlementsRange(from, to);
   };
   r.get("/admin/settlements", async (c) => {
     const month = /^\d{4}-\d{2}$/.test(c.req.query("month") ?? "") ? c.req.query("month")! : new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 7);
@@ -883,11 +918,16 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const refundDto = (x: Row) => { const m = (x.meta ?? {}) as Record<string, unknown>; return { id: x.id, units: x.units, at: x.created_at, customer: short(String(x.first_name), x.last_name as string | null), title: head(String(x.title)), venue: x.venue,
     amount: Number(x.unit_price) * Number(x.units), why: x.type === "complaint_refund" ? (m.platform ? "шағым · платформа есебінен" : "шағым") : m.via === "admin" ? "Басқару қайтарды" : "кассир қатесі", platform: Boolean(m.platform) }; };
   r.get("/admin/refunds", async (c) => c.json({ ok: true, refunds: (await refunds(new Date(Date.now() - 90 * 86400_000))).map(refundDto) }));
-  // Экспорт (Figma «Экспорт»): CSV (Excel ашады), UTF-8 BOM
+  // Экспорт (Figma «Экспорт»): CSV (Excel ашады), UTF-8 BOM, формула-инъекциядан қорғалған (#19)
   r.get("/admin/export", async (c) => {
-    const p = periodOf(c.req.query("period") ?? "30");
+    const pq = c.req.query("period") ?? "30";
+    const p = periodOf(pq);
     const parts = new Set((c.req.query("parts") ?? "payments,settlements").split(","));
-    const esc = (v: unknown) => { const t = v === null || v === undefined ? "" : String(v); return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const esc = (v: unknown) => {
+      let t = v === null || v === undefined ? "" : String(v);
+      if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+      return /[",;\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
     const lines: string[] = [];
     const add = (r2: unknown[]) => lines.push(r2.map(esc).join(";"));
     if (parts.has("payments")) {
@@ -897,17 +937,20 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       add([]);
     }
     if (parts.has("settlements")) {
-      const month = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 7);
-      add([`Мекемелермен есеп · ${month}`]); add(["Мекеме", "Қолдану", "Жалпы сома", "Комиссия, %", "Мекемеге"]);
-      for (const x of await settlements(month)) add([x.name, x.uses, x.gross, x.fee, x.amount]);
+      const monthQ = c.req.query("month") ?? "";
+      const hasMonth = /^\d{4}-\d{2}$/.test(monthQ);
+      const periodLabel = pq === "today" ? "бүгін" : pq === "7" ? "7 күн" : pq === "30" ? "30 күн" : pq === "all" ? "барлығы" : pq;
+      add([`Мекемелермен есеп · ${hasMonth ? monthQ : periodLabel}`]); add(["Мекеме", "Қолдану", "Жалпы сома", "Комиссия, %", "Мекемеге"]);
+      const rowsData = hasMonth ? await settlements(monthQ) : await settlementsRange(p.from, p.to);
+      for (const x of rowsData) add([x.name, x.uses, x.gross, x.fee, x.amount]);
       add([]);
     }
     if (parts.has("refunds")) {
       add(["Қайтарулар"]); add(["Күні", "Клиент", "Ұсыныс", "Мекеме", "Бірлік", "Сома", "Себебі"]);
       for (const x of (await refunds(p.from)).map(refundDto)) add([new Date(x.at as string).toLocaleString("ru-RU", { timeZone: "Asia/Almaty" }), x.customer, x.title, x.venue, x.units, x.amount, x.why]);
     }
-    await log(c, "Экспорт жүктелді", `${[...parts].join(", ")} · ${c.req.query("period") ?? "30"}`);
-    return c.body("\uFEFF" + lines.join("\r\n"), 200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="medeo-export.csv"` });
+    await log(c, "Экспорт жүктелді", `${[...parts].join(", ")} · ${pq}`);
+    return c.body("\uFEFF" + lines.join("\r\n"), 200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="medeo-export.csv"`, "Cache-Control": "no-store" });
   });
 
   // ── 08 · Шағымдар ──────────────────────────────────────────────

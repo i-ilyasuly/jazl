@@ -21,6 +21,22 @@ export async function accrued(db: Db, venueId: string, from?: Date | null, to?: 
   return Math.round(Number(r.v));
 }
 
+/** Ең ерте төленетін қолдану күні ('YYYY-MM-DD', Алматы) — алғашқы аударымның period_from ұсынысы үшін (#20) */
+export async function earliestAccruedDay(db: Db, venueId: string, to?: Date | null, branchIds?: string[]): Promise<string | null> {
+  if (branchIds && !branchIds.length) return null;
+  const t = to ?? new Date("2999-01-01");
+  const only = branchIds ? sql`and b.id in ${branchIds}` : sql``;
+  const r = (await db.execute(sql`select to_char(min(at) at time zone 'Asia/Almaty', 'YYYY-MM-DD') as d from (
+      select r.created_at as at from app.redemptions r join app.branches b on b.id = r.branch_id
+        where b.venue_id = ${venueId} ${only} and r.cancelled_at is null and r.created_at < ${t}
+      union all
+      select coalesce(od.done_at, od.scheduled_at, od.created_at) as at from app.orders od join app.branches b on b.id = od.branch_id
+        where b.venue_id = ${venueId} ${only} and od.status in ('done','missed')
+          and coalesce(od.done_at, od.scheduled_at, od.created_at) < ${t}
+    ) x`)).rows[0] as { d: string | null } | undefined;
+  return r?.d ?? null;
+}
+
 export interface PayoutRow { id: string; amount: number; from: string; to: string; paidAt: string; ref: string | null; note: string | null; payeeId: string | null }
 export interface Payee { id: string; legalName: string; bin: string | null; iban: string | null; bank: string | null; contractNo: string | null; isMain: boolean }
 

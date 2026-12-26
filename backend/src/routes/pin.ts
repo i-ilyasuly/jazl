@@ -5,12 +5,12 @@
 // ашады → сервер хэшпен салыстырып, токен береді.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { users } from "../db/schema.js";
+import { authSessions, users } from "../db/schema.js";
 import { hmac, sigOk, signKey } from "../secret.js";
 
 /** H5 · A7 (2026-12-06): 10 → 3 минут — бір PIN-мен ұзақ уақыт бірлік жұмсауға болмайды. Мерзімі өткен токен → pin_required (клиент PIN-ді қайта сұрайды) */
@@ -36,6 +36,10 @@ export const pinGuard = (cfg: Config): MiddlewareHandler<Env> => async (c, next)
   const u = c.get("user");
   if (u?.pinHash && !pinTokenOk(cfg, u.id, c.req.header("X-Pin-Token"))) return c.json({ ok: false, error: "pin_required" }, 403);
   await next();
+};
+
+const clearAllBio = async (db: Db, userId: string) => {
+  await db.update(authSessions).set({ bioHash: null }).where(eq(authSessions.userId, userId));
 };
 
 const Pin = z.string().regex(/^\d{4}$/);
@@ -64,6 +68,7 @@ export function pinRoutes(cfg: Config, db: Db) {
       const ok = await check(c, b.data.old); if (!ok.ok) return ok.res;
     }
     await db.update(users).set({ pinHash: hashPin(b.data.pin), pinFailed: 0, pinLockedUntil: null, bioHash: null }).where(eq(users.id, u.id));
+    await clearAllBio(db, u.id);
     return c.json({ ok: true, pinToken: pinToken(cfg, u.id) });
   });
   // Растау: PIN не биометрия құпиясы → 3 минуттық токен
@@ -73,25 +78,39 @@ export function pinRoutes(cfg: Config, db: Db) {
     const u = await fresh(c.get("user").id);
     if (b.data.bio) {
       if (u.pinLockedUntil && u.pinLockedUntil.getTime() > Date.now()) return c.json({ ok: false, error: "locked", until: u.pinLockedUntil }, 423);
-      if (!u.bioHash) return c.json({ ok: false, error: "bio_off" }, 403);
-      const a = Buffer.from(sha(b.data.bio)), h = Buffer.from(u.bioHash);
+      const sid = c.get("sessionId");
+      let stored = u.bioHash;
+      if (sid) {
+        const [sess] = await db.select({ bioHash: authSessions.bioHash }).from(authSessions).where(and(eq(authSessions.id, sid), eq(authSessions.userId, u.id), isNull(authSessions.revokedAt))).limit(1);
+        stored = sess?.bioHash ?? u.bioHash;
+      }
+      if (!stored) return c.json({ ok: false, error: "bio_off" }, 403);
+      const a = Buffer.from(sha(b.data.bio)), h = Buffer.from(stored);
       if (a.length !== h.length || !timingSafeEqual(a, h)) return c.json({ ok: false, error: "bio_off" }, 403);
       return c.json({ ok: true, pinToken: pinToken(cfg, u.id) });
     }
     const ok = await check(c, b.data.pin!); if (!ok.ok) return ok.res;
     return c.json({ ok: true, pinToken: pinToken(cfg, u.id) });
   });
-  // Биометрия құпиясы (жарамды PIN токенімен ғана): қосымша оны құрылғының қорғалған жадына жазады
+  // Биометрия құпиясы (жарамды PIN токенімен ғана): нативті сессияда осы құрылғыға ғана байланады (#24)
   r.post("/me/pin/bio", async (c) => {
     const u = c.get("user");
     if (!u.pinHash || !pinTokenOk(cfg, u.id, c.req.header("X-Pin-Token"))) return c.json({ ok: false, error: "pin_required" }, 403);
-    const secret = randomBytes(32).toString("hex");
-    await db.update(users).set({ bioHash: sha(secret) }).where(eq(users.id, u.id));
+    const raw = await c.req.json().catch(() => ({}));
+    const parsed = z.object({ bio: z.string().min(32).max(128).optional() }).strict().safeParse(raw ?? {});
+    if (!parsed.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const secret = parsed.data.bio ?? randomBytes(32).toString("hex");
+    const sid = c.get("sessionId");
+    if (sid) await db.update(authSessions).set({ bioHash: sha(secret) }).where(and(eq(authSessions.id, sid), eq(authSessions.userId, u.id), isNull(authSessions.revokedAt)));
+    else await db.update(users).set({ bioHash: sha(secret) }).where(eq(users.id, u.id));
     return c.json({ ok: true, bio: secret });
   });
-  // Биометрияны серверде өшіру (#25)
+  // Биометрияны серверде өшіру: нативті сессияда тек осы құрылғыныкін өшіреді (#24)
   r.delete("/me/pin/bio", async (c) => {
-    await db.update(users).set({ bioHash: null }).where(eq(users.id, c.get("user").id));
+    const u = c.get("user");
+    const sid = c.get("sessionId");
+    if (sid) await db.update(authSessions).set({ bioHash: null }).where(and(eq(authSessions.id, sid), eq(authSessions.userId, u.id)));
+    else await db.update(users).set({ bioHash: null }).where(eq(users.id, u.id));
     return c.json({ ok: true });
   });
   // PIN-ді алып тастау (PIN-мен)
@@ -100,6 +119,7 @@ export function pinRoutes(cfg: Config, db: Db) {
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const ok = await check(c, b.data.pin); if (!ok.ok) return ok.res;
     await db.update(users).set({ pinHash: null, bioHash: null, pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, c.get("user").id));
+    await clearAllBio(db, c.get("user").id);
     return c.json({ ok: true });
   });
   return r;

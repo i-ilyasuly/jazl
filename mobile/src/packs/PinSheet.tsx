@@ -112,7 +112,7 @@ function PinPad({ open, ctx, initErr, onClose, onOk, onForgot }: { open: boolean
 
   const submit = async (v: string) => {
     setBusy(true); setErr(null);
-    try { await verifyPin(v); setPin(''); haptic.success(); void enrollBio(); onOk(); } catch (e) {
+    try { await verifyPin(v); setPin(''); haptic.success(); void hasBioSecret().then((has) => { if (!has) void enrollBio(); }); onOk(); } catch (e) {
       haptic.error(); shake.run(); setPin('');
       const left = e instanceof ApiError ? (e.data as { left?: number } | undefined)?.left : undefined;
       const until = e instanceof ApiError && typeof e.data?.until === 'string' ? e.data.until : undefined;

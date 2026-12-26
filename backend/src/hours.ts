@@ -26,17 +26,17 @@ export function branchStatus(b: BranchTime, now = new Date(), includeDaily = fal
     return { open: false, kind: "temp", until: (u.date === p.date ? "" : u.date + " ") + `${String(Math.floor(u.min / 60)).padStart(2, "0")}:${String(u.min % 60).padStart(2, "0")}`, reason: b.closedReason };
   }
   const hols = (b.holidays as Holiday[] | null) ?? [];
+  // Кешегі мерекелік ауысым түн ортасынан асқан болса — таңғы бөлігін бірінші тексереміз (көпкүндік мерекеде де, #21/#31)
+  const prevDate = parts(new Date(now.getTime() - 86_400_000)).date;
+  const yHol = hols.find((x) => x.from <= prevDate && prevDate <= x.to);
+  if (yHol && !yHol.closed && yHol.open && yHol.close && m(yHol.close) <= m(yHol.open) && p.min < m(yHol.close)) {
+    return { open: true, kind: "holiday", until: yHol.close, reason: yHol.name };
+  }
   const hol = hols.find((x) => x.from <= p.date && p.date <= x.to);
   if (hol) {
     if (hol.closed || !hol.open || !hol.close) return { open: false, kind: "holiday", until: null, reason: hol.name };
     const isOpen = inRange(p.min, hol.open, hol.close) && !(m(hol.close) <= m(hol.open) && p.min < m(hol.close));
     return { open: isOpen, kind: "holiday", until: isOpen ? hol.close : p.min < m(hol.open) ? hol.open : null, reason: hol.name };
-  }
-  // Кешегі мерекелік ауысым түн ортасынан асқан болса — таңғы бөлігін ескереміз (#31)
-  const prevDate = parts(new Date(now.getTime() - 86_400_000)).date;
-  const yHol = hols.find((x) => x.from <= prevDate && prevDate <= x.to);
-  if (yHol && !yHol.closed && yHol.open && yHol.close && m(yHol.close) <= m(yHol.open) && p.min < m(yHol.close)) {
-    return { open: true, kind: "holiday", until: yHol.close, reason: yHol.name };
   }
   if (b.is247) return { open: true, kind: "247", until: null };
   const week = weekOf(b.hours);
@@ -47,6 +47,7 @@ export function branchStatus(b: BranchTime, now = new Date(), includeDaily = fal
         const isOpen = inRange(p.min, daily[0], daily[1]);
         return { open: isOpen, kind: isOpen ? "open" : "closed", until: isOpen ? daily[1] : p.min < m(daily[0]) ? daily[0] : null };
       }
+      return { open: false, kind: "unknown", until: null };
     }
     return { open: true, kind: "unknown", until: null };
   }

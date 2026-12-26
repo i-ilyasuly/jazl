@@ -47,18 +47,23 @@ export async function mergeEmptyInto(db: Db, fromId: string, toId: string) {
   if (fromId === toId) return;
   await db.transaction(async (tx) => {
     if (!(await isEmptyAccount(tx, fromId))) throw new Error("merge: source not empty");
-    // #24: from жолындағы жеке деректерді оқып, delete-тен кейін to жолындағы бос өрістерге көшіру (unique индекске соқпайды)
-    const [src] = await rows<{
+    // #24/#25: екі жолды ретімен құлыптап оқимыз (legacy telegram_id / phone қабаттаспауы үшін)
+    const locked = await rows<{
+      id: string;
       phone: string | null;
       telegram_id: string | number | null;
       username: string | null;
       first_name: string | null;
       last_name: string | null;
       photo_url: string | null;
-    }>(tx, sql`select phone, telegram_id, username, first_name, last_name, photo_url from app.users where id = ${fromId} for update`);
-    // Кіру жолдары: to-да сол провайдер болмаса ғана көшеді (бір адамда екі телефон болмайды)
+    }>(tx, sql`select id, phone, telegram_id, username, first_name, last_name, photo_url from app.users where id in (${fromId}, ${toId}) order by id for update`);
+    const src = locked.find((x) => x.id === fromId);
+    const dst = locked.find((x) => x.id === toId);
+    // Кіру жолдары: to-да сол провайдер (не ескі users.telegram_id/phone) болмаса ғана көшеді
     await tx.execute(sql`update app.user_identities f set user_id = ${toId} where f.user_id = ${fromId}
-      and not exists (select 1 from app.user_identities t where t.user_id = ${toId} and t.provider = f.provider)`);
+      and not exists (select 1 from app.user_identities t where t.user_id = ${toId} and t.provider = f.provider)
+      and not (f.provider = 'telegram' and ${dst?.telegram_id != null})
+      and not (f.provider = 'phone' and ${dst?.phone != null})`);
     await tx.execute(sql`delete from app.user_identities where user_id = ${fromId}`);
     await tx.execute(sql`update app.push_tokens set user_id = ${toId}, session_id = null where user_id = ${fromId}`);
     for (const t of ["favorites", "venue_follows", "offer_waits"]) {
@@ -71,15 +76,16 @@ export async function mergeEmptyInto(db: Db, fromId: string, toId: string) {
     for (const r of (await userRefs(tx)).filter((x) => ["client_events", "feedback", "sticker_scans", "user_inbox", "gift_lookups"].includes(x.tbl))) {
       await tx.execute(sql`update ${sql.identifier("app")}.${sql.identifier(r.tbl)} set ${sql.identifier(r.col)} = ${toId} where ${sql.identifier(r.col)} = ${fromId}`);
     }
-    await tx.execute(sql`update app.auth_sessions set revoked_at = now(), revoke_reason = 'merged' where user_id = ${fromId} and revoked_at is null`);
+    await tx.execute(sql`update app.auth_sessions set revoked_at = now(), revoke_reason = 'merged', bio_hash = null where user_id = ${fromId} and revoked_at is null`);
     await tx.execute(sql`delete from app.auth_sessions where user_id = ${fromId}`);
     await tx.execute(sql`delete from app.users where id = ${fromId}`);
     if (src) {
       const tg = src.telegram_id == null ? null : Number(src.telegram_id);
+      const nextUsername = dst?.telegram_id == null ? src.username : null;
       await tx.execute(sql`update app.users set
         phone = coalesce(phone, ${src.phone}),
         telegram_id = coalesce(telegram_id, ${tg}),
-        username = coalesce(username, ${src.username}),
+        username = coalesce(username, ${nextUsername}),
         first_name = coalesce(nullif(first_name, ''), ${src.first_name}),
         last_name = coalesce(last_name, ${src.last_name}),
         photo_url = coalesce(photo_url, ${src.photo_url})

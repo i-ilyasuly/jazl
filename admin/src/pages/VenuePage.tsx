@@ -186,11 +186,11 @@ function Recent({ vid }: { vid: string }) {
 }
 
 // ── Ақша: қалдық, аударымдар, алушылар ──
-function MoneyTab({ v }: { v: VenueFull }) {
+export function MoneyTab({ v }: { v: VenueFull }) {
   const L = useL(); const toast = useToast();
   const q = useData(`payouts:${v.id}`, () => Adm.payouts(v.id));
   const pq = useData(`payees:${v.id}`, () => Adm.payees(v.id));
-  const [pay, setPay] = useState<PayGroup | null>(null);
+  const [pay, setPay] = useState<{ g: PayGroup; mode: "normal" | "remainder" } | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const [payee, setPayee] = useState<Payee | "new" | null>(null);
   const [delPayee, setDelPayee] = useState<Payee | null>(null);
@@ -206,11 +206,17 @@ function MoneyTab({ v }: { v: VenueFull }) {
               <div><span className="t-label">{L("Қарыз", "К выплате")}</span><span className={`t-num ${d.balance.due ? "ca" : ""}`}>{money(d.balance.due)}</span><span className="t-cap c3">{d.balance.paidThrough ? L(`${d.balance.paidThrough} дейін төленді`, `оплачено по ${d.balance.paidThrough}`) : L("әлі аударым жоқ", "выплат ещё не было")}</span></div>
             </div>
             {d.groups.map((g, i) => (
-              <Card key={g.payee?.id ?? i} title={g.payee ? g.payee.legalName : L("Алушы көрсетілмеген", "Получатель не указан")} extra={<button className="btn primary s" disabled={!g.suggest || g.suggest.amount <= 0} onClick={() => setPay(g)}>{L("Аударым жазу", "Записать выплату")}</button>}>
+              <Card key={g.payee?.id ?? i} title={g.payee ? g.payee.legalName : L("Алушы көрсетілмеген", "Получатель не указан")} extra={
+                <div className="row" style={{ gap: 8 }}>
+                  {g.remainder && g.remainder.amount > 0 && <button className="btn secondary s" onClick={() => setPay({ g, mode: "remainder" })}>{L("Қалдықты жазу", "Доплатить остаток")}</button>}
+                  <button className="btn primary s" disabled={!g.suggest || g.suggest.amount <= 0} onClick={() => setPay({ g, mode: "normal" })}>{L("Аударым жазу", "Записать выплату")}</button>
+                </div>
+              }>
                 <div className="kv">
                   <span>{L("Филиалдар", "Филиалы")}</span><span>{g.branches.map((b) => b.address).join(" · ") || "—"}</span>
                   <span>{L("Қарыз", "К выплате")}</span><span><b>{money(g.due)}</b></span>
                   <span>{L("Ұсынылатын кезең", "Предлагаемый период")}</span><span>{g.suggest ? `${g.suggest.from ?? "…"} — ${g.suggest.to} · ${money(g.suggest.amount)}` : L("бәрі төленді", "всё оплачено")}</span>
+                  {g.remainder && g.remainder.amount > 0 && <><span>{L("Аударым қалдығы", "Остаток выплаты")}</span><span><b>{g.remainder.from ?? "…"} — {g.remainder.to} · {money(g.remainder.amount)}</b></span></>}
                 </div>
               </Card>
             ))}
@@ -232,7 +238,7 @@ function MoneyTab({ v }: { v: VenueFull }) {
             {!p.isMain && <button className="iconbtn" style={{ width: 28, height: 28 }} onClick={() => setDelPayee(p)} aria-label={L("Жою", "Удалить")}><Trash2 size={13} /></button>}
           </div>))}</> : <Empty title={L("Алушы жоқ", "Получателей нет")} text={L("Өтінім бекітілгенде негізгі алушы қосылады.", "Основной получатель добавляется при одобрении заявки.")} />}</Load>
       </Card>
-      {pay && <PayoutDlg vid={v.id} g={pay} many={(q.data?.groups.length ?? 1) > 1} onClose={() => setPay(null)} onDone={() => { setPay(null); reload(); }} />}
+      {pay && <PayoutDlg vid={v.id} g={pay.g} mode={pay.mode} many={(q.data?.groups.length ?? 1) > 1} onClose={() => setPay(null)} onDone={() => { setPay(null); reload(); }} />}
       {del && <PinConfirm danger title={L("Аударымды жою", "Удалить выплату")} text={L("Жазба ғана жойылады, ақша қайтарылмайды.", "Удалится только запись, деньги не вернутся.")} cta={L("Жою", "Удалить")} onClose={() => setDel(null)} onConfirm={async (pin) => { await Adm.delPayout(v.id, del, pin); toast(L("Жойылды", "Удалено")); setDel(null); reload(); }} />}
       {delPayee && <PinConfirm danger title={L("Алушыны жою", "Удалить получателя")} text={delPayee.legalName} cta={L("Жою", "Удалить")} onClose={() => setDelPayee(null)} onConfirm={async (pin) => { await Adm.delPayee(v.id, delPayee.id, pin); toast(L("Жойылды", "Удалено")); setDelPayee(null); reload(); }} />}
       {payee && pq.data && <PayeeDlg vid={v.id} p={payee === "new" ? null : payee} branches={pq.data.branches} onClose={() => setPayee(null)} onDone={() => { setPayee(null); reload(); }} />}
@@ -241,17 +247,17 @@ function MoneyTab({ v }: { v: VenueFull }) {
 }
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
-function PayoutDlg({ vid, g, many, onClose, onDone }: { vid: string; g: PayGroup; many: boolean; onClose: () => void; onDone: () => void }) {
+function PayoutDlg({ vid, g, mode, many, onClose, onDone }: { vid: string; g: PayGroup; mode: "normal" | "remainder"; many: boolean; onClose: () => void; onDone: () => void }) {
   const L = useL(); const toast = useToast();
-  const s = g.suggest!;
+  const s = mode === "remainder" ? g.remainder! : g.suggest!;
   const [amount, setAmount] = useState(String(s.amount));
   const [from, setFrom] = useState(s.from ?? s.to); const [to, setTo] = useState(s.to);
   const [paidAt, setPaidAt] = useState(today()); const [ref, setRef] = useState("");
   return (
-    <PinConfirm title={L("Аударымды жазу", "Записать выплату")} text={L("Банк арқылы аударған соң жазыңыз. Мекемеге хабар барады.", "Запишите после перевода через банк. Заведение получит уведомление.")} onClose={onClose}
-      onConfirm={async (pin) => { await Adm.addPayout(vid, { amount: Math.round(Number(amount.replace(/\s/g, ""))), from, to, paidAt, ref: ref.trim() || undefined, ...(many && g.payee ? { payeeId: g.payee.id } : {}), pin }); toast(L("Аударым жазылды", "Выплата записана")); onDone(); }}>
+    <PinConfirm title={mode === "remainder" ? L("Аударым қалдығын жазу", "Записать остаток выплаты") : L("Аударымды жазу", "Записать выплату")} text={L("Банк арқылы аударған соң жазыңыз. Мекемеге хабар барады.", "Запишите после перевода через банк. Заведение получит уведомление.")} onClose={onClose}
+      onConfirm={async (pin) => { await Adm.addPayout(vid, { amount: Math.round(Number(amount.replace(/\s/g, ""))), from, to, paidAt, ref: ref.trim() || undefined, ...(many && g.payee ? { payeeId: g.payee.id } : {}), ...(mode === "remainder" ? { remainder: true } : {}), pin }); toast(L("Аударым жазылды", "Выплата записана")); onDone(); }}>
       {g.payee && <div className="t-s"><b>{g.payee.legalName}</b> · <span className="t-mono c3">{g.payee.iban ?? ""}</span></div>}
-      <Field label={L("Сома, ₸", "Сумма, ₸")} hint={L(`Есептелген: ${money(s.amount)}`, `Начислено: ${money(s.amount)}`)}><input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))} /></Field>
+      <Field label={L("Сома, ₸", "Сумма, ₸")} hint={mode === "remainder" ? L(`Қалдық: ${money(s.amount)}`, `Остаток: ${money(s.amount)}`) : L(`Есептелген: ${money(s.amount)}`, `Начислено: ${money(s.amount)}`)}><input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))} /></Field>
       <div className="grid g2" style={{ gap: 12 }}><Field label={L("Кезең басы", "Начало")}><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field><Field label={L("Кезең соңы", "Конец")}><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field></div>
       <div className="grid g2" style={{ gap: 12 }}><Field label={L("Аударылған күн", "Дата перевода")}><input type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} /></Field><Field label={L("Құжат №", "№ документа")}><input value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} /></Field></div>
     </PinConfirm>

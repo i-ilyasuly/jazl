@@ -85,22 +85,23 @@ export default function Search() {
   useEffect(() => { void readRecent().then(setRecent); }, []);
 
   const offers = useMemo(() => inCity(model?.offers ?? [], city), [model, city]);
-  // Мекеме күйі (сүзгі үшін): қазір ашық па, жеткізуі бар ма (ең жақын филиал бойынша — каталог моделі)
-  const venue = useMemo(() => new Map((model?.venues ?? []).map((v) => [v.slug, { open: v.open === true, courier: Boolean(v.branch?.allowsCourier) }])), [model]);
   const counts = useMemo(() => { const r: Record<Kind, number> = { food: 0, coffee: 0, hair: 0 }; for (const o of offers) r[o.kind]++; return r; }, [offers]);
   const query = q.trim();
   const base0 = useMemo(() => (kind ? offers.filter((o) => o.kind === kind) : offers), [offers, kind]);
   const matched = useMemo(() => (query ? base0.filter((o) => score(o, query) > 0) : browse ? base0 : []), [base0, query, browse]);
-  const pass = useMemo(() => (f: SearchFilter) => (o: OfferVM) => {
-    const v = venue.get(o.venueSlug);
-    return (!f.open || Boolean(v?.open)) && (!f.deal || o.discount >= DEAL_MIN) && (!f.courier || Boolean(v?.courier)) && (!f.dist || o.km == null || o.km <= f.dist);
-  }, [venue]);
+  const pass = useMemo(() => (f: SearchFilter) => (o: OfferVM) =>
+    (!f.open || o.open === true)
+    && (!f.deal || o.discount >= DEAL_MIN)
+    && (!f.courier || Boolean(o.courier))
+    && (!f.dist || (o.km != null && o.km <= f.dist)),
+  []);
   const results = useMemo(() => sortOffers(matched.filter(pass(filter)), sort, query), [matched, pass, filter, sort, query]);
   const others = useMemo(() => (query && results.length ? sortOffers(offers.filter((o) => !results.includes(o)), 'near').slice(0, 4) : []), [offers, results, query]);
   const stats = useMemo(() => {
-    const slugs = [...new Set(matched.map((o) => o.venueSlug))];
-    return { open: slugs.filter((s2) => venue.get(s2)?.open).length, courier: slugs.filter((s2) => venue.get(s2)?.courier).length };
-  }, [matched, venue]);
+    const open = new Set(matched.filter((o) => o.open === true).map((o) => o.venueSlug));
+    const courier = new Set(matched.filter((o) => Boolean(o.courier)).map((o) => o.venueSlug));
+    return { open: open.size, courier: courier.size };
+  }, [matched]);
   const filtered = filter.open || filter.deal || filter.courier || filter.dist > 0;
 
   // Іздеу сұранысы серверге 1,5 с тоқтағанда, табылған санымен — Басқарудағы «таппады» есебі үшін
