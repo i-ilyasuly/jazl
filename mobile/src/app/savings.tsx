@@ -42,7 +42,7 @@ const KIND: Record<Kind, string> = { food: 'Тағам', coffee: 'Кофе', hai
 const SHARE_OPACITY = [1, 0.55, 0.28];
 const BAR_MAX = 120;
 
-/** «8,4 мың» / «8,4 тыс.» — бағанның үстіндегі қысқа сан */
+/** «8,4 мың» / «8,4 тыс.» — бағанның үстіндегі қысқа сан. Бағаннан сәл кең, сондықтан жазуы екі жаққа шығып тұрады (әйтпесе «5,2 м…» болып кесілетін) */
 function short(n: number, t: (s: string) => string) {
   if (n < 1000) return money(n);
   const v = Math.round(n / 100) / 10;
@@ -162,7 +162,7 @@ function Body({ d }: { d: Savings }) {
             const mi = Number(x.month.slice(5, 7)) - 1;
             return (
               <View key={x.month} style={{ flex: 1, alignItems: 'center', gap: z(6) }}>
-                {last && x.total ? <Text type="micro" color="accentInk" numberOfLines={1}>{short(x.total, t)}</Text> : null}
+                {last && x.total ? <View style={{ width: z(76), alignItems: 'center' }}><Text type="micro" color="accentInk" numberOfLines={1}>{short(x.total, t)}</Text></View> : null}
                 <GrowBar h={z(Math.max(4, Math.round((x.total / max) * BAR_MAX)))} i={i} color={last ? c.accent : c.accentSoft} r={z(8)} />
                 <Text type="caption" color={last ? 'ink' : 'ink3'}>{cap(monthShort(mi, lang).toLowerCase())}</Text>
               </View>
