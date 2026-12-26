@@ -45,6 +45,12 @@ describe('жарық режимнің қабаттары', () => {
   it('жазу үш қабатта да оқылады (≥ 4,5)', () => {
     for (const under of [c.dBg, c.dSurface, c.surface2]) for (const k of ['ink', 'ink2', 'ink3', 'success', 'warning', 'dDanger']) expect(ratio(c[k], under)).toBeGreaterThanOrEqual(4.5);
   });
+  it('түнгі режимде жаңа атаулар бұрынғы түстермен бірдей — қабаттарды аудару түнді өзгертпейді', () => {
+    const d = theme.dark;
+    expect([d.picked, d.well, d.rail]).toEqual(Array(3).fill(d.accentSoft));
+    expect([d.inset, d.paper]).toEqual([d.dBg, d.dBg]);
+    expect(d.fill).toBe(d.surface2);
+  });
   it.each(['light', 'dark'] as const)('%s: жазылым карточкасының белгілері — ашық фон, қою жазу (≥ 4,5)', (scheme) => {
     const x = theme[scheme];
     for (const [bg, ink] of [['promoTopSoft', 'promoTop'], ['orangeSoft', 'orangeInk'], ['instSoft', 'yellowInk'], ['successSoft', 'success']]) {

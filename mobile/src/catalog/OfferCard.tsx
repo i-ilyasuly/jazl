@@ -211,7 +211,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const go = () => {
     const n = photo.current;
     if (preview || !o.photo || !n) { open(o); return; }
-    n.measureInWindow((x, y, w, h) => { if (w > 0 && o.photo) setHeroSource({ slug: o.slug, uri: o.photo, x, y, w, h, r: S.photoR }); open(o); });
+    n.measureInWindow((x, y, w, h) => { if (w > 0 && o.photo) setHeroSource({ slug: o.slug, uri: o.photo, x, y, w, h, r: large ? [S.photoR, S.photoR, 0, 0] : [S.photoR, 0, 0, S.photoR] }); open(o); });
   };
   const menu = useContextMenu();
   const toggle = useToggleFavorite();

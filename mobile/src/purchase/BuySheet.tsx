@@ -334,7 +334,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, offPeak
                 <Text style={{ fontSize: z(20), fontFamily: fonts.semibold, color: c.ink }}>+7</Text>
                 <TextInput testID="kaspi-input" autoFocus value={fmtNational(phone.slice(1))} keyboardType="phone-pad" placeholder="7__ ___ __ __" placeholderTextColor={c.ink3}
                   onChangeText={(v) => setPhone('7' + nationalDigits(v, phone.slice(1)))}
-                  style={{ flex: 1, fontSize: z(20), fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
+                  style={{ flex: 1, minWidth: 0, fontSize: z(20), fontFamily: fonts.semibold, color: c.ink, padding: 0 }} accessibilityLabel={t('Kaspi.kz нөмірі')} />
               </View>
             </View>
             <Text type="caption" color="ink2">{t('Шот Kaspi.kz қосымшасына келеді, төлемді сол жерде растайсыз.')}</Text>
