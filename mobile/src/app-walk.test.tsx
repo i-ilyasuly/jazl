@@ -165,7 +165,7 @@ describe('Қалған бірлік жаңа пакетке көшеді', () =>
   it('мерзімі өткен пакеті бар клиент жай «Төлеу» басса да көреді (көшіруді сервер өзі жасайды)', async () => {
     await open(<OfferScreen />, 'ru', { slug: 'latte' });
     expect(screen.getByTestId('pay-carry').props.children).toBe('Остаток (1 донер) перейдёт в новый пакет');
-    expect(screen.getByTestId('pay-term').props.children).toBe('Срок 30 дней. Купите снова — остаток перейдёт в новый пакет, иначе сгорит');
+    expect(screen.queryByTestId('pay-term')).toBeNull();
   });
   it('қайта алу жабық болса: «Тағы алу» да, «Қайта алу» да жоқ, «Қолдану» бар', async () => {
     const r = await open(<OfferScreen />, 'kk', { slug: 'closed' });

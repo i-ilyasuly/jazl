@@ -91,7 +91,7 @@ it('№2: Kaspi күту кезінде «Басқа тәсіл» басқанд
 
   try {
     await waitFor(() => expect(screen.getByText(/6 000 ₸/)).toBeTruthy());
-    const payBtn = screen.getByText(/Төлеу/);
+    const payBtn = screen.getByTestId('pay-submit');
     fireEvent.press(payBtn);
 
     await waitFor(() => expect(screen.getByText(/Басқа тәсіл/)).toBeTruthy());

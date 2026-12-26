@@ -1,8 +1,7 @@
 // Төлем парағы (Figma 08 «A — Сатып алу · Төлем парағы», «Қате · төлем өтпеді»): ұсыныс бетінің үстінен шығады.
 // Duet (27-блок, 05 «Төлем парағы» 832:6425): пакет → «Бөлек алсаңыз» / «Пакет үнемі» / Medeo бонусы (тек осы мекемеде, қосқыш) →
-// «Төленеді» → тәсіл (Өзгерту) → келісім мәтіні (белгісіз: «Төлей отырып, … қабылдайсыз») → қорғау жолы + төлем логотиптері
-// (ресми белгілер, Halyk ePay талабы — Duet-те жоқ, бірақ банк талабы болғандықтан қалды) → «Төлеу · X ₸». Бәрі бет масштабымен k.
-// Сынақ/ескерту жазулары қойылмайды (Патша, 2026-11-30).
+// «Төленеді» → тәсіл (Өзгерту) → [тек карта/Halyk таңдалса: Halyk ePay қорғау жолы + 5 белгі] → «Төлеу · X ₸» → астында 1 жол оферта/қайтару сілтемесі.
+// Сынақ/ескерту жазулары қойылмайды (Патша, 2026-11-30; А нұсқасы, 2026-12-26).
 // Medeo бонусы жолы (Figma 61:2) features.bonus қосулы болса ғана: бонус жоқ болса — 0 ₸, қосқыш өшірулі.
 // Бұрынғы пакеттен қалған бірлік болса — «Қалған 1 донер жаңа пакетке қосылады» (1073:2119); «Төлеу» үстінде пакет мерзімі мен қалғанына не болатыны.
 // Тәсілдер: Kaspi Pay (Патша шешімі: Figma-дағыдай; нақты режимде сервер қабылдамаса — түсінікті қате), банк картасы және бөліп төлеу
@@ -80,8 +79,6 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, offPeak
   const bonusQ = useBonus(offer.slug);
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
   const bonusOn = useFeature('bonus');
-  const extendOn = useFeature('extendFree');
-  const extendPaidOn = useFeature('extendPaid');
   const instOn = useFeature('installment');
   const halykRow = cfg.data?.hosted.find((h) => h.id === 'halyk');
   const halyk = Boolean(halykRow);
@@ -408,38 +405,22 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, offPeak
                 <Text type="caption" color="ink2" style={{ flex: 1 }}>{t('Картаны келесі төлемдер үшін сақтау')}</Text>
               </Check>
             ) : null}
-            {/* Келісім — белгісіз мәтін (Duet): «Төлеу»-ді басу — оферта мен қайтару ережесін қабылдау */}
-            <Text type="caption" color="ink3" testID="pay-agree">
-              {t('Төлей отырып, ')}
-              <Text type="caption" color="accentInk" style={s.link} onPress={() => openLegal(lang, 'offer')} accessibilityRole="link">{t('жария оферта')}</Text>
-              {t(' мен ')}
-              <Text type="caption" color="accentInk" style={s.link} onPress={() => openLegal(lang, 'refund')} accessibilityRole="link">{t('қайтару ережесін')}</Text>
-              {t(' қабылдайсыз')}
-            </Text>
-            <View style={{ gap: z(8) }}>
-              <View style={[s.row, { gap: z(6), alignItems: 'flex-start' }]}>
-                <View style={{ marginTop: z(1) }}><Icon name="gLock" size={z(14)} color="ink3" /></View>
-                <Text type="micro" color="ink3" style={{ flex: 1 }}>{t('Төлемді Halyk Bank (ePay) қорғайды. Карта деректері Medeo-да сақталмайды.')}</Text>
+            {cur.id !== 'kaspi' ? (
+              <View style={{ gap: z(6) }} testID="pay-halyk-trust">
+                <View style={[s.row, { gap: z(5) }]}>
+                  <Icon name="gLock" size={z(13)} color="ink3" />
+                  <Text type="micro" color="ink3" style={{ flex: 1 }}>{t('Halyk ePay қорғайды')}</Text>
+                </View>
+                <View style={s.logos} accessibilityLabel="Visa, Mastercard, Visa Secure, Mastercard ID Check, Halyk ePay">
+                  {/* Halyk ePay талабы: төлем жүйелері + 3-D Secure белгілері. Тек карта/Halyk тәсілінде ғана (А нұсқасы, 2026-12-26) */}
+                  <Chip><Visa h={8} /></Chip>
+                  <Chip><Mastercard h={12} /></Chip>
+                  <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: brands.visa }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
+                  <Chip><Mastercard h={9} /><Text size={10} weight="bold" style={{ color: brands.mcInk }} maxFontSizeMultiplier={1}>ID Check</Text></Chip>
+                  <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: brands.halyk }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
+                </View>
               </View>
-              <View style={s.logos} accessibilityLabel="Visa, Mastercard, Visa Secure, Mastercard ID Check, Halyk ePay">
-                {/* Halyk ePay талабы: төлем жүйелері + 3-D Secure белгілері. Бір қатарда, кішірек (Патша, 2026-12-02) */}
-                <Chip><Visa h={8} /></Chip>
-                <Chip><Mastercard h={12} /></Chip>
-                <Chip><Visa h={6} /><Text size={10} weight="bold" style={{ color: brands.visa }} maxFontSizeMultiplier={1}>Secure</Text></Chip>
-                <Chip><Mastercard h={9} /><Text size={10} weight="bold" style={{ color: brands.mcInk }} maxFontSizeMultiplier={1}>ID Check</Text></Chip>
-                <Chip><HalykLogo h={11} /><Text size={10} weight="bold" style={{ color: brands.halyk }} maxFontSizeMultiplier={1}>ePay</Text></Chip>
-              </View>
-            </View>
-            {/* Клиент төлемей тұрып білсін: мерзімі қанша және пайдаланылмағанына не болады */}
-            {gift ? null : (
-              <Text type="caption" color="ink2" testID="pay-term">
-                {[bonusOn ? tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе Medeo бонусына айналады', [offer.validDays])
-                  : tt('Мерзімі {0} күн. Қайта алсаңыз, қалғаны жаңа пакетке көшеді, әйтпесе күйеді', [offer.validDays]),
-                extendOn && extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).')
-                  : extendOn ? t('Бір рет 7 күнге тегін ұзартуға болады')
-                    : extendPaidOn ? t('Мерзімін ақылы ұзартуға болады: 14 күн — 1 000 ₸, 30 күн — 2 000 ₸.') : null].filter(Boolean).join('. ')}
-              </Text>
-            )}
+            ) : null}
             {otherCity ? (
               <View testID="buy-other-city" style={[s.row, { gap: z(10), padding: z(12), borderRadius: z(14), backgroundColor: c.warningSoft }]}>
                 <Icon name="info" size={z(18)} color="warning" />
@@ -455,6 +436,14 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, offPeak
                 <Button title={t('Бас тарту')} variant="secondary" onPress={cancelWait} testID="pay-cancel" style={{ flex: 1 }} />
               </View>
             ) : null}
+            {/* Келісім — батырма астында 1 ықшам жол (А нұсқасы, 2026-12-26) */}
+            <Text type="micro" color="ink3" align="center" testID="pay-agree" style={{ marginTop: -z(4) }}>
+              {t('Төлеу арқылы ')}
+              <Text type="micro" color="ink2" style={s.link} onPress={() => openLegal(lang, 'offer')} accessibilityRole="link">{t('оферта')}</Text>
+              {t(' мен ')}
+              <Text type="micro" color="ink2" style={s.link} onPress={() => openLegal(lang, 'refund')} accessibilityRole="link">{t('қайтару ережесін')}</Text>
+              {t(' қабылдайсыз')}
+            </Text>
           </>
         )}
       </View>

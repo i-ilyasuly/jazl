@@ -103,6 +103,16 @@ describe('Duet 2 · 26 Төлем нәтижесі', () => {
       expect(screen.queryByText(/15 минут/)).toBeNull(); // бағаны ұстау серверде жоқ — уәде бермейміз
     } finally { jest.useRealTimers(); }
   });
+  it('А нұсқасы: Kaspi-де Halyk/Visa белгілері мен мерзім ескертуі жоқ; картада қысқа Halyk ePay жолы бар; оферта батырма астында', async () => {
+    await wrap('kk');
+    expect(screen.queryByTestId('pay-halyk-trust')).toBeNull();
+    expect(screen.queryByTestId('pay-term')).toBeNull();
+    expect(screen.getByTestId('pay-agree')).toBeTruthy();
+    await pickCard();
+    expect(screen.getByTestId('pay-halyk-trust')).toBeTruthy();
+    expect(screen.getByText('Halyk ePay қорғайды')).toBeTruthy();
+    expect(screen.queryByTestId('pay-term')).toBeNull();
+  });
 });
 
 describe('Төлем парағы · ағылшынша', () => {
