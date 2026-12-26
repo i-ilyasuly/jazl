@@ -3,15 +3,18 @@
 //  • төмен тартқанда — сурет жоғарғы шетінен бекітулі күйде созылып үлкейеді (iOS — жүйелік серпіліс; Android мен веб — өз «резеңке» тартуымыз,
 //    өйткені Android ScrollView теріс offset бермейді: саусақ қозғалысы тек бет ең жоғарыда тұрғанда оқылады);
 //  • жоғары айналдырғанда — сурет баяу (0,5×) кетеді, үстінен қараңғылау түседі (тереңдік);
-//  • жоғарғы шетте жұмсақ градиент — сағат/батарея жолағы кез келген суретте оқылады;
+//  • жоғарғы шетте жұмсақ градиент + фото тұрғанда ақ сағат/батарея (ParallaxBar photo) — кез келген суретте оқылады;
 //  • батырмалар — Duet тұтас дөңгелектер ($elevated, 44 × k); бет тақырыбы жолақ астына кірген сәтте жоғарғы шетке жұмсақ «scroll edge»
 //    градиенті түсіп, ортада атауы шығады (iOS 26 навигация жолағы).
 // Reduce Motion: созылу мен параллакс жоқ, жолақ бірден ауысады.
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Platform, StyleSheet, View, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -98,7 +101,7 @@ export function useParallax(hero: SharedValue<number>): ParallaxState {
 export function HeroOverlay({ top, shadeStyle }: { top: number; shadeStyle: ReturnType<typeof useAnimatedStyle> }) {
   return (
     <>
-      <LinearGradient pointerEvents="none" colors={[alpha(fixed.black, 0.32), alpha(fixed.black, 0)]} style={[StyleSheet.absoluteFill, { bottom: undefined, height: top + 72 }]} />
+      <LinearGradient pointerEvents="none" colors={[alpha(fixed.black, 0.48), alpha(fixed.black, 0)]} style={[StyleSheet.absoluteFill, { bottom: undefined, height: top + 72 }]} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fixed.black }, shadeStyle]} />
     </>
   );
@@ -112,9 +115,19 @@ export function HeroOverlay({ top, shadeStyle }: { top: number; shadeStyle: Retu
 // Duet (27-блок, 05 «Ұсыныс беті» 832:6373, 08 «Мекеме беті» 834:4863): батырмалар — тұтас $elevated дөңгелектер 44 (шыны емес),
 // қауіпсіз аймақтан 4 төмен, шетінен 16; оң жақтағы әрекеттер бөлек дөңгелектер, арасы gap (ұсыныс — 8, мекеме — 4). Бәрі бет масштабымен k.
 type BarAction = { icon: IconName; label: string; onPress: () => void; testID?: string; render?: ReactNode; selected?: boolean };
-export function ParallaxBar({ y, from, top, title, extra, onBack, action, actions, idPrefix, k = 1, gap = 8, iconSize = 22 }: {
+/** Фото экранның басында тұрғанда телефонның сағаты мен батареясы ақ: қара фотода қара белгілер көрінбейтін (Патшаның скриншоты, 2026-12-26).
+ *  Бет жолақтың астына кіргенде — тақырыптың өз түсі (түбірдегі StatusBar). Бет фокуста болмаса — ештеңе өзгертпейді. */
+function PhotoStatusBar({ y, from }: { y: SharedValue<number>; from: SharedValue<number> | number }) {
+  const [over, setOver] = useState(true);
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+  useAnimatedReaction(() => y.get() <= (typeof from === 'number' ? from : from.get()) + 20, (v, prev) => { if (v !== prev) scheduleOnRN(setOver, v); }, [from]);
+  return over && focused ? <StatusBar style="light" /> : null;
+}
+
+export function ParallaxBar({ y, from, top, title, extra, onBack, action, actions, idPrefix, k = 1, gap = 8, iconSize = 22, photo }: {
   y: SharedValue<number>; from: SharedValue<number> | number; top: number; title: string; extra?: string;
-  onBack: () => void; action?: BarAction | null; actions?: BarAction[]; idPrefix?: string; k?: number; gap?: number; iconSize?: number;
+  onBack: () => void; action?: BarAction | null; actions?: BarAction[]; idPrefix?: string; k?: number; gap?: number; iconSize?: number; photo?: boolean;
 }) {
   const { c } = useTheme();
   const { t } = useT();
@@ -139,6 +152,7 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
   const solid = top + sc(BAR, k), fade = sc(24, k);
   return (
     <View style={[s.wrap, { height: solid }]} pointerEvents="box-none">
+      {photo ? <PhotoStatusBar y={y} from={from} /> : null}
       <Animated.View pointerEvents="none" style={[s.edge, { height: solid + fade }, edgeSt]}>
         <LinearGradient colors={[c.dBg, c.dBg, withAlpha(c.dBg, 0)]} locations={[0, solid / (solid + fade), 1]} style={StyleSheet.absoluteFill} />
       </Animated.View>

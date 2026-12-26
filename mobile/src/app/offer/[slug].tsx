@@ -4,7 +4,7 @@
 // → баға H1 + ескі баға + «N пакет қалды» (warningSoft) → «N күн ішінде қолданасыз» → «Пакет өлшемі» + 3 тақта (таңдалғаны accentSoft) →
 // «Бөліп төлеу» жолы (features.installment қосулы болса ғана); пакеті бар болса — «Пакетіңіз белсенді». Сосын — Duet 2 · 05 v2-a «толық скролл» (900:4490, 15.12; offer/v2.tsx):
 // «Пакетке не кіреді» → «Қалай қолданылады» → үнем карточкасы → «Орын» → «Пікірлер» → «Шарттар» (аккордеон) → «<мекеме>-нің басқа пакеттері» → «Сұрағыңыз бар ма?».
-// Төменгі панель (v2-a): $elevated + жоғарғы жиегі $line; сол жақта баға 20 bold + «X ₸ үнем» 12 semibold success, «Сыйлау» (Екінші, 96) + «Төлеу» (Негізгі, қалған ен);
+// Төменгі панель: парақ түсі + жоғарғы жиегі $line; «Толық батырма» (Патша, 2026-12-26): «4 донер · 1 900 ₸ / донер» … «X ₸ үнем», астында «Төлеу · баға» бүкіл енге;
 // пакеті бар: «Тағы алу» + «Қолдану · QR»;
 // айлық лимит бітсе / аяқталса — «Ашылғанда хабарлау».
 // Көлем ауысқанда баға, ескі баға, жеңілдік, бөліп төлеу сомасы және «Төлеу» бірге өзгереді.
@@ -65,6 +65,8 @@ import { sc, usePageScale, useScaled } from '@/ui/scale';
 
 // Фото биіктігі — Duet 340 × k. Бірінші экранда мазмұн парағы (баға, өлшемдер, бөліп төлеу) толық көрінуі керек (Патша, 2026-12-04):
 // аласа экранда фото сонша кішірейеді (биіктік = экран − төменгі панель − парақ + 24 кіру), бірақ 240-тан кем емес.
+/** Төлеу блогы: мәтін жолының биіктігі, батырмаға дейінгі аралық, астыңғы шегініс (қауіпсіз аймақ одан үлкен болса — сол) */
+const PAY = { line: 21, gap: 10, bottom: 22 };
 const HERO_MIN = 240;
 
 export default function OfferScreen() {
@@ -108,9 +110,10 @@ export default function OfferScreen() {
   const reviews = useQuery({ queryKey: ['reviews', slug], queryFn: () => api.get<ReviewsData>(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), enabled: Boolean(slug), staleTime: 60_000 });
 
   const sizes = sizesOf(raw, false);
-  // Төменгі панель: жиек 1 + 12 + батырма 52 + астыңғы шегініс (Figma 34 — қауіпсіз аймақпен бірге)
-  const padB = Math.max(ins.bottom, sc(34, k));
-  const barH = 1 + sc(12 + 52, k) + padB;
+  // Төменгі панель: жиек 1 + 12 + батырма 52 + астыңғы шегініс (Figma 34 — қауіпсіз аймақпен бірге). Сатып алуға болатын ұсыныста батырманың үстінде мәтін жолы бар
+  const buying = !mine && raw?.status !== 'ended' && !(raw && (isOfferSaleExpired(raw) || isOfferSoldOut(raw)));
+  const padB = Math.max(ins.bottom, sc(buying ? PAY.bottom : 34, k));
+  const barH = 1 + sc(12 + 52 + (buying ? PAY.line + PAY.gap : 0), k) + padB;
   const heroTop = sc(340, k);
   const [hero, setHero] = useState(() => Math.min(heroTop, Math.max(HERO_MIN, winH - barH - sc((instOn ? 408 : 408 - 82) - 24, k))));
   const heroV = useSharedValue(hero);
@@ -423,16 +426,16 @@ export default function OfferScreen() {
       </TextScale.Provider>
 
       {/* Duet: артқа · бөлісу · ♥ — $elevated дөңгелектер 44, арасы 8; ♥ белгісі 20, мөлдірлігі 60% (Figma icon/heart o60) */}
-      <ParallaxBar y={px.y} from={barFrom} top={ins.top} title={vm.name} extra={money(size.price)} onBack={goBack} idPrefix="offer" k={k}
+      <ParallaxBar y={px.y} from={barFrom} top={ins.top} title={vm.name} extra={money(size.price)} onBack={goBack} idPrefix="offer" k={k} photo
         actions={[
           { icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'offer-share' },
           { icon: 'heart', label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), onPress: () => toggleFav(slug, !fav), testID: 'offer-fav', selected: fav,
             render: <HeartPop on={fav} size={sc(20, k)} offOpacity={0.6} /> },
         ]} />
 
-      {/* Төменгі панель (Duet «Төменгі панель»): $elevated, жоғарғы жиегі $line 1, шегініс 12/16/34(қауіпсіз аймақ)/16, батырмалар арасы 8 (сатып алу кезінде v2-a: 10, баға сол жақта) */}
+      {/* Төменгі панель (Duet «Төменгі панель»): $elevated, жоғарғы жиегі $line 1, шегініс 12/16/34(қауіпсіз аймақ)/16, батырмалар арасы 8; сатып алу кезінде — PayBar */}
       <TextScale.Provider value={k}>
-      <View style={[S.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingBottom: padB }, !mine && !ended && !soldOut ? { gap: 10 } : null]}>
+      <View style={[S.bottom, { backgroundColor: c.sheet, borderTopColor: c.line, paddingBottom: padB }]}>
         {mine ? (
           <>
             {ended || soldOut || mine.rebuyClosed ? null : <Button variant="secondary" width="auto" title={t('Тағы алу')} onPress={() => (giftsOn ? setMore(true) : onBuy())} testID="offer-buy-more" />}
@@ -442,7 +445,8 @@ export default function OfferScreen() {
           <Button variant={waiting ? 'secondary' : 'primary'} title={waiting ? t('Хабарлама қосулы') : t('Ашылғанда хабарлау')} onPress={onWait} testID="offer-wait" style={{ flex: 1 }} />
         ) : (
           <>
-            <PayBar price={money(size.price)} save={size.old && size.old > size.price ? tt('{0} үнем', [money(size.old - size.price)]) : null} onBuy={() => onBuy()} onGift={giftsOn ? onGift : undefined} />
+            <PayBar line={`${size.units} ${unitWord(raw.unitName, size.units, lang)} · ${tt('{0} / {1}', [money(Math.round(size.price / size.units)), vm.unitWord])}`} price={money(size.price)}
+              save={size.old && size.old > size.price ? tt('{0} үнем', [money(size.old - size.price)]) : null} onBuy={() => onBuy()} onGift={giftsOn ? onGift : undefined} />
           </>
         )}
       </View>
@@ -550,22 +554,30 @@ function MoreRow({ icon, title, sub, onPress, testID }: { icon: 'bag' | 'gift'; 
   );
 }
 
-/** Duet 2 · 05 v2-a төменгі панель (900:4730): сол жақта баға 20 bold + «X ₸ үнем» 12 semibold success (аралық 2), «Сыйлау» — Екінші, ені 96 (features.gifts);
- *  «Төлеу» — Негізгі, қалған енге; аралық 10. «Төлеу» үстінен жұмсақ жылтыр әр 3,2 с сайын өтеді (35-құжат 2.6). */
-function PayBar({ price, save, onBuy, onGift }: { price: string; save: string | null; onBuy: () => void; onGift?: () => void }) {
+/** Төлеу блогы «Толық батырма» (Патша бекіткен, 2026-12-26): жоғарыда «4 донер · 1 900 ₸ / донер» 14 medium ink2 + «X ₸ үнем» белгісі (successSoft, 12 bold success),
+ *  астында «Төлеу · 7 600 ₸» — бүкіл енге, 52. «Сыйлау» қосулы болса (features.gifts) — батырманың сол жағында, Екінші, ені 96.
+ *  «Төлеу» үстінен жұмсақ жылтыр әр 3,2 с сайын өтеді (35-құжат 2.6). */
+function PayBar({ line, save, price, onBuy, onGift }: { line: string; save: string | null; price: string; onBuy: () => void; onGift?: () => void }) {
+  const { c } = useTheme();
   const { t } = useT();
   const k = usePageScale();
   return (
-    <>
-      <View style={{ gap: sc(2, k) }} testID="offer-pay-price">
-        <Text exact size={20} weight="bold" tracking={0} tabular numberOfLines={1}>{price}</Text>
-        {save ? <Text exact size={12} weight="semibold" tracking={0} color="success" numberOfLines={1} testID="offer-pay-save">{save}</Text> : null}
+    <View style={{ flex: 1, gap: sc(PAY.gap, k) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: sc(PAY.line, k), justifyContent: 'space-between', gap: sc(8, k) }} testID="offer-pay-line">
+        <Text exact size={14} lineHeight={20} weight="medium" tracking={0} tabular color="ink2" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{line}</Text>
+        {save ? (
+          <View style={{ backgroundColor: c.successSoft, borderRadius: sc(11, k), paddingHorizontal: sc(8, k), paddingVertical: sc(3, k), flexShrink: 0 }}>
+            <Text exact size={12} lineHeight={15} weight="bold" tracking={0} color="success" numberOfLines={1} maxFontSizeMultiplier={1.1} testID="offer-pay-save">{save}</Text>
+          </View>
+        ) : null}
       </View>
-      {onGift ? <Button variant="secondary" title={t('Сыйлау')} onPress={onGift} testID="offer-gift" style={{ width: sc(96, k), paddingHorizontal: 0 }} /> : null}
-      <Shine delay={700} every={3200} style={{ flex: 1, borderRadius: 999 }} color={alpha(fixed.white, 0.32)}>
-        <Button title={t('Төлеу')} onPress={onBuy} testID="offer-pay" />
-      </Shine>
-    </>
+      <View style={{ flexDirection: 'row', gap: sc(8, k) }}>
+        {onGift ? <Button variant="secondary" title={t('Сыйлау')} onPress={onGift} testID="offer-gift" style={{ width: sc(96, k), paddingHorizontal: 0 }} /> : null}
+        <Shine delay={700} every={3200} style={{ flex: 1, borderRadius: 999 }} color={alpha(fixed.white, 0.32)}>
+          <Button title={`${t('Төлеу')} · ${price}`} onPress={onBuy} testID="offer-pay" />
+        </Shine>
+      </View>
+    </View>
   );
 }
 

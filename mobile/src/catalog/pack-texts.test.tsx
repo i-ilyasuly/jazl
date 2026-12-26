@@ -9,6 +9,8 @@ import { BAR, ParallaxBar } from '@/ui/Parallax';
 import { packTexts } from './model';
 import type { OfferDetails } from './types';
 
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
+
 // «Сырлы кеш» (Dodo Pizza) — 0058 миграциясынан кейінгі күйі
 const pizza: OfferDetails = {
   take: 'мекемеде немесе алып кету', takeRu: 'в заведении или с собой', takeEn: 'dine in or takeout',

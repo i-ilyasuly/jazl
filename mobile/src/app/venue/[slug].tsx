@@ -285,7 +285,7 @@ export default function VenueScreen() {
       </PullArea>
 
       {/* Жоғарғы жолақ: атау фото астына кіргенде — әйнек жолақ «артқа · атауы · бөлісу» */}
-      <ParallaxBar y={px.y} from={hero + sc(20 + 30, k) - ins.top - BAR} top={ins.top} title={v.name} onBack={goBack} idPrefix="venue" k={k} iconSize={24}
+      <ParallaxBar y={px.y} from={hero + sc(20 + 30, k) - ins.top - BAR} top={ins.top} title={v.name} onBack={goBack} idPrefix="venue" k={k} iconSize={24} photo
         actions={[{ icon: 'share', label: t('Бөлісу'), onPress: shareIt, testID: 'venue-share' }]} />
 
       {/* Төменгі панель */}

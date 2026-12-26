@@ -213,6 +213,18 @@ describe('Қосулы болса — бәрі бұрынғы орнында', (
   });
 });
 
+// Патша бекіткен «Толық батырма» (2026-12-26): баға батырманың ішінде, үстінде мөлшері мен бір бірліктің бағасы
+describe('Төлеу блогы', () => {
+  it.each([['kk', /^Төлеу · /], ['ru', /^Оплатить · /], ['en', /^Pay · /]] as [Lang, RegExp][])('батырмада баға, үстінде бір бірліктің бағасы · %s', async (lang, label) => {
+    allOff();
+    await open(<OfferScreen />, lang, { slug: 'latte' });
+    expect(screenTexts(screen.toJSON()).some((x) => label.test(x) && x.includes('₸'))).toBe(true);
+    const line = within(screen.getByTestId('offer-pay-line')).getAllByText(/₸ \/ /);
+    expect(line).toHaveLength(1);
+    expect(screen.queryByTestId('offer-gift')).toBeNull();
+  });
+});
+
 describe('Бөліп төлеу', () => {
   const chooseWay = async () => { await fireEvent.press(screen.getByTestId('offer-pay')); await fireEvent.press(screen.getByTestId('pay-method')); };
   it.each([['kk', 'Қосымшада бірден төлейсіз'], ['ru', 'Оплачиваете сразу в приложении'], ['en', 'You pay right in the app']] as [Lang, string][])('өшірулі: жол, белгі, төлем тәсілі жоқ, Kaspi мен карта бар (%s)', async (lang, step) => {
