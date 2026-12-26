@@ -167,8 +167,18 @@ export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
     } catch (e) { return c.json({ ok: false, error: e instanceof PaymentError ? e.code : "provider_error" }, 422); }
   });
   r.post("/cards/:id/remove", async (c) => {
-    await db.update(paymentCards).set({ removedAt: new Date() }).where(and(eq(paymentCards.id, c.req.param("id")), eq(paymentCards.userId, c.get("user").id)));
-    return c.json({ ok: true });
+    const id = c.req.param("id");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return c.json({ ok: false, error: "not_found" }, 404);
+    const userId = c.get("user").id;
+    const disabled = await db.transaction(async (tx) => {
+      await tx.update(paymentCards).set({ removedAt: new Date() }).where(and(eq(paymentCards.id, id), eq(paymentCards.userId, userId), isNull(paymentCards.removedAt)));
+      const rows = (await tx.execute(sql`update app.packs set auto_renew = false, auto_renew_card = null where user_id = ${userId} and auto_renew_card = ${id}::uuid and auto_renew returning id`)).rows as { id: string }[];
+      for (const row of rows) {
+        await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${row.id}::uuid, 'auto_renew_off', 0, ${JSON.stringify({ via: "card_removed", cardId: id })}::jsonb)`);
+      }
+      return rows.length;
+    });
+    return c.json({ ok: true, disabledAutoRenew: disabled });
   });
 
   r.get("/payments/config", (c) => c.json({ ok: true, live: cfg.PAYMENTS_MODE === "live", kaspi: Boolean(kaspiProvider(cfg)), hosted: hostedProviders(cfg).map((p) => ({ id: p.name, test: Boolean(p.testMode), qr: Boolean(p.qr), installment: p.name === "halyk" && cfg.HALYK_INSTALLMENT === "on" })) }));

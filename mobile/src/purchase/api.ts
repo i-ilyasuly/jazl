@@ -46,7 +46,7 @@ export function useCards() {
 }
 
 export type GiftReq = { message?: string; anonymous: boolean; toPhone?: string; toUsername?: string; count?: number };
-export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean; gift?: GiftReq; fromPackId?: string; kaspiPhone?: string; expectedPrice?: number }) {
+export function startPurchase(b: { offerSlug: string; units: number; method: Method; idempotencyKey: string; useBonus: boolean; cardId?: string; save?: boolean; gift?: GiftReq; fromPackId?: string; offPeak?: boolean; kaspiPhone?: string; expectedPrice?: number }) {
   const card = b.method === 'card' && b.cardId ? { id: b.cardId }
     : b.method === 'card' ? { hosted: true, provider: 'halyk' as const, save: Boolean(b.save) }
     : b.method === 'installment' ? { hosted: true, provider: 'halyk' as const, installment: true }
@@ -60,6 +60,7 @@ export function startPurchase(b: { offerSlug: string; units: number; method: Met
     ...(card ? { card } : {}),
     ...(b.gift ? { gift: b.gift } : {}),
     ...(b.fromPackId ? { fromPackId: b.fromPackId } : {}),
+    ...(b.offPeak ? { offPeak: true } : {}),
   });
 }
 

@@ -673,7 +673,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       { t: "Бөлек баға шынайы", sub: `Бөлек баға ${Number(x.regular_unit_price).toLocaleString("ru-RU")} ₸: мәзірмен қолмен тексеріңіз`, s: "check" },
       { t: "Фото бар және сапалы", sub: o.photos ? `${o.photos} фото` : "Фото жоқ", s: o.photos ? "ok" : "fail" },
       { t: "Сипаттама толық", sub: about.length >= 40 ? "Құрамы мен шектеулері жазылған" : "Тым қысқа", s: about.length >= 40 ? "ok" : "check" },
-      { t: "Мерзімі ережеге сай", sub: `${o.validDays} күн`, s: Number(o.validDays) >= 7 && Number(o.validDays) <= 90 ? "ok" : "fail" },
+      { t: "Мерзімі ережеге сай", sub: `${o.validDays} күн`, s: Number(o.validDays) >= 7 && Number(o.validDays) <= 365 ? "ok" : "fail" },
     ];
     // «Клиент көретін көрініс» (Патша, 2026-11-25): клиент каталогындағы пішінмен — қосымша сол карточка мен бетті салады
     const lim = limitsOf(x.rules);
@@ -736,7 +736,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       : tab === "grace" ? sql`p.units_left > 0 and p.valid_until < now() and p.valid_until > now() - make_interval(days => ${s.graceDays})`
       : tab === "ended" ? sql`(p.status in ('used','expired','refunded') or p.units_left = 0 or p.valid_until < now() - make_interval(days => ${s.graceDays}))`
       : sql`p.status = 'active' and p.units_left > 0 and p.valid_until > now()`;
-    const search = q ? sql`and (u.first_name ilike ${like} or u.last_name ilike ${like} or p.id::text like ${q + "%"} or exists (select 1 from app.receipts rc where rc.pack_id = p.id and rc.no::text = ${q}) or exists (select 1 from app.orders od where od.pack_id = p.id and od.code = ${q}))` : sql``;
+    const digits = q.replace(/\D/g, "");
+    const search = q ? sql`and (u.first_name ilike ${like} or u.last_name ilike ${like} or u.username ilike ${like}${digits.length >= 4 ? sql` or regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g') like ${"%" + digits + "%"}` : sql``} or p.id::text like ${q + "%"} or exists (select 1 from app.receipts rc where rc.pack_id = p.id and rc.no::text = ${q}) or exists (select 1 from app.orders od where od.pack_id = p.id and od.code = ${q}))` : sql``;
     const list = await rows<Row>(sql`select p.id, p.units_left::int as left, p.units_total::int as total, p.valid_until, p.status, o.title, o.kind, u.first_name, u.last_name, v.name as venue, ${packRef} as ref
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id
       where p.status <> 'pending_payment' and ${q ? sql`true` : cond} ${search} order by p.created_at desc limit 60`);
@@ -869,7 +870,8 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [m] = await rows<{ venue: number; uses: number; balance: number; payments: number; refunds: number; expired: number; burned: number }>(sql`select
       (coalesce((select sum(round(r.amount * (100 - r.fee_pct) / 100.0)) from app.redemptions r where r.cancelled_at is null and r.created_at >= ${p.from}), 0)
         + coalesce((select sum(round(o.amount * (100 - o.fee_pct) / 100.0)) from app.orders o where o.status in ${PAYABLE} and coalesce(o.done_at, o.scheduled_at, o.created_at) >= ${p.from}), 0))::int as venue,
-      (select count(*) from app.redemptions where cancelled_at is null and created_at >= ${p.from})::int as uses,
+      ((select count(*) from app.redemptions where cancelled_at is null and created_at >= ${p.from})
+        + (select count(*) from app.orders where status in ${PAYABLE} and coalesce(done_at, scheduled_at, created_at) >= ${p.from}))::int as uses,
       coalesce((select sum(${leftValueSql("packs")}) from app.packs where status = 'active' and units_left > 0 and valid_until > now()), 0)::int as balance,
       (select count(*) from app.payments where status = 'paid' and created_at >= ${p.from})::int as payments,
       (select count(*) from app.pack_events where type in ('complaint_refund','use_cancelled') and created_at >= ${p.from})::int as refunds,

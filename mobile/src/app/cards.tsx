@@ -65,7 +65,16 @@ export default function Cards() {
 
   const drop = async (card: SavedCard) => {
     setBusy(true);
-    try { await removeCard(card.id); await qc.invalidateQueries({ queryKey: ['cards'] }); toast(t('Карта жойылды')); setMenu(null); }
+    try {
+      await removeCard(card.id);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['cards'] }),
+        qc.invalidateQueries({ queryKey: ['packs'] }),
+        qc.invalidateQueries({ queryKey: ['pack-events'] }),
+      ]);
+      toast(t('Карта жойылды'));
+      setMenu(null);
+    }
     catch { toast(t('Жойылмады. Қайталап көріңіз'), 'error'); }
     finally { setBusy(false); }
   };

@@ -8,6 +8,7 @@
 // PIN: PIN қойған клиентте жұмсау әрекеттері X-Pin-Token сұрайды (pin_required) — PinSheet арқылы /v1/me/pin/verify.
 // Мерзімі жақын (≤ 3 күн) — «soon».
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Crypto from 'expo-crypto';
 
 import { api, NetworkError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
@@ -23,7 +24,7 @@ export type PackOfferMeta = {
   choices?: OfferChoice[] | null; portion?: { value?: number; unit?: string } | null;
   kind: 'food' | 'coffee' | 'hair'; unitName: string; photo?: string | null; price: number; regularUnitPrice?: number;
   status: string; planOnly?: boolean; preorder?: boolean; extend?: boolean;
-  venueSlug: string; venueName: string; venueCity?: string; venueStatus?: string;
+  venueSlug: string; venueName: string; venueCity?: string; venueStatus?: string; acceptsPreorder?: boolean;
 };
 export type Pack = {
   id: string; offerSlug: string; unitsTotal: number; unitsLeft: number; pricePaid: number; valueTotal?: number; validUntil: string;
@@ -72,7 +73,7 @@ export function packState(p: Pack, now = Date.now()): PackState {
   return daysLeft(p.validUntil, now) <= SOON_DAYS ? 'soon' : 'active';
 }
 /** Ақшаны қайтару (Figma 11 К4): бірде-бір бірлік жұмсалмаса, сатып алғаннан 14 күн ішінде */
-export const canRefund = (p: Pack, now = Date.now()) => p.status === 'active' && p.unitsLeft === p.unitsTotal && p.source !== 'gift' && now - Date.parse(p.createdAt) < 14 * 86_400_000;
+export const canRefund = (p: Pack, now = Date.now()) => (p.status === 'active' || p.status === 'expired') && p.unitsLeft === p.unitsTotal && p.source !== 'gift' && now - Date.parse(p.createdAt) < 14 * 86_400_000;
 /** Мерзімі өткен пакеттің қалдығы 3 күн ішінде қайта алғанда жаңасына көшеді (CARRY_DAYS) */
 export const carryOpen = (p: Pack, now = Date.now()) => p.status !== 'refunding' && p.unitsLeft > 0 && now - Date.parse(p.validUntil) <= 3 * 86_400_000;
 /** Қайта алса, жаңа пакетке көшетін бірлік (сервердің ережесі): тек бірдей бос-сағат режимінде (#22c) */
@@ -156,7 +157,7 @@ export const clearPinToken = () => { pinToken = null; };
 export const pinHeaders = (): Record<string, string> => (pinToken && Date.now() - pinToken.at < 150_000 /* сервер 3 мин (H5 · A7) */ ? { 'X-Pin-Token': pinToken.v } : {});
 export const verifyPin = (pin: string) => api.post<{ pinToken: string }>('/v1/me/pin/verify', { pin }).then((r) => { setPinToken(r.pinToken); return true; });
 
-export const newKey = () => `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+export const newKey = () => `app-${Date.now().toString(36)}-${Crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
 export type QrInfo = { kind: 'dynamic' | 'static' | 'amount'; sticker: boolean; venue: { slug: string; name: string }; branch: { id: string; address: string }; units: number | null; offer: { slug: string; title: string } | null; amount: number | null; valid: boolean; expired: boolean };
 export const resolveQr = (qr: string) => api.post<QrInfo>('/v1/qr/resolve', { qr });

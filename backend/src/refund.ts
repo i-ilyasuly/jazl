@@ -16,6 +16,7 @@ import type { Db } from "./db/client.js";
 import { providerByName } from "./payments/index.js";
 import type { RefundResult } from "./payments/types.js";
 import { pruneUnusedPackRating } from "./venueScore.js";
+import { onPackChanged } from "./bot/packCard.js";
 
 export const REFUND_DAYS = 14;
 const BONUS_GRACE_DAYS = 30;
@@ -69,7 +70,7 @@ export type FinalizedRefund = {
 };
 
 /** Қайтаруды транзакция ішінде аяқтау: бонус, carry_back (#22a A), пакет 'refunded', сыйлықты жабу, чек. */
-async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; amount: number; refunded: number; status: string; meta: PayMeta | null } | null): Promise<FinalizedRefund> {
+async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; amount: number; refunded: number; status: string; meta: PayMeta | null } | null): Promise<{ result: FinalizedRefund; packId: string; carriedBackIds: string[] }> {
   const m = pay?.meta ?? {};
   // Бонус бөлігін бонус шотына қайтару (мерзімі өткен болса — 30 күнге ұзартылады; көп пакетті қайтаруда әр жол бөлек есептеледі #37)
   const prevRestored: Record<string, number> = { ...(m.bonusRestoredById ?? {}) };
@@ -89,6 +90,7 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
   // Көшірілген бірліктер ескі пакетке оралады (#22a A)
   const carries = (await tx.execute(sql`select (meta->>'fromPackId') as "from", units_delta::int as units from app.pack_events where pack_id = ${pr.packId} and type = 'carry_in' order by created_at, id`)).rows as { from: string | null; units: number }[];
   let carriedBack = 0;
+  const carriedBackIds: string[] = [];
   for (const x of carries) {
     if (!x.from) continue;
     await tx.execute(sql`select id from app.packs where id = ${x.from} for update`);
@@ -100,6 +102,7 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
       where id = ${x.from}`);
     await tx.execute(sql`insert into app.pack_events (pack_id, type, units_delta, meta) values (${x.from}, 'carry_back', ${x.units}, ${JSON.stringify({ fromPackId: pr.packId, reason: "refund" })}::jsonb)`);
     carriedBack += x.units;
+    carriedBackIds.push(x.from);
   }
 
   const before = await one<{ units_left: number }>(tx, sql`select units_left from app.packs where id = ${pr.packId}`);
@@ -130,7 +133,7 @@ async function finalizeRefundTx(tx: Tx, pr: PendingRefund, pay: { id: string; am
   const rc = await one<{ id: string; no: number }>(tx, sql`insert into app.receipts (kind, user_id, pack_id, payment_id, venue_id, total, public, internal) values ('refund', ${pr.userId}, ${pr.packId}, ${pay?.id ?? null}, ${pr.venueId}, ${-pr.pricePaid},
     ${JSON.stringify({ title: "Ақша қайтарылды", status: "Қайтарылды", dateLocal: almaty(now), seller: { name: pr.venueName, address: pr.address, bin: null }, item: { title: pr.title, units: pr.unitsTotal, unitName: pr.unitName }, refund: { cash: pr.cash, bonus: bonusBack, carriedBack }, note })}::jsonb,
     ${JSON.stringify({ version: 1, amount: pr.pricePaid, cash: pr.cash, bonus: bonusBack, reason: "unused_within_" + REFUND_DAYS + "d", gift: pr.giftId, status: { current: "refunded", history: [{ status: "refunded", at: now }] } })}::jsonb) returning id, no`);
-  return { paymentId: pr.cash > 0 ? pay?.id ?? null : null, refunded: pr.pricePaid, cash: pr.cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } };
+  return { result: { paymentId: pr.cash > 0 ? pay?.id ?? null : null, refunded: pr.pricePaid, cash: pr.cash, bonus: bonusBack, carriedBack, receipt: { id: rc!.id, no: "MD-" + rc!.no } } as FinalizedRefund, packId: pr.packId, carriedBackIds };
 }
 
 /** Вебхук не pushRefund арқылы күтудегі қайтаруды аяқтау (идемпотентті). */
@@ -148,7 +151,11 @@ export async function finalizeRefund(db: Db, cfg: Config, paymentId: string): Pr
     return finalizeRefundTx(tx, pr, pay);
   });
   await settleFiscal(db, cfg);
-  return out;
+  if (out) {
+    void onPackChanged(out.packId);
+    for (const id of out.carriedBackIds) void onPackChanged(id);
+  }
+  return out?.result ?? null;
 }
 
 /** Синхронды банк бас тартқанда пакетті бастапқы күйіне қайтару (#23 A). */
@@ -241,7 +248,11 @@ export async function refundPack(db: Db, cfg: Config, userId: string, packId: st
     return { phase: "pending" as const, paymentId: pay.id, cash, bonus, pricePaid: p.price_paid };
   });
 
-  if (prep.phase === "done") return { ...prep.done, refundStatus: "done" as const };
+  if (prep.phase === "done") {
+    void onPackChanged(prep.done.packId);
+    for (const id of prep.done.carriedBackIds) void onPackChanged(id);
+    return { ...prep.done.result, refundStatus: "done" as const };
+  }
 
   // 2-фаза: провайдерге транзакциядан тыс сұрау
   const res = await pushRefundDetailed(db, cfg, prep.paymentId, prep.cash, { syncRollback: true });

@@ -31,9 +31,10 @@ import { sc, usePageScale } from '@/ui/scale';
 import { ErrorBlock } from '@/ui/States';
 import { Text } from '@/ui/Text';
 
-type Rc = { id: string; no: string; kind: string; total: number; title?: string; status?: string; dateLocal?: string; verifyUrl?: string; left?: number;
+type RcFiscal = { status: 'ok'; qrUrl: string | null; number: string | null; offline: boolean } | { status: 'pending' } | null;
+type Rc = { id: string; no: string; kind: string; total: number; title?: string; status?: string; internalStatus?: string | null; dateLocal?: string; verifyUrl?: string; left?: number;
   seller?: { name?: string; address?: string | null }; item?: { title?: string; units?: number; unitName?: string }; payment?: { label?: string; ref?: string | null };
-  order?: { no?: number; code?: string | null } | null; units?: number; packInfo?: { photo: string | null; unitsTotal: number } | null };
+  order?: { no?: number; code?: string | null } | null; units?: number; packInfo?: { photo: string | null; unitsTotal: number } | null; fiscal?: RcFiscal };
 
 export default function Receipt() {
   const { c } = useTheme();
@@ -67,18 +68,24 @@ export default function Receipt() {
     void Share.share({ message: msg }).catch(() => undefined);
   };
   const use = Boolean(r && (r.kind === 'use' || r.kind === 'order'));
+  const stKey = r?.internalStatus ?? null;
+  const voided = Boolean(r && (stKey === 'cancelled' || stKey === 'failed' || stKey === 'missed' || r.status === 'Бас тартылды' || r.status === 'Орындалмады' || r.status === 'Келмеді'));
+  const voidLabel = stKey === 'failed' || r?.status === 'Орындалмады' ? t('Орындалмады') : stKey === 'missed' || r?.status === 'Келмеді' ? t('Келмеді') : t('Бас тартылды');
   const [kkTitle, ...rest] = (r?.item?.title ?? r?.title ?? '').split(' · ');
   const title = productName(kkTitle, lang);
   const sub = [r?.seller?.name, lang === 'kk' ? rest.join(' · ') : null].filter(Boolean).join(' · '); // «4 дана» бөлігі тек қазақшада (аудармада бірлік санмен бөлек жазылады)
   const total = r?.packInfo?.unitsTotal ?? null;
   const unit = unitWord(r?.item?.unitName || 'дана', total ?? 1, lang);
   const left = r?.left ?? null;
+  const fiscalUrl = r?.fiscal?.status === 'ok' && r.fiscal.qrUrl && isSafeUrl(r.fiscal.qrUrl) ? r.fiscal.qrUrl : null;
   const rows: [string, string | null | undefined][] = r ? [
     [t('Күні'), r.dateLocal?.replace(', ', ' · ')],
     [t('Мекенжай'), r.seller?.address],
     [t('Чек нөмірі'), r.no],
     [t('Растау коды'), r.order?.code],
     [t('Төлем'), use ? t('Medeo пакеті') : r.payment?.label],
+    ...(r.fiscal?.status === 'ok' && r.fiscal.number ? [[t('Фискалдық нөмір'), r.fiscal.number] as [string, string]] : []),
+    ...(r.fiscal?.status === 'pending' ? [[t('Фискалдық чек'), t('Дайындалуда')] as [string, string]] : []),
   ] : [];
 
   return (
@@ -94,11 +101,11 @@ export default function Receipt() {
               <Text type="h2" style={{ textAlign: 'center' }} testID="receipt-main">{title || r.title}</Text>
               {sub ? <Text type="caption" color="ink2" style={{ textAlign: 'center' }}>{sub}</Text> : null}
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), paddingHorizontal: z(10), paddingVertical: z(5), borderRadius: 999, backgroundColor: c.successSoft }}>
-              <Icon name="gCheck" size={z(18)} color="success" />
-              <Text type="caption" color="success">{use ? t('Пакеттен алынды · ақша төленбеді') : r.kind === 'purchase' ? tt('Төленді · {0}', [money(r.total)]) : t(r.status ?? 'Төленді')}</Text>
+            <View testID="receipt-status" style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), paddingHorizontal: z(10), paddingVertical: z(5), borderRadius: 999, backgroundColor: voided ? c.dangerSoft : c.successSoft }}>
+              <Icon name={voided ? 'info' : 'gCheck'} size={z(18)} color={voided ? 'dDanger' : 'success'} />
+              <Text type="caption" color={voided ? 'dDanger' : 'success'}>{voided ? voidLabel : use ? t('Пакеттен алынды · ақша төленбеді') : r.kind === 'purchase' ? tt('Төленді · {0}', [money(r.total)]) : t(r.status ?? 'Төленді')}</Text>
             </View>
-            {use && left != null && total ? <Left left={left} total={total} unit={unit} /> : null}
+            {use && !voided && left != null && total ? <Left left={left} total={total} unit={unit} /> : null}
             <Svg height={2} style={{ alignSelf: 'stretch' }}><Line x1="0" y1="1" x2="100%" y2="1" stroke={c.line} strokeWidth={1.5} strokeDasharray="6 5" /></Svg>
             <View style={{ alignSelf: 'stretch', gap: z(10) }}>
               {rows.filter(([, v]) => v).map(([key, v]) => (
@@ -107,6 +114,13 @@ export default function Receipt() {
                   <Text type="bodyStrong" style={{ flexShrink: 1, textAlign: 'right' }} selectable>{v}</Text>
                 </View>
               ))}
+              {fiscalUrl ? (
+                <Pressable testID="receipt-ofd" accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(fiscalUrl).catch(() => undefined)}
+                  style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: z(12) }} hitSlop={6}>
+                  <Text type="body" color="ink2">{t('ОФД')}</Text>
+                  <Text type="bodyStrong" color="accentInk">{`${t('ОФД-да тексеру')} ›`}</Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
           <Teeth />
@@ -114,7 +128,7 @@ export default function Receipt() {
             <Btn testID="receipt-pdf" label={t('PDF жүктеу')} onPress={() => void pdf()} />
             <Btn testID="receipt-share2" label={t('Бөлісу')} onPress={share} />
           </View>
-          <Pressable testID="receipt-help" accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(SUPPORT).catch(() => undefined)} style={{ alignSelf: 'center', marginTop: z(20) }} hitSlop={8}>
+          <Pressable testID="receipt-help" accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(isSafeUrl(SUPPORT) ? SUPPORT : SUPPORT_BOT).catch(() => undefined)} style={{ alignSelf: 'center', marginTop: z(20) }} hitSlop={8}>
             <Text type="bodyStrong" color="accentInk">{t('Мәселе бар ма? Бізге жазыңыз')}</Text>
           </Pressable>
         </>

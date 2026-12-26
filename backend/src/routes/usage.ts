@@ -412,9 +412,13 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.post("/orders/:id/cancel", async (c) => {
     const user = c.get("user"); const id = c.req.param("id");
     try {
-      await db.transaction((tx) => cancelOrderTx(tx, id, user.id));
+      const packId = await db.transaction(async (tx) => {
+        const o = await cancelOrderTx(tx, id, user.id);
+        return o.pack_id;
+      });
       await notify?.orderCancelled(id);
       await iikoCancel(db, cfg, "order", id); kickIiko(db, cfg, notify);
+      void onPackChanged(packId);
       return c.json({ ok: true, returned: 1 });
     } catch (e) { return fail(c, e); }
   });
@@ -470,7 +474,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       return c.json({ ok: false, error: "order_" + cur?.status, status: cur?.status }, 409);
     }
     if (b.data.status === "missed") {
-      await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"missed"'), '{status,history}', coalesce(internal->'status'->'history', '[]'::jsonb) || jsonb_build_object('status','missed','at', now())) where internal->>'orderId' = ${row.o.id}`);
+      await db.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Келмеді"'::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', '"missed"'), '{status,history}', coalesce(internal->'status'->'history', '[]'::jsonb) || jsonb_build_object('status','missed','at', now())) where internal->>'orderId' = ${row.o.id}`);
       await notify?.orderMissed(row.o.id);
     }
     if (b.data.status === "ready") await notify?.orderReady(row.o.id);
@@ -520,7 +524,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.update(redemptions).set({ cancelledAt: new Date(), cancelledBy: staff.id }).where(eq(redemptions.id, rd.id));
         await tx.execute(sql`update app.packs set units_left = units_left + ${rd.units}, status = case when status = 'used' then 'active' else status end where id = ${rd.pack_id}`);
         await tx.insert(packEvents).values({ packId: rd.pack_id, type: "use_cancelled", unitsDelta: rd.units, meta: { redemptionId: rd.id, by: staff.id } });
-        await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${staff.id}::text)) where internal->>'redemptionId' = ${rd.id}`);
+        await tx.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Бас тартылды"'::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${staff.id}::text)) where internal->>'redemptionId' = ${rd.id}`);
         await pruneUnusedPackRating(tx, rd.pack_id);
         return { returned: rd.units, packId: rd.pack_id, redemptionId: rd.id };
       });

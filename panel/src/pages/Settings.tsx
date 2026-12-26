@@ -74,13 +74,14 @@ function PrefsCard({ vid, role }: { vid: string; role: string }) {
   const set = (k: keyof Prefs, v: boolean) => { if (!p) return; const n = { ...p, [k]: v }; setP(n); void run(() => V.savePrefs(vid, n)).then((r) => { if (r === undefined) setP(p); else q.set(n); }); };
   const items: [keyof Prefs, string, string, string, string][] = [
     ["newOrder", "Жаңа тапсырыс", "Новый заказ", "Клиент тапсырыс бергенде", "Когда клиент оформил заказ"],
-    ["orderFailed", "Тапсырыс орындалмады", "Заказ не выполнен", "Клиент келмесе не уақыт өтсе", "Если клиент не пришёл или время вышло"],
     ...(role !== "cashier" ? [
+      ["orderFailed", "Тапсырыс орындалмады", "Заказ не выполнен", "Тапсырыс болдырылмай қалса", "Если заказ не удалось выполнить"],
       ["newReview", "Жаңа пікір", "Новый отзыв", "Клиент баға қойғанда", "Когда клиент поставил оценку"],
-      ["offerEnding", "Ұсыныс аяқталуға жақын", "Предложение скоро закончится", "Лимит не мерзім бітуге жақын", "Скоро лимит или срок продаж"],
-      ["daily", "Күнделікті қорытынды", "Ежедневная сводка", "Әр кеш: қолдану мен табыс", "Каждый вечер: использования и доход"],
     ] as [keyof Prefs, string, string, string, string][] : []),
-    ...(role === "owner" ? [["paymentSent", "Төлем жіберілді", "Выплата отправлена", "Ақша шотқа аударылғанда", "Когда деньги переведены на счёт"]] as [keyof Prefs, string, string, string, string][] : []),
+    ...(role === "owner" ? [
+      ["daily", "Күнделікті қорытынды", "Ежедневная сводка", "Әр кеш: қолдану мен табыс", "Каждый вечер: использования и доход"],
+      ["paymentSent", "Төлем жіберілді", "Выплата отправлена", "Ақша шотқа аударылғанда", "Когда деньги переведены на счёт"],
+    ] as [keyof Prefs, string, string, string, string][] : []),
   ];
   return (
     <Card title={L("Хабарландырулар", "Уведомления")} extra={<span className="t-cap c3">{L("Telegram / Push", "Telegram / Push")}</span>} pad={false}>
@@ -107,16 +108,17 @@ function Appearance() {
 
 function PauseCard({ vid }: { vid: string }) {
   const L = useL();
-  // Тоқтату ұсыныстарға әсер етеді (мекеме күйіне емес): сатылуда ешбірі жоқ, тоқтатылғаны бар — тоқтаулы
+  // Тоқтату ұсыныстарға әсер етеді (мекеме күйіне емес): сатылуда ешбірі жоқ, осы батырмамен тоқтатылғаны бар — тоқтаулы
   const offers = useData(`offers:${vid}`, () => V.offers(vid));
-  const paused = !!offers.data && offers.data.some((o) => o.status === "paused" && !o.stoppedByAdmin) && !offers.data.some((o) => o.status === "active");
+  const hasActive = !!offers.data && offers.data.some((o) => o.status === "active");
+  const paused = !!offers.data && offers.data.some((o) => o.status === "paused" && !o.stoppedByAdmin && o.pausedByVenue) && !hasActive;
   const [ask, setAsk] = useState(false);
   const { busy, run } = useAction();
   const go = async () => { const r = await run(() => V.pause(vid, !paused), !paused ? L("Мекеме тоқтатылды", "Заведение на паузе") : L("Сатылым қайта қосылды", "Продажи снова включены")); if (r) { setAsk(false); await offers.reload(); } };
   return (
     <Card title={L("Мекемені уақытша тоқтату", "Приостановить заведение")}>
       <div className="t-s c2">{L("Жаңа сатылым тоқтайды. Сатылған пакеттер жарамды, клиенттер қолдана береді.", "Новые продажи остановятся. Проданные пакеты действуют, клиенты продолжают пользоваться.")}</div>
-      <button className={`btn ${paused ? "primary" : "danger"}`} style={{ alignSelf: "flex-start" }} onClick={() => (paused ? void go() : setAsk(true))} disabled={busy}>{paused ? L("Сатылымды қайта қосу", "Включить продажи") : L("Тоқтату", "Приостановить")}</button>
+      <button className={`btn ${paused ? "primary" : "danger"}`} style={{ alignSelf: "flex-start" }} onClick={() => (paused ? void go() : setAsk(true))} disabled={busy || (!paused && !hasActive)}>{paused ? L("Сатылымды қайта қосу", "Включить продажи") : L("Тоқтату", "Приостановить")}</button>
       {ask && (
         <Modal title={L("Мекемені тоқтату?", "Приостановить заведение?")} onClose={() => setAsk(false)} footer={<><button className="btn ghost" onClick={() => setAsk(false)}>{L("Болдырмау", "Отмена")}</button><button className="btn danger" disabled={busy} onClick={go}>{L("Тоқтату", "Приостановить")}</button></>}>
           <div className="t-s c2">{L("Барлық белсенді ұсыныс тоқтатылады. Қайта қосқанда тек осылай тоқтатылғандары оралады.", "Все активные предложения встанут на паузу. При включении вернутся только они.")}</div>

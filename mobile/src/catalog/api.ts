@@ -7,6 +7,7 @@ import { api } from '@/api';
 import { useT } from '@/i18n';
 import { prefs } from '@/lib/prefs';
 import { useLocation } from '@/location/LocationProvider';
+import { useNow } from '@/packs/time';
 import { buildOffers, buildVenues } from './model';
 import type { Catalog } from './types';
 
@@ -47,11 +48,10 @@ export function useCatalog() {
 
 type Model = { offers: ReturnType<typeof buildOffers>; venues: ReturnType<typeof buildVenues> };
 let last: { data: Catalog; lang: string; coords: unknown; bucket: number; model: Model } | null = null;
-function modelOf(data: Catalog | undefined, lang: string, coords: Parameters<typeof buildOffers>[2]): Model | null {
+function modelOf(data: Catalog | undefined, lang: string, coords: Parameters<typeof buildOffers>[2], bucket: number): Model | null {
   if (!data) return null;
-  const now = new Date();
-  const bucket = Math.floor(now.getTime() / 60_000);
   if (last && last.data === data && last.lang === lang && last.coords === coords && last.bucket === bucket) return last.model;
+  const now = new Date(bucket * 60_000);
   const offers = buildOffers(data, lang as Parameters<typeof buildOffers>[1], coords, now);
   const model = { offers, venues: buildVenues(data, offers, coords, now) };
   last = { data, lang, coords, bucket, model };
@@ -63,9 +63,11 @@ export function useCatalogModel() {
   const q = useCatalog();
   const { lang } = useT();
   const { coords } = useLocation();
+  const now = useNow(60_000);
+  const bucket = Math.floor(now / 60_000);
   // Жылдамдық (Патша, 2026-11-30): модель бүкіл қосымшаға бір рет есептеледі. Бұрын әр бет (ұсыныс, пакет, санат) ашылғанда
   // каталогтағы барлық ұсынысты қайта құратын — басқаннан кейінгі «қысқа пауза» осыдан. Енді дерек/тіл/орын/минут өзгермесе — дайыны.
-  const model = useMemo(() => modelOf(q.data, lang, coords), [q.data, lang, coords]);
+  const model = useMemo(() => modelOf(q.data, lang, coords, bucket), [q.data, lang, coords, bucket]);
   return { ...q, model };
 }
 

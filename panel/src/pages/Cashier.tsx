@@ -45,7 +45,7 @@ export default function Cashier() {
                   <div className="col" style={{ gap: 8 }}>{act.map((o) => (
                     <button key={o.id} disabled={!!sess} onClick={() => setOffer(o.id)} className="row" style={{ padding: 12, borderRadius: 12, textAlign: "left", background: offerId === o.id ? "var(--blue-soft)" : "var(--bg-surface)", border: `1px solid ${offerId === o.id ? "var(--blue)" : "var(--border)"}` }}>
                       <div className="avatar" style={{ borderRadius: 10 }}>{o.photo ? <img src={o.photo} alt="" /> : <QrCode size={16} />}</div>
-                      <div className="grow"><div className="t-strong t-s">{o.title}</div><div className="t-cap c3">{money(o.unitPrice)} / {o.unitName}{o.status === "ended" ? ` · ${L("Аяқталған · белсенді пакеті бар", "Завершено · есть активные пакеты")}` : o.status === "paused" ? ` · ${L("Паузада", "На паузе")}` : ""}</div></div>
+                      <div className="grow"><div className="t-strong t-s">{o.title}</div><div className="t-cap c3">{o.unitPrice != null ? `${money(o.unitPrice)} / ${o.unitName}` : o.unitName}{o.status === "ended" ? ` · ${L("Аяқталған · белсенді пакеті бар", "Завершено · есть активные пакеты")}` : o.status === "paused" ? ` · ${L("Паузада", "На паузе")}` : ""}</div></div>
                     </button>
                   ))}</div>
                 ) : <div className="t-s c3">{L("Белсенді ұсыныс жоқ.", "Нет активных предложений.")}</div>;
@@ -124,7 +124,7 @@ function PaidView({ p, onNext }: { p: Paid; onNext: () => void }) {
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="col" style={{ alignItems: "center", gap: 6, padding: "8px 0" }}><CheckCircle2 size={44} style={{ color: "var(--green)" }} /><h3 className="t-section">{L("Төлем өтті", "Оплата прошла")}</h3><div className="c2 t-s">{L("Клиенттің пакетінен шегерілді", "Списано с пакета клиента")}</div></div>
-      {[[L("Клиент", "Клиент"), p.customer], [L("Пакет", "Пакет"), `${p.title} × ${p.units}`], [L("Қалды", "Осталось"), `${p.left} / ${p.total}`], [L("Мекемеге", "Заведению"), money(p.venueAmount)], [L("Уақыты", "Время"), `${dayMonth(p.at)}, ${hm(p.at)}`]].map(([k, v]) => (
+      {[[L("Клиент", "Клиент"), p.customer], [L("Пакет", "Пакет"), `${p.title} × ${p.units}`], [L("Қалды", "Осталось"), `${p.left} / ${p.total}`], ...(p.venueAmount != null ? [[L("Мекемеге", "Заведению"), money(p.venueAmount)]] : []), [L("Уақыты", "Время"), `${dayMonth(p.at)}, ${hm(p.at)}`]].map(([k, v]) => (
         <div key={k} className="row t-s"><span className="grow c2">{k}</span><b>{v}</b></div>
       ))}
       <button className="btn primary block" onClick={onNext}>{L("Жаңа төлем", "Новая оплата")}</button>

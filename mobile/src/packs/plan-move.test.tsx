@@ -8,6 +8,8 @@ import Ticket from '@/app/ticket/[id]';
 import { LangProvider } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
+jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
+
 const mockIso = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
 const mockPack = { id: 'p1', offerSlug: 'toy', unitsTotal: 4, unitsLeft: 0, pricePaid: 6000, validUntil: mockIso(20), status: 'used', source: 'purchase', createdAt: mockIso(-10), freeExtendUsed: false, extendLeft: 30, autoRenew: false, receipt: null, rated: null, usedAt: null, bonusScope: 'none', burned: 0, rebuyClosed: false };
 const mockOld = { id: 'o1', no: 1001, type: 'plan', packId: 'p1', branchId: 'b1', scheduledAt: mockIso(3), code: '4821', courier: false, status: 'sent', choice: { sauce: 'Ащы' }, createdAt: mockIso(-1), title: 'Тауық донері · 4 дана', offerSlug: 'toy', venue: 'Dämdi Doner', venueSlug: 'damdi', kind: 'food', address: 'Ерубаев, 50' };

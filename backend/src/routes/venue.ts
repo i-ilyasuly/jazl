@@ -57,26 +57,28 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   };
   const deny = (c: Context<Env>) => c.json({ ok: false, error: "forbidden" }, 403);
 
-  async function uses(venueId: string, since: unknown, branchId?: string | null, limit = 500): Promise<UseRow[]> {
+  async function uses(venueId: string, since: unknown, branchId?: string | null, limit = 500, cashierId?: string | null): Promise<UseRow[]> {
     const br = branchId ? sql`and b.id = ${branchId}` : sql``;
+    const cr = cashierId ? sql`and r.cashier_id = ${cashierId}` : sql``;
+    const co = cashierId ? sql`and od.done_by = ${cashierId}` : sql``;
     const res = await db.execute(sql`
       select * from (
         select r.id, 'scan' as kind, r.created_at as at, r.units::int, round(p.value_total::numeric / p.units_total)::int as unit_price, r.amount::int as amount, r.fee_pct::int as fee_pct, r.cancelled_at, o.title, o.slug, u.first_name, u.last_name,
                b.id as branch_id, b.address, null::bigint as order_no, r.cashier_id, p.units_left::int as left, p.units_total::int as total
           from app.redemptions r join app.branches b on b.id = r.branch_id join app.packs p on p.id = r.pack_id join app.offers o on o.id = p.offer_id join app.users u on u.id = p.user_id
-         where b.venue_id = ${venueId} and r.created_at >= ${since} ${br}
+         where b.venue_id = ${venueId} and r.created_at >= ${since} ${br} ${cr}
         union all
         select od.id, 'order', coalesce(od.done_at, od.scheduled_at, od.created_at), 1, round(p.value_total::numeric / p.units_total)::int, od.amount::int, od.fee_pct::int, case when od.status in ('cancelled','failed') then coalesce(od.done_at, od.scheduled_at, od.created_at) end, o.title, o.slug, u.first_name, u.last_name,
                b.id, b.address, od.no, od.done_by, p.units_left::int, p.units_total::int
           from app.orders od join app.branches b on b.id = od.branch_id join app.packs p on p.id = od.pack_id join app.offers o on o.id = p.offer_id join app.users u on u.id = od.user_id
-         where b.venue_id = ${venueId} and od.status in ('done','missed','cancelled','failed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${since} ${br}
+         where b.venue_id = ${venueId} and od.status in ('done','missed','cancelled','failed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${since} ${br} ${co}
       ) x order by at desc limit ${limit}`);
     return res.rows as unknown as UseRow[];
   }
-  const useDto = (x: UseRow, venueId: string) => {
+  const useDto = (x: UseRow, _venueId: string, hideMoney = false) => {
     const amount = x.amount;
     return { id: x.id, kind: x.kind, at: x.at, units: x.units, title: x.title, slug: x.slug, customer: short(x.first_name, x.last_name), branch: x.address, branchId: x.branch_id,
-      orderNo: x.order_no, amount, venueAmount: payout(x), cancelled: Boolean(x.cancelled_at),
+      orderNo: x.order_no, ...(hideMoney ? {} : { amount, venueAmount: payout(x) }), cancelled: Boolean(x.cancelled_at),
       canCancel: x.kind === "scan" && !x.cancelled_at && Date.now() - new Date(x.at).getTime() < CANCEL_MS };
   };
 
@@ -247,12 +249,14 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         coalesce((select max(n) from (select count(*) as n from app.redemptions r join app.branches b on b.id = r.branch_id
           where b.venue_id = ${venueId} and r.cancelled_at is null and r.created_at < ${DAY} ${brF} group by date_trunc('day', r.created_at at time zone 'Asia/Almaty')) d), 0)::int as record,
         (select count(*) from app.offers where venue_id = ${venueId} and status in ('active','review'))::int as offers,
-        (select count(*) from app.venue_staff where venue_id = ${venueId} and role = 'cashier')::int as cashiers,
+        (select count(*) from app.venue_staff where venue_id = ${venueId} and role = 'cashier' and status = 'active')::int as cashiers,
         (select count(*) from app.complaints where venue_id = ${venueId} and status = 'new')::int as complaints`)).rows[0] as { total: number; record: number; offers: number; cashiers: number; complaints: number };
+    const isCashier = me.role === "cashier";
     return c.json({ ok: true, dashboard: { ...totals,
-      today: series[6], yesterday: series[5], series, revenueToday: sum(keys[6]), revenueYesterday: sum(keys[5]),
-      cashierToday: mine.filter((u) => dayKey(u.at) === keys[6]).length, cashierRevenue: sum(keys[6], mine),
-      activePacks: act.packs, unitsLeft: act.units, recent: (me.role === "cashier" ? mine : all).slice(0, 5).map((x) => useDto(x, venueId)) } });
+      today: series[6], yesterday: series[5], series,
+      ...(isCashier ? {} : { revenueToday: sum(keys[6]), revenueYesterday: sum(keys[5]), cashierRevenue: sum(keys[6], mine) }),
+      cashierToday: mine.filter((u) => dayKey(u.at) === keys[6]).length,
+      activePacks: act.packs, unitsLeft: act.units, recent: (isCashier ? mine : all).slice(0, 5).map((x) => useDto(x, venueId, isCashier)) } });
   });
 
   // ── 08 · Қолдану тарихы ──────────────────────────────────────
@@ -261,11 +265,33 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const me = await guard(c, venueId); if (!me) return deny(c);
     const days = Math.min(30, Math.max(1, Number(c.req.query("days") ?? 1)));
     const branchId = me.branchId ?? c.req.query("branch") ?? null;
-    let rows = await uses(venueId, sql`${DAY} - (${days - 1} * interval '1 day')`, branchId);
-    if (me.role === "cashier") rows = rows.filter((u) => u.cashier_id === c.get("user").id); // кассир — тек өз төлемдері (Figma: тарих — басқарушы мен иесіне)
-    const ok = rows.filter((u) => !u.cancelled_at);
-    return c.json({ ok: true, summary: { count: ok.length, amount: ok.reduce((s, u) => s + payout(u), 0), refunds: rows.filter((u) => u.kind === "scan" && u.cancelled_at).length },
-      items: rows.map((x) => useDto(x, venueId)) });
+    const isCashier = me.role === "cashier";
+    const cashierId = isCashier ? c.get("user").id : null;
+    const since = sql`${DAY} - (${days - 1} * interval '1 day')`;
+    const br = branchId ? sql`and b.id = ${branchId}` : sql``;
+    const cr = cashierId ? sql`and r.cashier_id = ${cashierId}` : sql``;
+    const co = cashierId ? sql`and od.done_by = ${cashierId}` : sql``;
+    const [rows, sumRow] = await Promise.all([
+      uses(venueId, since, branchId, 501, cashierId),
+      db.execute(sql`select
+        count(*) filter (where cancelled_at is null)::int as count,
+        coalesce(sum(round(amount * (100 - fee_pct) / 100.0)) filter (where cancelled_at is null), 0)::int as amount,
+        count(*) filter (where kind = 'scan' and cancelled_at is not null)::int as refunds
+        from (
+          select 'scan' as kind, r.amount::int as amount, r.fee_pct::int as fee_pct, r.cancelled_at
+            from app.redemptions r join app.branches b on b.id = r.branch_id
+           where b.venue_id = ${venueId} and r.created_at >= ${since} ${br} ${cr}
+          union all
+          select 'order' as kind, od.amount::int as amount, od.fee_pct::int as fee_pct,
+                 case when od.status in ('cancelled','failed') then coalesce(od.done_at, od.scheduled_at, od.created_at) end as cancelled_at
+            from app.orders od join app.branches b on b.id = od.branch_id
+           where b.venue_id = ${venueId} and od.status in ('done','missed','cancelled','failed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${since} ${br} ${co}
+        ) s`).then((res) => res.rows[0] as { count: number; amount: number; refunds: number }),
+    ]);
+    const truncated = rows.length > 500;
+    const items = rows.slice(0, 500);
+    return c.json({ ok: true, truncated, summary: { count: Number(sumRow?.count ?? 0), ...(isCashier ? {} : { amount: Number(sumRow?.amount ?? 0) }), refunds: Number(sumRow?.refunds ?? 0) },
+      items: items.map((x) => useDto(x, venueId, isCashier)) });
   });
 
   // ── 08 · Тапсырыстар ─────────────────────────────────────────
@@ -277,8 +303,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const o = res.rows[0] as { id: string; no: number; type: string; status: string; scheduled_at: Date | null; created_at: Date; done_at: Date | null; code: string; courier: boolean; choice: Record<string, string> | null; title: string; slug: string; unit_price: number; fee_pct: number | null; first_name: string; last_name: string | null; address: string; branch_id: string; venue_id: string } | undefined;
     if (!o || o.venue_id !== venueId) return c.json({ ok: false, error: "not_found" }, 404);
     if (me.branchId && o.branch_id !== me.branchId) return deny(c);
+    const isCashier = me.role === "cashier";
     return c.json({ ok: true, order: { id: o.id, no: o.no, type: o.type, status: o.status, scheduledAt: o.scheduled_at, createdAt: o.created_at, doneAt: o.done_at, code: o.code, courier: o.courier, choice: o.choice ?? null,
-      title: o.title, slug: o.slug, customer: short(o.first_name, o.last_name), branch: o.address, amount: o.unit_price, venueAmount: o.fee_pct != null ? Math.round((o.unit_price * (100 - Number(o.fee_pct))) / 100) : share(o.unit_price, venueId) } });
+      title: o.title, slug: o.slug, customer: short(o.first_name, o.last_name), branch: o.address,
+      ...(isCashier ? {} : { amount: o.unit_price, venueAmount: o.fee_pct != null ? Math.round((o.unit_price * (100 - Number(o.fee_pct))) / 100) : share(o.unit_price, venueId) }) } });
   });
 
   // ── 06 · Ұсыныстар ───────────────────────────────────────────
@@ -316,13 +344,16 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
       return !Array.isArray(brs) || !brs.length || brs.includes(me.branchId!);
     }) : list;
     const month = await soldThisMonth(db, visible.filter((o) => limitsOf(o.rules).monthlyLimit).map((o) => o.id));
+    const isCashier = me.role === "cashier";
     return c.json({ ok: true, offers: visible
       .map((o) => { const sizes = [{ units: o.units, price: o.price }, ...(o.sizes ?? [])].sort((a, b) => a.units - b.units);
-        const brs = (o.rules as { branches?: string[] | null } | null)?.branches;
+        const rObj = (o.rules ?? {}) as { branches?: string[] | null; pausedByVenue?: boolean };
+        const brs = rObj.branches;
         return { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.title_ru, kind: o.kind, unitName: o.unit_name, status: o.status, sold: o.sold, activePacks: o.active_packs, validDays: o.valid_days, photo: o.photos?.[0] ?? null,
-          sizes: sizes.map((s) => s.units), fromPrice: Math.min(...sizes.map((s) => s.price)), unitPrice: Math.round(o.price / o.units),
+          sizes: sizes.map((s) => s.units), ...(isCashier ? {} : { fromPrice: Math.min(...sizes.map((s) => s.price)), unitPrice: Math.round(o.price / o.units) }),
           limit: limitsOf(o.rules).monthlyLimit, soldMonth: month.get(o.id) ?? 0,
           stoppedByAdmin: isAdminStopped(o),
+          pausedByVenue: Boolean(rObj.pausedByVenue),
           branches: Array.isArray(brs) && brs.length ? brs : null }; }) });
   });
   r.post("/venue/:venueId/offers/:offerId/status", async (c) => {
@@ -980,8 +1011,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
           (select no from app.receipts rc where rc.internal->>'redemptionId' = r.id::text limit 1) as receipt_no, (select id from app.receipts rc where rc.internal->>'redemptionId' = r.id::text limit 1) as receipt_id
         from app.redemptions r join app.packs p on p.id = r.pack_id join app.offers o on o.id = p.offer_id join app.users u on u.id = p.user_id where r.id = ${x.s.redemptionId}`);
       const d = res.rows[0] as { id: string; units: number; created_at: Date; cancelled_at: Date | null; title: string; unit_price: number; amount: number; fee_pct: number; units_left: number; units_total: number; first_name: string; last_name: string | null; receipt_no: number | null; receipt_id: string | null };
+      const isCashier = me.role === "cashier";
       return c.json({ ok: true, status: "paid", paid: { redemptionId: d.id, customer: short(d.first_name, d.last_name), title: d.title.split(" · ")[0], units: d.units, left: d.units_left, total: d.units_total,
-        amount: d.amount, venueAmount: payout(d), extra: x.s.extra, at: d.created_at, ref: d.receipt_no ? "MD-" + d.receipt_no : null, receiptId: d.receipt_id, cancelled: Boolean(d.cancelled_at) } });
+        ...(isCashier ? {} : { amount: d.amount, venueAmount: payout(d) }), extra: x.s.extra, at: d.created_at, ref: d.receipt_no ? "MD-" + d.receipt_no : null, receiptId: d.receipt_id, cancelled: Boolean(d.cancelled_at) } });
     }
     if (x.s.cancelledAt) return c.json({ ok: true, status: "cancelled" });
     if (x.s.expiresAt.getTime() < Date.now()) return c.json({ ok: true, status: "expired" });

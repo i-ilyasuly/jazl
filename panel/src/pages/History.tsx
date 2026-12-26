@@ -34,10 +34,11 @@ export default function History() {
         <>
           <div className="card stats">
             <div><span className="t-label">{L("Қолдану", "Использований")}</span><span className="t-num">{num(d.summary.count)}</span></div>
-            <div><span className="t-label">{L("Мекемеге", "Заведению")}</span><span className="t-num">{money(d.summary.amount)}</span></div>
+            {cur.role !== "cashier" && d.summary.amount != null && <div><span className="t-label">{L("Мекемеге", "Заведению")}</span><span className="t-num">{money(d.summary.amount)}</span></div>}
             <div><span className="t-label">{L("Болдырылмаған", "Отмен")}</span><span className="t-num">{num(d.summary.refunds)}</span></div>
           </div>
-          <Card pad={false}>{d.items.length ? <UseTable rows={d.items} onCancel={setCancel} /> : <Empty title={L("Бұл кезеңде қолдану жоқ", "За этот период использований нет")} />}</Card>
+          {d.truncated && <div className="banner blue t-s">{L("Кестеде соңғы 500 жазба көрсетілген. Толық тізім Excel-де.", "Показаны последние 500 записей. Полный список — в Excel.")}</div>}
+          <Card pad={false}>{d.items.length ? <UseTable rows={d.items} showMoney={cur.role !== "cashier"} onCancel={setCancel} /> : <Empty title={L("Бұл кезеңде қолдану жоқ", "За этот период использований нет")} />}</Card>
         </>
       )}</Load>
       {cancel && (

@@ -78,14 +78,14 @@ function Form({ first, onSent }: { first: Application | null; onSent: (a: Applic
   const ibanV = (d.iban ?? "").replace(/\s/g, "");
   const bank = useCheck<{ valid: boolean; bank: string | null; bik: string | null }>(ibanV.length === 20 ? `/v1/venue/check/iban/${ibanV}` : null);
   const missing = useMemo(() => new Set<string>([...(app?.missing ?? ["about", "legal", "contact", "branches", "photos", "bank", "docs", "terms"]), ...localMissing(d)]), [app, d]);
-  const uploadErr = (e: unknown) => toast(errCode(e) === "too_large" ? L("Файл 5 МБ-тан үлкен.", "Файл больше 5 МБ.") : errCode(e) === "bad_type" ? L("Файл түрі сәйкес емес.", "Неподходящий тип файла.") : L("Жүктелмеді. Қайталап көріңіз.", "Не загрузилось. Попробуйте ещё раз."), "err");
+  const uploadErr = (e: unknown, maxMb = 10) => toast(errCode(e) === "too_large" ? L(`Файл ${maxMb} МБ-тан үлкен.`, `Файл больше ${maxMb} МБ.`) : errCode(e) === "bad_type" ? L("Файл түрі сәйкес емес.", "Неподходящий тип файла.") : L("Жүктелмеді. Қайталап көріңіз.", "Не загрузилось. Попробуйте ещё раз."), "err");
   const photo = async (f: File, kind: "logo" | "cover" | "gallery") => {
     setLoading(kind);
     try {
       if (!app) await flush(); // сурет өтінімге тіркеледі — алдымен өтінімнің өзі ашылады
       const { url } = await api<{ url: string }>(`/v1/venue/application/media?kind=${kind === "gallery" ? "offer" : kind}`, { method: "POST", body: f, headers: { "Content-Type": f.type } });
       if (kind === "logo") up({ logoUrl: url }); else if (kind === "cover") up({ coverUrl: url }); else up({ gallery: [...(latest.current.gallery ?? []), url].slice(0, 9) });
-    } catch (e) { uploadErr(e); } finally { setLoading(""); }
+    } catch (e) { uploadErr(e, 10); } finally { setLoading(""); }
   };
   const doc = async (f: File, kind: string) => {
     setLoading(kind);
@@ -93,7 +93,7 @@ function Form({ first, onSent }: { first: Application | null; onSent: (a: Applic
       if (!app) await flush();
       await api(`/v1/venue/application/docs?kind=${kind}`, { method: "POST", body: f, headers: { "Content-Type": f.type || "application/pdf", "X-File-Name": encodeURIComponent(f.name) } });
       setApp(await getApp());
-    } catch (e) { uploadErr(e); } finally { setLoading(""); }
+    } catch (e) { uploadErr(e, 5); } finally { setLoading(""); }
   };
   const dropDoc = (kind: string) => run(async () => { await api(`/v1/venue/application/docs/${kind}/remove`, { method: "POST" }); setApp(await getApp()); });
   const send = () => run(async () => {
@@ -208,7 +208,7 @@ function Form({ first, onSent }: { first: Application | null; onSent: (a: Applic
               {(d.gallery ?? []).map((g, i) => <div key={g} style={{ ...box, width: 84, height: 84, border: "1px solid var(--border)", cursor: "default" }}><img src={g} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /><button className="iconbtn" style={{ position: "absolute", top: 4, right: 4, width: 24, height: 24 }} onClick={() => up({ gallery: d.gallery!.filter((_, k) => k !== i) })} aria-label={L("Суретті алып тастау", "Убрать фото")}><X size={12} /></button></div>)}
               {(d.gallery?.length ?? 0) < 9 && pick("gallery", null, { width: 84, height: 84 }, L("Галереяға сурет қосу", "Добавить фото в галерею"))}
             </div></div>
-          {note(L("Логотип — шаршы, мұқаба — 4:3, әр файл 5 МБ дейін, галереяда кемінде 3 фото. Адам беттері мен мәтін көрінбейтін анық фото таңдаңыз: сапалы суретпен пакет жиі сатылады.", "Логотип — квадрат, обложка — 4:3, файл до 5 МБ, в галерее не менее 3 фото. Выбирайте чёткие фото без лиц и текста: с хорошими фото пакеты покупают чаще."))}
+          {note(L("Логотип — шаршы, мұқаба — 4:3, әр файл 10 МБ дейін, галереяда кемінде 3 фото. Адам беттері мен мәтін көрінбейтін анық фото таңдаңыз: сапалы суретпен пакет жиі сатылады.", "Логотип — квадрат, обложка — 4:3, файл до 10 МБ, в галерее не менее 3 фото. Выбирайте чёткие фото без лиц и текста: с хорошими фото пакеты покупают чаще."))}
         </>)}
 
         {part("bank", <>

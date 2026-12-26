@@ -48,10 +48,12 @@ export default function Rebuy() {
   if (packs.isLoading || !cat.data) return <Page title={t('Қайта алу')}><Skeleton height={76} radius={24} /><Skeleton height={170} radius={24} /><Skeleton height={140} radius={16} /></Page>;
   if (!pack || !vm || !raw || raw.status !== 'active' || pack.rebuyClosed) return <Redirect href="/packs" />;
   if (!carryOpen(pack, now)) return <Redirect href={{ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }} />;
+  const offPeakOk = !pack.offPeak || Boolean(raw.rules?.offPeak && raw.rules?.planOnly);
+  if (!offPeakOk) return <Redirect href={{ pathname: '/offer/[slug]', params: { slug: pack.offerSlug } }} />;
 
   const boughtUnits = Math.max(1, pack.unitsTotal - (pack.carriedIn ?? 0));
   const rawSame = sizes.find((x) => x.units === boughtUnits) ?? sizes[0];
-  const offPct = pack.offPeak && raw.rules?.offPeak ? raw.rules.offPeak.pct : 0;
+  const offPct = pack.offPeak && raw.rules?.offPeak && raw.rules?.planOnly ? raw.rules.offPeak.pct : 0;
   const adjPrice = (pr: number) => (offPct ? Math.round((pr * (100 - offPct)) / 100 / 10) * 10 : pr);
   const same: OfferSize = { ...rawSame, price: adjPrice(rawSame.price) };
   const rawBigger = sizes.filter((x) => x.units > same.units).sort((a, b) => a.units - b.units)[0];
@@ -118,7 +120,7 @@ export default function Rebuy() {
         <Text type="body" color="ink2">{t('Төлем тәсілі')}</Text>
         <Text type="bodyStrong">{`${t('Таңдау')}  ›`}</Text>
       </Pressable>
-      <BuySheet open={buy} onClose={() => setBuy(false)} fromPackId={pack.id} carry={{ n: left, word: vm.unitWord(left) }}
+      <BuySheet open={buy} onClose={() => setBuy(false)} fromPackId={pack.id} offPeak={Boolean(pack.offPeak)} carry={{ n: left, word: vm.unitWord(left) }}
         offer={{ slug: pack.offerSlug, name: vm.name, venueName: vm.venueName, kind: vm.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: vm.unitWord(size.units), installment: null, planOnly: Boolean(vm.planOnly || raw.rules?.planOnly) }}
         size={size} />
     </Page>

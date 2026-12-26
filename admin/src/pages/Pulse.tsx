@@ -1,7 +1,7 @@
 // Пульс (Figma «Басқару · Пульс» 11:2): KPI + сызықтар, ақша жолағы, «Назар аударыңыздар», тірі лента, GMV, қала және санат, воронка, үздік мекемелер, жүйе денсаулығы.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, Download, FileCheck2, MessageSquareWarning, RotateCcw, ShoppingBag, Tag, UserPlus, Wallet, Wrench, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Download, FileCheck2, Image, MessageSquareWarning, RotateCcw, ShoppingBag, Tag, UserPlus, Wallet, Wrench, Zap } from "lucide-react";
 import { useL } from "../i18n";
 import { download, errCode } from "../api";
 import { Adm, type Attention, type FeedItem, type Period } from "../adm";
@@ -93,6 +93,7 @@ function AttentionCard({ a }: { a: Attention }) {
     { show: a.failed > 0, icon: <AlertTriangle size={16} />, tone: "amber", t: L(`Сәтсіз төлем · ${a.failed}`, `Неудачная оплата · ${a.failed}`), sub: L("Соңғы 24 сағат", "За последние 24 часа"), chip: "24 сағ", chipTone: "amber", to: "/money", cta: L("Ашу", "Открыть") },
     { show: a.apps > 0, icon: <FileCheck2 size={16} />, tone: "amber", t: L(`${a.apps} өтінім тексеруде`, `${a.apps} заявок на проверке`), sub: a.oldest ? L(`Ең ескісі ${ago(a.oldest)}`, `Самая старая ${ago(a.oldest)}`) : "", chip: a.oldest ? ago(a.oldest) : "", chipTone: "amber", to: "/applications", cta: L("Тексеру", "Проверить") },
     { show: a.offers_new + a.offers_changed > 0, icon: <Tag size={16} />, tone: "blue", t: L(`Модерация кезегі: ${a.offers_new + a.offers_changed} ұсыныс`, `Очередь модерации: ${a.offers_new + a.offers_changed}`), sub: L(`${a.offers_new} жаңа · ${a.offers_changed} өзгертілген`, `${a.offers_new} новых · ${a.offers_changed} изменённых`), chip: L("кезек", "очередь"), chipTone: "blue", to: "/offers", cta: L("Кезек", "Очередь") },
+    { show: a.photos > 0, icon: <Image size={16} />, tone: "amber", t: L(`${a.photos} фото тексеруде`, `${a.photos} фото на проверке`), sub: L("Күмәнді суреттер", "Спорные фото"), chip: L("кезек", "очередь"), chipTone: "amber", to: "/photos", cta: L("Тексеру", "Проверить") },
     { show: a.fiscal_problems > 0 || !!a.fiscalAlert, icon: <Wrench size={16} />, tone: "red", t: L("Фискал чек мәселесі", "Проблема с фискальными чеками"), sub: a.fiscalAlert ?? L(`${a.fiscal_problems} чек жіберілмеді`, `${a.fiscal_problems} чеков не отправлено`), chip: L("жүйе", "система"), chipTone: "red", to: "/settings", cta: L("Ашу", "Открыть") },
   ];
   const vis = rows.filter((x) => x.show);
@@ -185,7 +186,7 @@ function TopVenues({ rows }: { rows: VR[] | null }) {
 
 function Health({ a }: { a: Attention }) {
   const L = useL();
-  const tickOk = a.tickAt ? Date.now() - new Date(a.tickAt).getTime() < 15 * 60_000 : false;
+  const tickOk = a.tickAt ? Date.now() - new Date(a.tickAt).getTime() < 20 * 60_000 : false;
   const rows: [string, boolean | null, string][] = [
     ["API", true, L("жауап береді", "отвечает")],
     [L("Фондық тапсырмалар", "Фоновые задачи"), a.tickAt ? tickOk : null, a.tickAt ? ago(a.tickAt) : L("дерек жоқ", "нет данных")],

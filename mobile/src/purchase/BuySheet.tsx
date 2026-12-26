@@ -17,6 +17,7 @@ import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useAppConfig } from '@/auth/api';
 import { ApiError, NetworkError } from '@/api';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
@@ -65,7 +66,7 @@ export const KASPI_WAIT_MS = 5 * 60_000;
 /** gift — сыйлыққа алу (Figma 20 G1): төленген соң «Сілтеме дайын» (G2) беті ашылады; count > 1 — бағасы × адам саны */
 /** fromPackId — қайта алу (Figma 20 R1): ескі пакеттің қалған бірлігі жаңасына көшеді, төленген соң R2 беті */
 /** carry — жаңа пакетке көшетін бірлік (packs/api carryUnits) және сөзі: «1 донер» */
-export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, initialMethod }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; carry?: { n: number; word: string }; initialMethod?: string }) {
+export function BuySheet({ open, onClose, offer, size, gift, fromPackId, offPeak, carry, initialMethod }: { open: boolean; onClose: () => void; offer: Offer; size: Size; gift?: GiftReq; fromPackId?: string; offPeak?: boolean; carry?: { n: number; word: string }; initialMethod?: string }) {
   const { c } = useTheme();
   const k = usePageScale();
   const { t, tt, lang } = useT();
@@ -74,6 +75,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
   const ins = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const qc = useQueryClient();
+  const supportUrl = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
   const cfg = usePayConfig();
   const bonusQ = useBonus(offer.slug);
   const usable = Math.min(bonusQ.data?.usable ?? 0, size.price);
@@ -128,7 +130,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
   const cur = ways.find((m) => m.key === method) ?? ways[0];
 
   // Сатып алу параметрлері өзгерсе — ескі idempotencyKey жарамсыз болады (#17)
-  const paramsSig = JSON.stringify([offer.slug, size.units, size.price, cur.key, cur.cardId ?? '', saveCard, useBon, fromPackId ?? '', gift?.count ?? 0, gift?.toPhone ?? '', gift?.toUsername ?? '', gift?.message ?? '', gift?.anonymous ?? false, kaspiPhone]);
+  const paramsSig = JSON.stringify([offer.slug, size.units, size.price, cur.key, cur.cardId ?? '', saveCard, useBon, fromPackId ?? '', Boolean(offPeak), gift?.count ?? 0, gift?.toPhone ?? '', gift?.toUsername ?? '', gift?.message ?? '', gift?.anonymous ?? false, kaspiPhone]);
   const prevSig = useRef(paramsSig);
   useEffect(() => {
     if (prevSig.current === paramsSig) return;
@@ -157,8 +159,9 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
     if (r.status === 'paid') {
       pendingPayId.current = null;
       qc.setQueryData(['payment', r.paymentId], r);
-      void qc.invalidateQueries({ queryKey: ['packs'] });
-      void qc.invalidateQueries({ queryKey: ['bonus'] });
+      for (const qk of ['packs', 'bonus', 'bonus-full', 'cards', 'purchases', 'catalog', 'pack-events', 'savings']) {
+        void qc.invalidateQueries({ queryKey: [qk] });
+      }
       key.current = newKey();
       haptic.success();
       if (gift) {
@@ -221,7 +224,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
     if (num.length !== 11) { haptic.error(); return; }
     setStage({ k: 'kaspiWait', step: 0 });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, kaspiPhone: num, expectedPrice: size.price });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: 'kaspi', idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, offPeak, kaspiPhone: num, expectedPrice: size.price });
       // Нөмірді тек сервер сұранысты қабылдаған соң ғана сақтаймыз (#17)
       if (keep) { setKaspiPhone(num); void prefs.set('kaspiPhone', num); }
       else { setKaspiPhone(''); void prefs.remove('kaspiPhone'); }
@@ -240,7 +243,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
     if (cur.id === 'kaspi' && total > 0) { if (kaspiPhone) void kaspiSend(kaspiPhone); else setStage({ k: 'kaspiPhone' }); return; }
     setStage({ k: 'busy', text: t('Төлем жіберілуде…') });
     try {
-      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, expectedPrice: size.price });
+      const r = await startPurchase({ offerSlug: offer.slug, units: size.units, method: cur.id, cardId: cur.cardId, save: cur.key === 'card' ? saveCard : undefined, idempotencyKey: key.current, useBonus: bonus > 0, gift, fromPackId, offPeak, expectedPrice: size.price });
       if (finish(r)) return;
       if (r.status === 'action_required') {
         pendingPayId.current = r.paymentId;
@@ -288,7 +291,7 @@ export function BuySheet({ open, onClose, offer, size, gift, fromPackId, carry, 
             onRetry={() => void kaspiSend(kaspiPhone || phone)}
             onEditPhone={editKaspiPhone}
             onOther={() => setStage({ k: 'methods' })}
-            onSupport={() => void WebBrowser.openBrowserAsync(SUPPORT_BOT).catch(() => undefined)} />
+            onSupport={() => void WebBrowser.openBrowserAsync(isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT).catch(() => undefined)} />
         ) : stage.k === 'methods' ? (
           <View style={{ gap: z(10) }} testID="pay-methods">
             <Text type="h2" accessibilityRole="header">{t('Төлем тәсілі')}</Text>

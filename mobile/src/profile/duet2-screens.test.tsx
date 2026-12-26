@@ -150,11 +150,14 @@ describe('Duet 2 · 17', () => {
 
   it('Хабарламалар: бос күй — баптаулар қысқаша', async () => {
     mockInboxData = { pages: [{ unread: 0, items: [] }] };
-    await wrap(<Notifications />);
-    expect(screen.getByText('Бәрі оқылды')).toBeTruthy();
-    expect(screen.getByText('3 күн бұрын ›')).toBeTruthy();
-    expect(screen.getByText('өшірулі ›')).toBeTruthy();
-    mockInboxData = mockInbox;
+    try {
+      await wrap(<Notifications />);
+      expect(screen.getByText('Бәрі оқылды')).toBeTruthy();
+      expect(screen.getAllByText('қосулы ›').length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText('өшірулі ›')).toBeTruthy();
+    } finally {
+      mockInboxData = mockInbox;
+    }
   });
 
   it('Хабарламалар: орысша', async () => {

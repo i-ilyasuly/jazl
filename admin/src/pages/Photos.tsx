@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useL } from "../i18n";
 import { Adm } from "../adm";
-import { useData, when } from "../data";
+import { dropCache, useData, when } from "../data";
 import { Card, Chip, Empty, Load, PageHead, Skeleton, useAction } from "../ui";
 
 export default function Photos() {
@@ -14,7 +14,13 @@ export default function Photos() {
   const { busy, run } = useAction();
   const decide = async (id: string, action: "approve" | "remove") => {
     const ok = await run(() => Adm.decidePhoto(id, action), action === "approve" ? L("Мақұлданды", "Одобрено") : L("Алынып тасталды", "Удалено"));
-    if (ok) q.reload();
+    if (ok) {
+      dropCache("photos:");
+      dropCache("attention");
+      dropCache("pulse:");
+      if (action === "remove") dropCache("offers:");
+      q.reload();
+    }
   };
   return (
     <>

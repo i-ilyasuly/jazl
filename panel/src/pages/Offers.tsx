@@ -41,7 +41,7 @@ export default function Offers() {
                       <td><div className="row"><div className="avatar" style={{ borderRadius: 10, width: 40, height: 40 }}>{o.photo ? <img src={o.photo} alt="" /> : <Tag size={16} />}</div><div><div className="t-strong">{o.title}</div><div className="t-cap c3">{o.validDays} {L("күн жарамды", "дней действует")}</div></div></div></td>
                       <td>{offerChip(o.status, L)}</td>
                       <td className="hide-m c2 t-s">{o.sizes.join(" · ")} {L("бірлік", "ед.")}</td>
-                      <td className="num">{L("бастап", "от")} {money(o.fromPrice)}<div className="t-cap c3">{money(o.unitPrice)} / {o.unitName}</div></td>
+                      <td className="num">{o.fromPrice != null ? `${L("бастап", "от")} ${money(o.fromPrice)}` : "—"}{o.unitPrice != null && <div className="t-cap c3">{money(o.unitPrice)} / {o.unitName}</div>}</td>
                       <td className="num hide-m">{num(o.sold)}{o.limit ? <div className="t-cap c3">{o.soldMonth}/{o.limit} {L("осы айда", "в этом мес.")}</div> : null}</td>
                       <td className="num" onClick={(e) => e.stopPropagation()}>{(o.status === "active" || (o.status === "paused" && !o.stoppedByAdmin)) ? <button className="btn ghost s" disabled={busy} onClick={() => toggle(o)} aria-label={o.status === "active" ? L("Тоқтату", "Пауза") : L("Қосу", "Включить")}>{o.status === "active" ? <Pause size={14} /> : <Play size={14} />}</button> : o.status === "paused" && o.stoppedByAdmin ? <span className="t-cap c3">{L("Medeo", "Medeo")}</span> : null}</td>
                     </tr>

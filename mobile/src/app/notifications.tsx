@@ -163,7 +163,12 @@ export default function Notifications() {
                   );
                 })}
               </ScrollView>
-              {!shown.length ? <AllRead /> : (
+              {!shown.length ? (f !== 'all' && visible.length > 0 ? (
+                <View testID="inbox-filter-empty" style={{ backgroundColor: c.dSurface, borderRadius: z(24), padding: z(24), alignItems: 'center', gap: z(8) }}>
+                  <Icon name="bell" size={z(28)} color="ink3" />
+                  <Text type="bodyStrong" style={{ textAlign: 'center' }}>{t('Бұл санатта хабарлама жоқ')}</Text>
+                </View>
+              ) : <AllRead />) : (
                 <View style={{ gap: z(8) }}>
                   {groups.map((g, gi) => (
                     <Fragment key={g.day}>
@@ -230,8 +235,18 @@ function Stars({ packId }: { packId: string }) {
   const { t, tt } = useT();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
+  const qc = useQueryClient();
   const [v, setV] = useState(0);
-  const rate = (n: number) => { setV(n); void ratePack(packId, n).catch(() => setV(0)); };
+  const rate = (n: number) => {
+    setV(n);
+    void ratePack(packId, n)
+      .then(() => {
+        void qc.invalidateQueries({ queryKey: ['packs'] });
+        void qc.invalidateQueries({ queryKey: ['catalog'] });
+        void qc.invalidateQueries({ queryKey: ['reviews'] });
+      })
+      .catch(() => setV(0));
+  };
   return (
     <View style={{ flexDirection: 'row', gap: z(6), paddingTop: z(4) }}>
       {[1, 2, 3, 4, 5].map((n) => (
@@ -255,7 +270,7 @@ function AllRead() {
   const on = (v: boolean | undefined, d: boolean) => (v ?? d);
   const rows = [
     { l: t('Тапсырыс дайын'), v: t('қосулы') },
-    { l: t('Пакет мерзімі'), v: on(n?.expiry, true) ? t('3 күн бұрын') : t('өшірулі') },
+    { l: t('Пакет мерзімі'), v: on(n?.expiry, true) ? t('қосулы') : t('өшірулі') },
     { l: t('Жаңа ұсыныстар'), v: on(n?.offers, true) ? t('қосулы') : t('өшірулі') },
   ];
   return (

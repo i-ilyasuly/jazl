@@ -7,10 +7,12 @@ import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAppConfig } from '@/auth/api';
 import { useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { haptic } from '@/lib/haptics';
 import { SUPPORT_BOT } from '@/lib/links';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { Card, Page, Sep } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, roles } from '@/theme/tokens';
@@ -43,6 +45,7 @@ export default function Help() {
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
   const extendPaidOn = useFeature('extendPaid');
+  const supportUrl = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
   const list = useMemo(() => {
     const s = q.trim().toLocaleLowerCase();
     const extText = extendOn && extendPaidOn ? t('Мерзімін бір рет 7 күнге тегін ұзартуға болады, кейін ақылы (14 күн — 1 000 ₸, 30 күн — 2 000 ₸).')
@@ -79,7 +82,7 @@ export default function Help() {
           </Card>
         ) : <Text type="caption" color="ink2">{t('Ештеңе табылмады. Қолдауға жазыңыз — көмектесеміз.')}</Text>}
       </View>
-      <Pressable testID="help-support" onPress={() => void WebBrowser.openBrowserAsync(SUPPORT_BOT).catch(() => undefined)} scaleTo={0.98} accessibilityRole="link"
+      <Pressable testID="help-support" onPress={() => void WebBrowser.openBrowserAsync(isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT).catch(() => undefined)} scaleTo={0.98} accessibilityRole="link"
         style={[s.row, { backgroundColor: c.accent, borderRadius: z(24), paddingVertical: z(12), paddingHorizontal: z(14), gap: z(12) }]}>
         <View style={[s.center, { width: z(36), height: z(36), borderRadius: 999, backgroundColor: c.elevated }]}><Icon name="gChat" size={z(19.8)} color="accent" strokePx={1.65} /></View>
         <View style={{ flex: 1, gap: z(2) }}>

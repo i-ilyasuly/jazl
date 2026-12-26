@@ -52,8 +52,8 @@ export default function OrderScreen() {
   const cur = branches.find((x) => x.b.id === branchId) ?? branches[0];
   // Мекеме «қазір» тапсырысын қабылдамаса (acceptsPreorder=false) — тек жоспарлау (сервер no_preorder қайтарар еді)
   const cat = useCatalog();
-  const vSlug = cat.data?.offers.find((o) => o.slug === pack?.offerSlug)?.venueSlug;
-  const preorder = cat.data?.venues.find((v) => v.slug === vSlug)?.acceptsPreorder ?? true;
+  const vSlug = pack?.offer?.venueSlug ?? cat.data?.offers.find((o) => o.slug === pack?.offerSlug)?.venueSlug;
+  const preorder = pack?.offer?.acceptsPreorder ?? cat.data?.venues.find((v) => v.slug === vSlug)?.acceptsPreorder ?? true;
   const closingSoon = Boolean(cur?.b.open && cur?.b.orderOpen === false);
   const open = (cur?.b.open ?? false) && !closingSoon && preorder;
 

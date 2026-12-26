@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { distanceKm, fmtKm } from '@/catalog/model';
+import { distanceKm, fmtKm, timeOpenText, timeUntilText } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { useLocation } from '@/location/LocationProvider';
 import { Radio } from '@/profile/sheets';
@@ -62,10 +62,10 @@ export function BranchPick({ list, cur, onPick, status = true, testID }: { list:
 
 /** Caption — «Ашық» success / «Жабық» dDanger, қалғаны ink2: «Ашық · 22:00-ге дейін · 1,2 км». Жоспарда — тек қашықтығы */
 function BranchMeta({ x: { b, km }, status }: { x: BranchAt; status: boolean }) {
-  const { t, tt } = useT();
+  const { t, lang } = useT();
   const dist = km != null ? fmtKm(km) : null;
   if (!status) return dist ? <Text type="caption" color="ink2" numberOfLines={1}>{dist}</Text> : null;
-  const rest = [b.until ? (b.open ? tt('{0}-ге дейін', [b.until]) : tt('{0}-де ашылады', [b.until])) : null, dist].filter(Boolean).join(' · ');
+  const rest = [b.until ? (b.open ? timeUntilText(b.until, lang) : timeOpenText(b.until, lang)) : null, dist].filter(Boolean).join(' · ');
   return (
     <Text type="caption" color="ink2" numberOfLines={1}>
       <Text type="caption" color={b.open ? 'success' : 'dDanger'}>{b.open ? t('Ашық') : t('Жабық')}</Text>

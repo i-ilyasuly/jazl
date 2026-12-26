@@ -10,11 +10,11 @@ export interface StaffOf {
     fee?: { pct: number; base: number; custom: boolean; tiers: Tier[]; next: Tier | null }; reliability?: number | null; reliabilityN?: number };
   role: Role; status: "active" | "pending"; branchId: string | null; branches: { id: string; address: string }[];
 }
-export interface Use { id: string; kind: "scan" | "order"; at: string; units: number; title: string; slug: string; customer: string; branch: string; branchId: string; orderNo: number | null; amount: number; venueAmount: number; cancelled: boolean; canCancel: boolean }
-export interface Dashboard { total?: number; record?: number; offers?: number; cashiers?: number; complaints?: number; today: number; yesterday: number; series: number[]; revenueToday: number; revenueYesterday: number; cashierToday: number; cashierRevenue: number; activePacks: number; unitsLeft: number; recent: Use[] }
+export interface Use { id: string; kind: "scan" | "order"; at: string; units: number; title: string; slug: string; customer: string; branch: string; branchId: string; orderNo: number | null; amount?: number; venueAmount?: number; cancelled: boolean; canCancel: boolean }
+export interface Dashboard { total?: number; record?: number; offers?: number; cashiers?: number; complaints?: number; today: number; yesterday: number; series: number[]; revenueToday?: number; revenueYesterday?: number; cashierToday: number; cashierRevenue?: number; activePacks: number; unitsLeft: number; recent: Use[] }
 export interface VOrder { id: string; no: number; type: "now" | "plan"; status: string; scheduledAt: string | null; courier: boolean; title: string; customer: string; branch: string; branchId: string; createdAt: string; code: string; slug: string; doneAt: string | null; choice?: Record<string, string> | null }
 export type OfferStatus = "active" | "paused" | "draft" | "review" | "ended";
-export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; activePacks?: number; validDays: number; sizes: number[]; fromPrice: number; unitPrice: number; limit?: number | null; soldMonth: number; stoppedByAdmin?: boolean; branches?: string[] | null }
+export interface VOffer { id: string; slug: string; title: string; titleRu?: string | null; photo?: string | null; kind: string; unitName: string; status: OfferStatus; sold: number; activePacks?: number; validDays: number; sizes: number[]; fromPrice?: number; unitPrice?: number; limit?: number | null; soldMonth: number; stoppedByAdmin?: boolean; pausedByVenue?: boolean; branches?: string[] | null }
 /** Қосымша мүмкіндіктер (сервердегі settings.features). Мән келмесе — өшірулі */
 export type Features = Partial<Record<"gifts" | "bonus" | "extendPaid" | "extendFree" | "installment", boolean>>;
 /** carry мен extend — серверде сақталған мән: өңдегенде өзгермей қайтады */
@@ -29,7 +29,7 @@ export interface OfferFull {
   stats: { sold: number; active: number; used: number; gross: number; revenue: number; series: { date: string; n: number }[]; growth: number | null };
 }
 export interface StaffRow { userId: string; name: string; username: string | null; photoUrl: string | null; role: Role; status: "active" | "pending"; branch: string | null; branchId: string | null; since: string; lastSeen: string | null }
-export interface Paid { redemptionId: string; customer: string; title: string; units: number; left: number; total: number; amount: number; venueAmount: number; extra: number; at: string; ref: string | null; receiptId: string | null; cancelled: boolean }
+export interface Paid { redemptionId: string; customer: string; title: string; units: number; left: number; total: number; amount?: number; venueAmount?: number; extra: number; at: string; ref: string | null; receiptId: string | null; cancelled: boolean }
 export type QrState = { status: "waiting"; code: string; codeExp: string; expiresAt: string; payload: string; exp: number; ttl: number; units: number; extra: number; title: string | null; unitName: string | null } | { status: "paid"; paid: Paid } | { status: "expired" } | { status: "cancelled" };
 export interface Branch { id: string; address: string; lat: number | null; lng: number | null; is247: boolean; hours: { days: { on: boolean; open: string; close: string }[] } | null; holidays: { name: string; from: string; to: string; closed: boolean; open?: string; close?: string }[]; closedUntil: string | null; closedReason: string | null; /** Бір уақытқа неше клиент жазыла алады; null — әдепкі (шаштаразда 1, қалғанында шектеусіз) */ slotCapacity?: number | null; status: string; today: number; cashiers: number }
 export interface Review { id: string; stars: number; text: string | null; reply: string | null; repliedAt: string | null; at: string; customer: string; offer: string | null; branch: string | null }
@@ -88,13 +88,13 @@ export const V = {
   pulse: (vid: string, since?: string | null) => api<Pulse>(`/v1/venue/${vid}/pulse${q({ since })}`),
   inbox: (vid: string) => api<{ unread: number; items: InboxItem[] }>(`/v1/venue/${vid}/inbox`),
   readInbox: (vid: string, id?: string) => post(`/v1/venue/${vid}/inbox/read`, id ? { id } : {}),
-  history: (vid: string, days: number, branch?: string) => api<{ summary: { count: number; amount: number; refunds: number }; items: Use[] }>(`/v1/venue/${vid}/history${q({ days, branch })}`),
+  history: (vid: string, days: number, branch?: string) => api<{ summary: { count: number; amount?: number; refunds: number }; truncated?: boolean; items: Use[] }>(`/v1/venue/${vid}/history${q({ days, branch })}`),
   historyCsv: async (vid: string, days: number, branch?: string) => {
     const r = await api<Response>(`/v1/venue/${vid}/history.csv${q({ days, branch })}`, { raw: true });
     const blob = await r.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `medeo-history-${days}d.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
   orders: (vid?: string) => api<{ orders: VOrder[] }>(`/v1/venue/orders${q({ venue: vid })}`).then((r) => r.orders),
-  order: (vid: string, id: string) => api<{ order: VOrder & { amount: number; venueAmount: number } }>(`/v1/venue/${vid}/orders/${id}`).then((r) => r.order),
+  order: (vid: string, id: string) => api<{ order: VOrder & { amount?: number; venueAmount?: number } }>(`/v1/venue/${vid}/orders/${id}`).then((r) => r.order),
   setOrderStatus: (id: string, status: "accepted" | "ready" | "missed") => post(`/v1/venue/orders/${id}/status`, { status }),
   verify: (code: string, vid?: string) => post<{ order: { no: number; title: string; customer: string } }>("/v1/venue/orders/verify", { code, ...(vid ? { venueId: vid } : {}) }),
   offers: (vid: string) => api<{ offers: VOffer[] }>(`/v1/venue/${vid}/offers`).then((r) => r.offers),

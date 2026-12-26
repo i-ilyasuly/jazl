@@ -156,7 +156,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   });
   app.route("/dev", devQrRoutes(cfg, db)); // тек PAYMENTS_MODE=test
   app.route("/", appLinkRoutes(cfg, db)); // нативті қосымша: /r/pay/:id, /.well-known/*, GET /v1/app/config (ашық)
-  app.route("/v1/catalog", catalogRoutes(db, { reviewAi: aiEnabled(cfg) }));
+  app.route("/v1/catalog", catalogRoutes(db, { reviewAi: aiEnabled(cfg), installment: cfg.HALYK_INSTALLMENT === "on" }));
   app.route("/v1/catalog", searchRoutes(db)); // іздеу (қашықтық, сұрыптау) және карта аймағы (Figma 14, 21)
   // Сайттың өтінім формасы (кірусіз): IP бойынша 5 өтінім / 10 мин
   app.use("/v1/site/lead", lim([{ name: "sitelead", max: 5, windowSec: 600, by: "ip" }]));
@@ -240,6 +240,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   const guard = pinGuard(cfg);
   app.use("/v1/redeem", guard);
   app.use("/v1/orders", guard);
+  app.use("/v1/orders/:id/cancel", guard);
   app.use("/v1/packs/:id/refund", guard);
   app.route("/v1", pinRoutes(cfg, db));
   app.route("/v1", authRoutes(cfg, db, { ...opts.auth, notify })); // нативті қосымша: /v1/auth/* (ашық), /v1/me/identities|sessions|push-token

@@ -345,12 +345,20 @@ export function closesAt(target: SrvBranch | Hours, now = new Date()): string | 
 }
 // Барыс септігі жатыстан: -да → -ға, -де → -ге, -та → -қа, -те → -ке (22:00-ге, 10:00-ға, 14:40-қа)
 const DAT: Record<string, string> = { да: `ға`, де: `ге`, та: `қа`, те: `ке` };
+/** «19:00-ға дейін» / «до 19:00» / «until 19:00» (дұрыс қазақ барыс септігі) */
+export function timeUntilText(time: string, lang: Lang): string {
+  return byLang(lang, { kk: `${time}-${DAT[locSuffix(time)] ?? `ге`} дейін`, ru: `до ${time}`, en: `until ${time}` });
+}
+/** «10:00-да ашылады» / «откроется в 10:00» / «opens at 10:00» (дұрыс қазақ жатыс септігі) */
+export function timeOpenText(time: string, lang: Lang): string {
+  return byLang(lang, { kk: `${time}-${locSuffix(time)} ашылады`, ru: `откроется в ${time}`, en: `opens at ${time}` });
+}
 /** Duet 2 · 05 v2-a «Орын»: «бүгін 22:00-ге дейін» / «сегодня до 22:00» / «today until 22:00» / «24/7» */
 export function untilText(target: SrvBranch | Hours, lang: Lang, now = new Date()): string | null {
   if (isBranch(target) && branchOpenStatus(target, now).reason === '247') return '24/7';
   const t = closesAt(target, now);
   if (!t) return null;
-  return byLang(lang, { kk: `бүгін ${t}-${DAT[locSuffix(t)] ?? `ге`} дейін`, ru: `сегодня до ${t}`, en: `today until ${t}` });
+  return byLang(lang, { kk: `бүгін ${timeUntilText(t, 'kk')}`, ru: `сегодня ${timeUntilText(t, 'ru')}`, en: `today ${timeUntilText(t, 'en')}` });
 }
 
 /** Duet 2 · 05 v2-a «Пакетке не кіреді»: аптаның 7 күні бірдей уақытта ашық болса — [ашылу, жабылу], әйтпесе null */

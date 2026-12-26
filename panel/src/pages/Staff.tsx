@@ -1,5 +1,5 @@
 // Қызметкерлер (Figma 26): тізім, рөлі, филиалы, соңғы кіруі; иесі — шақыру, растау, филиалға бекіту, шығару.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, Link2, UserPlus } from "lucide-react";
 import { useL } from "../i18n";
 import { Avatar, Card, Chip, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useToast } from "../ui";
@@ -62,10 +62,15 @@ function InviteModal({ vid, onClose }: { vid: string; onClose: () => void }) {
   const [branch, setBranch] = useState("");
   const [link, setLink] = useState<{ code: string; link: string; expiresAt: string } | null>(null);
   const { busy, run } = useAction();
+  useEffect(() => {
+    let alive = true;
+    V.invite(vid).then((r) => { if (alive && r) setLink(r); }).catch(() => null);
+    return () => { alive = false; };
+  }, [vid]);
   const make = async () => { const r = await run(() => V.newInvite(vid, role, branch || undefined)); if (r) setLink(r); };
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); toast(L("Көшірілді", "Скопировано")); } catch { /* */ } };
   return (
-    <Modal title={L("Қызметкер шақыру", "Пригласить сотрудника")} onClose={onClose} footer={link ? <button className="btn primary" onClick={onClose}>{L("Дайын", "Готово")}</button> : <><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy} onClick={make}><Link2 size={16} />{L("Сілтеме жасау", "Создать ссылку")}</button></>}>
+    <Modal title={L("Қызметкер шақыру", "Пригласить сотрудника")} onClose={onClose} footer={link ? <><button className="btn ghost" onClick={() => setLink(null)}>{L("Жаңа сілтеме жасау", "Создать новую")}</button><button className="btn primary" onClick={onClose}>{L("Дайын", "Готово")}</button></> : <><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy} onClick={make}><Link2 size={16} />{L("Сілтеме жасау", "Создать ссылку")}</button></>}>
       {link ? (
         <>
           <div className="t-s c2">{L("Сілтемені қызметкерге жіберіңіз. Ол браузерде ашып, панельге кіріп, қосылады — сосын сіз растайсыз.", "Отправьте ссылку сотруднику. Он откроет её в браузере, войдёт в панель и подключится — затем вы подтвердите.")}</div>

@@ -11,8 +11,7 @@ import { SITE_MIN_CONFIDENCE } from "../reviewAi.js";
 /** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі; «Алдын ала тапсырыс» өшірулі болса — preorder: false (қалғаны — ішкі) */
 const rulesOut = (r: unknown, installmentOn: boolean, activeBranchIds?: Set<string>) => {
   const x = (r ?? {}) as { planOnly?: boolean; preorder?: boolean; extend?: boolean; offPeak?: unknown; installment?: number[] | null; branches?: unknown };
-  // Бөліп төлеу — қосымша мүмкіндік (settings.features.installment): өшірулі кезде мекеменің сақталған айлары клиентке берілмейді.
-  // Төлем бетіне жіберу үшін оған қоса HALYK_INSTALLMENT=on керек (purchases.ts).
+  // Бөліп төлеу: каталогта көрсету үшін settings.features.installment ЖӘНЕ HALYK_INSTALLMENT=on екеуі де қосулы болуы керек (№34.4).
   const inst = installmentOn && x.installment?.length ? { installment: x.installment } : {};
   const rawBr = Array.isArray(x.branches) ? x.branches.filter((id): id is string => typeof id === "string" && (!activeBranchIds || activeBranchIds.has(id))) : [];
   const br = rawBr.length > 0 && (!activeBranchIds || rawBr.length < activeBranchIds.size) ? { branches: rawBr } : {};
@@ -21,17 +20,25 @@ const rulesOut = (r: unknown, installmentOn: boolean, activeBranchIds?: Set<stri
   return Object.keys(out).length ? out : null;
 };
 
-export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
+export function catalogRoutes(db: Db, opts: { reviewAi?: boolean; installment?: boolean } = {}) {
   const r = new Hono();
-  // Ұсыныс бетіндегі пікірлер (Патша, 2026-11-26): тірі — клиенттер қойған жұлдыз, белгілер, мәтін, мекеме жауабы.
+  // Ұсыныс немесе мекеме бетіндегі пікірлер (Патша, 2026-11-26; 47-құжат №34.12): тірі — клиенттер қойған жұлдыз, белгілер, мәтін, мекеме жауабы.
   // Аты — «Аты Ж.» ғана (тегі толық көрсетілмейді). Мәтінсіз баға да тізімде («5 жұлдыз қойды» — қосымша жазады).
   r.get("/reviews", async (c) => {
+    const venueSlug = c.req.query("venue") ?? "";
     const slug = c.req.query("offer") ?? "";
-    if (!/^[a-z0-9-]{1,80}$/.test(slug)) return c.json({ ok: false, error: "bad_request" }, 400);
-    const rows = (await db.execute(sql`select r.stars::int as stars, r.tags, r.text, r.reply, r.created_at, u.first_name, u.last_name
-      from app.ratings r join app.packs p on p.id = r.pack_id join app.offers o on o.id = p.offer_id join app.users u on u.id = r.user_id
-      where o.slug = ${slug} order by r.created_at desc limit 50`)).rows as { stars: number; tags: string[] | null; text: string | null; reply: string | null; created_at: Date; first_name: string | null; last_name: string | null }[];
-    const [agg] = (await db.execute(sql`select count(*)::int as n, round(avg(r.stars)::numeric, 1)::float as a from app.ratings r join app.packs p on p.id = r.pack_id join app.offers o on o.id = p.offer_id where o.slug = ${slug}`)).rows as { n: number; a: number | null }[];
+    const byVenue = Boolean(venueSlug);
+    if (byVenue ? !/^[a-z0-9-]{1,80}$/.test(venueSlug) : !/^[a-z0-9-]{1,80}$/.test(slug)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const rows = (byVenue
+      ? await db.execute(sql`select r.stars::int as stars, r.tags, r.text, r.reply, r.created_at, u.first_name, u.last_name
+          from app.ratings r join app.venues v on v.id = r.venue_id join app.users u on u.id = r.user_id
+          where v.slug = ${venueSlug} and v.status = 'active' order by r.created_at desc limit 50`)
+      : await db.execute(sql`select r.stars::int as stars, r.tags, r.text, r.reply, r.created_at, u.first_name, u.last_name
+          from app.ratings r join app.packs p on p.id = r.pack_id join app.offers o on o.id = p.offer_id join app.users u on u.id = r.user_id
+          where o.slug = ${slug} order by r.created_at desc limit 50`)).rows as { stars: number; tags: string[] | null; text: string | null; reply: string | null; created_at: Date; first_name: string | null; last_name: string | null }[];
+    const [agg] = (byVenue
+      ? await db.execute(sql`select count(*)::int as n, round(avg(r.stars)::numeric, 1)::float as a from app.ratings r join app.venues v on v.id = r.venue_id where v.slug = ${venueSlug} and v.status = 'active'`)
+      : await db.execute(sql`select count(*)::int as n, round(avg(r.stars)::numeric, 1)::float as a from app.ratings r join app.packs p on p.id = r.pack_id join app.offers o on o.id = p.offer_id where o.slug = ${slug}`)).rows as { n: number; a: number | null }[];
     c.header("Cache-Control", "public, max-age=20");
     return c.json({ ok: true, count: agg?.n ?? 0, avg: agg?.a ?? null, reviews: rows.map((x) => ({ name: [x.first_name?.trim() || "Клиент", x.last_name?.trim() ? x.last_name.trim()[0] + "." : ""].filter(Boolean).join(" "),
       stars: x.stars, tags: x.tags ?? [], text: x.text, reply: x.reply, at: x.created_at })) });
@@ -89,7 +96,7 @@ export function catalogRoutes(db: Db, opts: { reviewAi?: boolean } = {}) {
         const saleUntil = (o.rules as { saleUntil?: string | null } | null)?.saleUntil ?? null;
         const status = o.status === "active" && saleUntil && saleUntil < todayAlmaty ? "ended" : o.status;
         return { slug: o.slug, venueSlug: slugOf.get(o.venueId), title: o.title, titleRu: o.titleRu, titleEn: o.titleEn ?? null, category: o.category, kind: o.kind, unitName: o.unitName, units: o.units, price: o.price,
-          regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status, rules: rulesOut(o.rules, st.features.installment, activeByVenue.get(o.venueId)), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil, createdAt: o.createdAt };
+          regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status, rules: rulesOut(o.rules, st.features.installment && opts.installment !== false, activeByVenue.get(o.venueId)), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil, createdAt: o.createdAt };
       }),
     });
   });

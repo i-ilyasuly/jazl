@@ -61,7 +61,7 @@ function Head({ v, onChange }: { v: VenueFull; onChange: () => void }) {
         </div>
       </div>
       {dlg === "msg" && <Modal title={L("Мекемеге хабар", "Сообщение заведению")} onClose={() => setDlg(null)} footer={<><button className="btn ghost" onClick={() => setDlg(null)}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || text.trim().length < 3} onClick={send}>{L("Жіберу", "Отправить")}</button></>}>
-        <div className="t-s c2">{L("Иесі мен басқарушыларға Telegram арқылы барады.", "Придёт владельцу и менеджерам в Telegram.")}</div>
+        <div className="t-s c2">{L("Мекеме иесіне Telegram арқылы барады.", "Придёт владельцу в Telegram.")}</div>
         <Field label={L("Мәтін", "Текст")} hint={`${text.length}/800`}><textarea rows={5} maxLength={800} value={text} onChange={(e) => setText(e.target.value)} autoFocus /></Field>
       </Modal>}
       {(dlg === "pause" || dlg === "close" || dlg === "resume") && <StatusDlg v={v} to={dlg === "pause" ? "paused" : dlg === "close" ? "closed" : "active"} onClose={() => setDlg(null)} onDone={() => { setDlg(null); onChange(); }} />}
@@ -149,7 +149,7 @@ function CapCard({ v, onChange }: { v: VenueFull; onChange: () => void }) {
     <Card title={L("Міндеттеме шегі", "Лимит обязательств")} extra={<button className="btn ghost s" onClick={() => setEdit(true)}><Lock size={12} />{L("Өзгерту", "Изменить")}</button>}>
       <div className="row" style={{ alignItems: "baseline" }}><span className="t-num">{short(v.outstanding)}</span><span className="t-cap c3">/ {v.liabilityCap ? short(v.liabilityCap) : "∞"} · {p}%</span></div>
       <Meter value={v.outstanding} max={v.liabilityCap ?? 0} />
-      <div className="t-cap c3">{L("Қолданылмаған бірліктер сомасы. 90%-ға жеткенде жаңа пакет сатылмайды.", "Сумма неиспользованных единиц. При 90% новые пакеты не продаются.")}{v.monthlyRevenue ? ` ${L("Айлық табыс", "Месячная выручка")}: ${money(v.monthlyRevenue)}.` : ""}</div>
+      <div className="t-cap c3">{L("Қолданылмаған бірліктер сомасы. 100%-ға жеткенде жаңа пакет сатылмайды.", "Сумма неиспользованных единиц. При 100% новые пакеты не продаются.")}{v.monthlyRevenue ? ` ${L("Айлық табыс", "Месячная выручка")}: ${money(v.monthlyRevenue)}.` : ""}</div>
       {edit && <PinConfirm title={L("Міндеттеме шегі", "Лимит обязательств")} onClose={() => setEdit(false)} onConfirm={async (pin) => { await Adm.setRisk(v.id, n(rev), n(cap), pin); toast(L("Шек сақталды", "Лимит сохранён")); setEdit(false); onChange(); }}>
         <Field label={L("Айлық табыс, ₸", "Месячная выручка, ₸")}><input inputMode="numeric" value={rev} onChange={(e) => setRev(e.target.value.replace(/[^\d\s]/g, ""))} /></Field>
         <Field label={L("Қолмен шек, ₸ (бос — айлық табыстың %-ы)", "Ручной лимит, ₸ (пусто — % от выручки)")}><input inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value.replace(/[^\d\s]/g, ""))} /></Field>

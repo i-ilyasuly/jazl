@@ -184,7 +184,7 @@ export function purchaseRoutes(cfg: Config, db: Db) {
       const size = boughtUnits === o.units ? { units: boughtUnits, price: o.price } : ((o.sizes as Sizes) ?? []).find((x) => x.units === boughtUnits);
       const rules = (o.rules ?? {}) as { offPeak?: OffPeakT; planOnly?: boolean };
       const offPeak = p.offPeak ? rules.offPeak : undefined;
-      const autoRenewPrice = size ? (offPeak && rules.planOnly ? offPeakPrice(size.price, offPeak.pct) : size.price) : null;
+      const autoRenewPrice = size ? (p.offPeak && (!offPeak || !rules.planOnly) ? null : offPeak && rules.planOnly ? offPeakPrice(size.price, offPeak.pct) : size.price) : null;
       const autoRenewCard = p.autoRenewCard ? cardRows.find((cd) => cd.id === p.autoRenewCard) ?? null : null;
       return { ...packDto(p, o, v, rcs.find((x) => x.packId === p.id)), carriedIn, autoRenewCard, autoRenewPrice,
         extendLeft: Math.max(0, maxDays - Number(ext.find((x) => x.pack_id === p.id)?.d ?? 0)), rated: rt?.stars ?? null, usedAt: rt?.used_at ?? null,
@@ -240,8 +240,9 @@ export function purchaseRoutes(cfg: Config, db: Db) {
 
 type ReceiptRow = typeof receipts.$inferSelect;
 export function publicReceipt(rc: ReceiptRow, cfg: Config) {
+  const internalStatus = (rc.internal as { status?: { current?: string } } | null)?.status?.current ?? null;
   return { id: rc.id, no: receiptNo(rc.no), kind: rc.kind, total: rc.total, currency: rc.currency, createdAt: rc.createdAt, ...(rc.public as object),
-    verifyUrl: appUrl(cfg, `rc_${rc.no}`) };
+    ...(internalStatus ? { internalStatus } : {}), verifyUrl: appUrl(cfg, `rc_${rc.no}`) };
 }
 /** Duet 2 · 17 чек: ұсыныс суреті және пакеттің жалпы бірлігі (қалдық жолағы «3 / 4 донер» үшін). Чектің өзінде жоқ — пакеттен оқылады. */
 export async function receiptPack(db: Db, rc: ReceiptRow): Promise<{ photo: string | null; unitsTotal: number } | null> {
@@ -492,7 +493,7 @@ function packDto(p: PackRow, o: OfferRow, v: VenueRow, rc?: { id: string; no: nu
       preorder: snap?.preorder !== undefined ? Boolean(snap.preorder) : r.preorder !== false,
       extend: snap?.extend !== undefined ? Boolean(snap.extend) : r.extend !== false,
       ...(snap?.branches?.length ? { branches: snap.branches } : {}),
-      venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status,
+      venueSlug: v.slug, venueName: v.name, venueCity: v.city, venueStatus: v.status, acceptsPreorder: v.acceptsPreorder,
     } };
 }
 
@@ -603,10 +604,12 @@ export async function finalizePurchase(db: Db, cfg: Config, paymentId: string): 
       const renewOf = cl.renewOf ?? m.renewOf;
       const isAuto = Boolean(cl.auto || m.auto);
       if (!bulk && !body.gift && isAuto && renewOf && /^[0-9a-f-]{36}$/i.test(renewOf)) {
-        const oldRow = (await tx.execute(sql`select id, auto_renew_card, auto_renew_at from app.packs where id = ${renewOf}::uuid and user_id = ${user.id} for update`)).rows[0] as { id: string; auto_renew_card: string | null; auto_renew_at: Date | null } | undefined;
+        const oldRow = (await tx.execute(sql`select id, auto_renew, auto_renew_card, auto_renew_at,
+          exists(select 1 from app.payment_cards pc where pc.id = auto_renew_card and pc.user_id = ${user.id} and pc.removed_at is null) as card_ok
+          from app.packs where id = ${renewOf}::uuid and user_id = ${user.id} for update`)).rows[0] as { id: string; auto_renew: boolean; auto_renew_card: string | null; auto_renew_at: Date | null; card_ok: boolean } | undefined;
         if (oldRow) {
           await tx.execute(sql`update app.packs set renewed_to = ${pack.id} where id = ${oldRow.id}`);
-          if (oldRow.auto_renew_card) {
+          if (oldRow.auto_renew && oldRow.auto_renew_card && oldRow.card_ok) {
             await tx.execute(sql`update app.packs set auto_renew = true, auto_renew_card = ${oldRow.auto_renew_card}, auto_renew_at = ${oldRow.auto_renew_at} where id = ${pack.id}`);
           }
         }

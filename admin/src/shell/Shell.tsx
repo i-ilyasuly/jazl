@@ -148,7 +148,7 @@ function SearchBox({ venues }: { venues: { id: string; name: string; city: strin
     const s = q.trim().toLowerCase(); if (!s) return [];
     const secs = allItems().filter((x) => x.kk.toLowerCase().includes(s) || x.ru.toLowerCase().includes(s)).map((x) => ({ k: "s" + x.key, label: L(x.kk, x.ru), sub: L("Бөлім", "Раздел"), to: "/" + x.path }));
     const vs = venues.filter((v) => v.name.toLowerCase().includes(s) || v.city?.toLowerCase().includes(s)).slice(0, 6).map((v) => ({ k: v.id, label: v.name, sub: v.city, to: "/venues/" + v.id }));
-    return [...vs, ...secs, { k: "client", label: `«${q.trim()}»`, sub: L("Клиент, пакет, телефон", "Клиент, пакет, телефон"), to: "/clients?q=" + encodeURIComponent(q.trim()) }];
+    return [...vs, ...secs, { k: "client", label: `«${q.trim()}»`, sub: L("Клиент, пакет, чек №", "Клиент, пакет, № чека"), to: "/clients?q=" + encodeURIComponent(q.trim()) }];
   }, [q, venues, L]);
   const go = (to: string) => { nav(to); setQ(""); ref.current?.blur(); };
   return (
@@ -156,7 +156,7 @@ function SearchBox({ venues }: { venues: { id: string; name: string; city: strin
       <Search size={15} />
       <input ref={ref} value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
         onKeyDown={(e) => { if (e.key === "Enter" && found[0]) go(found[0].to); if (e.key === "Escape") { setQ(""); ref.current?.blur(); } }}
-        placeholder={L("Іздеу: мекеме, клиент, телефон…", "Поиск: заведение, клиент, телефон…")} aria-label={L("Іздеу", "Поиск")} />
+        placeholder={L("Іздеу: мекеме, клиент, чек №…", "Поиск: заведение, клиент, № чека…")} aria-label={L("Іздеу", "Поиск")} />
       <span className="kbd">⌘K</span>
       {focus && found.length > 0 && (
         <div className="menu" style={{ top: "calc(100% + 6px)", left: 0, right: 0 }}>

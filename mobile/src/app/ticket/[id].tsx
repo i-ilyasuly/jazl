@@ -81,13 +81,13 @@ export default function TicketScreen() {
   // Таңдау (соус…) орысша: ұсыныстың choices тізімінен
   const choiceText = useMemo(() => {
     if (!o?.choice) return '';
-    const chs = cat.data?.offers.find((x) => x.slug === o.offerSlug)?.details?.choices ?? [];
+    const chs = pack?.offer?.choices ?? cat.data?.offers.find((x) => x.slug === o.offerSlug)?.details?.choices ?? [];
     return Object.entries(o.choice).map(([key, v]) => {
       const ch = chs.find((x) => x.key === key);
       const i = ch ? ch.items.indexOf(v) : -1;
       return choiceItem(ch, i, lang) ?? v;
     }).join(' · ');
-  }, [o, cat.data, lang]);
+  }, [o, pack?.offer?.choices, cat.data, lang]);
 
   const lead = <NavCircle icon="x" size={14} strokePx={1.17 * k} label={t('Жабу')} onPress={close} testID="ticket-close" />;
   const help = (

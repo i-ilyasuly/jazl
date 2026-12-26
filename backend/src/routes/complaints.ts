@@ -63,7 +63,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
         }
       }
     }
-    await notify?.complaint(x.id);
+    await notify?.complaint(x.id, s.complaintHours);
     await notify?.adminComplaint(x.id, s.complaintHours);
     return c.json({ ok: true, complaint: { id: x.id, status: x.status }, extended, venuePaused: paused });
   });
@@ -72,6 +72,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.get("/venue/:venueId/complaints", async (c) => {
     const venueId = c.req.param("venueId");
     if (!(await staffOk(c.get("user").id, venueId))) return c.json({ ok: false, error: "forbidden" }, 403);
+    const s = await getSettings(db);
     const rows = (await db.execute(sql`select c.id, c.status, c.text, c.reason, c.reply, c.created_at, c.decided_at, u.first_name, u.last_name, o.title,
         coalesce(r.created_at, od.done_at, od.scheduled_at, od.created_at) as used_at,
         coalesce(r.units, case when od.id is not null then 1 else null end) as used_units,
@@ -81,7 +82,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
         id: string; status: string; text: string; reason: string | null; reply: string | null; created_at: Date; decided_at: Date | null; first_name: string; last_name: string | null; title: string; used_at: Date | null; used_units: number | null; unit_price: number }[];
     return c.json({ ok: true, complaints: rows.map((x) => ({ id: x.id, status: x.status, text: x.text, reason: x.reason, reply: x.reply, at: x.created_at, decidedAt: x.decided_at,
       customer: short(x.first_name, x.last_name), offer: x.title.split(" · ")[0], usedAt: x.used_at, units: x.used_units ?? 1, amount: x.unit_price * (x.used_units ?? 1),
-      dueAt: new Date(new Date(x.created_at).getTime() + 24 * 3600_000) })) });
+      dueAt: new Date(new Date(x.created_at).getTime() + s.complaintHours * 3600_000) })) });
   });
 
   // Мекеме: қайтару (бірлік пакетке оралады) не қайтармау (жауабымен)

@@ -80,7 +80,10 @@ d("C мекеме бөлімі", () => {
     expect((await json(post("/v1/redeem", { packId: p, qr: s.payload, units: 2, idempotencyKey: key() }, 710)))).toMatchObject({ ok: true, left: 2 });
     const st = await json(get(`/v1/venue/qr/${s.id}`, 702));
     expect(st).toMatchObject({ status: "paid", paid: { units: 2, left: 2, total: 4, extra: 500 } });
-    expect(st.paid.venueAmount).toBe(Math.round(st.paid.amount * 0.9));
+    expect(st.paid.amount).toBeUndefined();
+    expect(st.paid.venueAmount).toBeUndefined();
+    const stOwner = await json(get(`/v1/venue/qr/${s.id}`, 701));
+    expect(stOwner.paid.venueAmount).toBe(Math.round(stOwner.paid.amount * 0.9));
     // QR мен код әр 30 с бірге жаңарады
     const s3 = (await json(post("/v1/venue/qr", { branchId, offerId: donerId, units: 1 }, 702))).session;
     await dbh.pool.query("update app.qr_sessions set code_exp = now() - interval '1 second' where id = $1", [s3.id]);

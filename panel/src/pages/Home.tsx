@@ -33,7 +33,7 @@ export function Home() {
         <>
           <div className="card stats">
             <div><span className="t-label">{cashier ? L("Менің бүгінгі қолдануым", "Мои использования сегодня") : L("Бүгінгі қолдану", "Использований сегодня")}</span><span className="t-num-xl">{num(cashier ? d.cashierToday : d.today)}</span>{!cashier && <Delta v={pct(d.today, d.yesterday)} />}</div>
-            <div><span className="t-label">{L("Бүгінгі табыс", "Доход сегодня")}</span><span className="t-num-xl">{money(cashier ? d.cashierRevenue : d.revenueToday)}</span>{!cashier && <span className="t-cap c3">{L("Кеше", "Вчера")}: {money(d.revenueYesterday)}</span>}</div>
+            {!cashier && <div><span className="t-label">{L("Бүгінгі табыс", "Доход сегодня")}</span><span className="t-num-xl">{money(d.revenueToday ?? 0)}</span><span className="t-cap c3">{L("Кеше", "Вчера")}: {money(d.revenueYesterday ?? 0)}</span></div>}
             <div><span className="t-label">{L("Белсенді пакеттер", "Активные пакеты")}</span><span className="t-num-xl">{num(d.activePacks)}</span><span className="t-cap c3">{L("Клиенттерде", "У клиентов")}: {num(d.unitsLeft)} {L("бірлік", "ед.")}</span></div>
             <div><span className="t-label">{L("Ашық тапсырыс", "Открытых заказов")}</span><span className="t-num-xl">{num(counts?.ordersOpen ?? 0)}</span>{d.record ? <span className="t-cap c3">{L("Рекорд күн", "Рекордный день")}: {num(d.record)}</span> : null}</div>
           </div>
@@ -44,7 +44,7 @@ export function Home() {
                 <Bars values={d.series} labels={days.map(label)} height={160} />
               </Card>
               <Card pad={false} title={L("Соңғы қолданулар", "Последние использования")} extra={<Link to="/history" className="btn ghost s">{L("Барлығы", "Все")}<ArrowRight size={14} /></Link>}>
-                {d.recent.length ? <UseTable rows={d.recent} /> : <Empty title={L("Бүгін әлі қолдану жоқ", "Сегодня ещё нет использований")} text={L("Клиент QR көрсеткенде не тапсырыс бергенде осында шығады.", "Появятся, когда клиент покажет QR или сделает заказ.")} />}
+                {d.recent.length ? <UseTable rows={d.recent} showMoney={!cashier} /> : <Empty title={L("Бүгін әлі қолдану жоқ", "Сегодня ещё нет использований")} text={L("Клиент QR көрсеткенде не тапсырыс бергенде осында шығады.", "Появятся, когда клиент покажет QR или сделает заказ.")} />}
               </Card>
             </div>
             <div className="col" style={{ gap: 20 }}>
@@ -85,12 +85,12 @@ function Attention({ to, icon, n, kk, ru, tone }: { to: string; icon: React.Reac
   );
 }
 
-export function UseTable({ rows, onCancel }: { rows: Use[]; onCancel?: (u: Use) => void }) {
+export function UseTable({ rows, onCancel, showMoney = true }: { rows: Use[]; onCancel?: (u: Use) => void; showMoney?: boolean }) {
   const L = useL();
   return (
     <div style={{ overflowX: "auto" }}>
       <table className="table">
-        <thead><tr><th>{L("Уақыты", "Время")}</th><th>{L("Клиент", "Клиент")}</th><th>{L("Ұсыныс", "Предложение")}</th><th className="hide-m">{L("Филиал", "Филиал")}</th><th className="hide-m">{L("Тәсілі", "Способ")}</th><th className="num">{L("Мекемеге", "Заведению")}</th>{onCancel && <th />}</tr></thead>
+        <thead><tr><th>{L("Уақыты", "Время")}</th><th>{L("Клиент", "Клиент")}</th><th>{L("Ұсыныс", "Предложение")}</th><th className="hide-m">{L("Филиал", "Филиал")}</th><th className="hide-m">{L("Тәсілі", "Способ")}</th><th className="num">{showMoney ? L("Мекемеге", "Заведению") : L("Күйі", "Статус")}</th>{onCancel && <th />}</tr></thead>
         <tbody>{rows.map((u) => (
           <tr key={u.id} style={u.cancelled ? { opacity: 0.55 } : undefined}>
             <td className="t-mono">{hm(u.at)}<div className="t-cap c3">{dayMonth(u.at)}</div></td>
@@ -98,7 +98,7 @@ export function UseTable({ rows, onCancel }: { rows: Use[]; onCancel?: (u: Use) 
             <td><div style={{ maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.title}</div><div className="t-cap c3">{u.units} {L("бірлік", "ед.")}</div></td>
             <td className="hide-m c2 t-s">{u.branch}</td>
             <td className="hide-m">{u.kind === "scan" ? <Chip>QR</Chip> : <Chip tone="blue">{L("Тапсырыс", "Заказ")} №{u.orderNo}</Chip>}</td>
-            <td className="num">{u.cancelled ? <Chip tone="red">{L("Болдырылмады", "Отменено")}</Chip> : money(u.venueAmount)}</td>
+            <td className="num">{u.cancelled ? <Chip tone="red">{L("Болдырылмады", "Отменено")}</Chip> : showMoney && u.venueAmount != null ? money(u.venueAmount) : <Chip tone="green">{L("Өтті", "Прошло")}</Chip>}</td>
             {onCancel && <td className="num">{u.canCancel && !u.cancelled && <button className="btn danger s" onClick={() => onCancel(u)}>{L("Болдырмау", "Отменить")}</button>}</td>}
           </tr>
         ))}</tbody>

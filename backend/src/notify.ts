@@ -375,15 +375,16 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         `✅ Used: ${x.name} · ${x.units} ${unitEn(x.unit_name || "дана", x.units)}. ${x.left} ${unitEn(x.unit_name || "дана", x.left)} left in your pack. Receipt ${receiptNo}.`) });
     }),
 
-    /** ⚠️ Жаңа шағым → иесі мен басқарушы (24 сағат ішінде жауап) */
-    complaint: (id: string) => safe("complaint", async () => {
+    /** ⚠️ Жаңа шағым → иесі мен басқарушы (complaintHours ішінде жауап) */
+    complaint: (id: string, hours?: number) => safe("complaint", async () => {
       const [x] = await rows<{ venue_id: string; reason: string | null; created_at: Date; used_at: Date | null }>(sql`
         select c.venue_id, c.reason, c.created_at, coalesce(r.created_at, od.done_at, od.scheduled_at, od.created_at) as used_at
         from app.complaints c left join app.redemptions r on r.id = c.redemption_id left join app.orders od on od.id = c.order_id where c.id = ${id}`);
       if (!x) return;
+      const h = hours ?? (await getSettings(db)).complaintHours;
       const reason = x.reason === "refused" ? { kk: "мекеме қабылдамады", ru: "заведение не приняло" } : { kk: (x.reason ?? "шағым").toLowerCase(), ru: (x.reason ?? "жалоба").toLowerCase() };
       const used = x.used_at ? whenL(new Date(x.used_at)) : null;
-      await sendAll(await staff(x.venue_id, ["owner", "manager"]), { audience: "venue", venueId: x.venue_id, text: L(`⚠️ Жаңа шағым: ${reason.kk}${used ? ` (${used.kk})` : ""}. 24 сағат ішінде жауап беріңіз.`, `⚠️ Новая жалоба: ${reason.ru}${used ? ` (${used.ru})` : ""}. Ответьте в течение 24 часов.`), button: { text: L("Қарау", "Посмотреть"), start: `vc_${id}` } });
+      await sendAll(await staff(x.venue_id, ["owner", "manager"]), { audience: "venue", venueId: x.venue_id, text: L(`⚠️ Жаңа шағым: ${reason.kk}${used ? ` (${used.kk})` : ""}. ${h} сағат ішінде жауап беріңіз.`, `⚠️ Новая жалоба: ${reason.ru}${used ? ` (${used.ru})` : ""}. Ответьте в течение ${h} часов.`), button: { text: L("Қарау", "Посмотреть"), start: `vc_${id}` } });
     }),
 
     /** Клиентке: шағымға жауап */
@@ -725,6 +726,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         const fresh = await rows<{ id: string; tg: string; uid?: string; venue: string }>(sql`
           update app.packs p set prior_asked_at = now() from app.offers f, app.venues v, app.users u
           where f.id = p.offer_id and v.id = f.venue_id and u.id = p.user_id and p.prior_asked_at is null and p.prior_visit is null
+            and u.telegram_id is not null and u.deleted_at is null
             and p.status in ('active', 'used') and p.source = 'purchase' and p.price_paid > 0
             and p.created_at between now() - interval '6 hours' and now() - interval '10 minutes'
             and coalesce((u.notify->>'offers')::boolean, true)
@@ -848,7 +850,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
         const list = await rows<{ offer_id: string; slug: string; title: string; title_ru: string | null; title_en: string | null; venue: string; tg: string | null; uid: string; notify: Partial<typeof clientPrefDefaults> | null }>(sql`
           select f.id as offer_id, f.slug, f.title, f.title_ru, f.title_en, v.name as venue, u.telegram_id as tg, u.id as uid, u.notify
           from app.venue_follows x join app.venues v on v.id = x.venue_id join app.offers f on f.venue_id = v.id join app.users u on u.id = x.user_id
-          where f.status = 'active' and f.created_at > x.created_at and f.created_at > now() - interval '14 days' and u.deleted_at is null
+          where v.status = 'active' and f.status = 'active' and f.created_at > x.created_at and f.created_at > now() - interval '14 days' and u.deleted_at is null
             and not exists (select 1 from app.notify_log l where l.key = 'fol:' || f.id || ':' || u.id) limit 500`);
         for (const x of list) {
           if (!({ ...clientPrefDefaults, ...(x.notify ?? {}) }).offers || !(await once(`fol:${x.offer_id}:${x.uid}`))) continue;

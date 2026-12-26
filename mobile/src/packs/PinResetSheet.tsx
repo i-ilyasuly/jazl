@@ -212,7 +212,7 @@ export function PinResetSheet({ open, onClose, onReset }: { open: boolean; onClo
           <View style={{ gap: z(10) }}>
             {canTg ? <OptionRow testID="pin-reset-opt-tg" icon="gChat" title={t('Telegram арқылы')} sub={tg.official ? t('Telegram аккаунтыңызды растау') : t('Ботта аккаунтыңызды растау')} disabled={busy || tg.busy} z={z} onPress={() => void startTelegram()} /> : null}
             {canGoogle ? <OptionRow testID="pin-reset-opt-google" icon="gShield" title={t('Google арқылы')} sub={t('Байланған Google аккаунтын растау')} disabled={busy || google.busy} z={z} onPress={() => void runGoogle()} /> : null}
-            <OptionRow testID="pin-reset-opt-support" icon="info" title={t('Қолдау қызметіне жазу')} sub={t('Өзге тәсіл қолжетімсіз болса, көмектесеміз')} disabled={busy} z={z} onPress={() => void Linking.openURL(supportUrl)} />
+            <OptionRow testID="pin-reset-opt-support" icon="info" title={t('Қолдау қызметіне жазу')} sub={t('Өзге тәсіл қолжетімсіз болса, көмектесеміз')} disabled={busy} z={z} onPress={() => { const u = /^(https?:|tg:)\/\//i.test(supportUrl) ? supportUrl : SUPPORT_BOT; void Linking.openURL(u).catch(() => undefined); }} />
           </View>
         )}
 

@@ -22,11 +22,12 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useAppConfig } from '@/auth/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { almaty, branchOpenStatus, closedText, fmtKm, isOpen, type OfferVM } from '@/catalog/model';
+import { almaty, branchOpenStatus, closedText, fmtKm, isOpen, timeUntilText, type OfferVM } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
 import { content, decimal, money, useT } from '@/i18n';
+import { SUPPORT_BOT } from '@/lib/links';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -87,10 +88,10 @@ export default function VenueScreen() {
   const offers = useMemo(() => (model?.offers ?? []).filter((o) => o.venueSlug === slug), [model, slug]);
   const follows = useQuery({ queryKey: ['follows'], queryFn: () => api.get<{ items: { slug: string }[] }>('/v1/follows').then((r) => r.items.map((x) => x.slug)), enabled: status === 'signedIn' });
   const reviews = useQuery({
-    queryKey: ['venue-reviews', slug, offers.map((o) => o.slug).join(',')],
-    queryFn: async () => (await Promise.all(offers.map((o) => api.get<{ reviews: Review[] }>(`/v1/catalog/reviews?offer=${o.slug}`, { auth: false }))))
-      .flatMap((r) => r.reviews).filter((r) => r.text?.trim()).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20),
-    enabled: offers.length > 0,
+    queryKey: ['venue-reviews', slug],
+    queryFn: () => api.get<{ reviews: Review[] }>(`/v1/catalog/reviews?venue=${encodeURIComponent(slug)}`, { auth: false })
+      .then((r) => r.reviews.filter((x) => x.text?.trim()).slice(0, 20)),
+    enabled: Boolean(v),
   });
   const [tab, setTab] = useState<Tab>('offers');
   const [ask, setAsk] = useState(false);
@@ -142,7 +143,7 @@ export default function VenueScreen() {
     } catch { toast(t('Сақталмады. Қайталап көріңіз'), 'error'); }
   };
   const onFollow = () => { if (!requireAuth()) return; if (following) void setFollow(false); else setAsk(true); };
-  const support = cfg.data?.support?.telegram;
+  const support = cfg.data?.support?.telegram ?? SUPPORT_BOT;
 
   // «Ең көп алынады» — ең көп сатылған ұсыныс (мекемеде бірнеше ұсыныс болса ғана)
   const topSlug = offers.length > 1 ? offers.reduce((a, b) => (b.sold > a.sold ? b : a)).slug : null;
@@ -197,7 +198,7 @@ export default function VenueScreen() {
               {v.rating ? <Text type="bodyStrong">{`★ ${decimal(v.rating)}`}</Text> : null}
               {v.rating || meta.length ? <Text type="caption" color="ink2">{[v.rating ? `(${v.reviewsCount})` : null, ...meta].filter(Boolean).join(' · ') + (open != null ? ' ·' : '')}</Text> : null}
               {open != null ? <Text type="caption" color={open ? 'success' : 'dDanger'}>{open ? t('Ашық') : (closedText(branch!, lang) ?? t('Жабық'))}</Text> : null}
-              {open && ht.is247 ? <Text type="caption" color="ink2">24/7</Text> : open && ht.closes ? <Text type="caption" color="ink2">{tt('{0}-ге дейін', [ht.closes])}</Text> : null}
+              {open && ht.is247 ? <Text type="caption" color="ink2">24/7</Text> : open && ht.closes ? <Text type="caption" color="ink2">{timeUntilText(ht.closes, lang)}</Text> : null}
             </View>
           </View>
 
@@ -230,7 +231,7 @@ export default function VenueScreen() {
           {tab === 'offers' ? (
             <>
               {offers.map((o) => <VenueOffer key={o.slug} o={o} top={o.slug === top} totalBranches={v.branches.length} />)}
-              {v.branches.length > 1 && offers.every((o) => !o.branches?.length || o.branches.length >= v.branches.length) ? (
+              {v.branches.length > 1 && offers.length > 0 && offers.every((o) => !o.branches?.length || o.branches.length >= v.branches.length) ? (
                 <Pressable testID="venue-branches" onPress={() => setTab('about')} accessibilityRole="button" scaleTo={0.98} style={[S.note, { backgroundColor: c.dSurface }]}>
                   <Text type="caption" style={{ flex: 1 }}>{v.branches.length === 2 ? t('Пакет екі филиалда да жарамды') : tt('Пакет барлық {0} филиалда жарамды', [v.branches.length])}</Text>
                   <Text type="caption" color="accentInk">{`${t('Филиалдар')} ›`}</Text>
@@ -244,7 +245,7 @@ export default function VenueScreen() {
               <ListGroup>
                 {ht.schedule ? <ListRow icon="gClock" title={t('Жұмыс кестесі')} subtitle={ht.schedule} /> : null}
                 {phone ? <ListRow icon="gPhone" title={phone} subtitle={t('Қоңырау')} onPress={call} /> : null}
-                {support ? <ListRow icon="gChat" title={t('Мәселе туралы жазу')} onPress={() => void Linking.openURL(/^(https?:|tg:)\/\//i.test(support) ? support : `https://t.me/${support.replace(/^@/, '')}`)} /> : null}
+                <ListRow icon="gChat" title={t('Мәселе туралы жазу')} onPress={() => void Linking.openURL(/^(https?:|tg:)\/\//i.test(support) ? support : `https://t.me/${support.replace(/^@/, '')}`).catch(() => undefined)} />
               </ListGroup>
               <ListGroup title={v.branches.length > 1 ? tt('Барлық филиалдар · {0}', [v.branches.length]).toUpperCase() : t('Мекенжай').toUpperCase()}>
                 {v.branches.map((b) => (

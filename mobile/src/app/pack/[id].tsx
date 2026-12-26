@@ -146,7 +146,7 @@ function PackPage({ k }: { k: number }) {
   const renewOn = renewSet ?? Boolean(pack.autoRenew);
   const offerActive = !pack.offer || (pack.offer.status === 'active' && (!pack.offer.venueStatus || pack.offer.venueStatus === 'active'));
   const card = cards.data?.[0];
-  const renewCard = renewOn ? (pack.autoRenewCard ?? card) : card;
+  const renewCard = renewOn ? (renewSet === true && !pack.autoRenew ? card : pack.autoRenewCard ?? null) : card;
   const renewPrice = pack.autoRenewPrice ?? vm.price;
   const toggleRenew = async (on: boolean) => {
     if (on && !offerActive) { toast(t('Бұл ұсыныс қазір жабық — автожаңартуды қосу мүмкін емес'), 'error'); return; }
@@ -544,6 +544,11 @@ function History({ events, unitWord, loading }: { events: PackEvent[] | undefine
       case 'order': return tt('Тапсырыс · {0} {1}', [n, unitWord(n)]);
       case 'plan': return tt('Жоспарланды · {0} {1}', [n, unitWord(n)]);
       case 'cancel': return t('Бас тартылды — бірлік қайтты');
+      case 'use_cancelled': return tt('Қолдану болдырылмады · {0} {1} қайтты', [n, unitWord(n)]);
+      case 'refund': return t('Ақша қайтарылды');
+      case 'carry_out': return tt('Келесі пакетке {0} {1} көшті', [n, unitWord(n)]);
+      case 'complaint_refund': case 'admin_refund': return tt('{0} {1} қайтарылды', [n, unitWord(n)]);
+      case 'auto_renew_off': return t('Автожаңарту өшірілді');
       case 'extend': return e.days ? tt('Мерзімі {0} күнге ұзартылды', [e.days]) : t('Мерзімі ұзартылды');
       case 'carry_in': return tt('Алдыңғы пакеттен {0} {1} көшті', [n, unitWord(n)]);
       default: return null;

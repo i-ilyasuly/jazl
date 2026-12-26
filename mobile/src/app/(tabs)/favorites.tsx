@@ -16,13 +16,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, FadeOut, LinearTransition, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { nameOf } from '@/catalog/model';
+import { inCity, isOfferSaleExpired, isOfferSoldOut, nameOf } from '@/catalog/model';
 import { useAuth } from '@/auth/AuthProvider';
-import { useCatalogModel } from '@/catalog/api';
+import { useCatalog, useCatalogModel } from '@/catalog/api';
 import { useFavorites as useFavSet, useToggleFavorite } from '@/catalog/favorites';
 import type { OfferVM } from '@/catalog/model';
 import { OfferCard, photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
+import { useCity } from '@/location/city';
 import { useFavorites } from '@/profile/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -48,9 +49,11 @@ export default function Favorites() {
   const S = useScaled(base);
   const z = (n: number) => sc(n, k);
   const { status, requireAuth } = useAuth();
+  const [city] = useCity();
   const q = useFavorites();
   const favSet = useFavSet();
   const toggleFav = useToggleFavorite();
+  const cat = useCatalog();
   const { model } = useCatalogModel();
   const [tab, setTab] = useState<Tab>('on');
   const [sort, setSort] = useState<Sort>('new');
@@ -58,17 +61,17 @@ export default function Favorites() {
   const live = useMemo(() => {
     const by = new Map((model?.offers ?? []).map((o) => [o.slug, o] as const));
     const list = items.map((x) => by.get(x.slug)).filter((o): o is OfferVM => Boolean(o));
-    if (sort === 'cheap') list.sort((a, b) => a.unitPrice - b.unitPrice);
-    if (sort === 'near') list.sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9));
+    if (sort === 'cheap') list.sort((a, b) => a.price - b.price || a.order - b.order);
+    if (sort === 'near') list.sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9) || a.order - b.order);
     return list;
   }, [items, model, sort]);
   const ended = items.filter((x) => !live.some((o) => o.slug === x.slug));
   const total = items.length;
   const guest = status !== 'signedIn';
-  const loading = !guest && q.isLoading && !q.data;
+  const loading = !guest && ((q.isLoading && !q.data) || (!model && cat.isLoading));
   const blank = !loading && (guest || !total);
-  // «Сізге ұнауы мүмкін»: ең көп алынған екі ұсыныс (тең болса — каталогтағы реті)
-  const picks = useMemo(() => [...(model?.offers ?? [])].sort((a, b) => b.sold - a.sold || a.order - b.order).slice(0, 2), [model]);
+  // «Сізге ұнауы мүмкін»: тек таңдалған қаладағы ең көп алынған екі ұсыныс (Option A, 47-құжат №31)
+  const picks = useMemo(() => [...inCity(model?.offers ?? [], city)].sort((a, b) => b.sold - a.sold || a.order - b.order).slice(0, 2), [model, city]);
   // Үлкен тақырып (анимация №2, Патша 2026-12-01): айналдырғанда 30 → ~19 пт-ке кішірейеді (iOS large title), астында жұқа сызық шығады
   const y = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { y.set(e.contentOffset.y); });
@@ -137,16 +140,20 @@ export default function Favorites() {
               </>
             ) : (
               <View style={S.list}>
-                {ended.map((x) => (
-                  <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[S.ended, { backgroundColor: c.cell }]}>
-                    <View style={[S.pic, { backgroundColor: c[photoBg[x.venue.kind]] }]}>{x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-                    <View style={{ flex: 1, gap: z(2) }}>
-                      <Text type="bodyStrong" color="ink2" numberOfLines={1}>{nameOf(x, lang)}</Text>
-                      <Text type="caption" color="ink3" numberOfLines={1}>{`${x.venue.name} · ${money(x.price)}`}</Text>
-                    </View>
-                    <Text type="micro" color="ink3">{t('Аяқталды')}</Text>
-                  </Pressable>
-                ))}
+                {ended.map((x) => {
+                  const raw = cat.data?.offers.find((o) => o.slug === x.slug);
+                  const soldOut = Boolean(raw && raw.status === 'active' && !isOfferSaleExpired(raw) && isOfferSoldOut(raw));
+                  return (
+                    <Pressable key={x.slug} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: x.slug } })} style={[S.ended, { backgroundColor: c.cell }]}>
+                      <View style={[S.pic, { backgroundColor: c[photoBg[x.venue.kind]] }]}>{x.photo ? <Image source={{ uri: x.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
+                      <View style={{ flex: 1, gap: z(2) }}>
+                        <Text type="bodyStrong" color="ink2" numberOfLines={1}>{nameOf(x, lang)}</Text>
+                        <Text type="caption" color="ink3" numberOfLines={1}>{`${x.venue.name} · ${money(x.price)}`}</Text>
+                      </View>
+                      <Text type="micro" color={soldOut ? 'warning' : 'ink3'}>{soldOut ? t('Осы айға таусылды') : t('Аяқталды')}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
           </FadeSwap>

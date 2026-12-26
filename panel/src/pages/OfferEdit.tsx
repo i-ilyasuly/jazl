@@ -49,6 +49,10 @@ const fromOffer = (o: OfferFull): Form => ({ title: o.title, titleRu: o.titleRu 
 
 const portionOf = (f: Form) => { const v = Number(f.portion.replace(",", ".")); return v > 0 && v <= 100_000 ? { value: v, unit: f.portionUnit } : null; };
 
+export function discountPct(price: number, total: number): number {
+  return total > 0 ? Math.floor(((total - price) * 100) / total) : 0;
+}
+
 export default function OfferEdit() {
   const { id } = useParams();
   const vid = useCurrent()!.venue.id;
@@ -76,14 +80,15 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   const rule = <K extends keyof OfferRules>(k: K, v: OfferRules[K]) => setF((x) => ({ ...x, rules: { ...x.rules, [k]: v } }));
   useEffect(() => { document.title = (offer ? offer.title : L("Жаңа ұсыныс", "Новое предложение")) + " · Medeo Бизнес"; }, [offer, L]);
 
-  const disc = (s: Size) => (f.regularUnitPrice && s.units ? Math.round((1 - s.price / (s.units * f.regularUnitPrice)) * 100) : 0);
+  const disc = (s: Size) => discountPct(s.price, s.units * f.regularUnitPrice);
   const problems = useMemo(() => {
     const p: string[] = [];
     if (f.title.trim().length < 2) p.push(L("Атауын жазыңыз", "Укажите название"));
     if (f.title.length > 32) p.push(errText("title_long"));
     if (!f.regularUnitPrice) p.push(L("Бір бірліктің әдеттегі бағасын жазыңыз", "Укажите обычную цену за единицу"));
     if (f.sizes.some((s) => s.units < MIN_UNITS || s.price < 100)) p.push(L(`Әр көлем кемінде ${MIN_UNITS} бірлік, бағасы кемінде 100 ₸`, `Каждый объём — от ${MIN_UNITS} ед., цена от 100 ₸`));
-    if (draft && f.sizes.some((s) => disc(s) < 10)) p.push(errText("low_discount"));
+    if (f.validDays < 7 || f.validDays > 365) p.push(L("Жарамдылық мерзімі 7–365 күн болуы керек", "Срок действия должен быть 7–365 дней"));
+    if (draft && f.regularUnitPrice && f.sizes.some((s) => s.units > 0 && s.price > Math.floor(s.units * f.regularUnitPrice * 0.9))) p.push(errText("low_discount"));
     const bad = fromChoices(f.choices).map(choiceProblem).find(Boolean);
     if (bad) p.push({ title: L("Таңдау тобының атауын жазыңыз", "Укажите название группы выбора"), count: L("Әр таңдауда 2–8 нұсқа болуы керек (үтірмен)", "В каждом выборе должно быть 2–8 вариантов (через запятую)"), long: L("Таңдаудың әр нұсқасы 40 таңбадан аспасын", "Каждый вариант выбора — не длиннее 40 символов"), same: L("Таңдау нұсқалары қайталанбасын", "Варианты выбора не должны повторяться"),
       ru: L("Таңдаудың орысша нұсқаларының саны қазақшасымен тең болсын", "Число вариантов на русском должно совпадать с казахскими"), en: L("Таңдаудың ағылшынша нұсқаларының саны қазақшасымен тең болсын", "Число вариантов на английском должно совпадать с казахскими") }[bad]);
@@ -116,7 +121,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
     if (hair && !consent) { setNotes([{ code: "consent_needed", text: L("Шаштараз суретінде адам болса, оның келісімін растаңыз.", "Для барбершопа подтвердите согласие человека на фото.") }]); return; }
     setNotes([]); setUploading(true);
     try {
-      const r = await V.offerPhoto(vid, file, { consent, cover: f.photos.length === 0, title: f.title.trim() || undefined });
+      const r = await V.offerPhoto(vid, file, { consent, cover: true, title: f.title.trim() || undefined, category: f.category || undefined });
       set("photos", [...f.photos, r.url].slice(0, MAX_PHOTOS));
       const list = r.warnings.map((w) => ({ code: w.code, text: L(w.kk, w.ru) }));
       if (r.status === "review" && !list.length) list.push({ code: "checking", text: L("Сурет тексеріліп жатыр. Нәтижесін жақында хабарлаймыз.", "Фото на проверке. Скоро сообщим результат.") });
@@ -284,7 +289,7 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
             {hair && <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Қызмет ұзақтығы", "Длительность услуги")}</div><div className="t-cap c3">{L("Бос емес уақыт осымен саналады. Бос — 30 минут", "По ней считается занятое время. Пусто — 30 минут")}</div></div>
               <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.minutes || ""} onChange={(e) => set("minutes", Math.min(480, Number(e.target.value.replace(/\D/g, "")) || 0))} aria-label={L("Минут", "Минут")} /><span className="t-cap c3">{L("мин", "мин")}</span></div></div>}
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Айлық сату шегі", "Лимит продаж в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>
-              <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.monthlyLimit ?? ""} onChange={(e) => rule("monthlyLimit", Number(e.target.value.replace(/\D/g, "")) || null)} aria-label={L("Айлық шек", "Лимит в месяц")} /></div></div>
+              <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.monthlyLimit ?? ""} onChange={(e) => rule("monthlyLimit", Math.min(100_000, Number(e.target.value.replace(/\D/g, "")) || 0) || null)} aria-label={L("Айлық шек", "Лимит в месяц")} /></div></div>
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Бір адамға айына", "На одного в месяц")}</div><div className="t-cap c3">{L("Бос — шексіз", "Пусто — без лимита")}</div></div>
               <div className="input" style={{ width: 110, minHeight: 34 }}><input inputMode="numeric" value={f.rules.perUserLimit ?? ""} onChange={(e) => rule("perUserLimit", Math.min(100, Number(e.target.value.replace(/\D/g, "")) || 0) || null)} aria-label={L("Бір адамға", "На одного")} /></div></div>
             <div className="setting"><div className="grow"><div className="t-s t-strong">{L("Сатылым соңы", "Окончание продаж")}</div><div className="t-cap c3">{L("Бос — мерзімсіз", "Пусто — бессрочно")}</div></div>
@@ -318,6 +323,7 @@ function PriceModal({ vid, offerId, size, regular, onClose, onDone }: { vid: str
   const [err, setErr] = useState<string | null>(null);
   const { busy, run } = useAction();
   const p = Number(v) || 0;
+  const pctVal = discountPct(p, size.units * regular);
   const go = () => run(async () => {
     setErr(null);
     try { await V.offerPrice(vid, offerId, size.units, p, confirm); onDone(); }
@@ -327,7 +333,7 @@ function PriceModal({ vid, offerId, size, regular, onClose, onDone }: { vid: str
     <Modal title={L(`Бағаны өзгерту · ${size.units} бірлік`, `Изменить цену · ${size.units} ед.`)} onClose={onClose}
       footer={<><button className="btn ghost" onClick={onClose}>{L("Болдырмау", "Отмена")}</button><button className="btn primary" disabled={busy || p < 100} onClick={go}>{confirm ? L("Растап, сақтау", "Подтвердить и сохранить") : L("Сақтау", "Сохранить")}</button></>}>
       <div className="t-s c2">{L("Жаңа баға тек жаңа пакеттерге қолданылады. Бұрын сатылғандары өзгермейді.", "Новая цена действует только для новых пакетов. Проданные не меняются.")}</div>
-      <Field label={L("Жаңа баға, ₸", "Новая цена, ₸")} hint={regular ? L(`Жеңілдік: ${Math.round((1 - p / (size.units * regular)) * 100)}%`, `Скидка: ${Math.round((1 - p / (size.units * regular)) * 100)}%`) : undefined} error={err}>
+      <Field label={L("Жаңа баға, ₸", "Новая цена, ₸")} hint={regular ? L(`Жеңілдік: ${pctVal}%`, `Скидка: ${pctVal}%`) : undefined} error={err}>
         <input autoFocus inputMode="numeric" value={v} onChange={(e) => { setV(e.target.value.replace(/\D/g, "")); setConfirm(false); }} />
       </Field>
     </Modal>

@@ -59,7 +59,7 @@ export default function PayResultScreen() {
   useEffect(() => {
     if (!paid || handled.current) return;
     handled.current = true;
-    for (const k of ['packs', 'bonus', 'gifts', 'purchases', 'cards', 'pack-events']) {
+    for (const k of ['packs', 'bonus', 'bonus-full', 'gifts', 'purchases', 'cards', 'pack-events', 'catalog', 'savings']) {
       void qc.invalidateQueries({ queryKey: [k] });
     }
     const pushTm = setTimeout(() => void askPush(), 1200);

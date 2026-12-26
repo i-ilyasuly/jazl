@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAppConfig } from '@/auth/api';
 import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useLocation } from '@/location/LocationProvider';
@@ -32,13 +33,14 @@ import type { Seg } from '@/catalog/types';
 import { content, decimal, money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { track } from '@/lib/track';
 import { HeartPop } from '@/ui/HeartPop';
 import { FlowMoney } from '@/ui/FlowMoney';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack } from '@/offer/parts';
 import { Accordion, Contents, genitive, HelpCard, Place, SaveCard, Section, Steps, VenuePacks } from '@/offer/v2';
-import { activePacks, carryUnits, daysLeft, usePacks } from '@/packs/api';
+import { activePacks, carryUnits, daysLeft, useOrders, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsV2, type ReviewsData } from '@/offer/Reviews';
 import { choiceItems, choiceTitle } from '@/packs/Choice';
 import { BuySheet } from '@/purchase/BuySheet';
@@ -85,7 +87,12 @@ export default function OfferScreen() {
   const venue = cat.data?.venues.find((v) => v.slug === raw?.venueSlug);
   const vm = model?.offers.find((o) => o.slug === slug) ?? (raw && venue ? buildOfferVM(raw, venue, lang, coords) : undefined);
   const packs = usePacks();
+  const orders = useOrders();
+  const supportUrl = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
   const mine = activePacks(packs.data).find((p) => p.offerSlug === slug);
+  const busyPackIds = useMemo(() => new Set((orders.data ?? []).filter((o) => ['sent', 'accepted', 'ready'].includes(o.status)).map((o) => o.packId)), [orders.data]);
+  const carryFrom = mine && !busyPackIds.has(mine.id) && !mine.offPeak ? mine.id : undefined;
+  const carryEligiblePacks = useMemo(() => (packs.data ?? []).filter((p) => !busyPackIds.has(p.id)), [packs.data, busyPackIds]);
   const giftsOn = useFeature('gifts');
   const bonusOn = useFeature('bonus');
   const extendOn = useFeature('extendFree');
@@ -252,7 +259,7 @@ export default function OfferScreen() {
     ) },
   ];
   const fav = favs.has(slug);
-  const left = carryUnits(packs.data, slug, mine?.id, now); // қайта алса, жаңа пакетке көшетін бірлік
+  const left = carryUnits(carryEligiblePacks, slug, carryFrom, now); // қайта алса, жаңа пакетке көшетін бірлік
   const shareIt = () => { void Share.share({ message: `${vm.name} — ${vm.venueName}, ${money(size.price)}\n${API_BASE}/o/${slug}` }).catch(() => undefined); };
   const directions = () => {
     if (!branch?.lat || !branch.lng) return;
@@ -408,7 +415,7 @@ export default function OfferScreen() {
               <VenuePacks list={more} qty={(o) => { const q = / · (\d+) (\S+)$/.exec(o.name); return q ? `${q[1]} ${q[2]}` : o.product; }} />
             </Section>
           ) : null}
-          <HelpCard onPress={() => void WebBrowser.openBrowserAsync(SUPPORT_BOT).catch(() => undefined)} />
+          <HelpCard onPress={() => void WebBrowser.openBrowserAsync(isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT).catch(() => undefined)} />
         </View> : <View style={{ height: 600 }} />}
         </ParallaxContent>
       </Animated.ScrollView>
@@ -471,7 +478,7 @@ export default function OfferScreen() {
         </Sheet>
       ) : null}
       <BuySheet open={buy} onClose={() => setBuy(false)} initialMethod={buyMethod} offer={{ slug, name: vm.name, venueName: vm.venueName, venueCity: venue?.city, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst, planOnly: Boolean(raw.rules?.planOnly) }} size={size}
-        fromPackId={mine?.id} carry={{ n: left, word: unitWord(raw.unitName, left, lang) }} />
+        fromPackId={carryFrom} carry={{ n: left, word: unitWord(raw.unitName, left, lang) }} />
       </> : null}
       {useSheet}
     </View>

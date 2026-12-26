@@ -22,6 +22,7 @@ import { PaymentError } from "../payments/types.js";
 import { refundPack, RefundError } from "../refund.js";
 import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
 import { applyEvent } from "./payments.js";
+import { onPackChanged } from "../bot/packCard.js";
 
 const pgCode = (e: unknown): string | undefined => ((e as { code?: string; cause?: { code?: string } } | null)?.code ?? (e as { cause?: { code?: string } } | null)?.cause?.code);
 const canExtendPack = (snap: unknown, rules: unknown): boolean => {
@@ -211,6 +212,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         const [pay] = opt.price ? await tx.insert(payments).values({ userId: user.id, packId: p.id, provider: cfg.PAYMENTS_MODE, method: "test", amount: opt.price, status: "paid", paidAt: new Date(), externalId: "test_" + randomUUID(), idempotencyKey: b.data.idempotencyKey, meta: { kind: "extend", days: opt.days, price: opt.price, methodLabel: "Сынақ төлемі" } }).returning() : [undefined];
         return applyExtend(tx, p, opt.days, opt.price, pay?.id ?? null, b.data.idempotencyKey);
       });
+      void onPackChanged(packId);
       return c.json({ ok: true, ...out });
     } catch (e) { return fail(c, e); }
   });
@@ -356,6 +358,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         return { packId: g.pack_id, validUntil: until, giftId: g.id };
       });
       void notify?.giftUpdated(out.giftId, "accepted");
+      void onPackChanged(out.packId);
       return c.json({ ok: true, packId: out.packId, validUntil: out.validUntil });
     } catch (e) { return fail(c, e); }
   });
@@ -388,7 +391,7 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
   r.post("/gifts/:code/cancel", async (c) => {
     const u = c.get("user");
     try {
-      await db.transaction(async (tx) => {
+      const packId = await db.transaction(async (tx) => {
         const res = await tx.execute(sql`select * from app.gifts where code = ${c.req.param("code")} and from_user_id = ${u.id} for update`);
         const g = res.rows[0] as { id: string; status: string; pack_id: string } | undefined;
         if (!g) throw new B4Error("not_found", 404);
@@ -398,7 +401,9 @@ export function b4Routes(cfg: Config, db: Db, notify?: Notifier) {
         await tx.update(gifts).set({ status: "cancelled" }).where(eq(gifts.id, g.id));
         await tx.update(packs).set({ status: "active", source: "purchase", validUntil: new Date(Date.now() + days * 86400_000) }).where(eq(packs.id, g.pack_id));
         await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_cancelled", meta: { giftId: g.id } });
+        return g.pack_id;
       });
+      void onPackChanged(packId);
       return c.json({ ok: true });
     } catch (e) { return fail(c, e); }
   });
@@ -410,19 +415,22 @@ export { GIFT_DAYS };
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 /** Қабылданбаған сыйлықты жіберушіге қайтару: мерзімі өткенде не (force) сыйлау өшірілгенде */
 async function returnGift(db: Db, id: string, force = false, notify?: Notifier) {
-  const returned = await db.transaction(async (tx) => {
+  const packId = await db.transaction(async (tx) => {
     const res = await tx.execute(sql`select * from app.gifts where id = ${id} for update`);
     const g = res.rows[0] as { id: string; status: string; expires_at: Date; pack_id: string } | undefined;
-    if (!g || g.status !== "sent" || (!force && new Date(g.expires_at).getTime() > Date.now())) return false;
+    if (!g || g.status !== "sent" || (!force && new Date(g.expires_at).getTime() > Date.now())) return null;
     await tx.update(gifts).set({ status: "returned" }).where(eq(gifts.id, g.id));
     const [o] = await tx.select({ d: offers.validDays, snap: packs.offerSnapshot }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(eq(packs.id, g.pack_id));
     const days = Number((o.snap as { validDays?: number } | null)?.validDays ?? o.d);
     await tx.update(packs).set({ status: "active", source: "purchase", validUntil: new Date(Date.now() + days * 86400_000) }).where(eq(packs.id, g.pack_id));
     await tx.insert(packEvents).values({ packId: g.pack_id, type: "gift_returned", meta: { giftId: g.id } });
-    return true;
+    return g.pack_id;
   });
-  if (returned && !force) void notify?.giftUpdated(id, "returned");
-  return returned;
+  if (packId) {
+    if (!force) void notify?.giftUpdated(id, "returned");
+    void onPackChanged(packId);
+  }
+  return Boolean(packId);
 }
 /** Жоспарлы жұмыс: сыйлау қосулы болса — мерзімі өткендерін қайтарады (хабарламамен); өшірулі болса — барлық жолдағы сыйлықтарды хабарламасыз жіберушіге қайтарады (#37) */
 export async function returnPendingGifts(db: Db, notify?: Notifier): Promise<number> {
@@ -450,25 +458,30 @@ async function applyExtend(tx: Tx, p: { id: string; valid_until: Date; free_exte
 /** Карта арқылы ұзарту расталды (бірден, 3-D Secure-ден кейін не вебхукпен). Идемпотентті. */
 export async function finalizeExtend(db: Db, cfg: Config, paymentId: string): Promise<{ validUntil: Date } | { error: string }> {
   void cfg;
-  return db.transaction(async (tx) => {
+  const res = await db.transaction(async (tx) => {
     const lk = (await tx.execute(sql`select id, status, pack_id, meta from app.payments where id = ${paymentId} for update`)).rows[0] as { id: string; status: string; pack_id: string; meta: { days: number; price: number } } | undefined;
-    if (!lk) return { error: "not_found" };
+    if (!lk) return { error: "not_found" as const };
     if (lk.status === "failed" || lk.status === "refunded") return { error: "payment_" + lk.status };
-    const res = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.rules, v.name as "venueName",
+    const r = await tx.execute(sql`select p.*, o.venue_id as "venueId", o.title, o.rules, v.name as "venueName",
         (select b.address from app.branches b where b.venue_id = v.id and b.active order by b.created_at limit 1) as address,
         u.deleted_at as "userDeletedAt"
       from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id join app.users u on u.id = p.user_id where p.id = ${lk.pack_id} for update of p`);
-    const p = res.rows[0] as { id: string; status: string; units_left: number; valid_until: Date; free_extend_used: boolean; offer_snapshot: unknown; rules: unknown; venueId: string; title: string; venueName: string; address: string | null; userDeletedAt: Date | null };
-    if (!p || p.userDeletedAt) return { error: "account_deleted" };
+    const p = r.rows[0] as { id: string; status: string; units_left: number; valid_until: Date; free_extend_used: boolean; offer_snapshot: unknown; rules: unknown; venueId: string; title: string; venueName: string; address: string | null; userDeletedAt: Date | null };
+    if (!p || p.userDeletedAt) return { error: "account_deleted" as const };
     if (lk.status === "paid") return { validUntil: p.valid_until };
     // Қайтарылған/қолданылған/рұқсаты өшірілген пакетті 3DS кейін тірілтуге болмайды (#35)
     if (p.status !== "active" && p.status !== "expired") return { error: "pack_" + p.status };
-    if (p.units_left < 1) return { error: "no_units" };
-    if (!canExtendPack(p.offer_snapshot, p.rules)) return { error: "extend_disabled" };
+    if (p.units_left < 1) return { error: "no_units" as const };
+    if (!canExtendPack(p.offer_snapshot, p.rules)) return { error: "extend_disabled" as const };
     const maxDays = (await getSettings(db)).extendMaxDays;
-    if ((await extendedDays(tx, p.id)) + lk.meta.days > maxDays) return { error: "extend_limit" };
+    if ((await extendedDays(tx, p.id)) + lk.meta.days > maxDays) return { error: "extend_limit" as const };
     await tx.update(payments).set({ status: "paid", paidAt: new Date() }).where(eq(payments.id, lk.id));
     const out = await applyExtend(tx, p, lk.meta.days, lk.meta.price, lk.id);
-    return { validUntil: out.validUntil };
+    return { validUntil: out.validUntil, packId: p.id };
   });
+  if ("packId" in res && res.packId) {
+    void onPackChanged(res.packId);
+    return { validUntil: res.validUntil };
+  }
+  return res;
 }

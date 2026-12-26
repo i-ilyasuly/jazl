@@ -64,8 +64,11 @@ export async function newCode(tx: Tx, venueId: string): Promise<string> {
 
 // ── Бірліктің қайтуы ────────────────────────────────────────────
 export interface OrderRow { id: string; no: number; type: string; status: string; scheduled_at: Date | null; created_at: Date; pack_id: string; branch_id?: string }
-const receiptStatus = (tx: Tx, orderId: string, status: string) => tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', ${JSON.stringify(status)}::jsonb), '{status,history}',
-  (internal->'status'->'history') || jsonb_build_object('status', ${status}::text, 'at', now())) where internal->>'orderId' = ${orderId}`);
+const receiptStatus = (tx: Tx, orderId: string, status: string) => {
+  const pubStatus = status === "cancelled" ? "Бас тартылды" : status === "missed" ? "Келмеді" : "Орындалмады";
+  return tx.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', ${JSON.stringify(pubStatus)}::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', ${JSON.stringify(status)}::jsonb), '{status,history}',
+    (internal->'status'->'history') || jsonb_build_object('status', ${status}::text, 'at', now())) where internal->>'orderId' = ${orderId}`);
+};
 /** Тапсырысты жауып, бірлігін пакетке қайтарады. Тапсырыс жолы алдын ала бұғатталған және ашық болуы керек — әйтпесе бірлік екі рет қайтар еді.
  *  venueFault — мекеме орындамаған (жауап бермеді, жабық): пакет мерзімі өтіп кетсе де клиент пайдалана алуы үшін кемі 7 күн қалады
  *  («Мекеме қабылдамады» шағымындағы ережемен бірдей, routes/complaints.ts). */

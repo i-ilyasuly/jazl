@@ -11,6 +11,8 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 import { waysOf } from './UseSheet';
 import type { PackVM } from './view';
 
+jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
+
 const DAY = 86_400_000;
 const mockIso = (d: number) => new Date(Date.now() + d * DAY).toISOString();
 /** n күннен кейінгі Алматы күні (ай ішіндегі саны) және сол күнгі сағат */

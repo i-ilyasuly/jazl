@@ -38,7 +38,7 @@ describe("features баптауы", () => {
 
 d("Қосымша мүмкіндіктер, күю және көшіру", () => {
   const ADMIN = 6901, OWNER = 6902;
-  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", ADMIN_IDS: String(ADMIN), CRON_KEY: "k".repeat(32) });
+  const cfg = loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", ADMIN_IDS: String(ADMIN), CRON_KEY: "k".repeat(32), HALYK_INSTALLMENT: "on" });
   let dbh: ReturnType<typeof createDb>; let app: ReturnType<typeof createApp>; let notify: ReturnType<typeof makeNotifier>;
   const sent: Msg[] = []; const noon = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }) + "T12:00:00+05:00");
   let tok = ""; let venueId = ""; let branchId = "";

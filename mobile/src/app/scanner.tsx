@@ -96,7 +96,7 @@ export default function Scanner() {
   }, [packsQ.data, settleCountByPack, nowMs]);
   const vms = usePackVMs(scannablePacks);
   // Таусылған пакеттер (v3-k): осы мекемеде белсенді пакет жоқ, бірақ жақында таусылғаны бар — «Сол пакетті қайта алу»
-  const usedVms = usePackVMs(packsQ.data?.filter((p) => p.unitsLeft === 0 && (settleCountByPack.get(p.id) ?? 0) === 0));
+  const usedVms = usePackVMs(packsQ.data?.filter((p) => p.status === 'used' && p.unitsLeft === 0 && (settleCountByPack.get(p.id) ?? 0) === 0));
   // Қай пакеттен шегеріледі: «Қолдану»-дан келсе — сол пакет; рамка астындағы «Ауыстыру» арқылы басқасына ауысады
   const [chosenId, setChosenId] = useState<string | undefined>(wantedId);
   const scannable = vms.filter((x) => !x.planOnly);
