@@ -28,6 +28,7 @@ import { fonts, roles } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { ShimmerText } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
+import { usePhoto } from '@/ui/usePhoto';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
@@ -40,6 +41,7 @@ export default function ProfileEdit() {
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
   const { user, updateMe } = useAuth();
+  const { photo, onError } = usePhoto(user?.photoUrl);
   const supportUrl = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
   const [first, setFirst] = useState(user?.firstName ?? '');
   const [last, setLast] = useState(user?.lastName ?? '');
@@ -109,7 +111,7 @@ export default function ProfileEdit() {
     <Page title={t('Профиль')} gap={12} testID="profile-edit-page" bottom={<BigButton testID="profile-save" title={t('Сақтау')} onPress={() => void save()} busy={busy} done={saved} doneTitle={t('Сақталды')} disabled={!changed} />}>
       <View style={{ alignItems: 'center', paddingBottom: z(8) }}>
         <View style={[s.ava, { width: z(96), height: z(96), backgroundColor: c.well }]} accessibilityRole="image" accessibilityLabel={[first, last].filter(Boolean).join(' ')}>
-          {user?.photoUrl ? <Image source={{ uri: user.photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" onError={onError} />
             : <Text type="display" color="accentInk">{initial}</Text>}
         </View>
       </View>

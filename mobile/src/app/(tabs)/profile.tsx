@@ -25,6 +25,7 @@ import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
+import { usePhoto } from '@/ui/usePhoto';
 import { openSite, VENUE_APPLY } from '@/lib/links';
 import { ListGroup, ListRow } from '@/ui/List';
 import { maskPhone } from '@/lib/phone';
@@ -166,13 +167,14 @@ export default function Profile() {
 }
 
 /** Аватар 64 (Figma): accentSoft дөңгелек, бас әріп H2 accentInk; суреті болса — сурет; қонақта — профиль белгішесі */
-function Avatar({ photo, initial }: { photo?: string | null; initial?: string }) {
+function Avatar({ photo: uri, initial }: { photo?: string | null; initial?: string }) {
+  const { photo, onError } = usePhoto(uri);
   const { c } = useTheme();
   const k = usePageScale();
   const d = sc(64, k);
   return (
     <View style={{ width: d, height: d, borderRadius: d / 2, overflow: 'hidden', backgroundColor: c.well, alignItems: 'center', justifyContent: 'center' }}>
-      {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" onError={onError} />
         : initial ? <Text type="h2" color="accentInk">{initial}</Text>
         : <Icon name="tabProfile" size={sc(28, k)} color="accentInk" />}
     </View>

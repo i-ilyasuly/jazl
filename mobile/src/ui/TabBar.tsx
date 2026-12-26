@@ -45,6 +45,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from './Icon';
 import type { IconName } from './icon-data';
 import { Pressable } from './Pressable';
+import { usePhoto } from './usePhoto';
 import { Text } from './Text';
 
 /** Басқандағы ауысу: 'fade' — ескі орнында сөніп, жаңасында пайда болады (Патша 2026-12-11); 'run' — жүгіретін көлеңке */
@@ -436,14 +437,14 @@ function Bubble({ label, x, fixedX, lo, hi }: { label: string; x?: SharedValue<n
 
 // Таб белгішесі: төрт қабат — сұр сызық, қара сызық (сырғытқанда көлеңке астында 30%), толған сұр, толған қара.
 // Қара (толған) күй көлеңкеге ЕМЕС, белсенді белгіге (sel) қарайды — сондықтан сырғытқанда белсенді белгіше орнында қалады.
-function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind, icon, iconOn, photo }: {
+function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind, icon, iconOn, photo: uri }: {
   idx: number; cx: number; slot: number; px: SharedValue<number>; drag: SharedValue<number>;
   sel: SharedValue<number>; prevSel: SharedValue<number>; selT: SharedValue<number>;
   play: boolean; tick: number; kind: Kind; icon: IconName; iconOn: IconName; photo?: string | null;
 }) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
-  const [broken, setBroken] = useState<string | null>(null); // жүктелмеген сурет — белгішеге қайтамыз
+  const { photo, onError } = usePhoto(uri); // жүктелмеген сурет — белгішеге қайтамыз
   const a = useSharedValue(0); // қимыл: 0 — тыныш
   // Қимыл tick өскенде ғана (басу / саусақты жіберу); сырғыту кезінде focus өзгермейді — қимыл жоқ
   useEffect(() => {
@@ -474,13 +475,13 @@ function TabIcon({ idx, cx, slot, px, drag, sel, prevSel, selT, play, tick, kind
   });
   const grey = useAnimatedStyle(() => ({ opacity: Math.min(1, onK(sel.get(), prevSel.get(), selT.get()) * 2.5) }));
   const ink = useAnimatedStyle(() => { const k = onK(sel.get(), prevSel.get(), selT.get()); return { opacity: k * k * (3 - 2 * k) }; });
-  if (photo && photo !== broken) {
+  if (photo) {
     return (
       <Animated.View testID="tab-photo" style={[s.ava, move]}>
         <Animated.View style={[s.ring, { borderColor: c.ink }, lineInk]} />
         <Animated.View style={[s.ring, { borderColor: c.ink }, ink]} />
         <View style={[s.face, { backgroundColor: c.accentSoft }]}>
-          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={120} onError={() => setBroken(photo)} accessible={false} />
+          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={120} onError={onError} accessible={false} />
         </View>
       </Animated.View>
     );

@@ -104,7 +104,7 @@ export type Profile = { firstName?: string | null; lastName?: string | null; ema
 /** Кіру жолы берген сурет (Google / Telegram): тек https. Google 96 нүктелік кішісін береді — профильдегі дөңгелекке жететін 256 сұраймыз */
 export const photoOf = (p: Profile): string | null => {
   const url = p.telegram?.photoUrl ?? p.photoUrl;
-  if (!url || url.length > 500 || !/^https:\/\/[^\s"'<>]+$/i.test(url)) return null;
+  if (!url || url.length > 2000 || !/^https:\/\/[^\s"'<>]+$/i.test(url)) return null;
   return url.replace(/^(https:\/\/[a-z0-9-]+\.googleusercontent\.com\/.+)=s96-c$/i, "$1=s256-c");
 };
 

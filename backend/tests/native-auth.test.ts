@@ -76,7 +76,9 @@ d("Нативті кіру", () => {
     const tg = async (x: Record<string, unknown>) => (await app.request("/v1/auth/telegram/oidc", json({ idToken: tgTok(x), client }))).json();
     expect((await tg({ picture: T })).user.photoUrl).toBe(T);
     expect((await tg({})).user.photoUrl).toBe(T); // суреті жабық — бұрынғысы
-    for (const bad of ["http://evil.test/a.jpg", "javascript:alert(1)", "https://x.test/" + "a".repeat(600)]) expect((await tg({ picture: bad })).user.photoUrl).toBe(T);
+    const long = "https://cdn4.telesco.pe/file/" + "b".repeat(900) + ".jpg"; // Telegram сілтемесі ұзын болуы мүмкін
+    expect((await tg({ picture: long })).user.photoUrl).toBe(long); await tg({ picture: T });
+    for (const bad of ["http://evil.test/a.jpg", "javascript:alert(1)", "https://x.test/" + "a".repeat(2100)]) expect((await tg({ picture: bad })).user.photoUrl).toBe(T);
   });
 
   it("нөмірді қалыпқа келтіру (Kaspi Pay / сыйлық үшін): тек Қазақстан ұялы нөмірі", () => {
