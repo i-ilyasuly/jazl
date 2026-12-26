@@ -150,7 +150,7 @@ export default function OfferScreen() {
           <Icon name="info" size={sc(40, k)} color="ink3" />
           <Text type="h2" align="center">{t('Ұсыныс уақытша қолжетімсіз')}</Text>
           <Text type="body" color="ink2" align="center">{t('Сатып алған пакеттеріңіз «Пакеттерім» бөлімінде қалады.')}</Text>
-          <View style={{ alignSelf: 'stretch', maxWidth: sc(240, k), marginTop: sc(4, k) }}>
+          <View style={{ width: sc(240, k), marginTop: sc(4, k) }}>
             <Button title={t('Артқа')} onPress={goBack} testID="offer-unavailable-back" />
           </View>
         </View>

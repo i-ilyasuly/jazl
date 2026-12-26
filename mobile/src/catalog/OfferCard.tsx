@@ -197,8 +197,10 @@ function PhotoBottom({ o, shown, sc, both, style }: { o: OfferVM; shown: BadgeKe
   );
 }
 
-// inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды» (Figma 12)
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: boolean; preview?: boolean }) {
+// inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды», филиал шегі мен «N адам алды»; мекеме рейтингі беттің өзінде тұр, қайталанбайды.
+// top — «Ең көп алынады» белгісі, branches — пакет жарамды филиал саны (бәрінде жарамды болса — null).
+type InVenue = { top: boolean; branches: number | null };
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: InVenue; preview?: boolean }) {
   const { c, scheme } = useTheme();
   const { t, tt } = useT();
   const S = useS();
@@ -224,17 +226,19 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
       ...(inVenue ? [] : [{ label: t('Мекеме беті'), icon: 'store' as const, onPress: () => router.push({ pathname: '/venue/[slug]', params: { slug: o.venueSlug } }), testID: 'ctx-venue' }]),
     ]);
   };
+  const limit = inVenue?.branches ? (inVenue.branches === 1 ? t('Тек 1 филиалда') : tt('{0} филиалда', [inVenue.branches])) : null;
+  const bought = inVenue ? [limit, o.sold > 0 ? tt('{0} адам алды', [o.sold]) : null].filter(Boolean).join(' · ') : '';
   const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
-  const label = `${o.name}. ${o.product}. ${where}. ${money(o.price)}`;
+  const label = [o.name, o.product, where, bought, money(o.price)].filter(Boolean).join('. ');
   const large = variant === 'large';
-  const pk = pickBadges(o, large ? BUDGET.large : BUDGET.row);
+  const pk = pickBadges(inVenue ? { ...o, rating: null, active: 0 } : o, large ? BUDGET.large : BUDGET.row);
   const has = (k: BadgeKey) => pk.shown.includes(k);
   const instOn = useFeature('installment'); // «0·0·N» — бөліп төлеу қосулы болса ғана
   const instMonths = instOn && o.installment?.length ? Math.max(...o.installment) : 0;
   const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} /></View> : null;
   const unit = tt('{0} / {1}', [money(o.unitPrice), o.unitWord]);
   const pressProps = {
-    testID: preview ? undefined : `offer-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
+    testID: preview ? undefined : `${inVenue ? 'venue-offer' : 'offer'}-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); },
     onPressIn: () => prefetchOffer(qc, o.slug), onPress: go, onLongPress: onLong, delayLongPress: 350, scaleTo: 0.98,
   };
@@ -286,13 +290,14 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
         </Photo>
         <View style={S.rowBody}>
           <View style={S.rowTop}>
+            {inVenue?.top ? <View style={[S.tag, S.tagTop, { backgroundColor: c.surface2 }]}><Text size={12} weight="semibold" style={S.f12}>{t('Ең көп алынады')}</Text></View> : null}
             <View style={S.titleLine}>
               {title(15)}
               <Heart o={o} />
             </View>
             <Text size={13} color="ink2" numberOfLines={1} style={S.f13}>{o.product}</Text>
             <Text size={13} color="ink3" numberOfLines={1} style={S.f13}>{where}</Text>
-            <PlainLine o={o} keys={pk.plain} />
+            {bought ? <Text size={12} weight="medium" color="ink3" numberOfLines={2} style={S.f12}>{bought}</Text> : <PlainLine o={o} keys={pk.plain} />}
           </View>
           <View style={S.rowBottom}>
             <View style={S.rowPrices}>
@@ -349,6 +354,7 @@ function makeStyles(k: number) {
     photoBottom: { position: 'absolute', left: z(8, k), bottom: z(8, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     // Белгілер: ТОП/Ыстық — бұрыш 8, 3/8; −N% — бұрыш 11, 3/8; 👥/★ — ақ, бұрыш 12, 4/9/4/7
     tag: { borderRadius: z(8, k), paddingHorizontal: z(8, k), paddingVertical: z(3, k) },
+    tagTop: { alignSelf: 'flex-start' },
     disc: { borderRadius: z(11, k), paddingHorizontal: z(8, k), paddingVertical: z(3, k) },
     pill: { borderRadius: z(8, k), paddingHorizontal: z(7, k), paddingVertical: z(3, k) },
     chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), borderRadius: z(12, k), paddingLeft: z(7, k), paddingRight: z(9, k), paddingVertical: z(4, k) },

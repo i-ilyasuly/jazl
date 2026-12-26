@@ -3,8 +3,8 @@
 //  • Ақпарат: логотип 52 (бұрыш 13, surface жиегі 3,25) · H2 атауы · «Санат · Қала» Caption ink2; «★ 4,8 (23) · 1,2 км · Ашық 22:00-ге дейін».
 //  • 3 әрекет (капсула 36, surface2): Бағыт · Қоңырау · Жазылу (жазылғанда — бренд жұмсақ фоны + бренд түсі).
 //  • Қойындылар: «Ұсыныстар · N» · «Туралы» · «Пікірлер · N» (белсендісі — Body strong + 2 px accent сызық; асты 1 px line).
-//  • Ұсыныстар: карточка (surface, бұрыш 16, шегініс 12): фото 96 · [«Ең көп алынады»] · атауы + ♥ · «өнім · N дана · N күн» ·
-//    H3 баға, сызылған ескі баға, −N% · «бір бірлік · N адам алды»; астында «Пакет екі филиалда да жарамды · Филиалдар ›» (accentSoft).
+//  • Ұсыныстар: басты беттегі OfferCard (inVenue): фотосы шетіне дейін, [«Ең көп алынады»] · атауы + ♥ · өнім · «30 күн жарамды» · «N адам алды» ·
+//    баға, −N%, бір бірлік; астында «Пакет екі филиалда да жарамды · Филиалдар ›» (accentSoft).
 //  • Төменгі панель (elevated, үсті line): «6 000 ₸-ден» + «3 пакет · −25%-ға дейін» · «Пакет таңдау» (48).
 // Figma-да салынбағаны (ұқсастығымен): «Туралы» (сипаттама, кесте, мекенжай + карта, филиалдар, мәселе туралы жазу), «Пікірлер» (рейтинг + тізім).
 // Жоғарғы ♥ (мекемені таңдаулыға қосу) — серверде мекеме таңдаулысы жоқ, сондықтан әзірге қойылмады. «Жазылу» — бұрынғы «Хабарла»
@@ -21,9 +21,8 @@ import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useAppConfig } from '@/auth/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
-import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
 import { almaty, branchOpenStatus, closedText, fmtKm, isOpen, timeUntilText, type OfferVM } from '@/catalog/model';
-import { photoBg } from '@/catalog/OfferCard';
+import { OfferCard, photoBg } from '@/catalog/OfferCard';
 import type { SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
 import { content, decimal, money, useT } from '@/i18n';
@@ -32,7 +31,6 @@ import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Skeleton, useToast } from '@/ui/Feedback';
-import { HeartPop } from '@/ui/HeartPop';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { ListGroup, ListRow } from '@/ui/List';
@@ -40,7 +38,6 @@ import { BAR, HeroOverlay, ParallaxBar, ParallaxContent, PullArea, useParallax }
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
-import { Strike } from '@/ui/Strike';
 import { Text, TextScale } from '@/ui/Text';
 import { VerifiedBadge, isVerified } from '@/ui/Verified';
 import { fixed } from '@/theme/tokens';
@@ -116,7 +113,7 @@ export default function VenueScreen() {
         <Icon name="info" size={sc(40, k)} color="ink3" />
         <Text type="h2" align="center">{t('Мекеме уақытша қолжетімсіз')}</Text>
         <Text type="body" color="ink2" align="center">{t('Сатып алған пакеттеріңіз «Пакеттерім» бөлімінде қалады.')}</Text>
-        <View style={{ alignSelf: 'stretch', maxWidth: sc(240, k), marginTop: sc(4, k) }}>
+        <View style={{ width: sc(240, k), marginTop: sc(4, k) }}>
           <Button title={t('Артқа')} onPress={goBack} testID="venue-unavailable-back" />
         </View>
       </View>
@@ -230,7 +227,7 @@ export default function VenueScreen() {
 
           {tab === 'offers' ? (
             <>
-              {offers.map((o) => <VenueOffer key={o.slug} o={o} top={o.slug === top} totalBranches={v.branches.length} />)}
+              <View style={{ gap: sc(12, k) }}>{offers.map((o) => <OfferCard key={o.slug} o={o} inVenue={{ top: o.slug === top, branches: limited(o, v.branches.length) }} />)}</View>
               {v.branches.length > 1 && offers.length > 0 && offers.every((o) => !o.branches?.length || o.branches.length >= v.branches.length) ? (
                 <Pressable testID="venue-branches" onPress={() => setTab('about')} accessibilityRole="button" scaleTo={0.98} style={[S.note, { backgroundColor: c.dSurface }]}>
                   <Text type="caption" style={{ flex: 1 }}>{v.branches.length === 2 ? t('Пакет екі филиалда да жарамды') : tt('Пакет барлық {0} филиалда жарамды', [v.branches.length])}</Text>
@@ -319,42 +316,8 @@ export default function VenueScreen() {
   );
 }
 
-/** Ұсыныс карточкасы (Figma «Ұсыныс · Тойымды»): surface, бұрыш 16, шегініс 12, аралығы 14; фото 96 (бұрыш 12); мәтін бағаны аралығы 4 */
-function VenueOffer({ o, top, totalBranches }: { o: OfferVM; top: boolean; totalBranches: number }) {
-  const { c } = useTheme();
-  const { t, tt } = useT();
-  const k = usePageScale();
-  const S = useScaled(base);
-  const favs = useFavorites();
-  const toggle = useToggleFavorite();
-  const fav = favs.has(o.slug);
-  const brLim = o.branches?.length && totalBranches > 1 && o.branches.length < totalBranches ? o.branches.length : null;
-  return (
-    <Pressable testID={`venue-offer-${o.slug}`} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} scaleTo={0.98} accessibilityRole="button"
-      accessibilityLabel={`${o.name}, ${money(o.price)}`} style={[S.card, { backgroundColor: c.dSurface }]}>
-      <View style={[S.photo, { backgroundColor: c[photoBg[o.kind]] }]}>
-        {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={o.slug} /> : null}
-      </View>
-      <View style={{ flex: 1, gap: sc(4, k) }}>
-        {top ? <View style={[S.pill, { backgroundColor: c.accentSoft }]}><Text type="micro" color="accentInk">{t('Ең көп алынады')}</Text></View> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: sc(8, k) }}>
-          <Text type="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>{o.name}</Text>
-          <Pressable testID={`fav-${o.slug}`} accessibilityRole="button" accessibilityState={{ selected: fav }} accessibilityLabel={fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')}
-            feedback="selection" hitSlop={12} onPress={() => toggle(o.slug, !fav)}>
-            <HeartPop on={fav} size={sc(20, k)} offColor="ink" offOpacity={0.6} />
-          </Pressable>
-        </View>
-        <Text type="caption" color="ink2" numberOfLines={1}>{[o.base, o.qty, tt('{0} күн', [o.validDays])].filter(Boolean).join(' · ')}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: sc(8, k) }}>
-          <Text type="h3">{money(o.price)}</Text>
-          {o.oldPrice > o.price ? <View><Strike type="caption">{money(o.oldPrice)}</Strike></View> : null}
-          {o.discount > 0 ? <View style={[S.pill, { alignSelf: 'center', backgroundColor: c.successSoft }]}><Text type="micro" color="success">{`−${o.discount}%`}</Text></View> : null}
-        </View>
-        <Text type="micro" color="ink3" numberOfLines={1}>{[`${money(o.unitPrice)} / ${o.unitWord}`, o.sold > 0 ? tt('{0} адам алды', [o.sold]) : null, brLim ? (brLim === 1 ? t('Тек 1 филиалда') : tt('{0} филиалда', [brLim])) : null].filter(Boolean).join(' · ')}</Text>
-      </View>
-    </Pressable>
-  );
-}
+/** Пакет мекеменің барлық филиалында жарамды емес болса — нешеуінде жарамды екені */
+const limited = (o: OfferVM, total: number) => (o.branches?.length && total > 1 && o.branches.length < total ? o.branches.length : null);
 
 function StarRow({ value, size }: { value: number; size: number }) {
   return (
@@ -374,8 +337,6 @@ const base = StyleSheet.create({
   action: { flex: 1, height: 36, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingLeft: 12, paddingRight: 14 },
   tabs: { flexDirection: 'row', borderBottomWidth: 1 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4 },
-  card: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 16, padding: 12, gap: 14 },
-  photo: { width: 96, height: 96, borderRadius: 12, overflow: 'hidden' },
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
   note: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
   map: { height: 140, borderRadius: 16, overflow: 'hidden' },

@@ -69,3 +69,23 @@ describe('Жазылым карточкасы · ағылшынша', () => {
     });
   }
 });
+
+// Патша, 2026-12-26: мекеме бетінде де сол карточка. Мекеме атауы мен рейтингі беттің өзінде тұр — карточкада қайталанбайды;
+// филиал шегі мен «Ең көп алынады» жоғалмауы керек.
+describe('Жазылым карточкасы · мекеме бетінде', () => {
+  it('мекеме атауының орнына мерзімі, «Ең көп алынады», филиал шегі мен «48 адам алды»; рейтинг пен ескі баға жоқ', async () => {
+    await wrap(<OfferCard o={{ ...o, rating: 4.9, reviews: 50 }} inVenue={{ top: true, branches: 1 }} />);
+    expect(screen.getByTestId('venue-offer-doner')).toBeTruthy();
+    expect(screen.getByText('Ең көп алынады')).toBeTruthy();
+    expect(screen.getByText('30 күн жарамды')).toBeTruthy();
+    expect(screen.getByText('Тек 1 филиалда · 48 адам алды')).toBeTruthy();
+    for (const gone of ['Dämdi Doner', '4,9', '8 000 ₸']) expect(screen.queryByText(gone)).toBeNull();
+  });
+  it('басты бетте бұл жазулар жоқ, мекеме атауы мен рейтинг бар', async () => {
+    await wrap(<OfferCard o={{ ...o, rating: 4.9, reviews: 50 }} />);
+    expect(screen.queryByText('Ең көп алынады')).toBeNull();
+    expect(screen.queryByText('30 күн жарамды')).toBeNull();
+    expect(screen.getByText('4,9')).toBeTruthy();
+    expect(screen.getByText('Dämdi Doner · 1,2 км')).toBeTruthy();
+  });
+});

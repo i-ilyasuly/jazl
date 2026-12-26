@@ -145,7 +145,7 @@ function Left({ left, total, unit }: { left: number; total: number; unit: string
   const z = (n: number) => sc(n, k);
   const many = total > 24; // көп бірлікте жеке сызықтар тым жіңішке — бір жолақ
   return (
-    <View style={{ alignSelf: 'stretch', backgroundColor: c.dBg, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12), gap: z(8) }} testID="receipt-left">
+    <View style={{ alignSelf: 'stretch', backgroundColor: c.inset, borderRadius: z(16), paddingHorizontal: z(14), paddingVertical: z(12), gap: z(8) }} testID="receipt-left">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text type="caption" color="ink2">{t('Пакетте қалды')}</Text>
         <Text type="bodyStrong">{`${left} / ${total} ${unit}`}</Text>

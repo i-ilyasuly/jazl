@@ -13,6 +13,7 @@ import type { Seg } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { Segs } from '@/offer/parts';
 import { useTheme } from '@/theme/ThemeProvider';
+import { cardShadow } from '@/theme/tokens';
 import { Collapse } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
@@ -206,26 +207,29 @@ export function Accordion({ items }: { items: { title: string; body: ReactNode }
   );
 }
 
-/** «<мекеме>-нің басқа пакеттері» (900:4698): 200 ені, фото 200×120 r12, атауы 15 semibold, «3 500 ₸ · 5 дана» 13 medium ink2 + жеңілдік (successSoft r8, 12 semibold success) */
+/** «<мекеме>-нің басқа пакеттері»: 200 ені, жазылым карточкасының шағын түрі (Патша, 2026-12-26) — ақ, бұрышы 16, фото 120 шетіне дейін, астыңғы бұрыштары тік;
+ *  атауы 15 semibold, «3 500 ₸ · 5 дана» 13 medium ink2 + жеңілдік (successSoft, 12). Жолақтың шегінісі — көлеңке қиылмауы үшін. */
 export function VenuePacks({ list, qty }: { list: OfferVM[]; qty: (o: OfferVM) => string }) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const z = useZ();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -z(20) }} contentContainerStyle={{ gap: z(12), paddingHorizontal: z(20) }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -z(20), marginTop: -z(12), marginBottom: -z(24) }} contentContainerStyle={{ gap: z(12), paddingHorizontal: z(20), paddingTop: z(12), paddingBottom: z(24) }}>
       {list.map((o) => (
         <Pressable key={o.slug} testID={`mini-${o.slug}`} accessibilityLabel={`${o.name}. ${money(o.price)}`} scaleTo={0.98}
-          onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} style={{ width: z(200), gap: z(8) }}>
-          <View style={{ height: z(120), borderRadius: z(12), overflow: 'hidden', backgroundColor: c[photoBg[o.kind]] }}>
+          onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} style={{ width: z(200), borderRadius: z(16), backgroundColor: c.dSurface, boxShadow: cardShadow(scheme) }}>
+          <View style={{ height: z(120), borderTopLeftRadius: z(16), borderTopRightRadius: z(16), overflow: 'hidden', backgroundColor: c[photoBg[o.kind]] }}>
             {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
           </View>
-          <Text exact size={15} weight="semibold" tracking={0} numberOfLines={1}>{o.name}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
-            <Text exact size={13} weight="medium" tracking={0} color="ink2" numberOfLines={1} style={{ flexShrink: 1 }}>{`${money(o.price)} · ${qty(o)}`}</Text>
-            {o.discount > 0 ? (
-              <View style={{ backgroundColor: c.successSoft, borderRadius: z(8), paddingHorizontal: z(6), paddingVertical: z(2) }}>
-                <Text exact size={12} weight="semibold" tracking={0} color="success">{`−${o.discount}%`}</Text>
-              </View>
-            ) : null}
+          <View style={{ paddingHorizontal: z(12), paddingVertical: z(10), gap: z(4) }}>
+            <Text exact size={15} weight="semibold" tracking={0} numberOfLines={1}>{o.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: z(6) }}>
+              <Text exact size={13} weight="medium" tracking={0} color="ink2" numberOfLines={1} style={{ flexShrink: 1 }}>{`${money(o.price)} · ${qty(o)}`}</Text>
+              {o.discount > 0 ? (
+                <View style={{ backgroundColor: c.successSoft, borderRadius: z(8), paddingHorizontal: z(6), paddingVertical: z(2) }}>
+                  <Text exact size={12} weight="semibold" tracking={0} color="success">{`−${o.discount}%`}</Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         </Pressable>
       ))}
