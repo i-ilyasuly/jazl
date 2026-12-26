@@ -44,7 +44,8 @@ export default function TelegramReturn() {
   const goal = useRef<TgGoal>({});
 
   useEffect(() => {
-    void WebBrowser.dismissBrowser().catch(() => undefined);
+    // Терезені өзі жабу тек iOS-та бар: Android пен браузерде бұл әрекет undefined қайтарады, тікелей .catch бетті құлататын (2026-12-26)
+    void Promise.resolve(WebBrowser.dismissBrowser()).catch(() => undefined);
   }, []);
 
   const run = useCallback(async () => {

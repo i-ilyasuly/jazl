@@ -94,6 +94,12 @@ describe('Telegram-ның ресми кіруі', () => {
 });
 
 describe('Telegram-нан оралу беті', () => {
+  it('Android: терезені жабу әрекеті жоқ (undefined) — бет құламайды, клиент кіреді', async () => {
+    mockDismiss.mockReturnValueOnce(undefined as unknown as Promise<undefined>);
+    await startTelegram(CFG, { next: '/packs' }); mockParams = { code: 'c0' };
+    await render(<TelegramReturn />); await waitFor(() => expect(mockAfter).toHaveBeenCalledWith('/packs'));
+    mockAfter.mockClear(); mockApi.oidc.mockClear(); mockAuth.signIn.mockClear();
+  });
   it('кіреді: бұрынғы клиент — тұрған жеріне, жаңа клиент — сәлемдесуді аяқтап, Басты бетке', async () => {
     await startTelegram(CFG, { next: '/packs' }); mockParams = { code: 'c1' };
     await render(<TelegramReturn />); await waitFor(() => expect(mockAfter).toHaveBeenCalledWith('/packs')); expect(mockDismiss).toHaveBeenCalled(); expect(mockApi.oidc).toHaveBeenCalledWith('h.p.s'); expect(mockAuth.signIn).toHaveBeenCalledWith('S', 'U');
