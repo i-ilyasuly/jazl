@@ -55,7 +55,7 @@ export default function How() {
             <View key={x.title} style={{ flexDirection: 'row', gap: z(14) }}>
               <View style={{ alignItems: 'center' }}>
                 <View style={[s.num, { width: z(32), height: z(32), backgroundColor: c.accent }]}><Text type="bodyStrong" color="dOnAccent">{String(i + 1)}</Text></View>
-                {last ? null : <View style={{ width: z(2), height: z(10), backgroundColor: c.well }} />}
+                {last ? null : <View style={{ width: z(2), height: z(10), backgroundColor: c.rail }} />}
               </View>
               <View style={{ flex: 1, gap: z(4), paddingTop: z(4), paddingBottom: last ? 0 : z(22) }}>
                 <Text type="h3">{t(x.title)}</Text>

@@ -158,7 +158,7 @@ export function ParallaxBar({ y, from, top, title, extra, onBack, action, action
   );
 }
 
-/** onPage — сұр қабаттың мөлдірлігі: фото үстінде дөңгелек ақ, ақ беттің үстінде сұр (cell) */
+/** onPage — беттегі қабаттың мөлдірлігі: фото үстінде elevated, бет үстінде cell (күндіз екеуі де ақ, түнде реңкі бөлек) */
 function Circle({ a, k, iconSize, onPage }: { a: BarAction; k: number; iconSize: number; onPage: ReturnType<typeof useAnimatedStyle> }) {
   const { c } = useTheme();
   const d = sc(44, k);

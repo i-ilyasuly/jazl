@@ -7,7 +7,7 @@
 /** Негізгі түс — қара мен ақ (Патша бекіткен 4-нұсқа «Біріккен», 2026-12-25; бұрын көк К3): батырма, таңдалған күй, сілтеме, шкала, әмиян.
  *  Күндіз — қара батырма, түнде керісінше ақ. night* — түнгі режим. Figma: «11 Түстер» беті, «Duet · Бренд» → «4 · Біріккен» */
 const BRAND = {
-  main: '#111111', soft: '#FFFFFF', ink: '#111111', on: '#FFFFFF',
+  main: '#111111', soft: '#ECEEF4', ink: '#111111', on: '#FFFFFF',
   night: '#F4F4F5', nightSoft: '#303036', nightOn: '#0B0B0C',
   walletFrom: '#111111', walletTo: '#3A3A40',
 };
@@ -15,8 +15,8 @@ const BRAND = {
 const BLUE = { main: '#1D4ED8', soft: '#E6EDFF', on: '#FFFFFF', night: '#7AA2FF', nightSoft: '#16203D', nightOn: '#06142E' };
 /** Пакеттің қалған мерзімі: басты беттегі сақина, «Пакеттерім» мен пакет бетіндегі шкала (Патша, 2026-12-25): қалған уақытына қарай жасыл → сары → қызыл. Шектері — packs/api.ts (MID_DAYS, SOON_DAYS) */
 const RING = { ok: '#1A9E4B', mid: '#E6A700', low: '#E0281F', nightOk: '#3DD68C', nightMid: '#F5C842', nightLow: '#FF5A5A',
-  // Басты беттегі пакет карточкасының фоны — сақинаның ашық реңкі (қызылы — RED.soft). Үшеуі бетте бірдей байқалады (≈1,14; түнде ≈1,2)
-  okSoft: '#E3F5EA', midSoft: '#FCF0C9', nightOkSoft: '#0F2A1B', nightMidSoft: '#2C2510' };
+  // Басты беттегі пакет карточкасының фоны — сақинаның ашық реңкі (түнгі қызылы — RED.nightSoft). Үшеуі сұрғылт бетте бірдей байқалады (≈1,1; түнде ≈1,2)
+  okSoft: '#D6F1E0', midSoft: '#FBE9B5', lowSoft: '#FEE6E6', nightOkSoft: '#0F2A1B', nightMidSoft: '#2C2510' };
 /** Жалғыз қызыл (Патша таңдаған Қ3): жою, қате, «Соңғы N». Суреттердегі ашық қызыл (art.red) бөлек. heart — таңдаулы жүрегі (Патша бекіткен карточка, 2026-12-26) */
 const RED = { main: '#D70015', heart: '#E11D48', soft: '#FDECEC', night: '#FF5A5A', nightSoft: '#3A1C1C' };
 /** Екінші түс (сары): белгінің өзегі, ★; badge — «0·0·6» белгісінің ашық фоны, жазуы ink (Патша, 2026-12-26) */
@@ -25,12 +25,14 @@ const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', badge: '#FCF0C9', nightBadge:
 // ── 2. Негізгі бейтарап түстер ──
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
-// Жарық режимнің үш қабаты (Патша, 2026-12-25: «фонын ақ, карточка мен ұяшықтарды сұр ет», коды Yandex Go скриншотынан өлшенген):
-//   бет — таза ақ (PAGE) → ұяшық, карточка, іздеу жолы — сұр (CELL) → ұяшықтың ішіндегі бөлік қайта ақ (WHITE)
-const PAGE = '#FFFFFF';
-const CELL = '#EEEEEE';
-const LINE = '#D9D9D9'; // бөлгіш: ақ бетте де, сұр ұяшықта да көрінеді (біздің таңдау)
-const OFF = '#CFCFCF'; // толмаған шкала, сақина ізі, өшірулі ауыстырғыш (біздің таңдау)
+// Жарық режимнің үш қабаты (Патша, 2026-12-26: «ақ фондағы сұр элементтерді енді керісінше жаса»; бұрын бет ақ, карточка #EEEEEE еді):
+//   бет — сұрғылт (PAGE) → ұяшық, карточка, іздеу жолы — ақ (CELL) → ақтың ішіндегі бөлік қайта сұрғылт (INNER)
+const PAGE = '#F4F5F9';
+const CELL = '#FFFFFF';
+const INNER = BRAND.soft;
+const LINE = '#D9DBE1'; // бөлгіш: сұрғылт бетте де, ақ карточкада да көрінеді (біздің таңдау)
+const EDGE = '#E4E7EE'; // ақ чип пен батырманың жіңішке жиегі: ақ пен бет реңкі жақын, жиек пішінін ұстап тұрады
+const OFF = '#CDD0D7'; // толмаған шкала, сақина ізі, өшірулі ауыстырғыш (біздің таңдау)
 // Түнгі беттің қабаттары (4-нұсқа, 2026-12-25): бет → парақ/төменгі жолақ → карточка → қалқыма
 const NIGHT = { page: '#141416', sheet: '#1A1A1D', card: '#202023', float: '#26262A', inset: '#2A2A2E', line: '#323238', tile: '#303036' };
 
@@ -39,17 +41,20 @@ const theme = {
   light: {
     bg: PAGE, surface: CELL, ink: '#111111', ink2: '#55555B', ink3: '#6A6A70', line: LINE, fill: CELL, // ink…line — Duet (бұрын #121211 / #606065 / #636368 / #ECECEA)
     // Duet · Тақырып (жарық): dBg — бет, dSurface — карточка, sheet — парақ пен төменгі жолақ (бет түсі). Қай түсті алу астында не тұрғанына байланысты:
-    //   беттің не парақтың үстінде → dSurface (карточка), cell (чип, дөңгелек батырма, іздеу), fill / well (белгіше, аватар, қойынды жолағы);
-    //   карточканың ішінде → surface2, accentSoft (белгіше асты, ішкі батырма, таңдалған күй: ақ + қара жиек);
-    //   фото, карта, мазмұн үстінде қалқып тұрса → elevated (дөңгелек батырма, мәзір капсуласы), panel (мәзір, шыны орнына): ақ
-    dBg: PAGE, dSurface: CELL, sheet: PAGE, surface2: WHITE, elevated: WHITE, panel: WHITE, well: CELL, thumb: WHITE, // thumb — қойынды ауыстырғыштың таңдалған бөлігі
-    cell: CELL, cellLine: CELL, // cellLine — ұяшықтың жиегі: күндіз көрінбейді, түнде — line
+    //   беттің не парақтың үстінде → dSurface (карточка), cell (чип, дөңгелек батырма, іздеу), fill / well (белгіше, аватар, қойынды жолағы): ақ;
+    //   ақ карточканың ішінде → surface2, accentSoft, inset (белгіше асты, ішкі батырма, жолақ): сұрғылт;
+    //   таңдалған нұсқа → picked: ақ + қара жиек (не толық қара — accent / ink);
+    //   фото, карта, мазмұн үстінде қалқып тұрса → elevated (дөңгелек батырма, мәзір капсуласы), panel (мәзір, шыны орнына): ақ;
+    //   түсті жолақтың (ескерту) үстінде, картаның жолы → paper: ақ
+    dBg: PAGE, dSurface: CELL, sheet: PAGE, surface2: INNER, elevated: WHITE, panel: WHITE, well: CELL, thumb: INNER, // thumb — қойынды ауыстырғыштың таңдалған бөлігі
+    cell: CELL, cellLine: EDGE, inset: INNER, picked: WHITE, paper: WHITE,
+    rail: LINE, // қадамдарды қосатын сызық, қазір толып жатқан шкаланың ізі
     off: OFF,
     success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: RED.main, dangerSoft: RED.soft,
     accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
     promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі ашық көк фонда қою көк жазу (promoTopSoft + promoTop, Патша, 2026-12-26)
-    ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low, ringOkSoft: RING.okSoft, ringMidSoft: RING.midSoft, ringLowSoft: RED.soft,
+    ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low, ringOkSoft: RING.okSoft, ringMidSoft: RING.midSoft, ringLowSoft: RING.lowSoft,
     banner: CELL, // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
@@ -62,7 +67,7 @@ const theme = {
     black: BLACK, // Apple батырмасы (брендбук)
     segment: CELL, // қойындылар (сегмент) жолағы
     track: OFF, // прогресс жолағы, бөлгіш
-    fillAlt: CELL, // екінші деңгейлі фон
+    fillAlt: '#E6E9F0', // жүктелу қаңқасы: ақ карточка орнында тұрады, бетте де, карточкада да көрінеді
     fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
     danger: RED.main, // жою әрекеті (белгіше, батырма)
     dangerText: RED.main,
@@ -93,7 +98,7 @@ const theme = {
     bg: NIGHT.page, surface: NIGHT.card, ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#94949B', line: NIGHT.line, fill: NIGHT.inset, // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
     // Duet · Тақырып (түнгі), 4-нұсқа: беті көмір сұры, карточкасы сәл ашығырақ
     dBg: NIGHT.page, dSurface: NIGHT.card, sheet: NIGHT.sheet, surface2: NIGHT.inset, elevated: NIGHT.float, panel: NIGHT.card, well: NIGHT.tile, thumb: '#46464C',
-    cell: NIGHT.float, cellLine: NIGHT.line, off: NIGHT.line,
+    cell: NIGHT.float, cellLine: NIGHT.line, inset: NIGHT.page, picked: BRAND.nightSoft, paper: NIGHT.page, rail: NIGHT.tile, off: NIGHT.line,
     success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: RED.night, dangerSoft: RED.nightSoft,
     accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, 
     successOnAccent: '#0F7A3D',

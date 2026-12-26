@@ -175,7 +175,7 @@ export default function PlanScreen() {
               {g.items.map((x) => {
                 const on = x.time === sel;
                 const box = { width: slotW, height: z(40), borderRadius: z(12), alignItems: 'center', justifyContent: 'center' } as const;
-                // Орны толғаны — басылмайтын тақта: күндіз бос (ақ, жіңішке жиек), бос уақыттар сұр; жазуы оқылуы үшін күңгірттелмейді
+                // Орны толғаны — басылмайтын тақта: күндіз сұрғылт, бос уақыттар ақ; жазуы оқылуы үшін күңгірттелмейді
                 if (x.busy) return (
                   <View key={x.time} testID={`slot-${x.time}`} accessible accessibilityState={{ disabled: true }} accessibilityLabel={`${x.time}, ${t('бос емес')}`} style={[box, { backgroundColor: c.surface2, borderWidth: scheme === 'dark' ? 0 : 1, borderColor: c.line }]}>
                     <Text type="bodyStrong" color="ink3" style={{ lineHeight: z(18) }}>{x.time}</Text>
@@ -211,7 +211,7 @@ export default function PlanScreen() {
             const d = wall(o.scheduledAt!);
             return (
               <View key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: z(12), paddingVertical: z(10), paddingHorizontal: z(14), borderRadius: z(16), backgroundColor: c.dSurface }}>
-                <View style={{ width: z(36), height: z(36), borderRadius: z(10), backgroundColor: c.dBg, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: z(36), height: z(36), borderRadius: z(10), backgroundColor: c.inset, alignItems: 'center', justifyContent: 'center' }}>
                   <Text type="bodyStrong">{d.getDate()}</Text>
                 </View>
                 <View style={{ flex: 1, gap: z(2) }}>

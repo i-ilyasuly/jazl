@@ -433,7 +433,7 @@ function PackPage({ k }: { k: number }) {
                   return (
                     <Pressable key={o.days} testID={`extend-opt-${o.days}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.98}
                       onPress={() => { if (selExt.days !== o.days) { setExtDays(o.days); extKey.current = newPayKey(); } }}
-                      style={[s.row, { borderRadius: z(14), paddingVertical: z(12), paddingHorizontal: z(14), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: 1, borderColor: on ? c.accent : c.cellLine }]}>
+                      style={[s.row, { borderRadius: z(14), paddingVertical: z(12), paddingHorizontal: z(14), backgroundColor: on ? c.picked : c.dSurface, borderWidth: 1, borderColor: on ? c.accent : c.cellLine }]}>
                       <Text exact size={15} weight="semibold" color={on ? 'accentInk' : 'ink'} style={{ flex: 1 }}>{tt('+{0} күн', [o.days])}</Text>
                       <Text exact size={15} weight="semibold" color={on ? 'accentInk' : o.price === 0 ? 'success' : 'ink'}>{o.price === 0 ? t('Тегін') : money(o.price)}</Text>
                     </Pressable>
@@ -454,7 +454,7 @@ function PackPage({ k }: { k: number }) {
                   return (
                     <Pressable key={w.key} testID={`extend-way-${w.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.98}
                       onPress={() => { if (selWay?.key !== w.key) { setExtCardKey(w.key); extKey.current = newPayKey(); } }}
-                      style={[s.row, { borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: 1, borderColor: on ? c.accent : c.cellLine }]}>
+                      style={[s.row, { borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), backgroundColor: on ? c.picked : c.dSurface, borderWidth: 1, borderColor: on ? c.accent : c.cellLine }]}>
                       <Text exact size={14} weight="medium" color={on ? 'accentInk' : 'ink'} style={{ flex: 1 }}>{w.label}</Text>
                     </Pressable>
                   );
@@ -618,7 +618,7 @@ function Complain({ open, packId, onClose }: { open: boolean; packId: string; on
             return (
               <Pressable key={key} testID={`complain-reason-${key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.97}
                 onPress={() => { haptic.selection(); setReason(key); }}
-                style={{ paddingHorizontal: sc(14, k), paddingVertical: sc(8, k), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.cellLine, backgroundColor: on ? c.accentSoft : c.dSurface }}>
+                style={{ paddingHorizontal: sc(14, k), paddingVertical: sc(8, k), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.cellLine, backgroundColor: on ? c.picked : c.dSurface }}>
                 <Text exact size={14} weight="medium" color={on ? 'accentInk' : 'ink'}>{t(label)}</Text>
               </Pressable>
             );

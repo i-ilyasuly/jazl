@@ -251,7 +251,7 @@ function Stars({ packId }: { packId: string }) {
     <View style={{ flexDirection: 'row', gap: z(6), paddingTop: z(4) }}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} testID={`inbox-star-${n}`} accessibilityRole="button" accessibilityLabel={tt('{0} жұлдыз', [n])} onPress={() => rate(n)} feedback="selection"
-          style={[st.center, { width: z(32), height: z(32), borderRadius: z(10), backgroundColor: c.dBg, borderWidth: 1, borderColor: c.line }]}>
+          style={[st.center, { width: z(32), height: z(32), borderRadius: z(10), backgroundColor: c.inset, borderWidth: 1, borderColor: c.line }]}>
           <Icon name={n <= v ? 'starFill' : 'starLine'} size={z(18)} color={n <= v ? 'warning' : 'ink3'} />
         </Pressable>
       ))}

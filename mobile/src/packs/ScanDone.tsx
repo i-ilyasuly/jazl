@@ -249,7 +249,7 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
               return (
                 <Pressable key={x} testID={`rate-tag-${x}`} accessibilityRole="checkbox" accessibilityState={{ checked: on }} scaleTo={0.96}
                   onPress={() => setTags((a) => (on ? a.filter((y) => y !== x) : [...a, x]))}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), paddingHorizontal: z(14), paddingVertical: z(9), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.cellLine, backgroundColor: on ? c.accentSoft : c.dSurface }}>
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: z(6), paddingHorizontal: z(14), paddingVertical: z(9), borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.cellLine, backgroundColor: on ? c.picked : c.dSurface }}>
                   {on ? <Icon name="gTick" size={z(14)} color="accentInk" /> : null}
                   <Text exact size={14} weight="medium" tracking={0} color={on ? 'accentInk' : 'ink'}>{t(x)}</Text>
                 </Pressable>

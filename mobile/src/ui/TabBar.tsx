@@ -358,8 +358,8 @@ export function TabBarView({ names, active, scanOn, onTab, onScan }: ViewProps) 
       <View style={[s.shadow, { shadowOpacity: 0.1, shadowColor: c.shadow }]}>
         <GestureDetector gesture={pan}>
           <View style={[s.capsule, { width: capW, backgroundColor: c.elevated, borderColor: c.line }]}>
-            <Animated.View style={[s.pill, { width: PILL_W, backgroundColor: c.well }, ghost]} />
-            <Animated.View style={[s.pill, { backgroundColor: c.well }, pillSt]} />
+            <Animated.View style={[s.pill, { width: PILL_W, backgroundColor: c.accentSoft }, ghost]} />
+            <Animated.View style={[s.pill, { backgroundColor: c.accentSoft }, pillSt]} />
             {tabBtn(0)}
             {tabBtn(1)}
             {/* QR — басқалар сияқты қарапайым белгіше (Патша 2026-12-14). Сканер ашық — қара, астында көлеңке */}

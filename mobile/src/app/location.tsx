@@ -57,18 +57,18 @@ export default function LocationAsk() {
   return (
     <TextScale.Provider value={k}>
     <Animated.View entering={FadeIn.duration(180)} style={[StyleSheet.absoluteFill, { backgroundColor: c.dBg }]} testID="location-ask">
-      <View style={{ position: 'absolute', left: z(20), right: z(20), top: ins.top + z(42), height: z(330), borderRadius: z(28), overflow: 'hidden', backgroundColor: c.fill }}
+      <View style={{ position: 'absolute', left: z(20), right: z(20), top: ins.top + z(42), height: z(330), borderRadius: z(28), overflow: 'hidden', backgroundColor: c.surface2 }}
         accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={{ position: 'absolute', left: z(210), top: z(-20), width: z(140), height: z(110), borderRadius: z(24), backgroundColor: c.successSoft }} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: z(120), height: z(14), backgroundColor: c.dBg }} />
-        <View style={{ position: 'absolute', left: 0, right: 0, top: z(236), height: z(10), backgroundColor: c.dBg }} />
-        <View style={{ position: 'absolute', top: 0, bottom: 0, left: z(96), width: z(12), backgroundColor: c.dBg }} />
-        <View style={{ position: 'absolute', top: 0, bottom: 0, left: z(250), width: z(14), backgroundColor: c.dBg }} />
-        <View style={{ position: 'absolute', left: z(167.8 - 210), top: z(235.8 - 5), width: z(420), height: z(10), backgroundColor: c.dBg, transform: [{ rotate: '-28deg' }] }} />
-        <View style={{ position: 'absolute', left: z(131), top: z(126), width: z(90), height: z(90), borderRadius: 999, backgroundColor: c.accentSoft }} />
-        <View style={{ position: 'absolute', left: z(165), top: z(160), width: z(22), height: z(22), borderRadius: 999, borderWidth: z(4), borderColor: c.dBg, backgroundColor: c.accent }} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: z(120), height: z(14), backgroundColor: c.paper }} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: z(236), height: z(10), backgroundColor: c.paper }} />
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: z(96), width: z(12), backgroundColor: c.paper }} />
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: z(250), width: z(14), backgroundColor: c.paper }} />
+        <View style={{ position: 'absolute', left: z(167.8 - 210), top: z(235.8 - 5), width: z(420), height: z(10), backgroundColor: c.paper, transform: [{ rotate: '-28deg' }] }} />
+        <View style={{ position: 'absolute', left: z(131), top: z(126), width: z(90), height: z(90), borderRadius: 999, backgroundColor: c.picked }} />
+        <View style={{ position: 'absolute', left: z(165), top: z(160), width: z(22), height: z(22), borderRadius: 999, borderWidth: z(4), borderColor: c.paper, backgroundColor: c.accent }} />
         {chips.map((v, i) => (
-          <View key={v.slug} style={{ position: 'absolute', left: z(CHIP_AT[i][0]), top: z(CHIP_AT[i][1]), flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(6), paddingRight: z(12), paddingVertical: z(6), borderRadius: 999, backgroundColor: c.dBg, boxShadow: `0 4px 6px ${alpha(fixed.black, 0.12)}` }}>
+          <View key={v.slug} style={{ position: 'absolute', left: z(CHIP_AT[i][0]), top: z(CHIP_AT[i][1]), flexDirection: 'row', alignItems: 'center', gap: z(8), paddingLeft: z(6), paddingRight: z(12), paddingVertical: z(6), borderRadius: 999, backgroundColor: c.paper, boxShadow: `0 4px 6px ${alpha(fixed.black, 0.12)}` }}>
             <View style={{ width: z(28), height: z(28), borderRadius: 999, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="gStore" size={z(16)} color="dOnAccent" /></View>
             <View>
               <Text exact size={13} weight="semibold" tracking={0} numberOfLines={1}>{v.name}</Text>

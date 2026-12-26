@@ -3,7 +3,7 @@
 // (ақ қалқыма, көлеңкемен). Белгілер — баға капсуласы («6 000 ₸»; таңдалғаны — көк). Төменде мекеме карточкалары көлденең айналады
 // (312 · r20: сурет 56, «Тағам · 1,2 км · ★ 4,8 · Ашық», «3 пакет · 6 000 ₸-дан», «Бағыт» және «Пакеттер»), астында беттер нүктесі;
 // үстінде «Тізім · N» және «Менің орным». Карточка ауысса — картадағы белгі де ауысады, белгі басылса — карточка соған келеді.
-// Тізімде: сол жоғарғы бөлік (сұр, көлеңкесіз), «10 мекеме · 2 км ішінде» · «Жақыннан ▾», сұр тізім (r20) және ортада «Картада».
+// Тізімде: сол жоғарғы бөлік (ақ, көлеңкесіз), «10 мекеме · 2 км ішінде» · «Жақыннан ▾», сұр тізім (r20) және ортада «Картада».
 // Орналасу рұқсаты болмаса — алдымен түсіндірме (/location, Duet 2 · 30 v3-p). Бас тартса — Duet 2 · 30 v3-r (Figma 916:7232):
 // «Алматы · 48 мекеме» · «Танымал ▾», сары ескерту «Орныңыз белгісіз / {қала} бойынша көрсетіп тұрмыз» + «Қосу»,
 // тізім рейтинг бойынша, оң жақта қашықтықтың орнына мекеменің мекенжайы (бэкендте аудан жоқ — көшесі).
@@ -106,7 +106,7 @@ export default function MapScreen() {
     </View>
   );
 
-  // Жоғарғы бөлік: картада — ақ қалқыма көлеңкемен, тізімде — сұр, көлеңкесіз (Figma 883:17394 / 883:17460)
+  // Жоғарғы бөлік: картада — ақ қалқыма көлеңкемен, тізімде — ақ, көлеңкесіз (Figma 883:17394 / 883:17460)
   const top = (float: boolean) => {
     const bg = float ? c.elevated : c.dSurface;
     const shadow = float ? { boxShadow: SHADOW } : null;
@@ -176,14 +176,14 @@ export default function MapScreen() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: z(16), paddingBottom: ins.bottom + z(80) }} showsVerticalScrollIndicator={false}>
           {perm !== 'granted' && perm !== 'unknown' ? (
             <View testID="map-noloc" style={[s.row, { gap: z(12), paddingLeft: z(14), paddingRight: z(12), paddingVertical: z(12), borderRadius: z(16), backgroundColor: c.warningSoft, marginBottom: z(12) }]}>
-              <View style={[s.center, { width: z(36), height: z(36), borderRadius: 999, backgroundColor: c.dBg }]}><Icon name="gPin" size={z(20)} color="warning" /></View>
+              <View style={[s.center, { width: z(36), height: z(36), borderRadius: 999, backgroundColor: c.paper }]}><Icon name="gPin" size={z(20)} color="warning" /></View>
               <View style={{ flex: 1, gap: z(2) }}>
                 <Text exact size={14} weight="semibold" tracking={0}>{t('Орныңыз белгісіз')}</Text>
                 <Text exact size={13} tracking={0} color="ink2">{tt('{0} бойынша көрсетіп тұрмыз', [cityName])}</Text>
               </View>
               <Pressable testID="map-noloc-on" accessibilityRole="button" hitSlop={6} scaleTo={0.96}
                 onPress={() => { if (perm === 'denied') void Linking.openSettings(); else void request(); }}
-                style={{ paddingHorizontal: z(14), paddingVertical: z(8), borderRadius: 999, backgroundColor: c.dBg }}>
+                style={{ paddingHorizontal: z(14), paddingVertical: z(8), borderRadius: 999, backgroundColor: c.paper }}>
                 <Text exact size={13} weight="semibold" tracking={0} color="accent">{t('Қосу')}</Text>
               </Pressable>
             </View>
@@ -242,7 +242,7 @@ export default function MapScreen() {
   const bottomBlock = ins.bottom + z(42) + (blockH ?? cardsH + (dots ? z(24) : 0));
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.fill }} testID="map">
+    <View style={{ flex: 1, backgroundColor: c.surface2 }} testID="map">
       <MapCanvas ref={canvas} pins={pins} selected={current?.slug ?? null} onSelect={pickPin} me={coords} dark={scheme === 'dark'} bottomInset={bottomBlock + z(60)} />
       <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(2) }} pointerEvents="box-none">{top(true)}</View>
 
@@ -307,11 +307,11 @@ export default function MapScreen() {
 
 /** Карточка батырмасы (Патша, 20.12: 52 тым үлкен) — 40 биік пилюля, 15 semibold; «Бағыт» — surface, «Пакеттер» — accent */
 function CardBtn({ title, onPress, soft, testID }: { title: string; onPress: () => void; soft?: boolean; testID?: string }) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   const k = usePageScale();
   return (
     <Pressable testID={testID} accessibilityRole="button" onPress={onPress} scaleTo={0.97}
-      style={{ flex: 1, minHeight: sc(40, k), paddingVertical: sc(8, k), borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: soft ? c.dSurface : c.accent }}>
+      style={{ flex: 1, minHeight: sc(40, k), paddingVertical: sc(8, k), borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: soft ? (scheme === 'dark' ? c.dSurface : c.surface2) : c.accent }}>
       <Text exact size={15} weight="semibold" tracking={0} color={soft ? 'ink' : 'dOnAccent'} numberOfLines={1}>{title}</Text>
     </Pressable>
   );

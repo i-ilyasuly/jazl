@@ -218,7 +218,7 @@ function HowCard({ onMore }: { onMore: () => void }) {
   );
 }
 
-/** onPage — ақ парақтың үстінде (карточканың ішінде емес): дөңгелегі сұр болады */
+/** onPage — парақтың үстінде (карточканың ішінде емес): дөңгелегі ақ, карточкада — сұрғылт */
 function StepDot({ n, last, onPage }: { n: number; last: boolean; onPage?: boolean }) {
   const { c } = useTheme();
   const k = usePageScale();
@@ -249,7 +249,7 @@ function HowSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             <View key={x.title} style={{ flexDirection: 'row', gap: z(12) }}>
               <View style={{ alignItems: 'center' }}>
                 <StepDot n={i + 1} last={i === SHEET_STEPS.length - 1} onPage />
-                {i < SHEET_STEPS.length - 1 ? <View style={{ width: 2, height: z(34), backgroundColor: c.well }} /> : null}
+                {i < SHEET_STEPS.length - 1 ? <View style={{ width: 2, height: z(34), backgroundColor: c.rail }} /> : null}
               </View>
               <View style={{ flex: 1, gap: z(2), paddingTop: z(4), paddingBottom: i < SHEET_STEPS.length - 1 ? z(8) : 0 }}>
                 <Text type="bodyStrong">{t(x.title)}</Text>

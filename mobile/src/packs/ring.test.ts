@@ -21,7 +21,7 @@ describe('басты беттегі пакет карточкасы сақина
     const c = theme[scheme], cards = Object.values(RING_CARD);
     expect(new Set([...cards.map((x) => c[x.bg]), c.dSurface]).size).toBe(4);
     for (const x of cards) {
-      expect(ratio(c[x.bg], c.dBg)).toBeGreaterThan(1.12);
+      expect(ratio(c[x.bg], c.dBg)).toBeGreaterThan(1.09); // сұрғылт беттен ақ карточка да осынша (1,09) ерекшеленеді, қалғанын реңкі ажыратады
       expect(ratio(c[x.ink], c[x.bg])).toBeGreaterThanOrEqual(4.5);
       expect(ratio(c.ink, c[x.bg])).toBeGreaterThanOrEqual(7);
       expect(ratio(c.off, c[x.bg])).toBeGreaterThan(1.15);

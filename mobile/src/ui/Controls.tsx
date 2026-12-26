@@ -113,7 +113,7 @@ const sg = StyleSheet.create({
 
 // 2.7 (Reacticx «Animated Chip»): таңдалғанда қара фон серіппемен «толып» шығады (0,6 → 1 масштаб + мөлдірлік), жазу түсі
 // ақырын ауысады, чиптің өзі сәл серпіледі. Таңдау алынса — фон жұмсақ сөнеді. Екі қабат (фон мен жазу), UI-ағында.
-// outline — ақ беттегі чип (D шешімі, Патша 2026-12-14): ақ + жұқа жиек line (таңдалғанда — ink), әйтпесе ақ бетте ақ чип көрінбейді.
+// outline — беттегі чип: ақ + жұқа жиек (таңдалғанда — ink).
 // duet — Duet 16 (Таңдаулы сұрыптау чиптері): биіктік 32, бұрыш 16, шегініс 14, 13 Semi Bold, фоны $elevated (жиексіз), таңдалғаны ink + $elevated жазу; Figma × k.
 export function Chip({ label, selected, onPress, right, outline, duet, testID }: { label: string; selected?: boolean; onPress?: () => void; right?: ReactNode; outline?: boolean; duet?: boolean; testID?: string }) {
   const { c, scheme } = useTheme();

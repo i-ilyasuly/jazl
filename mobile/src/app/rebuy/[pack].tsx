@@ -101,7 +101,7 @@ export default function Rebuy() {
           const on = o === opt;
           return (
             <Pressable key={o.key} testID={`rebuy-opt-${o.key}`} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setPick(o.size.units)} scaleTo={0.99}
-              style={[s.row, { gap: z(12), paddingHorizontal: z(16), paddingVertical: z(14), borderRadius: z(16), borderWidth: 1.5, borderColor: on ? c.accent : 'transparent', backgroundColor: on ? c.accentSoft : c.dSurface }]}>
+              style={[s.row, { gap: z(12), paddingHorizontal: z(16), paddingVertical: z(14), borderRadius: z(16), borderWidth: 1.5, borderColor: on ? c.accent : 'transparent', backgroundColor: on ? c.picked : c.dSurface }]}>
               <View style={[s.radio, { width: z(20), height: z(20), borderRadius: z(10), borderWidth: on ? z(6) : 1.5, borderColor: on ? c.accent : c.line, backgroundColor: c.elevated }]} />
               <View style={{ flex: 1, gap: z(2) }}>
                 <View style={[s.row, { gap: z(6) }]}>

@@ -14,7 +14,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 
-// Кіру беттеріндегі (телефон, код, Telegram) «артқа» — iOS 26 шыны дөңгелегі (35-құжат 1.2); күндіз ақ бетте көрінуі үшін сұр бояулы.
+// Кіру беттеріндегі (телефон, код, Telegram) «артқа» — iOS 26 шыны дөңгелегі (35-құжат 1.2); күндіз — ақ дөңгелек (cell), сұрғылт бетте көрінеді.
 export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?: number }) {
   const { t } = useT();
   const { c, scheme } = useTheme();

@@ -122,7 +122,7 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
       </View>
       <Units left={p.unitsLeft} total={p.unitsTotal} tone={ringTone(d)} max={20} h={z(6)} />
       {soon && canRebuy(vm) ? (
-        <View style={[u.rowC, { backgroundColor: c.dBg, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
+        <View style={[u.rowC, { backgroundColor: c.inset, borderRadius: z(12), paddingVertical: z(10), paddingHorizontal: z(12), gap: z(8) }]}>
           <Text type="caption" style={{ flex: 1 }}>{tt('Қазір қайта алсаңыз, қалған {0} {1} жаңа пакетке қосылады', [p.unitsLeft, vm.unitWord(p.unitsLeft)])}</Text>
           <Pressable testID={`again-${p.id}`} hitSlop={8} onPress={() => router.push({ pathname: '/rebuy/[pack]', params: { pack: p.id } })}>
             <Text type="bodyStrong" color="accentInk">{`${t('Қайта алу')} ›`}</Text>
@@ -169,7 +169,7 @@ export function RateCard({ title, sub, onRate }: { title: string; sub: string; o
   );
 }
 
-/** Ішкі беттердің навбары (Figma 11/16): ‹ (44; күндіз ақ бетте сұр дөңгелек), ортада атауы 17 SemiBold, оң жақта — әрекет не бос орын */
+/** Ішкі беттердің навбары (Figma 11/16): ‹ (44; күндіз сұрғылт бетте ақ дөңгелек), ортада атауы 17 SemiBold, оң жақта — әрекет не бос орын */
 export function Nav({ title, right }: { title: string; right?: React.ReactNode }) {
   const { t } = useT();
   const { c, scheme } = useTheme();

@@ -205,7 +205,7 @@ export function ThemeSheet({ open, onClose, value, onPick }: { open: boolean; on
             const on = value === x.k;
             return (
               <Pressable key={x.k} testID={`theme-${x.k}`} onPress={() => onPick(x.k)} scaleTo={0.97} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={x.label}
-                style={{ flex: 1, padding: sc(8, k), gap: sc(8, k), borderRadius: sc(16, k), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : c.cellLine }}>
+                style={{ flex: 1, padding: sc(8, k), gap: sc(8, k), borderRadius: sc(16, k), backgroundColor: on ? c.picked : c.dSurface, borderWidth: on ? 2 : 1, borderColor: on ? c.accent : c.cellLine }}>
                 <Preview mode={x.k} />
                 <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} align="center">{x.label}</Text>
                 <Text type="micro" color="ink2" align="center">{x.k === 'system' ? tt('Қазір: {0}', [phone === 'dark' ? t('Түнгі') : t('Жарық')]) : ' '}</Text>

@@ -112,7 +112,7 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
             const on = w === sel;
             return (
               <Pressable key={w} testID={`way-${w}`} accessibilityRole="radio" accessibilityState={{ checked: on }} scaleTo={0.97} onPress={() => setPick(w)}
-                style={[s.tile, on ? { backgroundColor: c.accentSoft, borderColor: c.accent, borderWidth: 1.5 } : { backgroundColor: c.dSurface, borderColor: c.cellLine, borderWidth: 1 }]}>
+                style={[s.tile, on ? { backgroundColor: c.picked, borderColor: c.accent, borderWidth: 1.5 } : { backgroundColor: c.dSurface, borderColor: c.cellLine, borderWidth: 1 }]}>
                 <View style={[s.ic, { backgroundColor: on ? c.accent : c.surface2 }]}>
                   <Icon name={WAY_ICON[w]} size={sc(22, k)} color={on ? 'dOnAccent' : 'ink'} />
                 </View>

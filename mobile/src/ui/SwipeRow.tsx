@@ -37,13 +37,14 @@ function Action({ progress, label, icon, color, run, radius, left }: { progress:
 }
 
 // side='left' — оңға сырғыту (батырма сол жақта): көлденең беттер (пейджер) ішінде солға сырғыту бет ауыстырумен қақтығыспасын.
+// bleed — ішіндегі карточканың көлеңкесі бар: қатар оны қимайды (әйтпесе бұрыштарында сұр төртбұрыш қалады).
 // buzz=false — әрекет нәтиже емес (мыс. парақ ашу): діріл жоқ.
-export function SwipeRow({ children, label, icon, color = 'red', onAction, radius = 16, testID, side = 'right', buzz = true }: { children: ReactNode; label: string; icon: IconName; color?: ColorName; onAction: () => void; radius?: number; testID?: string; side?: 'left' | 'right'; buzz?: boolean }) {
+export function SwipeRow({ children, label, icon, color = 'red', onAction, radius = 16, testID, side = 'right', buzz = true, bleed }: { children: ReactNode; label: string; icon: IconName; color?: ColorName; onAction: () => void; radius?: number; testID?: string; side?: 'left' | 'right'; buzz?: boolean; bleed?: boolean }) {
   const ref = useRef<SwipeableMethods>(null);
   const fire = (m?: SwipeableMethods | null) => { if (buzz) haptic.success(); m?.close(); onAction(); };
   const render = (progress: SharedValue<number>, _t: SharedValue<number>, m: SwipeableMethods) => <Action progress={progress} label={label} icon={icon} color={color} radius={radius} run={() => fire(m)} left={side === 'left'} />;
   return (
-    <ReanimatedSwipeable ref={ref} testID={testID} friction={1.6} rightThreshold={W * 0.6} leftThreshold={W * 0.6} overshootRight={false} overshootLeft={false}
+    <ReanimatedSwipeable ref={ref} testID={testID} containerStyle={bleed ? s.bleed : undefined} friction={1.6} rightThreshold={W * 0.6} leftThreshold={W * 0.6} overshootRight={false} overshootLeft={false}
       onSwipeableOpen={() => fire(ref.current)}
       {...(side === 'left' ? { renderLeftActions: render } : { renderRightActions: render })}>
       {children}
@@ -51,4 +52,4 @@ export function SwipeRow({ children, label, icon, color = 'red', onAction, radiu
   );
 }
 
-const s = StyleSheet.create({ action: { width: W - 8, marginLeft: 8, alignItems: 'center', justifyContent: 'center' } });
+const s = StyleSheet.create({ bleed: { overflow: 'visible' }, action: { width: W - 8, marginLeft: 8, alignItems: 'center', justifyContent: 'center' } });

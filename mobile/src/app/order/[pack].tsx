@@ -136,7 +136,7 @@ function When({ on, icon, title, sub, onPress, testID }: { on: boolean; icon: Ic
   const { c } = useTheme();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
-  const style = { flexGrow: 1, flexShrink: 1, flexBasis: on ? 3 : 0, gap: z(8), padding: z(14), borderRadius: z(16), backgroundColor: on ? c.accentSoft : c.dSurface, borderWidth: on ? 1.5 : 0, borderColor: c.accent };
+  const style = { flexGrow: 1, flexShrink: 1, flexBasis: on ? 3 : 0, gap: z(8), padding: z(14), borderRadius: z(16), backgroundColor: on ? c.picked : c.dSurface, borderWidth: on ? 1.5 : 0, borderColor: c.accent };
   const body = (
     <>
       <Icon name={icon} size={z(20)} color={on ? 'accentInk' : 'ink2'} strokePx={1.67 * k} />

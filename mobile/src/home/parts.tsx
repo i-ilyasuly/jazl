@@ -41,7 +41,7 @@ export const TILE_ART: Record<Kind, number> = {
 };
 export const KIND_LABEL: Record<Kind, string> = { food: 'Тағам', coffee: 'Кофе', hair: 'Шаштараз' };
 
-// bg — тақтайша түсі: әдетте surface (сұр бетте ақ); ақ бетте (D шешімі, іздеу беті) — homeContainer.
+// bg — тақтайша түсі: әдетте surface (сұрғылт бетте ақ).
 // Санат суреттері 1г (Figma 548:5088, мөлдір фон): мөлдір шеттері кесілген, ені/биіктігі — экрандағы өлшемнің 3 есесі
 export const CAT_ART: Record<Kind, number> = {
   food: require('../../assets/cats/food.webp'),

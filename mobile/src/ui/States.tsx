@@ -30,7 +30,7 @@ export function ListSkeleton({ n = 3 }: { n?: number }) {
   return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={136} radius={16} />)}</View>;
 }
 
-// bg — блок фоны. Күндіз блок сұр, сондықтан «Қайталау» батырмасы ақ (surface2): әйтпесе фонға сіңіп кетеді; түнде өзгеріссіз.
+// bg — блок фоны. Күндіз блок ақ, сондықтан «Қайталау» батырмасы сұрғылт (surface2): әйтпесе фонға сіңіп кетеді; түнде өзгеріссіз.
 export function ErrorBlock({ onRetry, bg = 'surface' }: { onRetry: () => void; bg?: ColorName }) {
   const { c, scheme } = useTheme();
   const { t } = useT();

@@ -22,7 +22,7 @@ import { Text, TextScale } from '@/ui/Text';
 import { Toggle } from '@/ui/Toggle';
 import type { SortKey } from './model';
 
-// outline — ақ беттегі чип (D шешімі, Патша 2026-12-14): ақ + жұқа жиек line (таңдалғанда — ink).
+// outline — беттегі чип: ақ + жұқа жиек (cellLine), таңдалғанда — ink.
 export function FilterChip({ label, on, onPress, icon, testID, outline }: { label: string; on: boolean; onPress: () => void; icon?: IconName; testID?: string; outline?: boolean }) {
   const { c } = useTheme();
   return (
@@ -158,7 +158,7 @@ export function SortFilterSheet({ open, onClose, keys, sort, filter, onApply, co
             const on = key === pk;
             return (
               <Pressable key={key} testID={`sort-${key}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={0.97} onPress={() => setPk(key)}
-                style={[s.method, { height: z(44), paddingHorizontal: z(14), backgroundColor: on ? c.ink : c.dBg, borderColor: c.line }, on ? { borderWidth: 0 } : null]}>
+                style={[s.method, { height: z(44), paddingHorizontal: z(14), backgroundColor: on ? c.ink : c.paper, borderColor: c.line }, on ? { borderWidth: 0 } : null]}>
                 <Text type="body" color={on ? 'dBg' : 'ink'} numberOfLines={1}>{sortName(key)}</Text>
               </Pressable>
             );
@@ -183,7 +183,7 @@ export function SortFilterSheet({ open, onClose, keys, sort, filter, onApply, co
             const on = pf.dist === d.v;
             return (
               <Pressable key={d.label} testID={`dist-${d.v}`} accessibilityRole="radio" aria-checked={on} feedback="selection" scaleTo={0.97} onPress={() => setPf({ ...pf, dist: d.v })}
-                style={[s.seg, { height: z(42), borderRadius: z(12), backgroundColor: on ? c.accentSoft : c.dSurface, borderColor: on ? c.accent : 'transparent' }]}>
+                style={[s.seg, { height: z(42), borderRadius: z(12), backgroundColor: on ? c.picked : c.dSurface, borderColor: on ? c.accent : 'transparent' }]}>
                 <Text type="bodyStrong" color={on ? 'accentInk' : 'ink'} numberOfLines={1}>{t(d.label)}</Text>
               </Pressable>
             );

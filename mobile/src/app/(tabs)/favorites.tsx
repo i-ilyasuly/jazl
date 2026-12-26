@@ -132,7 +132,7 @@ export default function Favorites() {
                 <View style={S.list}>
                   {live.map((o) => (
                     <Animated.View key={o.slug} exiting={FadeOut.duration(180)} layout={LinearTransition.duration(240)}>
-                      <SwipeRow label={t('Өшіру')} icon="gTrash" onAction={() => toggleFav(o.slug, false)}><OfferCard o={o} /></SwipeRow>
+                      <SwipeRow label={t('Өшіру')} icon="gTrash" onAction={() => toggleFav(o.slug, false)} bleed><OfferCard o={o} /></SwipeRow>
                     </Animated.View>
                   ))}
                 </View>
