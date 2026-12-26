@@ -240,10 +240,10 @@ export function WeekCard({ o }: { o: OfferVM }) {
       <View style={s.weekText}>
         <View style={{ flex: 1, gap: 3 }}>
           {o.promo ? (
-            // Figma «Жарнама орны»: белгі 11 Bold, шегініс 2/8, бұрыш 8, биіктігі 17 (карточкадағыдан кішірек); ТОП — promoTop (көк), Ыстық — orangeInk
+            // Figma «Жарнама орны»: белгі 11 Bold, шегініс 2/8, бұрыш 8, биіктігі 17 (карточкадағыдан кішірек); фоны ашық, жазуы қою — карточкадағы белгідей
             <View style={{ flexDirection: 'row' }}>
-              <View style={[s.weekTag, { backgroundColor: o.promo === 'top' ? c.promoTop : c.orangeInk }]}>
-                <Text size={11} weight="bold" lineHeight={13} style={{ color: o.promo === 'top' ? c.onPromoTop : c.onAccent }}>{o.promo === 'top' ? t('ТОП') : t('Ыстық')}</Text>
+              <View style={[s.weekTag, { backgroundColor: o.promo === 'top' ? c.promoTopSoft : c.orangeSoft }]}>
+                <Text size={11} weight="bold" lineHeight={13} style={{ color: o.promo === 'top' ? c.promoTop : c.orangeInk }}>{o.promo === 'top' ? t('ТОП') : t('Ыстық')}</Text>
               </View>
             </View>
           ) : null}

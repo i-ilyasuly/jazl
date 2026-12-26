@@ -21,13 +21,13 @@ export function HomeSkeleton() {
         <View style={{ flex: 1 }}><Skeleton height={158} radius={18} /></View>
       </View>
       <Skeleton height={120} radius={24} />
-      <Skeleton height={156} radius={28} />
+      <Skeleton height={285} radius={16} />
     </View>
   );
 }
 
 export function ListSkeleton({ n = 3 }: { n?: number }) {
-  return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={156} radius={28} />)}</View>;
+  return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={136} radius={16} />)}</View>;
 }
 
 // bg — блок фоны. Күндіз блок сұр, сондықтан «Қайталау» батырмасы ақ (surface2): әйтпесе фонға сіңіп кетеді; түнде өзгеріссіз.

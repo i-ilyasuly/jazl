@@ -20,6 +20,12 @@ export const alpha = (hex: string, a: number) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
+/** Ақ карточканың жұмсақ көлеңкесі (Патша бекіткен карточка, 2026-12-26): бет пен карточка реңкі жақын, көлеңке карточканы бөліп тұрады.
+ *  Түнде карточка фонынан ашығырақ, көлеңке керек емес. */
+export const cardShadow = (scheme: Scheme) => (scheme === 'dark' ? undefined : `0 1px 3px ${alpha(fixed.glassShadow, 0.07)}, 0 6px 18px ${alpha(fixed.glassShadow, 0.07)}`);
+/** Фото үстіндегі ақ белгі мен батырманың көлеңкесі */
+export const chipShadow = (scheme: Scheme) => (scheme === 'dark' ? undefined : `0 1px 4px ${alpha(fixed.glassShadow, 0.1)}`);
+
 export type ColorName = keyof typeof palette.light;
 export type Colors = { readonly [K in ColorName]: string };
 export type Scheme = 'light' | 'dark';

@@ -17,10 +17,10 @@ const BLUE = { main: '#1D4ED8', soft: '#E6EDFF', on: '#FFFFFF', night: '#7AA2FF'
 const RING = { ok: '#1A9E4B', mid: '#E6A700', low: '#E0281F', nightOk: '#3DD68C', nightMid: '#F5C842', nightLow: '#FF5A5A',
   // Басты беттегі пакет карточкасының фоны — сақинаның ашық реңкі (қызылы — RED.soft). Үшеуі бетте бірдей байқалады (≈1,14; түнде ≈1,2)
   okSoft: '#E3F5EA', midSoft: '#FCF0C9', nightOkSoft: '#0F2A1B', nightMidSoft: '#2C2510' };
-/** Жалғыз қызыл (Патша таңдаған Қ3): жою, қате, «Соңғы N». Суреттердегі ашық қызыл (art.red) бөлек */
-const RED = { main: '#D70015', soft: '#FDECEC', night: '#FF5A5A', nightSoft: '#3A1C1C' };
-/** Екінші түс (сары): белгінің өзегі, ★, бөліп төлеу */
-const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', ink: '#854D0E', night: '#F5C842', nightSoft: '#3A321A' };
+/** Жалғыз қызыл (Патша таңдаған Қ3): жою, қате, «Соңғы N». Суреттердегі ашық қызыл (art.red) бөлек. heart — таңдаулы жүрегі (Патша бекіткен карточка, 2026-12-26) */
+const RED = { main: '#D70015', heart: '#E11D48', soft: '#FDECEC', night: '#FF5A5A', nightSoft: '#3A1C1C' };
+/** Екінші түс (сары): белгінің өзегі, ★; badge — «0·0·6» белгісінің ашық фоны, жазуы ink (Патша, 2026-12-26) */
+const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', badge: '#FCF0C9', nightBadge: '#2C2510', ink: '#854D0E', night: '#F5C842', nightSoft: '#3A321A' };
 
 // ── 2. Негізгі бейтарап түстер ──
 const WHITE = '#FFFFFF';
@@ -48,15 +48,15 @@ const theme = {
     success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: RED.main, dangerSoft: RED.soft,
     accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
-    promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі көк қалды
+    promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі ашық көк фонда қою көк жазу (promoTopSoft + promoTop, Патша, 2026-12-26)
     ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low, ringOkSoft: RING.okSoft, ringMidSoft: RING.midSoft, ringLowSoft: RED.soft,
     banner: CELL, // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
-    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink,
-    red: RED.main, redSoft: RED.soft, 
+    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, instSoft: YELLOW.badge, // instSoft — «0·0·6» белгісінің фоны
+    red: RED.main, redSoft: RED.soft, heart: RED.heart,
     // Қосымша (айнымалысыз) түстер
     onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
     black: BLACK, // Apple батырмасы (брендбук)
@@ -104,8 +104,8 @@ const theme = {
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
-    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night,
-    red: RED.night, redSoft: RED.nightSoft, 
+    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, instSoft: YELLOW.nightBadge,
+    red: RED.night, redSoft: RED.nightSoft, heart: RED.night,
     // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
     // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.
     onAccent: WHITE,

@@ -126,7 +126,7 @@ export default function CategoryScreen() {
         data={list}
         keyExtractor={(o) => o.slug}
         ListHeaderComponent={header}
-        renderItem={({ item, index }) => <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} tone="flat" />}
+        renderItem={({ item, index }) => <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />}
         ItemSeparatorComponent={Sep}
         initialNumToRender={6}
         maxToRenderPerBatch={4}
@@ -198,7 +198,7 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
   );
 }
 
-const Sep = () => <View style={{ height: 8 }} />;
+const Sep = () => <View style={{ height: 12 }} />;
 
 const s = StyleSheet.create({
   search: SEARCH_FIELD,

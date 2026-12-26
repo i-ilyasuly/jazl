@@ -1,8 +1,7 @@
 // Duet 16 — Таңдаулы (Figma 27-блок «16 · Таңдаулылар», 834:10971). Барлық өлшем Figma × k (k = min(1, ен/393)).
 // • Тізім (834:11114, «түпнұсқа, түстері Duet негізіне ауыстырылды»): бет $surface; тақырып 30 Bold −2,5% + 44-тік $elevated іздеу
 //   дөңгелегі (белгі 22); қойындылар — $elevated жолақ, бұрыш 12, таңдалғаны ink + $elevated жазу (13 SB); сұрыптау чиптері 32-лік
-//   (таңдалғаны ink, қалғаны $elevated, жиексіз); карточкалар — басты беттегі OfferCard (Ыстық — warningSoft, ТОП — accentSoft, қалғаны —
-//   elevated). Солға сырғытса — таңдаулыдан алынады.
+//   (таңдалғаны ink, қалғаны $elevated, жиексіз); карточкалар — басты беттегі OfferCard (бәрі ақ, ТОП/Ыстық тек белгісімен). Солға сырғытса — таңдаулыдан алынады.
 // • Бос күй (834:11230, v1-a): бет ақ ($bg); 44-тік $surface іздеу дөңгелегі (белгі 20); үш карточкалы сурет (артқылары −10° / +8° қисық,
 //   алдыңғысы accentSoft + ортасында көк жүрек); H2 тақырып, мәтін; «Сізге ұнауы мүмкін» — ең көп алынған 2 ұсыныс (♥ басса —
 //   таңдаулыға қосылады да, бет тізімге ауысады); «Барлық ұсыныстар» (екінші батырма).
@@ -96,7 +95,7 @@ export default function Favorites() {
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.line }, edgeSt]} />
       </View>
       {loading ? (
-        <View style={{ padding: z(16), gap: z(12) }}><Skeleton height={z(44)} radius={z(12)} /><Skeleton height={z(156)} radius={z(16)} /><Skeleton height={z(156)} radius={z(16)} /></View>
+        <View style={{ padding: z(16), gap: z(12) }}><Skeleton height={z(44)} radius={z(12)} /><Skeleton height={z(136)} radius={z(16)} /><Skeleton height={z(136)} radius={z(16)} /></View>
       ) : blank ? (
         <ScrollView testID={guest ? 'favorites-guest' : 'favorites-empty'} showsVerticalScrollIndicator={false}
           contentContainerStyle={[S.blank, { paddingBottom: tabBarSpace(ins.bottom) + z(24) }]}>

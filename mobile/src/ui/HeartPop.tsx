@@ -53,7 +53,7 @@ export function HeartPop({ on, size, offColor = 'ink', offOpacity = 1 }: { on: b
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View pointerEvents="none" style={[s.ring, { width: size * 1.6, height: size * 1.6, borderRadius: size, borderColor: c.red }, ring]} />
       {Array.from({ length: PARTS }, (_, i) => <Particle key={i} i={i} t={burst} size={size} />)}
-      <Animated.View style={[ia, { opacity: on ? 1 : offOpacity }]}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'red' : offColor} strokePx={1.8} /></Animated.View>
+      <Animated.View style={[ia, { opacity: on ? 1 : offOpacity }]}><Icon name={on ? 'heartFill' : 'heart'} size={size} color={on ? 'heart' : offColor} strokePx={1.8} /></Animated.View>
     </View>
   );
 }

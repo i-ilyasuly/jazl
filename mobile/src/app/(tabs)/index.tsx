@@ -150,8 +150,8 @@ export default function Home() {
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
           <Animated.View entering={reduce || entranceDone || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
-            {/* Сынақ (Патша, 2026-12-01): әр 3-карточка 1В нұсқасында; D шешімі (Figma 1д): барлық карточка бірыңғай сұр #F4F4F2 */}
-            <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} tone="flat" />
+            {/* Сынақ (Патша, 2026-12-01): әр 3-карточка үлкен нұсқасында */}
+            <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
           </Animated.View>
         )}
         ItemSeparatorComponent={Sep}
@@ -195,7 +195,7 @@ export default function Home() {
 }
 
 // Карточкалар арасы 8 × k (бет масштабы контекстен)
-function Sep() { const k = useContext(TextScale); return <View style={{ height: sc(8, k) }} />; }
+function Sep() { const k = useContext(TextScale); return <View style={{ height: sc(12, k) }} />; }
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 12, alignItems: 'center' },
