@@ -45,6 +45,9 @@ describe('жарық режимнің қабаттары', () => {
   it('жазу үш қабатта да оқылады (≥ 4,5)', () => {
     for (const under of [c.dBg, c.dSurface, c.surface2]) for (const k of ['ink', 'ink2', 'ink3', 'success', 'warning', 'dDanger']) expect(ratio(c[k], under)).toBeGreaterThanOrEqual(4.5);
   });
+  it('«Қалай жұмыс істейді?» блогының сызығы мен бос сақинасы екі режимде де фоннан бөлінеді', () => {
+    for (const m of ['light', 'dark'] as const) expect(ratio(theme[m].bannerRail, theme[m].banner)).toBeGreaterThan(1.45);
+  });
   it('түнгі режимде жаңа атаулар бұрынғы түстермен бірдей — қабаттарды аудару түнді өзгертпейді', () => {
     const d = theme.dark;
     expect([d.picked, d.well, d.rail]).toEqual(Array(3).fill(d.accentSoft));

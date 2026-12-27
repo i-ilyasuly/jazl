@@ -1,0 +1,57 @@
+// Басты беттегі ауыспалы блок (Патша, 2026-12-27): 1) «Болат» → іздеу, 2) «Қалай жұмыс істейді?» → /how. Карта слайды жоқ, «Сыйлық» тек gifts қосулы болса.
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
+
+import { LangProvider, type Lang } from '@/i18n';
+import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
+import { allOff, allOn } from '@/lib/features.testutil';
+import { ThemeProvider } from '@/theme/ThemeProvider';
+import { fixed } from '@/theme/tokens';
+import { Banners } from './parts';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+let mockFont = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFont }) }));
+
+const show = (lang: Lang = 'kk') => render(<ThemeProvider><LangProvider initial={lang}><Banners k={1} /></LangProvider></ThemeProvider>);
+const keys = () => screen.getAllByTestId(/^banner-/).map((x) => x.props.testID);
+
+beforeEach(() => { mockFont = 1; allOff(); jest.mocked(router.push).mockClear(); });
+
+it('екі слайд: бірінші — Болат, екінші — қалай жұмыс істейді; карта жоқ', async () => {
+  await show();
+  expect(keys()).toEqual(['banner-save', 'banner-how']);
+  expect(StyleSheet.flatten(screen.getByTestId('banner-save').props.style)).toMatchObject({ width: 320, height: 120, backgroundColor: fixed.black });
+  expect(screen.getByTestId('banner-save').props.accessibilityLabel).toBe('Бірден алсаңыз, арзанырақ. Қолданбаған пакетті 14 күн ішінде қайтара аласыз. Ұсыныстарды көру');
+  expect(screen.getByTestId('banner-how').props.accessibilityLabel).toBe('Қалай жұмыс істейді? Пакет аласыз. Сканерлейсіз. Қалғаны сізде');
+  expect(screen.queryByText(/%/)).toBeNull(); // қолмен жазылған пайыз жоқ
+});
+
+it('басқанда: Болат — үнемі көбі алдымен тұрған іздеу, екіншісі — «Қалай жұмыс істейді» беті', async () => {
+  await show();
+  await fireEvent.press(screen.getByTestId('banner-save'));
+  expect(router.push).toHaveBeenLastCalledWith({ pathname: '/search', params: { sort: 'best' } });
+  await fireEvent.press(screen.getByTestId('banner-how'));
+  expect(router.push).toHaveBeenLastCalledWith('/how');
+});
+
+it('жүйелік қаріп үлкен болса, слайд биіктейді — мәтіндер бір-біріне шықпайды', async () => {
+  mockFont = 1.4; await show();
+  for (const k of keys()) expect(StyleSheet.flatten(screen.getByTestId(k).props.style).height).toBe(148);
+});
+
+it('сыйлау қосылса, «Сыйлық» үшінші болып шығады', async () => {
+  allOn(); await show();
+  expect(keys()).toEqual(['banner-save', 'banner-how', 'banner-gift']);
+});
+
+it('орысша мен ағылшынша толық аударылған', async () => {
+  const ru = await show('ru');
+  expect(screen.getAllByText('Сразу несколько — дешевле').length).toBeGreaterThan(0);
+  expect(screen.getByText('Остаток у вас')).toBeTruthy();
+  await ru.unmount();
+  const en = await show('en');
+  expect(screen.getByText('How does it work?')).toBeTruthy();
+  expect(cyrillicLeft(en.toJSON())).toEqual([]);
+});

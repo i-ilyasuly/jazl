@@ -8,12 +8,14 @@
 //   (биіктігі 60, бұрыш 16, шегініс 10/14/10/10, аралық 10; чиптер арасы 8): сақина 40 (4 px, екі бөлік, арасы 3 pt), ішінде қалған бірлік
 //   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Сақина түсі қалған уақытқа қарай (Патша, 2026-12-25): 7 күннен көп — жасыл,
 //   4–7 күн — сары, ≤ 3 күн — қызыл (чип те dangerSoft, «N күн қалды» dDanger). Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
-// • Banners — ауыспалы жарнама: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 16, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
-//   4-нұсқа (2026-12-25): «Үнем» мен «Карта» — banner (бейтарап сұр), мәтіні ink, түймесі accent; «Сыйлық» — success, мәтіні dOnAccent, түймесі ақ.
+// • Banners — ауыспалы блок: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 16, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
+//   Мазмұны (Патша, 2026-12-27): 1) «Болат» — қара блок, жарық түскен ою (дүкен суреттерінің стилі), екі режимде бірдей, түнде жіңішке жиегі бар → іздеу, үнемі көбі алдымен;
+//   2) «Қалай жұмыс істейді?» — үш қадам, үшіншісі PackRings сақинасының өзі → /how; 3) «Сыйлық» — тек gifts қосулы болса: success, мәтіні dOnAccent, түймесі ақ.
+//   Пайыз қолмен жазылмайды: жеңілдік әр карточкада нақты тұр. Жүйелік қаріп үлкейсе, слайд та биіктейді (мәтіндер бір-біріне шықпайды).
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -27,6 +29,7 @@ import { daysLeft, RING_CARD, ringTone, SOON_DAYS, type Pack } from '@/packs/api
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
+import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
@@ -98,11 +101,11 @@ function Arc({ from, len, color }: { from: number; len: number; color: string })
   return <Circle cx={20} cy={20} r={RING_R} stroke={color} strokeWidth={RING_W} fill="none" strokeLinecap="round"
     strokeDasharray={`${dash} ${RING_LEN}`} transform={`rotate(${deg} 20 20)`} />;
 }
-function Ring({ left, total, tone, k }: { left: number; total: number; tone: ColorName; k: number }) {
+function Ring({ left, total, tone, k, rest = 'off' }: { left: number; total: number; tone: ColorName; k: number; rest?: ColorName }) {
   const { c } = useTheme();
   const p = total > 0 ? Math.min(Math.max(left / total, 0), 1) : 0;
   // Қалған бөлігінің түсі — мерзіміне қарай жасыл / сары / қызыл (Патша, 2026-12-25; packs/api.ts ringTone), жұмсалған бөлігі — line
-  const on = c[tone], off = c.off;
+  const on = c[tone], off = c[rest];
   // Өте аз не өте көп қалғанда да екі доға көрінеді, саңылаулар тең (мысалы 1/20): ұзындық [CUT, LEN − CUT] аралығында
   const a = Math.min(Math.max(RING_LEN * p, RING_CUT), RING_LEN - RING_CUT);
   return (
@@ -159,22 +162,26 @@ export function PackRings({ packs, nameOf, k }: { packs: Pack[]; nameOf: (slug: 
   );
 }
 
-type Slide = { key: string; bg: 'banner' | 'success'; title: string; cta: string; art: number; go: () => void };
+type Slide = { key: string; label: string; bg: string; go: () => void; body: ReactNode };
 const SLIDE_W = 320, SLIDE_H = 120, GAP = 12;
 
 export function Banners({ k }: { k: number }) {
   const { c } = useTheme();
   const { t } = useT();
   const reduce = useReducedMotion();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const H = sc(SLIDE_H + Math.max(0, Math.min(fontScale, 1.4) - 1) * 70, k);
   const W = sc(SLIDE_W, k), G = sc(GAP, k), PAD = sc(16, k);
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
   const giftsOn = useFeature('gifts');
+  const save = { title: t('Бірден алсаңыз, арзанырақ'), sub: t('Қолданбаған пакетті 14 күн ішінде қайтара аласыз'), cta: t('Ұсыныстарды көру') };
+  const how = { title: t('Қалай жұмыс істейді?'), steps: [t('Пакет аласыз'), t('Сканерлейсіз'), t('Қалғаны сізде')] };
+  const gift = { title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу') };
   const slides: Slide[] = [
-    { key: 'save', bg: 'banner', title: t('Пакетпен 30%-ға дейін үнемдеңіз'), cta: t('Ұсыныстарды көру'), art: require('../../assets/tiles/b_coins.webp'), go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
-    ...(giftsOn ? [{ key: 'gift', bg: 'success', title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу'), art: require('../../assets/tiles/b_gift.webp'), go: () => router.push('/gift') } as Slide] : []),
-    { key: 'map', bg: 'banner', title: t('Жаныңыздағы мекемелер картада'), cta: t('Картаны ашу'), art: require('../../assets/tiles/b_pin.webp'), go: () => router.push('/map') },
+    { key: 'save', label: `${save.title}. ${save.sub}. ${save.cta}`, bg: fixed.black, body: <SaveSlide {...save} k={k} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'how', label: `${how.title} ${how.steps.join('. ')}`, bg: c.banner, body: <HowSlide {...how} k={k} />, go: () => router.push('/how') },
+    ...(giftsOn ? [{ key: 'gift', label: `${gift.title}. ${gift.cta}`, bg: c.success, body: <GiftSlide {...gift} k={k} />, go: () => router.push('/gift') } satisfies Slide] : []),
   ];
   // Шексіз айналым (Патша, 2026-11-30): соңғысынан кейін — біріншінің көшірмесі; оған жеткенде көрінбей басына ауысамыз,
   // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын; қолмен сырғытса — таймер қайта басталады.
@@ -201,14 +208,9 @@ export function Banners({ k }: { k: number }) {
         snapToInterval={STEP} decelerationRate="fast" onMomentumScrollEnd={onEnd}
         contentContainerStyle={{ paddingLeft: PAD, paddingRight: Math.max(PAD, width - W - PAD), gap: G }}
         renderItem={({ item }) => (
-          <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={`${item.title}. ${item.cta}`} onPress={item.go} scaleTo={0.98}
-            style={[s.slide, { width: W, height: sc(SLIDE_H, k), borderRadius: sc(16, k), backgroundColor: c[item.bg] }]}>
-            {item.bg === 'success' ? <Dots k={k} /> : null}
-            <Image source={item.art} style={{ position: 'absolute', left: sc(214, k), top: sc(12, k), width: sc(96, k), height: sc(96, k) }} contentFit="contain" />
-            <Text exact size={17} weight="bold" lineHeight={21} color={item.bg === 'success' ? 'dOnAccent' : 'ink'} numberOfLines={2} style={{ position: 'absolute', left: sc(18, k), top: sc(16, k), width: sc(186, k) }}>{item.title}</Text>
-            <View style={[s.slideCta, { left: sc(18, k), top: sc(76, k), height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: item.bg === 'success' ? fixed.white : c.accent }]}>
-              <Text exact size={13} weight="semibold" style={{ color: item.bg === 'success' ? fixed.flowerOk : c.dOnAccent }}>{`${item.cta}  ›`}</Text>
-            </View>
+          <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={item.label} onPress={item.go} scaleTo={0.98}
+            style={[s.slide, { width: W, height: H, borderRadius: sc(16, k), backgroundColor: item.bg }]}>
+            {item.body}
           </Pressable>
         )}
       />
@@ -216,6 +218,72 @@ export function Banners({ k }: { k: number }) {
         {slides.map((x, j) => <View key={x.key} style={{ height: sc(6, k), borderRadius: sc(3, k), width: sc(j === i % N ? 18 : 6, k), backgroundColor: j === i % N ? c.ink : c.ink3 }} />)}
       </View>
     </View>
+  );
+}
+
+function Cta({ label, bg, ink, k }: { label: string; bg: string; ink: string; k: number }) {
+  return (
+    <View style={[s.slideCta, { height: sc(30, k), borderRadius: sc(16, k), paddingLeft: sc(12, k), paddingRight: sc(10, k), backgroundColor: bg }]}>
+      <Text exact size={13} weight="semibold" style={{ color: ink }}>{`${label}  ›`}</Text>
+    </View>
+  );
+}
+
+// «Болат»: ою суретінің сол жағы мен үсті күңгірттеліп салынған (b_steel.webp), сондықтан мәтін оюдың үстінде де оқылады
+function SaveSlide({ title, sub, cta, k }: { title: string; sub: string; cta: string; k: number }) {
+  const { c } = useTheme();
+  return (
+    <>
+      <Image source={require('../../assets/tiles/b_steel.webp')} style={[s.steel, { width: sc(208, k) }]} contentFit="cover" />
+      <View style={{ flex: 1, paddingHorizontal: sc(18, k), paddingTop: sc(14, k), paddingBottom: sc(12, k) }}>
+        <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: fixed.white }}>{title}</Text>
+        <Text exact size={13} lineHeight={16} numberOfLines={2} style={{ color: fixed.steelSub, width: sc(206, k), marginTop: sc(3, k) }}>{sub}</Text>
+        <View style={{ flex: 1 }} />
+        <Cta label={cta} bg={fixed.white} ink={fixed.black} k={k} />
+      </View>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: sc(16, k), borderWidth: 1, borderColor: c.steelEdge }]} />
+    </>
+  );
+}
+
+// Үш қадам: екі дөңгелек (accent) пен «7 қалды» сақинасы — «Белсенді пакеттерім» блогындағының өзі, клиент оны кейін таниды
+function HowSlide({ title, steps, k }: { title: string; steps: string[]; k: number }) {
+  const { c } = useTheme();
+  const D = sc(40, k), RIM = sc(5, k);
+  const mark = (icon: IconName) => <View style={[s.ring, { width: D, height: D, borderRadius: D / 2, backgroundColor: c.accent }]}><Icon name={icon} size={sc(20, k)} color="dOnAccent" /></View>;
+  const marks = [mark('bag'), mark('qr'), <Ring key="ring" left={7} total={10} tone="ringOk" rest="bannerRail" k={k} />];
+  return (
+    <View style={{ flex: 1, paddingTop: sc(14, k) }}>
+      <View style={[s.packsHead, { paddingLeft: sc(18, k), paddingRight: sc(12, k), gap: sc(8, k) }]}>
+        <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1 }}>{title}</Text>
+        <View style={[s.ring, { width: sc(24, k), height: sc(24, k), borderRadius: sc(12, k), backgroundColor: c.surface2, marginVertical: -sc(2, k) }]}>
+          <Text exact size={15} weight="semibold" lineHeight={18}>›</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', marginHorizontal: sc(6, k), marginTop: sc(10, k) - RIM }}>
+        <View style={{ position: 'absolute', left: '16.7%', right: '16.7%', top: RIM + D / 2 - 1, height: 2, backgroundColor: c.bannerRail }} />
+        {steps.map((x, i) => (
+          <View key={x} style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ padding: RIM, borderRadius: D, backgroundColor: c.banner }}>{marks[i]}</View>
+            <Text exact size={12} weight="medium" lineHeight={15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} align="center">{x}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function GiftSlide({ title, cta, k }: { title: string; cta: string; k: number }) {
+  return (
+    <>
+      <Dots k={k} />
+      <Image source={require('../../assets/tiles/b_gift.webp')} style={{ position: 'absolute', left: sc(214, k), top: sc(12, k), width: sc(96, k), height: sc(96, k) }} contentFit="contain" />
+      <View style={{ flex: 1, paddingLeft: sc(18, k), paddingTop: sc(16, k), paddingBottom: sc(14, k) }}>
+        <Text exact size={17} weight="bold" lineHeight={21} color="dOnAccent" numberOfLines={2} style={{ width: sc(186, k) }}>{title}</Text>
+        <View style={{ flex: 1 }} />
+        <Cta label={cta} bg={fixed.white} ink={fixed.flowerOk} k={k} />
+      </View>
+    </>
   );
 }
 
@@ -290,7 +358,8 @@ const s = StyleSheet.create({
   ringCard: { flexDirection: 'row', alignItems: 'center' }, // Duet v1-a: 60 биік, бұрыш 16, шегініс 10/14/10/10, аралық 10 (× k — PackRings ішінде)
   packsHead: { flexDirection: 'row', alignItems: 'center' },
   slide: { overflow: 'hidden' },
-  slideCta: { position: 'absolute', justifyContent: 'center' },
+  slideCta: { alignSelf: 'flex-start', justifyContent: 'center' },
+  steel: { position: 'absolute', right: 0, top: 0, bottom: 0 },
   dots: { flexDirection: 'row', justifyContent: 'center' },
   week: { borderRadius: 16, overflow: 'hidden' },
   weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },

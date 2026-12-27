@@ -56,7 +56,9 @@ const theme = {
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
     promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі ашық көк фонда қою көк жазу (promoTopSoft + promoTop, Патша, 2026-12-26)
     ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low, ringOkSoft: RING.okSoft, ringMidSoft: RING.midSoft, ringLowSoft: RING.lowSoft,
-    banner: CELL, // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
+    banner: CELL, // басты беттегі ауыспалы блок («Қалай жұмыс істейді?»): бейтарап фон, жазуы ink
+    bannerRail: OFF, // «Қалай жұмыс істейді?» блогындағы қосушы сызық пен сақинаның бос бөлігі: banner үстінде екі режимде де көрінеді
+    steelEdge: BLACK, // «Болат» слайдының жиегі: жарық бетте қара блок онсыз да бөлініп тұр, түнде — жіңішке сызық
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C', hotInk: '#B33C0B', // hotInk — «Ыстық» әйнек белгісінің жазуы: градиентте анық оқылуы үшін сәл қоюлау
@@ -106,6 +108,8 @@ const theme = {
     promoTop: BLUE.night, promoTopSoft: BLUE.nightSoft, onPromoTop: BLUE.nightOn,
     ringOk: RING.nightOk, ringMid: RING.nightMid, ringLow: RING.nightLow, ringOkSoft: RING.nightOkSoft, ringMidSoft: RING.nightMidSoft, ringLowSoft: RED.nightSoft,
     banner: NIGHT.tile,
+    bannerRail: '#5A5A63',
+    steelEdge: NIGHT.line,
     photoTile: NIGHT.tile, // бұрын қоңыр (warningSoft) — көмір сұрының үстінде лас көрінетін
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45', hotInk: '#FF7A45',
@@ -148,6 +152,7 @@ const theme = {
 const fixed = {
   white: WHITE,
   black: BLACK,
+  steelSub: '#C6C6CC', // «Болат» слайдындағы қосымша жазу: қара үстінде, екі режимде бірдей
   nearBlack: '#121211', // сары белгі үстіндегі жазу
   ink: '#141414', // қою жартылай мөлдір күңгірт
   dim: '#121211',
