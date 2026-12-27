@@ -1,10 +1,9 @@
 // Санат беті (Патша, 2026-11-30): басты беттегі Тағам / Кофе / Шаштараз ұяшығын басқанда ашылады.
-// Тақырып 34 Bold → іздеу өрісі (санат ішінде: атауы, өнімі, мекемесі) → ішкі санаттар (84 ұяшық, 3D сурет, атауы; басқанда сүзеді,
+// Тақырып 34 Bold → іздеу өрісі (санат ішінде: атауы, өнімі, мекемесі) → ішкі санаттар (кәдімгі батырма; басқанда сүзеді,
 // қайта басқанда — алынады) → «Сүзгі» (баға, қашықтық, үнем — нәтиже саны батырмада) · «Жақын» (қашықтық бойынша) · «Таңдаулы» (♥) →
-// D түс шешімі (Патша 2026-12-14, Figma 02 «Санат беті · D»): бет ақ (homeBg), іздеу өрісі мен ішкі санаттар homeContainer, чиптер мен
+// D түс шешімі (Патша 2026-12-14, Figma 02 «Санат беті · D»): бет ақ (homeBg), іздеу өрісі homeContainer, ішкі санаттар, чиптер мен
 // «Сүзгіні тазалау» ақ + жұқа жиек, карточкалар басты беттегідей (tone="flat").
 // «Ұсыныстар» (карточкалар басты беттегідей) → бос күй «Ештеңе табылмады · Сүзгіні тазалау» → төменде оң жақта «Картада».
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -30,24 +29,24 @@ import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
 
-const SUBS: Record<Kind, { key: string; label: string; img: number }[]> = {
+const SUBS: Record<Kind, { key: string; label: string }[]> = {
   food: [
-    { key: SUB_KEYS.food[0], label: 'Бургер', img: require('../../../assets/subs/burger.webp') },
-    { key: SUB_KEYS.food[1], label: 'Пицца', img: require('../../../assets/subs/pizza.webp') },
-    { key: SUB_KEYS.food[2], label: 'Донер', img: require('../../../assets/subs/doner.webp') },
-    { key: SUB_KEYS.food[3], label: 'Суши', img: require('../../../assets/subs/sushi.webp') },
+    { key: SUB_KEYS.food[0], label: 'Бургер' },
+    { key: SUB_KEYS.food[1], label: 'Пицца' },
+    { key: SUB_KEYS.food[2], label: 'Донер' },
+    { key: SUB_KEYS.food[3], label: 'Суши' },
   ],
   coffee: [
-    { key: SUB_KEYS.coffee[0], label: 'Американо', img: require('../../../assets/subs/coffee.webp') },
-    { key: SUB_KEYS.coffee[1], label: 'Капучино', img: require('../../../assets/subs/tea.webp') },
-    { key: SUB_KEYS.coffee[2], label: 'Латте', img: require('../../../assets/subs/milk.webp') },
-    { key: SUB_KEYS.coffee[3], label: 'Раф', img: require('../../../assets/subs/raf.webp') },
+    { key: SUB_KEYS.coffee[0], label: 'Американо' },
+    { key: SUB_KEYS.coffee[1], label: 'Капучино' },
+    { key: SUB_KEYS.coffee[2], label: 'Латте' },
+    { key: SUB_KEYS.coffee[3], label: 'Раф' },
   ],
   hair: [
-    { key: SUB_KEYS.hair[0], label: 'Ерлерге', img: require('../../../assets/subs/barber.webp') },
-    { key: SUB_KEYS.hair[1], label: 'Әйелдерге', img: require('../../../assets/subs/scissors.webp') },
-    { key: SUB_KEYS.hair[2], label: 'Балаларға', img: require('../../../assets/subs/child.webp') },
-    { key: SUB_KEYS.hair[3], label: 'Сақал', img: require('../../../assets/subs/beard.webp') },
+    { key: SUB_KEYS.hair[0], label: 'Ерлерге' },
+    { key: SUB_KEYS.hair[1], label: 'Әйелдерге' },
+    { key: SUB_KEYS.hair[2], label: 'Балаларға' },
+    { key: SUB_KEYS.hair[3], label: 'Сақал' },
   ],
 };
 const TITLE: Record<Kind, string> = { food: 'Тағамдар', coffee: 'Кофе', hair: 'Шаштараз' };
@@ -99,16 +98,9 @@ export default function CategoryScreen() {
           style={[s.input, { color: c.ink, fontFamily: fonts.regular }]} />
         {q ? <Pressable accessibilityLabel={t('Тазалау')} hitSlop={12} onPress={() => setQ('')}><Icon name="clear" size={20} color="ink3" on="onAccent" /></Pressable> : null}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -8 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 16 }}>
-        {SUBS[kind].map((x) => {
-          const on = sub === x.key;
-          return (
-            <Pressable key={x.key} testID={`sub-${x.key}`} accessibilityRole="button" accessibilityState={{ selected: on }} scaleTo={0.93} onPress={() => setSub(on ? '' : x.key)} style={{ alignItems: 'center', gap: 6, width: 84 }}>
-              <View style={[s.tile, { backgroundColor: c.dSurface, borderColor: on ? c.accent : 'transparent' }]}><Image source={x.img} style={{ width: on ? 60 : 52, height: on ? 60 : 52 }} contentFit="contain" /></View>
-              <Text size={14} weight={on ? 'bold' : 'semibold'} style={{ color: c.ink }} numberOfLines={1}>{t(x.label)}</Text>
-            </Pressable>
-          );
-        })}
+      {/* Ішкі санаттар — кәдімгі батырма, суретсіз (Патша, 2026-12-27; бұрын 84-тік 3D суретті ұяшық еді). Қатарға сыйса — енін толтырады, сыймаса — жылжиды */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -8 }} contentContainerStyle={s.subs}>
+        {SUBS[kind].map((x) => <Chip key={x.key} grow label={t(x.label)} on={sub === x.key} onPress={() => setSub(sub === x.key ? '' : x.key)} testID={`sub-${x.key}`} />)}
       </ScrollView>
       <View style={s.chips}>
         <Chip icon="sort" label={count(f) ? `${t('Сүзгі')} · ${count(f)}` : t('Сүзгі')} on={count(f) > 0} onPress={() => setSheet(true)} testID="cat-filter" />
@@ -148,11 +140,12 @@ export default function CategoryScreen() {
   );
 }
 
-function Chip({ icon, label, on, onPress, testID }: { icon: 'sort' | 'locate' | 'heart'; label: string; on: boolean; onPress: () => void; testID?: string }) {
+/** grow — ені жазуына қарай (ішкі санаттар); әйтпесе қатардағы батырмалардың ені тең */
+function Chip({ icon, label, on, onPress, testID, grow }: { icon?: 'sort' | 'locate' | 'heart'; label: string; on: boolean; onPress: () => void; testID?: string; grow?: boolean }) {
   const { c } = useTheme();
   return (
-    <Pressable testID={testID} accessibilityState={{ selected: on }} onPress={onPress} scaleTo={0.95} style={[s.chip, { backgroundColor: on ? c.ink : c.surface, borderWidth: 1, borderColor: on ? c.ink : c.cellLine }]}>
-      <Icon name={icon} size={18} color={on ? 'bg' : 'ink'} />
+    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} scaleTo={0.95} style={[s.chip, grow ? s.grow : null, { backgroundColor: on ? c.ink : c.surface, borderWidth: 1, borderColor: on ? c.ink : c.cellLine }]}>
+      {icon ? <Icon name={icon} size={18} color={on ? 'bg' : 'ink'} /> : null}
       <Text size={14} weight="semibold" style={{ color: on ? c.bg : c.ink }} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
@@ -203,9 +196,10 @@ const Sep = () => <View style={{ height: 12 }} />;
 const s = StyleSheet.create({
   search: SEARCH_FIELD,
   input: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: SEARCH_TEXT, paddingVertical: 0 },
-  tile: { width: 84, height: 84, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  subs: { flexGrow: 1, gap: 8, paddingHorizontal: 8 },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flex: 1, height: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
+  grow: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 12 },
   reset: { borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16 },
   opt: { borderRadius: 12, paddingVertical: 9, paddingHorizontal: 14 },
   apply: { height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 4 },

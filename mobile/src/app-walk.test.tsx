@@ -267,3 +267,21 @@ describe('Бөліп төлеу', () => {
     expect(screen.getAllByText('0·0·12').length).toBeGreaterThan(0);
   });
 });
+
+// Патша, 2026-12-27: санат бетіндегі бір қатар суретті ұяшықтар алынды, орнында кәдімгі батырмалар: басса сүзеді, қайта басса алынады.
+describe.each(['coffee', 'hair', 'food'])('Санат беті · ішкі санаттар кәдімгі батырма · %s', (kind) => {
+  const state = () => screen.getAllByTestId(/^sub-/).map((b) => Boolean(b.props.accessibilityState?.selected));
+  it.each(['kk', 'ru', 'en'] as Lang[])('%s: төрт батырма, ішінде сурет жоқ, біреуі ғана таңдалады', async (lang) => {
+    await open(<CategoryPage />, lang, { kind });
+    const all = screen.getAllByTestId(/^sub-/);
+    expect(all).toHaveLength(4);
+    for (const b of all) expect(within(b).queryAllByText(/./)).toHaveLength(1);
+    expect(state()).toEqual([false, false, false, false]);
+    await fireEvent.press(all[1]);
+    expect(state()).toEqual([false, true, false, false]);
+    await fireEvent.press(screen.getAllByTestId(/^sub-/)[2]);
+    expect(state()).toEqual([false, false, true, false]);
+    await fireEvent.press(screen.getAllByTestId(/^sub-/)[2]);
+    expect(state()).toEqual([false, false, false, false]);
+  });
+});
