@@ -88,6 +88,8 @@ export const lineHeightFor = (size: number) => Math.round(size * 1.21);
 export const trackingFor = (size: number, rendered = size) => Math.round(rendered * (size >= 26 ? -0.025 : -0.006) * 100) / 100;
 
 /** Бұрыштар — 3 деңгей (Патша, 2026-12-02): кіші элемент 8, блок/батырма 12, парақ/үлкен карточка 16. Шеңбер мен таблетка — өлшемнің жартысы. */
+/** Басты беттің ортақ бұрышы (Патша, 2026-12-28): санат ұяшығы, ауыспалы блок және барлық жердегі жазылым карточкасы. Осы сан өзгерсе, бәрі бірге өзгереді. */
+export const TILE_R = 18;
 export const radius = { xs: 4, sm: 8, md: 12, lg: 12, xl: 12, card: 16, cardLg: 16, sheetRow: 16, chip: 20, panel: 16, sheet: 16, pill: 999 } as const;
 
 /** 4-торы бойынша аралықтар; экран жиегі — 16 (кей беттерде 24) */

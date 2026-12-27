@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
+import { TILE_R, type ColorName } from '@/theme/tokens';
 import { Button } from './Button';
 import { Skeleton } from './Feedback';
 import { Halo } from '@/ui/Motion';
@@ -17,17 +17,17 @@ export function HomeSkeleton() {
     <View style={{ gap: 18 }} accessibilityLabel="…" accessibilityState={{ busy: true }}>
       {/* Санаттар 1г: сол жақта 2 аласа тақтайша, оң жақта биік — атаулары астында (блок 191) */}
       <View style={{ flexDirection: 'row', gap: 43, paddingTop: 14, paddingBottom: 19 }}>
-        <View style={{ flex: 1, gap: 44 }}><Skeleton height={57} radius={18} /><Skeleton height={57} radius={18} /></View>
-        <View style={{ flex: 1 }}><Skeleton height={158} radius={18} /></View>
+        <View style={{ flex: 1, gap: 44 }}><Skeleton height={57} radius={TILE_R} /><Skeleton height={57} radius={TILE_R} /></View>
+        <View style={{ flex: 1 }}><Skeleton height={158} radius={TILE_R} /></View>
       </View>
-      <Skeleton height={120} radius={18} />
-      <Skeleton height={285} radius={16} />
+      <Skeleton height={120} radius={TILE_R} />
+      <Skeleton height={285} radius={TILE_R} />
     </View>
   );
 }
 
 export function ListSkeleton({ n = 3 }: { n?: number }) {
-  return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={136} radius={16} />)}</View>;
+  return <View style={{ gap: 12 }} accessibilityState={{ busy: true }}>{Array.from({ length: n }, (_, k) => <Skeleton key={k} height={136} radius={TILE_R} />)}</View>;
 }
 
 // bg — блок фоны. Күндіз блок ақ, сондықтан «Қайталау» батырмасы сұрғылт (surface2): әйтпесе фонға сіңіп кетеді; түнде өзгеріссіз.

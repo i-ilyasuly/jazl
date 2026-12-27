@@ -12,6 +12,7 @@ import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { allOff, allOn } from '@/lib/features.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
+import { TILE_R } from '@/theme/tokens';
 import { OfferCard } from './OfferCard';
 import type { OfferVM } from './model';
 
@@ -94,6 +95,23 @@ describe('Жазылым карточкасы · мекеме бетінде', (
 });
 
 // Патша бекіткен «Үлкен» жүрек (2026-12-26): үлкен карточкада дөңгелексіз, басу аймағы кемі 44; кіші карточкада жүрек 30.
+// Патша, 2026-12-28: карточканың бұрышы жоғарыдағы санат ұяшығымен бір саннан (TILE_R = 18); фотоның ішкі бұрыштары тік күйінде
+describe('Жазылым карточкасы · бұрышы 18', () => {
+  type J = { props?: { style?: unknown }; children?: unknown };
+  const styles = (n: unknown): Record<string, unknown>[] => Array.isArray(n) ? n.flatMap(styles) : n && typeof n === 'object' ? [StyleSheet.flatten((n as J).props?.style as never) ?? {}, ...styles((n as J).children)] : [];
+  const cases = { large: { borderTopLeftRadius: 18, borderTopRightRadius: 18 }, row: { borderTopLeftRadius: 18, borderBottomLeftRadius: 18 } };
+  for (const variant of ['large', 'row'] as const) {
+    it(`${variant}: карточка мен фотоның сыртқы бұрышы 18, фотоның қалған бұрышы тік`, async () => {
+      const r = await wrap(<OfferCard o={{ ...o, photo: 'https://x/a.jpg' }} variant={variant} />);
+      expect(TILE_R).toBe(18);
+      expect(StyleSheet.flatten(screen.getByTestId('offer-doner').props.style)).toMatchObject({ borderRadius: TILE_R, borderCurve: 'continuous' });
+      const photo = styles(r.toJSON()).filter((x) => 'borderTopLeftRadius' in x && !('borderRadius' in x));
+      expect(photo.length).toBeGreaterThan(0);
+      for (const x of photo) expect(Object.fromEntries(Object.entries(x).filter(([k]) => /^border(Top|Bottom)(Left|Right)Radius$/.test(k)))).toEqual(cases[variant]);
+    });
+  }
+});
+
 describe('Жазылым карточкасы · жүрек', () => {
   const box = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style) as { width: number; height: number; backgroundColor?: string };
   it('үлкен: фоны (дөңгелегі) жоқ, басу аймағы 44', async () => {

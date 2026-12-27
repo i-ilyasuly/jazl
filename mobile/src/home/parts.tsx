@@ -14,8 +14,8 @@
 //   Пайыз қолмен жазылмайды: жеңілдік әр карточкада нақты тұр. Жүйелік қаріп үлкейсе, слайд та биіктейді (мәтіндер бір-біріне шықпайды).
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
@@ -34,7 +34,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
-import { fixed } from '@/theme/tokens';
+import { fixed, TILE_R } from '@/theme/tokens';
 
 // Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
@@ -57,8 +57,8 @@ const SHELF: Record<Kind, { x: number; y: number; h: number; art: { left: number
   hair: { x: 0, y: 101, h: 57, art: { left: 37.78, top: -13.07, width: 78.5, height: 70.44 } },
   food: { x: 202, y: 0, h: 158, art: { left: -3.97, top: 13, width: 156.64, height: 148.66 } },
 };
-/** Санат ұяшығы мен ауыспалы блоктың бұрышы бірдей (Патша, 2026-12-28): екеуі де осы пішінді алады */
-const tileShape = (k: number) => ({ borderRadius: 18 * k, borderCurve: 'continuous' as const });
+/** Санат ұяшығы, ауыспалы блок және жазылым карточкасы бірдей бұрышта (TILE_R; Патша, 2026-12-28) */
+const tileShape = (k: number) => ({ borderRadius: TILE_R * k, borderCurve: 'continuous' as const });
 const SHELF_W = 361, SHELF_TILE_W = 159, SHELF_TOP = 14, SHELF_LABEL = 19; // үстіңгі орын — сурет шығатын жер; атау: 3 + 16
 const SHELF_OUT = 40; // сурет тақтайшадан шыға алатын шек (Figma «Сурет (астынан кесіледі)» жақтауы)
 
@@ -177,6 +177,9 @@ export function Banners({ k }: { k: number }) {
   const W = sc(SLIDE_W, k), G = sc(GAP, k), PAD = sc(16, k);
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false); // саусақ блокта
+  const [seen, setSeen] = useState(true); // Басты бет экранда
+  useFocusEffect(useCallback(() => { setSeen(true); return () => setSeen(false); }, []));
   const giftsOn = useFeature('gifts');
   const save = { title: t('Бірден алсаңыз, арзанырақ'), sub: t('Қолданбаған пакетті 14 күн ішінде қайтара аласыз'), cta: t('Ұсыныстарды көру') };
   const how = { title: t('Қалай жұмыс істейді?'), steps: [t('Пакет аласыз'), t('Сканерлейсіз'), t('Қалғаны сізде')] };
@@ -187,19 +190,21 @@ export function Banners({ k }: { k: number }) {
     ...(giftsOn ? [{ key: 'gift', label: `${gift.title}. ${gift.cta}`, bg: c.success, body: <GiftSlide {...gift} k={k} />, go: () => router.push('/gift') } satisfies Slide] : []),
   ];
   // Шексіз айналым (Патша, 2026-11-30): соңғысынан кейін — біріншінің көшірмесі; оған жеткенде көрінбей басына ауысамыз,
-  // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын; қолмен сырғытса — таймер қайта басталады.
+  // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын.
+  // Саусақпен сырғытып жатқанда өзі ауыспайды, жібергеннен кейін 8 с қайта саналады; басқа бетке өткенде тоқтап, қайтқанда жалғасады (2026-12-28).
   const N = slides.length, STEP = W + G;
   const data = [...slides, { ...slides[0], key: 'loop' }];
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || hold || !seen) return;
+    let back: ReturnType<typeof setTimeout> | undefined;
     const id = setTimeout(() => {
       const n = i + 1;
       list.current?.scrollToOffset({ offset: n * STEP, animated: true });
-      if (n >= N) setTimeout(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); }, 450);
+      if (n >= N) back = setTimeout(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); }, 450);
       else setI(n);
     }, 8000);
-    return () => clearTimeout(id);
-  }, [i, reduce, N, STEP]);
+    return () => { clearTimeout(id); clearTimeout(back); };
+  }, [i, reduce, hold, seen, N, STEP]);
   const onEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const n = Math.round(e.nativeEvent.contentOffset.x / STEP);
     if (n >= N) { list.current?.scrollToOffset({ offset: 0, animated: false }); setI(0); } else setI(n);
@@ -207,8 +212,8 @@ export function Banners({ k }: { k: number }) {
   return (
     <View style={{ marginHorizontal: -PAD }}>
       <FlatList
-        ref={list} data={data} horizontal keyExtractor={(x) => x.key} showsHorizontalScrollIndicator={false}
-        snapToInterval={STEP} decelerationRate="fast" onMomentumScrollEnd={onEnd}
+        testID="banners" ref={list} data={data} horizontal keyExtractor={(x) => x.key} showsHorizontalScrollIndicator={false}
+        snapToInterval={STEP} decelerationRate="fast" onMomentumScrollEnd={onEnd} onScrollBeginDrag={() => setHold(true)} onScrollEndDrag={() => setHold(false)}
         contentContainerStyle={{ paddingLeft: PAD, paddingRight: Math.max(PAD, width - W - PAD), gap: G }}
         renderItem={({ item }) => (
           <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={item.label} onPress={item.go} scaleTo={0.98}

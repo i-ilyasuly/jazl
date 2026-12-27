@@ -1,6 +1,6 @@
 // Жазылым карточкалары — Патша бекіткен дизайн (2026-12-26): Figma «Жазылым карточкасы · Толық жиекті фото», «Тіке бұрыш».
 // Белгілері әйнек (Патша, 2026-12-27; ui/GlassBadge.tsx): фотода — мөлдір, жазуы ақ (ашық фотода қоюлатпаймыз); ақ бөлікте — ақ әйнек, жазуы сол түстің қоюы.
-// Барлық сан — Figma-дағы нүкте × k (k = экран ені / 393, ≤ 1; useCardScale). Карточка ақ (dSurface), бұрышы 16, жұмсақ көлеңкесі бар (cardShadow).
+// Барлық сан — Figma-дағы нүкте × k (k = экран ені / 393, ≤ 1; useCardScale). Карточка ақ (dSurface), бұрышы 18 (TILE_R; Патша, 2026-12-28, бұрын 16), жұмсақ көлеңкесі бар (cardShadow).
 // • row (377×136): фото 128, үсті-асты мен сол жағы шетіне дейін, оң бұрыштары тік; фотода ★ (сол 8, үсті 8) пен 👥 (сол 8, асты 8).
 //   Мәтін бағаны (шегініс 12/14) екі шетке тартылған: жоғарғы топ (аралық 4) — [атау 15 Semi Bold + ТОП/Ыстық ОҢ жағында] + ♥ 30; өнім 13;
 //   мекеме · км 13; төменгі топ — сол жақта баға 20 Bold (ескі баға жоқ, Патша 2026-12-18); оң жақта −N% үстінде, бір бірлік 12 Medium астында.
@@ -20,7 +20,7 @@ import { Share, StyleSheet, View, useWindowDimensions, type StyleProp, type Text
 import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { trackingFor, type ColorName, alpha, cardShadow, fixed } from '@/theme/tokens';
+import { trackingFor, type ColorName, alpha, cardShadow, fixed, TILE_R } from '@/theme/tokens';
 import { useContextMenu } from '@/ui/ContextMenu';
 import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
@@ -319,13 +319,14 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
 
 const z = (n: number, k: number) => Math.round(n * k * 2) / 2;
 function makeStyles(k: number) {
+  const R = TILE_R * k, borderCurve = 'continuous' as const;
   const st = StyleSheet.create({
-    card: { borderRadius: z(16, k) }, // overflow қойылмайды: көлеңкесі кесілмейді, сыртқы бұрышын фотоның өзі дөңгелектейді
+    card: { borderRadius: R, borderCurve }, // overflow қойылмайды: көлеңкесі кесілмейді, сыртқы бұрышын фотоның өзі дөңгелектейді
     shrink: { flexShrink: 1 },
     pills: { flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     nameRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     // Үлкен (377×285): фото үш жағынан шетіне дейін, төменгі бұрыштары тік
-    largePhoto: { height: z(188, k), borderTopLeftRadius: z(16, k), borderTopRightRadius: z(16, k) },
+    largePhoto: { height: z(188, k), borderTopLeftRadius: R, borderTopRightRadius: R, borderCurve },
     largeText: { paddingHorizontal: z(15, k), paddingVertical: z(12, k), gap: z(4, k) },
     largeHead: { flexDirection: 'row', alignItems: 'center', gap: z(8, k), minHeight: z(21, k) },
     largePrice: { flexDirection: 'row', alignItems: 'flex-end', gap: z(8, k), paddingTop: z(4, k) },
@@ -338,7 +339,7 @@ function makeStyles(k: number) {
     photoBottomL: { position: 'absolute', left: z(11, k), bottom: z(11, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     // Кіші (377×136): фото сол жақта, үсті-асты шетіне дейін, оң бұрыштары тік
     row: { flexDirection: 'row' },
-    rowPhoto: { width: z(128, k), minHeight: z(136, k), alignSelf: 'stretch', borderTopLeftRadius: z(16, k), borderBottomLeftRadius: z(16, k) },
+    rowPhoto: { width: z(128, k), minHeight: z(136, k), alignSelf: 'stretch', borderTopLeftRadius: R, borderBottomLeftRadius: R, borderCurve },
     rowBody: { flex: 1, minHeight: z(136, k), paddingVertical: z(12, k), paddingHorizontal: z(14, k), justifyContent: 'space-between', gap: z(10, k) },
     rowTop: { gap: z(4, k) },
     titleLine: { flexDirection: 'row', alignItems: 'center', gap: z(6, k), minHeight: z(22, k) },
@@ -356,7 +357,7 @@ function makeStyles(k: number) {
     pill: { paddingHorizontal: z(7, k) - RIM, paddingVertical: z(3, k) - RIM },
     chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), paddingLeft: z(7, k) - RIM, paddingRight: z(9, k) - RIM, paddingVertical: z(4, k) - RIM },
   });
-  return { ...st, k, photoR: z(16, k), tagR: z(10.5, k), chipR: z(12, k), f12: fz(12, k), f13: fz(13, k), f15: fz(15, k), f17: fz(17, k), f20: fz(20, k) };
+  return { ...st, k, photoR: R, tagR: z(10.5, k), chipR: z(12, k), f12: fz(12, k), f13: fz(13, k), f15: fz(15, k), f17: fz(17, k), f20: fz(20, k) };
 }
 
 const s = StyleSheet.create({

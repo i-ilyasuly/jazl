@@ -1,7 +1,7 @@
 // Басты беттегі ауыспалы блок (Патша, 2026-12-27): 1) «Болат» → іздеу, 2) «Қалай жұмыс істейді?» → /how. Карта слайды жоқ, «Сыйлық» тек gifts қосулы болса.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 
 import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
@@ -9,7 +9,11 @@ import { allOff, allOn } from '@/lib/features.testutil';
 import { DarkScope, ThemeProvider } from '@/theme/ThemeProvider';
 import { Banners, CategoryShelf } from './parts';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+let mockBlur: (() => void) | undefined, mockFocus: (() => void | (() => void)) | undefined;
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useFocusEffect: (f: () => () => void) => { const { useEffect } = jest.requireActual<typeof import('react')>('react'); useEffect(() => { mockFocus = f; mockBlur = f(); return mockBlur; }, [f]); },
+}));
 let mockFont = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFont }) }));
 
@@ -77,4 +81,36 @@ it('орысша мен ағылшынша толық аударылған', asy
   const en = await show('en');
   expect(screen.getByText('How does it work?')).toBeTruthy();
   expect(cyrillicLeft(en.toJSON())).toEqual([]);
+});
+
+describe('өзі ауысуы: 8 секунд сайын', () => {
+  let to: jest.SpyInstance;
+  beforeEach(() => { jest.useFakeTimers(); to = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined); });
+  afterEach(() => { to.mockRestore(); jest.useRealTimers(); });
+  const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+
+  it('екінші карточкаға, сосын көшірмесі арқылы басына білінбей оралады', async () => {
+    await show();
+    await wait(7900); expect(to).not.toHaveBeenCalled();
+    await wait(200); expect(to).toHaveBeenLastCalledWith({ offset: 332, animated: true });
+    await wait(8000); expect(to).toHaveBeenLastCalledWith({ offset: 664, animated: true });
+    await wait(500); expect(to).toHaveBeenLastCalledWith({ offset: 0, animated: false });
+  });
+
+  it('саусақпен сырғытып жатқанда ауыспайды; жібергеннен кейін 8 секунд қайта саналады', async () => {
+    await show();
+    await wait(7000); await fireEvent(screen.getByTestId('banners'), 'scrollBeginDrag');
+    await wait(20_000); expect(to).not.toHaveBeenCalled();
+    await fireEvent(screen.getByTestId('banners'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 0 }, contentSize: { width: 1000, height: 120 }, layoutMeasurement: { width: 393, height: 120 }, velocity: { x: 0, y: 0 } } });
+    await wait(7900); expect(to).not.toHaveBeenCalled();
+    await wait(200); expect(to).toHaveBeenCalledTimes(1);
+  });
+
+  it('басқа бетке өткенде тоқтайды, Басты бетке қайтқанда жалғасады', async () => {
+    await show();
+    await act(async () => { mockBlur?.(); });
+    await wait(60_000); expect(to).not.toHaveBeenCalled();
+    await act(async () => { mockFocus?.(); });
+    await wait(8100); expect(to).toHaveBeenCalledTimes(1);
+  });
 });
