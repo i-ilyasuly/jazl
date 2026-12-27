@@ -201,6 +201,7 @@ export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   r.get("/payments/:id", async (c) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.req.param("id"))) return c.json({ ok: false, error: "not_found" }, 404);
     let [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id))).limit(1);
     if (!pay) return c.json({ ok: false, error: "not_found" }, 404);
     const p = providerByName(cfg, pay.provider);
@@ -215,6 +216,7 @@ export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
 
   // Аяқталмаған төлемді клиенттің өзі жабуы («Бас тарту» / «Басқа тәсіл») — алдымен банктен тексереді (#18)
   r.post("/payments/:id/cancel", async (c) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.req.param("id"))) return c.json({ ok: false, error: "not_found" }, 404);
     const [pay] = await db.select().from(payments).where(and(eq(payments.id, c.req.param("id")), eq(payments.userId, c.get("user").id))).limit(1);
     if (!pay) return c.json({ ok: false, error: "not_found" }, 404);
     if (pay.status !== "created" && pay.status !== "pending") return c.json(...(await paymentReply(db, c.get("user").id, pay)));
@@ -237,6 +239,7 @@ export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   r.post("/payments/:id/test-3ds", async (c) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.req.param("id"))) return c.json({ ok: false, error: "not_found" }, 404);
     if (cfg.PAYMENTS_MODE === "live" || paymentProvider(cfg).name !== "test") return c.json({ ok: false, error: "not_found" }, 404);
     const b = z.object({ approve: z.boolean() }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
@@ -262,6 +265,7 @@ export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   r.post("/payments/:id/kaspi-simulate", async (c) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.req.param("id"))) return c.json({ ok: false, error: "not_found" }, 404);
     if (!devToolsFor(cfg, c.get("user").telegramId)) return c.json({ ok: false, error: "not_found" }, 404);
     const b = z.object({ outcome: z.enum(["paid", "declined", "expired", "failed"]) }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);

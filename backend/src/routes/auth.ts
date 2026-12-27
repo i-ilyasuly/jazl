@@ -66,10 +66,10 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   }
 
   // ── Telegram-ның ресми кіруі (OpenID Connect): қосымша Telegram-да растатып, id_token әкеледі ──
-  const TgIdTok = z.object({ idToken: z.string().min(20).max(4096) });
-  async function tgOidc(c: Context<Env>, idToken: string): Promise<Oidc> {
+  const TgIdTok = z.object({ idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional() });
+  async function tgOidc(c: Context<Env>, idToken: string, nonce?: string): Promise<Oidc> {
     if (!cfg.TELEGRAM_LOGIN_CLIENT_ID) return { ok: false, res: c.json({ ok: false, error: "telegram_login_disabled" }, 503) };
-    const v = await verifyIdToken(idToken, { ...TELEGRAM, audiences: [cfg.TELEGRAM_LOGIN_CLIENT_ID], keyFor });
+    const v = await verifyIdToken(idToken, { ...TELEGRAM, audiences: [cfg.TELEGRAM_LOGIN_CLIENT_ID], keyFor, ...(nonce ? { nonce } : {}) });
     if (!v.ok) return { ok: false, res: c.json({ ok: false, error: "bad_token", reason: v.reason }, v.reason === "jwks" ? 502 : 401) };
     // Аккаунттар нөмірлі Telegram ID-мен танылады (бот, бұрынғы аккаунттар). Ол жоқ болса кіргізбейміз: sub-пен бөтен бос аккаунт ашылып кетер еді
     const cl = v.claims, id = Number(cl.id);
@@ -79,7 +79,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   r.post("/auth/telegram/oidc", async (c) => {
     const b = await body(c, TgIdTok.extend({ client: Client }).strict());
     if (!b.success) return bad(c);
-    const o = await tgOidc(c, b.data.idToken);
+    const o = await tgOidc(c, b.data.idToken, b.data.nonce);
     return o.ok ? signedIn(c, "telegram", o.subject, o.profile, b.data.client) : o.res;
   });
 
@@ -181,7 +181,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   r.post("/me/identities/telegram/oidc", async (c) => {
     const b = await body(c, TgIdTok.strict());
     if (!b.success) return bad(c);
-    const o = await tgOidc(c, b.data.idToken);
+    const o = await tgOidc(c, b.data.idToken, b.data.nonce);
     return o.ok ? linked(c, "telegram", o.subject, o.profile) : o.res;
   });
   /** Telegram-ды бот арқылы байлау (H4, 2026-12-04): кілт — POST /auth/telegram/link (кірумен бірдей), ботта «Растау»,
@@ -275,14 +275,14 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   const PinResetBody = z.discriminatedUnion("method", [
     z.object({ method: z.literal("google"), idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional() }).strict(),
     z.object({ method: z.literal("apple"), idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional() }).strict(),
-    z.object({ method: z.literal("telegram_oidc"), idToken: z.string().min(20).max(4096) }).strict(),
+    z.object({ method: z.literal("telegram_oidc"), idToken: z.string().min(20).max(4096), nonce: z.string().min(8).max(128).optional() }).strict(),
   ]);
   r.post("/me/pin/reset", async (c) => {
     const b = await body(c, PinResetBody);
     if (!b.success) return bad(c);
     const u = me(c);
     if (b.data.method === "telegram_oidc") {
-      const o = await tgOidc(c, b.data.idToken);
+      const o = await tgOidc(c, b.data.idToken, b.data.nonce);
       if (!o.ok) return o.res;
       if ((await ownerOf("telegram", o.subject)) !== u.id) return c.json({ ok: false, error: "wrong_account" }, 403);
     } else {

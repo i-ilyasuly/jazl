@@ -9,7 +9,8 @@ import { etag } from "hono/etag";
 import { sql } from "drizzle-orm";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
-import { users, venues } from "./db/schema.js";
+import { admins, users, venues } from "./db/schema.js";
+import { isUuid } from "./validate.js";
 import { guidePdf, tentPdf } from "./receipt/guide.js";
 import { validateInitData } from "./auth/telegram.js";
 import { z } from "zod";
@@ -91,7 +92,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/auth/telegram/link/poll", lim([{ name: "tgpoll", max: 600, windowSec: 60, by: "ip" }]));
   app.use("/v1/catalog/search", lim([{ name: "search", max: 120, windowSec: 60, by: "ip" }])); // ашық іздеу — теру кезінде жиі сұралады
   app.use("/v1/catalog/map", lim([{ name: "map", max: 120, windowSec: 60, by: "ip" }]));
-  app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау
+  app.use("/v1/me/export", lim([{ name: "exportip", max: 30, windowSec: 600, by: "ip" }])); // дербес деректерді жүктеу — ауыр сұрау (жеке шек auth-тан кейін, AUD-016)
   app.use("/v1/auth/telegram/link", lim([{ name: "tglink", max: 60, windowSec: 600, by: "ip" }]));
 
   app.get("/health", async (c) => {
@@ -189,7 +190,9 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
     if (h.startsWith("adm ") && c.req.path.startsWith("/v1/admin")) {
       const [uid, e, sig] = h.slice(4).split(".");
       const exp = Number(e);
-      if (!uid || !/^[0-9a-f-]{36}$/.test(uid) || !(exp > Date.now() / 1000) || !adminSigOk(cfg, uid, exp, sig ?? "")) return c.json({ ok: false, error: "admin_session" }, 401);
+      if (!isUuid(uid) || !(exp > Date.now() / 1000)) return c.json({ ok: false, error: "admin_session" }, 401);
+      const [admRow] = await db.select({ pinVersion: admins.pinVersion }).from(admins).where(sql`${admins.userId} = ${uid}`).limit(1);
+      if (!adminSigOk(cfg, uid, exp, sig ?? "", admRow?.pinVersion ?? 1)) return c.json({ ok: false, error: "admin_session" }, 401);
       const [row] = await db.select().from(users).where(sql`${users.id} = ${uid}`).limit(1);
       if (!row) return c.json({ ok: false, error: "admin_session" }, 401);
       c.set("user", row); c.set("auth", { authDate: Math.floor(Date.now() / 1000) });
@@ -235,6 +238,7 @@ export function createApp(cfg: Config, db: Db, opts: { send?: Sender; botCall?: 
   app.use("/v1/events", lim([{ name: "events", max: 30, windowSec: 60, by: "user" }]));
   app.use("/v1/venue/:venueId/offers/suggest-category", lim([{ name: "aicat", max: 20, windowSec: 60, by: "user" }])); // Gemini — ақылы, шектейміз
   app.use("/v1/venue/orders/verify", lim([{ name: "overify", max: 20, windowSec: 60, by: "user" }]));
+  app.use("/v1/me/export", lim([{ name: "export", max: 3, windowSec: 600, by: "user" }])); // дербес деректерді жүктеу — пайдаланушы бойынша (AUD-016)
 
   // Бірлік жұмсау — PIN қойылған болса, серверде расталған PIN токенімен ғана (аудит 2026-11-21)
   const guard = pinGuard(cfg);

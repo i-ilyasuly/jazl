@@ -23,9 +23,10 @@ const SCOPE = 'openid profile telegram:bot_access';
 const TTL_MS = 15 * 60_000;
 
 export type TgGoal = { link?: boolean; pinReset?: boolean; next?: string };
-type Pending = TgGoal & TgLoginConfig & { verifier: string; at: number };
-export class TgLoginError extends Error { constructor(public code: 'expired' | 'failed') { super(code); } }
+type Pending = TgGoal & TgLoginConfig & { verifier: string; state: string; nonce: string; at: number };
+export class TgLoginError extends Error { constructor(public code: 'expired' | 'failed' | 'state') { super(code); } }
 
+const hex = (n: number) => Array.from(Crypto.getRandomBytes(n), (b) => b.toString(16).padStart(2, '0')).join('');
 const form = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 
 async function telegramUrl(query: string): Promise<string | null> {
@@ -40,23 +41,26 @@ async function telegramUrl(query: string): Promise<string | null> {
 }
 
 export async function startTelegram(cfg: TgLoginConfig, goal: TgGoal = {}): Promise<void> {
-  const verifier = Array.from(Crypto.getRandomBytes(32), (b) => b.toString(16).padStart(2, '0')).join('');
+  const verifier = hex(32);
+  const state = hex(16);
+  const nonce = hex(16);
   const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 });
-  const pending: Pending = { ...goal, clientId: cfg.clientId, redirectUri: cfg.redirectUri, verifier, at: Date.now() };
+  const pending: Pending = { ...goal, clientId: cfg.clientId, redirectUri: cfg.redirectUri, verifier, state, nonce, at: Date.now() };
   await prefs.set('tgLogin', JSON.stringify(pending));
-  const q = { client_id: cfg.clientId, response_type: 'code', scope: SCOPE, redirect_uri: cfg.redirectUri,
+  const q = { client_id: cfg.clientId, response_type: 'code', scope: SCOPE, redirect_uri: cfg.redirectUri, state, nonce,
     code_challenge: hash.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), code_challenge_method: 'S256' };
   const app = await telegramUrl(form({ ...q, [`${Platform.OS === 'ios' ? 'ios' : 'android'}_sdk`]: '1' }));
   if (app && await Linking.openURL(app).then(() => true, () => false)) return;
   await WebBrowser.openBrowserAsync(`${BASE}/auth?${form(q)}`);
 }
 
-/** Оралған сілтеме → id_token. Адам Telegram-да бас тартса — null. onGoal — не үшін басталғаны (қате болса, қайта бастау үшін) */
-export async function finishTelegram(p: { code?: string; error?: string }, onGoal?: (g: TgGoal) => void): Promise<(TgGoal & { idToken: string }) | null> {
+/** Оралған сілтеме → id_token. Адам Telegram-да бас тартса — null. Бөтен state болса pending кілтті өшірмей state қатесін береді (AUD-014). */
+export async function finishTelegram(p: { code?: string; error?: string; state?: string }, onGoal?: (g: TgGoal) => void): Promise<(TgGoal & { idToken: string; nonce?: string }) | null> {
   const raw = await prefs.get('tgLogin');
-  await prefs.remove('tgLogin'); // бір-ақ рет
   let s: Pending | null = null;
   if (raw) { try { s = JSON.parse(raw) as Pending; } catch { s = null; } }
+  if (s?.state && p.state !== s.state) throw new TgLoginError('state');
+  await prefs.remove('tgLogin'); // state сәйкес болған соң ғана бір рет өшіреміз
   if (s) onGoal?.({ link: s.link, pinReset: s.pinReset, next: s.next });
   if (p.error) { if (/denied|cancel/i.test(p.error)) return null; throw new TgLoginError('failed'); }
   if (!s || !p.code || Date.now() - s.at > TTL_MS) throw new TgLoginError('expired');
@@ -64,7 +68,7 @@ export async function finishTelegram(p: { code?: string; error?: string }, onGoa
     body: form({ grant_type: 'authorization_code', client_id: s.clientId, code: p.code, redirect_uri: s.redirectUri, code_verifier: s.verifier }) }).catch(() => null);
   const j = r?.ok ? ((await r.json().catch(() => null)) as { id_token?: string } | null) : null;
   if (!j?.id_token) throw new TgLoginError('failed');
-  return { link: s.link, pinReset: s.pinReset, next: s.next, idToken: j.id_token };
+  return { link: s.link, pinReset: s.pinReset, next: s.next, idToken: j.id_token, nonce: s.nonce };
 }
 
 /** official — ресми жол дайын (сервер қосқан әрі осы жинақта қайту сілтемесі бар). Әйтпесе — бот арқылы растау (/telegram) */

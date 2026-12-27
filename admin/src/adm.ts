@@ -116,5 +116,5 @@ export const Adm = {
   prefs: () => A<{ prefs: Prefs }>("/prefs").then((r) => r.prefs),
   savePrefs: (p: Prefs) => put("/prefs", p),
   log: () => A<{ log: LogRow[] }>("/log").then((r) => r.log),
-  pinChange: (pin: string) => post("/pin/change", { pin }),
+  pinChange: (pin: string, oldPin?: string) => post<{ ok: true; token?: string; webToken?: string }>("/pin/change", oldPin ? { pin, oldPin } : { pin }),
 };

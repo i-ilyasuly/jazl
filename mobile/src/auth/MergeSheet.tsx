@@ -12,6 +12,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { SUPPORT_BOT } from '@/lib/links';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { Button } from '@/ui/Button';
 import { useToast } from '@/ui/Feedback';
 import { Sheet } from '@/ui/Sheet';
@@ -80,7 +81,7 @@ export function MergeSheet({ info, onClose, onMerged }: { info: MergeInfo | null
         ) : (
           <View style={{ gap: 8 }}>
             <Button testID="merge-signout" title={t('Шығып, басқа аккаунтқа кіру')} loading={busy} onPress={() => void leave()} />
-            <Button testID="merge-support" variant="secondary" title={t('Қолдауға жазу')} disabled={busy} onPress={() => void WebBrowser.openBrowserAsync(supportUrl).catch(() => undefined)} />
+            <Button testID="merge-support" variant="secondary" title={t('Қолдауға жазу')} disabled={busy} onPress={() => { const u = isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT; void WebBrowser.openBrowserAsync(u).catch(() => undefined); }} />
             <Button testID="merge-close" variant="ghost" title={t('Жабу')} disabled={busy} onPress={onClose} />
           </View>
         )}

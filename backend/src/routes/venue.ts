@@ -26,6 +26,7 @@ import { markClosedPlans, syncReopenedOrders } from "../orders.js";
 import { MAX_BYTES, MediaError, mediaStore, type MediaKind } from "../media.js";
 import { photoMessage } from "../photoMessages.js";
 import { inviteUrl } from "../links.js";
+import { isUuid, mediaUrlSchema } from "../validate.js";
 
 type Role = "owner" | "manager" | "cashier";
 const INVITE_MS = 24 * 3600_000;
@@ -48,14 +49,29 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const share = (amount: number, venueId: string) => Math.round((amount * (100 - feeFor(db, venueId, cfg.MEDEO_FEE_PCT))) / 100);
   /** Мекеменің үлесі: қолданылған сәттегі сома мен комиссиямен (кейін комиссия деңгейі өзгерсе де, өткен есеп өзгермейді) */
   const payout = (x: { amount: number; fee_pct: number }) => Math.round((Number(x.amount) * (100 - Number(x.fee_pct))) / 100);
-  const roleIn = async (userId: string, venueId: string) =>
-    (await db.select({ role: venueStaff.role, branchId: venueStaff.branchId, status: venueStaff.status }).from(venueStaff).where(and(eq(venueStaff.userId, userId), eq(venueStaff.venueId, venueId))).limit(1))[0];
+  const roleIn = async (userId: string, venueId: string) => {
+    if (!isUuid(userId) || !isUuid(venueId)) return undefined;
+    return (await db.select({ role: venueStaff.role, branchId: venueStaff.branchId, status: venueStaff.status }).from(venueStaff).where(and(eq(venueStaff.userId, userId), eq(venueStaff.venueId, venueId))).limit(1))[0];
+  };
   /** Белсенді қызметкер және рөлі жеткілікті ме; болмаса 403 */
   const guard = async (c: Context<Env>, venueId: string, need: Role[] = ["owner", "manager", "cashier"]) => {
+    if (!isUuid(venueId)) return null;
     const me = await roleIn(c.get("user").id, venueId);
     return me && me.status === "active" && need.includes(me.role) ? me : null;
   };
   const deny = (c: Context<Env>) => c.json({ ok: false, error: "forbidden" }, 403);
+  const VENUE_STATIC_SEGS = new Set(["me", "join", "qr", "orders", "redemptions", "branches", "application", "check", "dev-join"]);
+  const VENUE_ID_SUBS = new Set(["staff", "orders", "offers", "branches", "reviews"]);
+  r.use("/venue/*", async (c, next) => {
+    const parts = c.req.path.split("/");
+    const seg = parts[3];
+    if (seg && !VENUE_STATIC_SEGS.has(seg) && !isUuid(seg)) return c.json({ ok: false, error: "not_found" }, 404);
+    if (seg === "qr" && parts[4] && !isUuid(parts[4])) return c.json({ ok: false, error: "not_found" }, 404);
+    if (seg && isUuid(seg) && parts[4] && VENUE_ID_SUBS.has(parts[4]) && parts[5] && parts[5] !== "suggest-category" && !isUuid(parts[5])) {
+      return c.json({ ok: false, error: "not_found" }, 404);
+    }
+    await next();
+  });
 
   async function uses(venueId: string, since: unknown, branchId?: string | null, limit = 500, cashierId?: string | null): Promise<UseRow[]> {
     const br = branchId ? sql`and b.id = ${branchId}` : sql``;
@@ -435,7 +451,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     portion: Portion.nullable().optional(),
     choices: z.array(Choice).max(3).nullable().optional()
       .refine((l) => !l || new Set(l.map((x) => x.key)).size === l.length, { message: "choice_keys_unique" }),
-    photos: z.array(z.string().url().max(500)).max(6).default([]), // 1–6 сурет (Патша, 2026-12-06); карточкада біріншісі ғана
+    photos: z.array(mediaUrlSchema(cfg)).max(6).default([]), // 1–6 сурет (Патша, 2026-12-06); карточкада біріншісі ғана (AUD-015)
   }).strict();
   /** Жеңілдік кемінде 10% (Figma «Ұсыныс: жеңілдік 10%-дан аз»): әр көлем бағасы бөлек алғандағы сомадан ≤ 90% */
   const lowDiscount = (sizes: { units: number; price: number }[], regular: number) => sizes.find((x) => x.price > Math.floor(x.units * regular * 0.9));
@@ -744,7 +760,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [v] = await db.select().from(venues).where(eq(venues.id, venueId)).limit(1);
     return c.json({ ok: true, profile: { name: v.name, about: v.about ?? "", logoUrl: v.logoUrl, coverUrl: v.coverUrl, gallery: v.gallery, tags: v.tags } });
   });
-  const Url = z.string().url().max(500);
+  const Url = mediaUrlSchema(cfg);
   r.put("/venue/:venueId/profile", async (c) => {
     const venueId = c.req.param("venueId");
     if (!(await guard(c, venueId, ["owner"]))) return deny(c);

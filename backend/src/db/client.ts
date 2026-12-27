@@ -7,7 +7,7 @@ const pools = new WeakMap<Db, pg.Pool>();
 
 export function createDb(cfg: Pick<Config, "DATABASE_URL" | "DB_SSL">) {
   // Cloud Run → Cloud SQL: Unix сокет (DATABASE_URL ішінде host=/cloudsql/...) немесе SSL арқылы.
-  const pool = new pg.Pool({ connectionString: cfg.DATABASE_URL, max: 5, ssl: cfg.DB_SSL === "require" ? { rejectUnauthorized: false } : undefined });
+  const pool = new pg.Pool({ connectionString: cfg.DATABASE_URL, max: 5, ssl: cfg.DB_SSL === "verify-full" ? { rejectUnauthorized: true } : cfg.DB_SSL === "require" ? { rejectUnauthorized: false } : undefined });
   const db = drizzle(pool, { schema });
   pools.set(db, pool);
   return { db, pool };

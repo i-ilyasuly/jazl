@@ -115,7 +115,7 @@ d("Нативті кіру", () => {
     // Бірден қайта келсе — бәсекелес сұрау деп есептеледі (жабылмайды)
     expect((await app.request("/v1/auth/refresh", json({ refreshToken: l.session.refreshToken }))).status).toBe(409);
     // 30 с өткен соң ескі refresh — ұрлық: сессия жабылады, жаңа access та жарамсыз
-    await q("update app.auth_sessions set last_used_at = now() - interval '1 minute' where user_id = $1", [l.user.id]);
+    await q("update app.auth_sessions set rotated_at = now() - interval '1 minute' where user_id = $1", [l.user.id]);
     const reuse = await app.request("/v1/auth/refresh", json({ refreshToken: l.session.refreshToken }));
     expect(reuse.status).toBe(401);
     expect((await reuse.json()).error).toBe("refresh_reused");

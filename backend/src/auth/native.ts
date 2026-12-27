@@ -63,14 +63,15 @@ export async function refreshSession(db: Db, cfg: Config, token: string): Promis
   if (safeEqual(h, s.refreshHash)) {
     const { tokens, hash, refreshExpires } = issue(cfg, sid);
     // Бәсекелес жаңартудан қорғаныс: хэш әлі сол болса ғана ауыстырамыз
-    const upd = await db.update(authSessions).set({ prevHash: s.refreshHash, refreshHash: hash, expiresAt: refreshExpires, lastUsedAt: new Date() })
+    const now = new Date();
+    const upd = await db.update(authSessions).set({ prevHash: s.refreshHash, refreshHash: hash, expiresAt: refreshExpires, lastUsedAt: now, rotatedAt: now })
       .where(and(eq(authSessions.id, sid), eq(authSessions.refreshHash, s.refreshHash), isNull(authSessions.revokedAt))).returning({ id: authSessions.id });
     if (!upd.length) return { ok: false, error: "race" };
     return { ok: true, tokens, userId: s.userId };
   }
   if (s.prevHash && safeEqual(h, s.prevHash)) {
-    if (Date.now() - s.lastUsedAt.getTime() < 30_000) return { ok: false, error: "race" };
-    await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: "refresh_reused" }).where(eq(authSessions.id, sid));
+    if (s.rotatedAt && Date.now() - s.rotatedAt.getTime() < 30_000) return { ok: false, error: "race" };
+    await db.update(authSessions).set({ revokedAt: new Date(), revokeReason: "refresh_reused", bioHash: null }).where(eq(authSessions.id, sid));
     return { ok: false, error: "reused" };
   }
   return { ok: false, error: "invalid" };

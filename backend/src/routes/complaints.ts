@@ -11,12 +11,15 @@ import { CARRY_DAYS } from "../rebuy.js";
 import { leftValueSql } from "../value.js";
 import { pruneUnusedPackRating } from "../venueScore.js";
 import { complaints, offers, packEvents, packs, redemptions, venueStaff } from "../db/schema.js";
+import { isUuid } from "../validate.js";
 
 const short = (f: string, l: string | null) => (l ? `${f} ${l.slice(0, 1)}.` : f);
+const pgCode = (e: unknown) => (e as { code?: string; cause?: { code?: string } } | null)?.code ?? (e as { cause?: { code?: string } } | null)?.cause?.code;
 
 export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const r = new Hono<Env>();
   const staffOk = async (userId: string, venueId: string, roles = ["owner", "manager"]) => {
+    if (!isUuid(venueId)) return false;
     const [x] = await db.select({ role: venueStaff.role, status: venueStaff.status }).from(venueStaff).where(and(eq(venueStaff.userId, userId), eq(venueStaff.venueId, venueId))).limit(1);
     return Boolean(x && x.status === "active" && roles.includes(x.role));
   };
@@ -27,50 +30,66 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const b = New.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     const user = c.get("user");
-    const [p] = await db.select({ p: packs, o: offers }).from(packs).innerJoin(offers, eq(packs.offerId, offers.id)).where(and(eq(packs.id, b.data.packId), eq(packs.userId, user.id))).limit(1);
-    if (!p) return c.json({ ok: false, error: "not_found" }, 404);
-    if (!["active", "used", "expired"].includes(p.p.status)) return c.json({ ok: false, error: "pack_not_paid" }, 409);
-    const open = await db.select({ id: complaints.id }).from(complaints).where(and(eq(complaints.packId, p.p.id), eq(complaints.status, "new"))).limit(1);
-    if (open.length) return c.json({ ok: false, error: "already_open" }, 409);
-    const [rd] = await db.select({ id: redemptions.id, createdAt: redemptions.createdAt }).from(redemptions).where(and(eq(redemptions.packId, p.p.id), sql`${redemptions.cancelledAt} is null`, sql`${redemptions.createdAt} > now() - interval '7 days'`)).orderBy(desc(redemptions.createdAt)).limit(1);
-    const [ord] = (await db.execute(sql`select id, coalesce(done_at, scheduled_at, created_at) as at from app.orders
-      where pack_id = ${p.p.id} and status in ('done', 'missed') and coalesce(done_at, scheduled_at, created_at) > now() - interval '7 days'
-      order by coalesce(done_at, scheduled_at, created_at) desc limit 1`)).rows as { id: string; at: Date }[];
-    const refused = b.data.reason === "refused";
-    const rdAt = rd ? new Date(rd.createdAt).getTime() : 0;
-    const ordAt = ord ? new Date(ord.at).getTime() : 0;
-    const pickOrder = !refused && Boolean(ord && ordAt >= rdAt);
-    const [x] = await db.insert(complaints).values({ userId: user.id, venueId: p.o.venueId, packId: p.p.id, redemptionId: refused || pickOrder ? null : rd?.id ?? null, orderId: pickOrder ? ord!.id : null, reason: b.data.reason ?? null, text: b.data.text }).returning();
     const s = await getSettings(db);
-    // «Мекеме қабылдамады» (жабық болды / орын бермеді): клиент кінәлі емес — пакет мерзімі бірден 7 күнге ұзарады (бір пакетке ең көбі 2 рет).
-    // 30 күнде осындай шағым s.refusedPauseAt түрлі клиенттен түссе — мекеменің жаңа сатуы автоматты тоқтатылады (Басқару қайта қоса алады).
-    let extended = 0; let paused = false;
-    if (refused) {
-      const [{ n }] = (await db.execute(sql`select count(*)::int as n from app.pack_events where pack_id = ${p.p.id} and type = 'refused_extend'`)).rows as { n: number }[];
-      if (n < 2 && p.p.unitsLeft > 0 && ["active", "expired"].includes(p.p.status)) {
-        await db.execute(sql`update app.packs set valid_until = greatest(valid_until, now()) + interval '7 days', status = 'active' where id = ${p.p.id} and units_left > 0`);
-        await db.insert(packEvents).values({ packId: p.p.id, type: "refused_extend", unitsDelta: 0, meta: { complaintId: x.id, days: 7 } });
-        extended = 7;
-      }
-      const [{ users: who }] = (await db.execute(sql`select count(distinct c.user_id)::int as users from app.complaints c join app.packs p2 on p2.id = c.pack_id where c.venue_id = ${p.o.venueId} and c.reason = 'refused'
-        and p2.status in ('active','used','expired') and c.created_at > now() - interval '30 days' and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by))`)).rows as { users: number }[];
-      if (who >= s.refusedPauseAt) {
-        const res = await db.execute(sql`update app.venues set status = 'paused' where id = ${p.o.venueId} and status = 'active'`);
-        if (res.rowCount) {
-          paused = true;
-          await notify?.adminAutoPause(p.o.venueId, who);
-          await notify?.venueStatus(p.o.venueId, true, `30 күнде ${who} клиент «мекеме қабылдамады» деп шағымданды. Medeo тексергенше жаңа сату тоқтатылды`);
+    let out:
+      | { status: 404 | 409; error: string }
+      | { status: 200; id: string; complaintStatus: string; extended: number; paused: boolean; venueId: string; who: number };
+    try {
+      out = await db.transaction(async (tx) => {
+        const [p] = (await tx.execute(sql`select p.id, p.status, p.units_left, o.venue_id
+          from app.packs p join app.offers o on o.id = p.offer_id
+          where p.id = ${b.data.packId} and p.user_id = ${user.id} for update of p`)).rows as
+          { id: string; status: string; units_left: number; venue_id: string }[];
+        if (!p) return { status: 404 as const, error: "not_found" };
+        if (!["active", "used", "expired"].includes(p.status)) return { status: 409 as const, error: "pack_not_paid" };
+        const open = await tx.select({ id: complaints.id }).from(complaints).where(and(eq(complaints.packId, p.id), eq(complaints.status, "new"))).limit(1);
+        if (open.length) return { status: 409 as const, error: "already_open" };
+        const [rd] = await tx.select({ id: redemptions.id, createdAt: redemptions.createdAt }).from(redemptions).where(and(eq(redemptions.packId, p.id), sql`${redemptions.cancelledAt} is null`, sql`${redemptions.createdAt} > now() - interval '7 days'`)).orderBy(desc(redemptions.createdAt)).limit(1);
+        const [ord] = (await tx.execute(sql`select id, coalesce(done_at, scheduled_at, created_at) as at from app.orders
+          where pack_id = ${p.id} and status in ('done', 'missed') and coalesce(done_at, scheduled_at, created_at) > now() - interval '7 days'
+          order by coalesce(done_at, scheduled_at, created_at) desc limit 1`)).rows as { id: string; at: Date }[];
+        const refused = b.data.reason === "refused";
+        const rdAt = rd ? new Date(rd.createdAt).getTime() : 0;
+        const ordAt = ord ? new Date(ord.at).getTime() : 0;
+        const pickOrder = !refused && Boolean(ord && ordAt >= rdAt);
+        const [x] = await tx.insert(complaints).values({ userId: user.id, venueId: p.venue_id, packId: p.id, redemptionId: refused || pickOrder ? null : rd?.id ?? null, orderId: pickOrder ? ord!.id : null, reason: b.data.reason ?? null, text: b.data.text }).returning();
+        // «Мекеме қабылдамады» (жабық болды / орын бермеді): клиент кінәлі емес — пакет мерзімі бірден 7 күнге ұзарады (бір пакетке ең көбі 2 рет).
+        // 30 күнде осындай шағым s.refusedPauseAt түрлі клиенттен түссе — мекеменің жаңа сатуы автоматты тоқтатылады (Басқару қайта қоса алады).
+        let extended = 0; let paused = false; let who = 0;
+        if (refused) {
+          const [{ n }] = (await tx.execute(sql`select count(*)::int as n from app.pack_events where pack_id = ${p.id} and type = 'refused_extend'`)).rows as { n: number }[];
+          if (n < 2 && Number(p.units_left) > 0 && ["active", "expired"].includes(p.status)) {
+            await tx.execute(sql`update app.packs set valid_until = greatest(valid_until, now()) + interval '7 days', status = 'active' where id = ${p.id} and units_left > 0`);
+            await tx.insert(packEvents).values({ packId: p.id, type: "refused_extend", unitsDelta: 0, meta: { complaintId: x.id, days: 7 } });
+            extended = 7;
+          }
+          [{ users: who }] = (await tx.execute(sql`select count(distinct c.user_id)::int as users from app.complaints c join app.packs p2 on p2.id = c.pack_id where c.venue_id = ${p.venue_id} and c.reason = 'refused'
+            and p2.status in ('active','used','expired') and c.created_at > now() - interval '30 days' and not (c.status = 'rejected' and exists (select 1 from app.admins a where a.user_id = c.decided_by))`)).rows as { users: number }[];
+          if (who >= s.refusedPauseAt) {
+            const res = await tx.execute(sql`update app.venues set status = 'paused' where id = ${p.venue_id} and status = 'active'`);
+            if (res.rowCount) paused = true;
+          }
         }
-      }
+        return { status: 200 as const, id: x.id, complaintStatus: x.status, extended, paused, venueId: p.venue_id, who };
+      });
+    } catch (e) {
+      if (pgCode(e) === "23505") return c.json({ ok: false, error: "already_open" }, 409);
+      throw e;
     }
-    await notify?.complaint(x.id, s.complaintHours);
-    await notify?.adminComplaint(x.id, s.complaintHours);
-    return c.json({ ok: true, complaint: { id: x.id, status: x.status }, extended, venuePaused: paused });
+    if (out.status !== 200) return c.json({ ok: false, error: out.error }, out.status);
+    if (out.paused) {
+      await notify?.adminAutoPause(out.venueId, out.who);
+      await notify?.venueStatus(out.venueId, true, `30 күнде ${out.who} клиент «мекеме қабылдамады» деп шағымданды. Medeo тексергенше жаңа сату тоқтатылды`);
+    }
+    await notify?.complaint(out.id, s.complaintHours);
+    await notify?.adminComplaint(out.id, s.complaintHours);
+    return c.json({ ok: true, complaint: { id: out.id, status: out.complaintStatus }, extended: out.extended, venuePaused: out.paused });
   });
 
   // Мекеме: шағымдар тізімі
   r.get("/venue/:venueId/complaints", async (c) => {
     const venueId = c.req.param("venueId");
+    if (!isUuid(venueId)) return c.json({ ok: false, error: "not_found" }, 404);
     if (!(await staffOk(c.get("user").id, venueId))) return c.json({ ok: false, error: "forbidden" }, 403);
     const s = await getSettings(db);
     const rows = (await db.execute(sql`select c.id, c.status, c.text, c.reason, c.reply, c.created_at, c.decided_at, u.first_name, u.last_name, o.title,
@@ -88,14 +107,15 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // Мекеме: қайтару (бірлік пакетке оралады) не қайтармау (жауабымен)
   const Resolve = z.object({ action: z.enum(["refund", "reject"]), reply: z.string().trim().max(300).default("") }).strict();
   r.post("/venue/:venueId/complaints/:id/resolve", async (c) => {
-    const venueId = c.req.param("venueId"); const staff = c.get("user");
+    const venueId = c.req.param("venueId"); const cid = c.req.param("id"); const staff = c.get("user");
+    if (!isUuid(venueId) || !isUuid(cid)) return c.json({ ok: false, error: "not_found" }, 404);
     if (!(await staffOk(staff.id, venueId))) return c.json({ ok: false, error: "forbidden" }, 403);
     const b = Resolve.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
     if (b.data.action === "reject" && b.data.reply.length < 3) return c.json({ ok: false, error: "reply_required" }, 400);
-    const out = await decideComplaint(db, c.req.param("id"), b.data.action, b.data.reply, staff.id, venueId);
+    const out = await decideComplaint(db, cid, b.data.action, b.data.reply, staff.id, venueId);
     if (out.status !== 200) return c.json({ ok: false, error: out.error }, out.status);
-    await notify?.complaintDone(c.req.param("id"), out.returned);
+    await notify?.complaintDone(cid, out.returned);
     return c.json({ ok: true, returned: out.returned });
   });
 
@@ -104,6 +124,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // Мекемеге күйген ақшадан үлес жоқ (Патша, 2026-11-17): мекеме тек көрсеткен қызметі үшін алады — клиентке кедергі жасаудан пайда жоқ.
   r.get("/venue/:venueId/expired", async (c) => {
     const venueId = c.req.param("venueId");
+    if (!isUuid(venueId)) return c.json({ ok: false, error: "not_found" }, 404);
     if (!(await staffOk(c.get("user").id, venueId))) return c.json({ ok: false, error: "forbidden" }, 403);
     const s = await getSettings(db); const grace = s.graceDays;
     const rows = (await db.execute(sql`select p.id, coalesce(b.units, bu.units, p.units_left)::int as left, p.valid_until, round(p.value_total::numeric / p.units_total)::int as unit_price, coalesce(b.amount, bu.value)::int as bonus_amount, ${leftValueSql()} as left_value, p.bonus_scope as scope, bu.units is not null as burned, o.title, u.first_name, u.last_name,
@@ -135,6 +156,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
 /** Шағым шешімі: refund — байланысты қолдану жойылып, бірлік пакетке оралады; reject — шағым жабылады.
  *  Мекеме (venueId беріледі) не Medeo Басқару (override: мекеме қайтармаған шағымды клиент пайдасына қайта шешу). */
 export async function decideComplaint(db: Db, id: string, action: "refund" | "reject", reply: string, by: string, venueId?: string, override = false) {
+  if (!isUuid(id) || (venueId !== undefined && !isUuid(venueId))) return { status: 404 as const, error: "not_found" };
   return db.transaction(async (tx) => {
     const x = (await tx.execute(sql`select * from app.complaints where id = ${id} ${venueId ? sql`and venue_id = ${venueId}` : sql``} for update`)).rows[0] as { id: string; status: string; pack_id: string; redemption_id: string | null; order_id: string | null } | undefined;
     if (!x) return { status: 404 as const, error: "not_found" };

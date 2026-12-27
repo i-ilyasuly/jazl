@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config.js";
 import { createDb } from "./client.js";
 
-export async function runMigrations(url: string, ssl: "require" | "disable") {
+export async function runMigrations(url: string, ssl: "require" | "verify-full" | "disable") {
   const { db, pool } = createDb({ DATABASE_URL: url, DB_SSL: ssl });
   await migrate(db, { migrationsFolder: fileURLToPath(new URL("../../drizzle", import.meta.url)), migrationsSchema: "app_migrations" });
   await pool.end();

@@ -25,6 +25,7 @@ import { pruneUnusedPackRating } from "../venueScore.js";
 import { stickerUrl } from "./sticker.js";
 import { photoMessage } from "../photoMessages.js";
 import type { PhotoCode } from "../photoCheck.js";
+import { isUuid } from "../validate.js";
 
 type Row = Record<string, unknown>;
 /** Мекемеге төленетін тапсырыс күйлері: орындалды не клиент келмеді (бірлік жұмсалды, мекеме уақытын бөлді) */
@@ -54,22 +55,31 @@ function pinOk(pin: string, stored: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Басқару токенінің қолтаңбасы («Authorization: adm <userId>.<exp>.<sig>», PIN растауы — X-Admin-Token) */
-export const adminSig = (cfg: Config, userId: string, exp: number) => hmac(signKey(cfg), `adm:${userId}:${exp}`);
+/** Басқару токенінің қолтаңбасы («Authorization: adm <userId>.<exp>.<sig>», PIN растауы — X-Admin-Token). pinVer=1 ескі форматпен үйлесімді. */
+const admData = (userId: string, exp: number, pinVer = 1) => (pinVer <= 1 ? `adm:${userId}:${exp}` : `adm:${userId}:${exp}:v${pinVer}`);
+export const adminSig = (cfg: Config, userId: string, exp: number, pinVer = 1) => hmac(signKey(cfg), admData(userId, exp, pinVer));
 /** Админ қолтаңбасын тексеру: уақыт бойынша салыстырусыз, өтпелі кезеңде ескі кілт те */
-export const adminSigOk = (cfg: Config, userId: string, exp: number, sig: string) => sigOk(cfg, `adm:${userId}:${exp}`, sig);
+export const adminSigOk = (cfg: Config, userId: string, exp: number, sig: string, pinVer = 1) => sigOk(cfg, admData(userId, exp, pinVer), sig);
 const adminIds = (cfg: Config) => new Set(cfg.ADMIN_IDS.split(",").map((x) => x.trim()).filter(Boolean));
 
-/** PIN тексеру (кіру мен қауіпті әрекет үшін ортақ): 3 қате → 15 минут бұғат */
+/** PIN тексеру (кіру мен қауіпті әрекет үшін ортақ; транзакция + FOR UPDATE — жарыссыз, AUD-009): 3 қате → 15 минут бұғат */
 async function checkPinDb(db: Db, userId: string, pin: string): Promise<{ ok: true } | { ok: false; error: string; left?: number; until?: Date }> {
-  const [a] = await db.select().from(admins).where(eq(admins.userId, userId)).limit(1);
-  if (!a?.pinHash) return { ok: false, error: "no_pin" };
-  if (a.lockedUntil && a.lockedUntil.getTime() > Date.now()) return { ok: false, error: "locked", until: a.lockedUntil };
-  if (pinOk(pin, a.pinHash)) { await db.update(admins).set({ failed: 0, lockedUntil: null }).where(eq(admins.userId, userId)); return { ok: true }; }
-  const failed = a.failed + 1;
-  const lock = failed >= 3 ? new Date(Date.now() + LOCK_MIN * 60_000) : null;
-  await db.update(admins).set({ failed: lock ? 0 : failed, lockedUntil: lock }).where(eq(admins.userId, userId));
-  return lock ? { ok: false, error: "locked", until: lock } : { ok: false, error: "bad_pin", left: 3 - failed };
+  return db.transaction(async (tx) => {
+    const [a] = (await tx.execute(sql`select user_id, pin_hash, failed, locked_until from app.admins where user_id = ${userId} for update`)).rows as
+      { user_id: string; pin_hash: string | null; failed: number; locked_until: Date | null }[];
+    if (!a?.pin_hash) return { ok: false as const, error: "no_pin" };
+    if (a.locked_until && new Date(a.locked_until).getTime() > Date.now()) {
+      return { ok: false as const, error: "locked", until: new Date(a.locked_until) };
+    }
+    if (pinOk(pin, a.pin_hash)) {
+      await tx.update(admins).set({ failed: 0, lockedUntil: null }).where(eq(admins.userId, userId));
+      return { ok: true as const };
+    }
+    const failed = Number(a.failed) + 1;
+    const lock = failed >= 3 ? new Date(Date.now() + LOCK_MIN * 60_000) : null;
+    await tx.update(admins).set({ failed: lock ? 0 : failed, lockedUntil: lock }).where(eq(admins.userId, userId));
+    return lock ? { ok: false as const, error: "locked", until: lock } : { ok: false as const, error: "bad_pin", left: 3 - failed };
+  });
 }
 const weakPin = (p: string) => p.length !== 6 || /^(\d)\1{5}$/.test(p) || ["123456", "654321", "012345", "123123", "111222", "121212"].includes(p);
 
@@ -77,12 +87,15 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   const r = new Hono<Env>();
   const ids = adminIds(cfg);
   const isAdmin = (c: Context<Env>) => ids.has(String(c.get("user").telegramId));
-  const sign = (userId: string, exp: number) => adminSig(cfg, userId, exp);
-  const token = (userId: string) => { const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL; return `${exp}.${sign(userId, exp)}`; };
-  const tokenOk = (c: Context<Env>) => {
+  const sign = (userId: string, exp: number, pinVer = 1) => adminSig(cfg, userId, exp, pinVer);
+  const token = (userId: string, pinVer = 1) => { const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL; return `${exp}.${sign(userId, exp, pinVer)}`; };
+  const tokenOk = async (c: Context<Env>) => {
     const [e, s] = (c.req.header("X-Admin-Token") ?? "").split(".");
     const exp = Number(e);
-    return Boolean(s && exp > Date.now() / 1000 && adminSigOk(cfg, c.get("user").id, exp, s));
+    if (!s || !(exp > Date.now() / 1000)) return false;
+    const uid = c.get("user").id;
+    const [a] = await db.select({ pinVersion: admins.pinVersion }).from(admins).where(eq(admins.userId, uid)).limit(1);
+    return adminSigOk(cfg, uid, exp, s, a?.pinVersion ?? 1);
   };
   const rows = async <T = Row>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
   const log = (c: Context<Env>, action: string, target: string, meta?: object) => db.insert(adminLog).values({ adminId: c.get("user").id, action, target, meta: meta ?? null });
@@ -97,7 +110,7 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!isAdmin(c)) return c.json({ ok: true, admin: false, telegramId: u.telegramId });
     await db.insert(admins).values({ userId: u.id }).onConflictDoNothing();
     const [a] = await db.select().from(admins).where(eq(admins.userId, u.id)).limit(1);
-    return c.json({ ok: true, admin: true, telegramId: u.telegramId, name: u.firstName, hasPin: Boolean(a.pinHash), pinLen: pinLen(a.pinHash), upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4, lockedUntil: a.lockedUntil && a.lockedUntil.getTime() > Date.now() ? a.lockedUntil : null, session: tokenOk(c) });
+    return c.json({ ok: true, admin: true, telegramId: u.telegramId, name: u.firstName, hasPin: Boolean(a.pinHash), pinLen: pinLen(a.pinHash), upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4, lockedUntil: a.lockedUntil && a.lockedUntil.getTime() > Date.now() ? a.lockedUntil : null, session: await tokenOk(c) });
   });
   // PIN: алғаш — орнату (setup), кейін — кіру. Жауапта токен.
   r.post("/admin/pin", async (c) => {
@@ -112,27 +125,47 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
       if (weakPin(b.data.pin)) return c.json({ ok: false, error: "weak_pin" }, 400);
       await db.update(admins).set({ pinHash: hashPin(b.data.pin) }).where(eq(admins.userId, u.id));
       await log(c, "PIN орнатылды", u.firstName);
-      return c.json({ ok: true, token: token(u.id) });
+      return c.json({ ok: true, token: token(u.id, a.pinVersion) });
     }
     const p = await checkPin(u.id, b.data.pin);
     if (!p.ok) return pinFail(c, p);
-    return c.json({ ok: true, token: token(u.id), upgrade: pinLen(a.pinHash) === 4 });
+    return c.json({ ok: true, token: token(u.id, a.pinVersion), upgrade: pinLen(a.pinHash) === 4 });
   });
-  // Ескі 4 таңбалы PIN-ді 6 таңбаға ауыстыру (жарамды сеанспен; аудит 2026-11-21)
+  // PIN ауыстыру (AUD-008): 4→6 ауысуында жарамды сеанс жеткілікті; 6 таңбалы PIN тұрса — oldPin міндетті.
+  // Ауысқан соң pin_version +1 өсіп, бұрынғы барлық админ токендері бірден жарамсыз болады.
   r.post("/admin/pin/change", async (c) => {
-    if (!isAdmin(c) || !tokenOk(c)) return c.json({ ok: false, error: "admin_session" }, 401);
-    const b = z.object({ pin: z.string().regex(/^\d{6}$/) }).strict().safeParse(await c.req.json().catch(() => null));
+    if (!isAdmin(c) || !(await tokenOk(c))) return c.json({ ok: false, error: "admin_session" }, 401);
+    const b = z.object({ pin: z.string().regex(/^\d{6}$/), oldPin: Pin.optional() }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    const u = c.get("user");
+    const [a] = await db.select().from(admins).where(eq(admins.userId, u.id)).limit(1);
+    if (!a?.pinHash) return c.json({ ok: false, error: "no_pin" }, 409);
+    if (pinLen(a.pinHash) !== 4) {
+      if (!b.data.oldPin) return c.json({ ok: false, error: "old_pin_required" }, 403);
+      const p = await checkPin(u.id, b.data.oldPin);
+      if (!p.ok) return pinFail(c, p);
+    }
     if (weakPin(b.data.pin)) return c.json({ ok: false, error: "weak_pin" }, 400);
-    await db.update(admins).set({ pinHash: hashPin(b.data.pin), failed: 0, lockedUntil: null }).where(eq(admins.userId, c.get("user").id));
-    await log(c, "PIN 6 таңбаға ауыстырылды", c.get("user").firstName);
-    return c.json({ ok: true });
+    const [updated] = await db.update(admins).set({ pinHash: hashPin(b.data.pin), failed: 0, lockedUntil: null, pinVersion: sql`${admins.pinVersion} + 1` })
+      .where(eq(admins.userId, u.id)).returning({ pinVersion: admins.pinVersion });
+    const tok = token(u.id, updated.pinVersion);
+    await log(c, "PIN 6 таңбаға ауыстырылды", u.firstName);
+    return c.json({ ok: true, token: tok, webToken: `${u.id}.${tok}` });
   });
-  // Қалған барлық маршрут — тек тізімдегі аккаунт + жарамды токен
+  // Қалған барлық маршрут — тек тізімдегі аккаунт + жарамды токен (нақты жолдармен, AUD-017)
+  const ADMIN_OPEN_PATHS = new Set(["/v1/admin/me", "/v1/admin/pin", "/v1/admin/pin/change"]);
+  const ADMIN_ID_RESOURCES = new Set(["finance", "payments", "venues", "applications", "docs", "offers", "packs", "users", "photo-reviews", "complaints"]);
   r.use("/admin/*", async (c, next) => {
-    if (c.req.path.endsWith("/admin/me") || c.req.path.endsWith("/admin/pin") || c.req.path.endsWith("/admin/pin/change")) return next();
+    if (ADMIN_OPEN_PATHS.has(c.req.path)) return next();
     if (!isAdmin(c)) return c.json({ ok: false, error: "forbidden" }, 403);
-    if (!tokenOk(c)) return c.json({ ok: false, error: "admin_session" }, 401);
+    if (!(await tokenOk(c))) return c.json({ ok: false, error: "admin_session" }, 401);
+    const parts = c.req.path.split("/");
+    const res = parts[3];
+    const id = parts[4];
+    if (res && id && ADMIN_ID_RESOURCES.has(res) && !isUuid(id)) return c.json({ ok: false, error: "not_found" }, 404);
+    if (res === "venues" && (parts[5] === "payees" || parts[5] === "payouts") && parts[6] && !isUuid(parts[6])) {
+      return c.json({ ok: false, error: "not_found" }, 404);
+    }
     await next();
   });
   /** Қауіпті әрекет: денесіндегі pin қайта тексеріледі (Figma «Әрекетті растаңыз») */
@@ -612,8 +645,12 @@ export function adminRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // Құжатты ашу: жабық — тек админ токенімен, қысқа қолтаңбалы сілтеме арқылы (Telegram downloadFile header жібере алмайды)
   const docSig = (id: string, exp: number) => hmac(signKey(cfg), `doc:${id}:${exp}`);
   r.get("/admin/docs/:id/link", async (c) => {
+    const id = c.req.param("id");
+    if (!isUuid(id)) return c.json({ ok: false, error: "not_found" }, 404);
+    const exists = await rows<{ id: string }>(sql`select id from app.venue_docs where id = ${id} limit 1`);
+    if (!exists.length) return c.json({ ok: false, error: "not_found" }, 404);
     const exp = Math.floor(Date.now() / 1000) + 300;
-    return c.json({ ok: true, url: `/files/admin-doc/${c.req.param("id")}?e=${exp}&s=${docSig(c.req.param("id"), exp)}` });
+    return c.json({ ok: true, url: `/files/admin-doc/${id}?e=${exp}&s=${docSig(id, exp)}` });
   });
   r.post("/admin/applications/:id/approve", async (c) => {
     const [a] = await db.select().from(venueApplications).where(eq(venueApplications.id, c.req.param("id"))).limit(1);
@@ -1115,7 +1152,13 @@ export function adminFileRoutes(cfg: Config, db: Db) {
     if (!ok || !/^[0-9a-f-]{36}$/.test(id)) return c.json({ ok: false, error: "not_found" }, 404);
     const [d] = (await db.execute(sql`select file_name, mime, bytes from app.venue_docs where id = ${id}`)).rows as { file_name: string; mime: string; bytes: Buffer }[];
     if (!d) return c.json({ ok: false, error: "not_found" }, 404);
-    return c.body(new Uint8Array(d.bytes), 200, { "Content-Type": d.mime, "Content-Disposition": `inline; filename="${encodeURIComponent(d.file_name)}"`, "Cache-Control": "private, no-store" });
+    return c.body(new Uint8Array(d.bytes), 200, {
+      "Content-Type": d.mime,
+      "Content-Disposition": `inline; filename="${encodeURIComponent(d.file_name)}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox",
+    });
   });
   return r;
 }
@@ -1150,7 +1193,7 @@ export function adminWebRoutes(cfg: Config, db: Db) {
     }
     const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL;
     await db.insert(adminLog).values({ adminId: row.id, action: "Вебке кірді", target: `${row.firstName} · ${via}` });
-    return c.json({ ok: true, token: `${row.id}.${exp}.${adminSig(cfg, row.id, exp)}`, name: row.firstName, upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4 && setup !== true });
+    return c.json({ ok: true, token: `${row.id}.${exp}.${adminSig(cfg, row.id, exp, a.pinVersion)}`, name: row.firstName, upgrade: Boolean(a.pinHash) && pinLen(a.pinHash) === 4 && setup !== true });
   }
 
   // Бот арқылы: кілт ботта расталған соң 5 минут жарамды; PIN дұрыс болғанша қайта қолдануға болады, сосын жұмсалады

@@ -21,6 +21,7 @@ import { useLinkTelegram } from '@/auth/useLinkTelegram';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { SUPPORT_BOT } from '@/lib/links';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { maskPhone } from '@/lib/phone';
 import { BigButton, Card, Page, Section, Sep, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -165,7 +166,7 @@ export default function ProfileEdit() {
         </View>
       </Card>
       {user?.phone ? (
-        <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => void WebBrowser.openBrowserAsync(supportUrl).catch(() => undefined)} style={{ alignSelf: 'flex-start' }}>
+        <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => { const u = isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT; void WebBrowser.openBrowserAsync(u).catch(() => undefined); }} style={{ alignSelf: 'flex-start' }}>
           <Text type="caption" color="accentInk" style={{ textDecorationLine: 'underline' }}>{t('Нөмірді ауыстыру керек пе? Қолдауға жазыңыз')}</Text>
         </Pressable>
       ) : (!hasTg || (google.ready && !hasGoogle)) ? (

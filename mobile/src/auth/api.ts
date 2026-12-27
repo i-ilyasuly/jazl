@@ -71,9 +71,9 @@ export const googleSignIn = (g: GoogleToken) => enter<SignedIn>('/v1/auth/google
 /** Google-ды кірген аккаунтқа байлау: басқа аккаунтта болса — 409 identity_in_use */
 export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/identities/google', g);
 
-export const telegramOidc = (idToken: string) => enter<SignedIn>('/v1/auth/telegram/oidc', { idToken });
-export const linkTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken });
-export const pinResetTelegramOidc = (idToken: string) => api.post<{ ok: true }>('/v1/me/pin/reset', { method: 'telegram_oidc', idToken });
+export const telegramOidc = (idToken: string, nonce?: string) => enter<SignedIn>('/v1/auth/telegram/oidc', { idToken, ...(nonce ? { nonce } : {}) });
+export const linkTelegramOidc = (idToken: string, nonce?: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken, ...(nonce ? { nonce } : {}) });
+export const pinResetTelegramOidc = (idToken: string, nonce?: string) => api.post<{ ok: true }>('/v1/me/pin/reset', { method: 'telegram_oidc', idToken, ...(nonce ? { nonce } : {}) });
 
 /** Telegram бот арқылы растау (iOS/fallback): кілт + t.me сілтемесі; растауды poll арқылы күтеміз (202 — әлі растамады, 410 — мерзімі өтті) */
 export const telegramLinkStart = () => api.post<{ token: string; url: string; app: string; expiresIn: number }>('/v1/auth/telegram/link', {}, { auth: false });

@@ -470,6 +470,13 @@
       "when": 1797700000000,
       "tag": "0066_session_bio_and_identity_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0067_security_hardening",
+      "breakpoints": true
     }
   ]
 }

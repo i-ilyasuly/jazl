@@ -1,7 +1,7 @@
 // Қақпа: сеанс жоқ → Кіру (бот + PIN); бар → Басқару қабығы. Ескі 4 таңбалы PIN болса — 6 таңбаға ауыстыру терезесі.
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { onAuth, onSys, session, sysState, errCode } from "./api";
+import { onAuth, onSys, session, signIn, sysState, errCode } from "./api";
 import { errText, useL } from "./i18n";
 import { Login } from "./auth/Login";
 import { Shell } from "./shell/Shell";
@@ -77,7 +77,7 @@ function Upgrade({ onDone }: { onDone: () => void }) {
   const go = async () => {
     if (a !== b) { setErr(L("PIN сәйкес емес.", "PIN не совпадает.")); return; }
     setBusy(true); setErr(null);
-    try { await Adm.pinChange(a); toast(L("PIN 6 таңбаға ауыстырылды", "PIN заменён на 6-значный")); onDone(); }
+    try { const res = await Adm.pinChange(a); if (res.webToken) signIn(res.webToken); toast(L("PIN 6 таңбаға ауыстырылды", "PIN заменён на 6-значный")); onDone(); }
     catch (e) { setErr(errText(errCode(e))); } finally { setBusy(false); }
   };
   const inp = (v: string, set: (x: string) => void, label: string, auto?: boolean) => <label className="field"><span>{label}</span><div className="input"><input autoFocus={auto} type="password" inputMode="numeric" maxLength={6} value={v} onChange={(e) => set(e.target.value.replace(/\D/g, "").slice(0, 6))} style={{ fontFamily: "var(--mono)", fontSize: 20, letterSpacing: "0.5em" }} /></div></label>;

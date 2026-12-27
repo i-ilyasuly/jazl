@@ -72,6 +72,7 @@ export const authSessions = app.table("auth_sessions", {
   ip: text("ip"),
   createdAt: created(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+  rotatedAt: timestamp("rotated_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   revokeReason: text("revoke_reason"),
@@ -571,6 +572,7 @@ export const admins = app.table("admins", {
   pinHash: text("pin_hash"),
   failed: smallint("failed").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  pinVersion: integer("pin_version").notNull().default(1),
   /** Figma «18 · Хабарлама баптаулары»: шұғыл / күнделікті / тыныш уақыт */
   prefs: jsonb("prefs"),
   createdAt: created(),

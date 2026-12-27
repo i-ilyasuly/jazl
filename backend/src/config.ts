@@ -64,7 +64,7 @@ const Env = z.object({
   PACK_CARDS: z.enum(["0", "1"]).default("1"),
   /** Қолдаудың жеке чаты (Telegram username, @-сыз). Жоқ болса — клиент ботқа жазады, бот басқару иесіне жеткізеді (bot/support.ts) */
   SUPPORT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{4,32}$/).optional(),
-  DB_SSL: z.enum(["require", "disable"]).default("require"),
+  DB_SSL: z.enum(["require", "verify-full", "disable"]).default("require"),
   /** Суреттер бакеті (Google Cloud Storage, жария оқу). Жоқ болса — MEDIA_DIR (жергілікті) не сурет жүктеу өшірулі */
   MEDIA_BUCKET: z.string().optional(),
   MEDIA_DIR: z.string().optional(),

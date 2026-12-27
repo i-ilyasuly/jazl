@@ -12,6 +12,7 @@ import type { Db } from "../db/client.js";
 import type { Notifier } from "../notify.js";
 import { branches, venueApplications, venueDocs, venuePayees, venueStaff, venues } from "../db/schema.js";
 import { MediaError, mediaStore, type MediaKind } from "../media.js";
+import { docMagicOk, mediaUrlSchema } from "../validate.js";
 
 /** Қазақстан БСН/ЖСН бақылау саны (12 сан): салмақ 1..11, қалдық 10 болса — 3..11,1,2 */
 export function validBin(v: string) {
@@ -101,7 +102,9 @@ export function applyRoutes(cfg: Config, db: Db, notify?: Notifier) {
   });
 
   r.put("/venue/application", async (c) => {
-    const b = z.object({ data: Data }).strict().safeParse(await c.req.json().catch(() => null));
+    const mUrl = mediaUrlSchema(cfg);
+    const dataSchema = Data.extend({ logoUrl: mUrl.nullable().optional(), coverUrl: mUrl.nullable().optional(), gallery: z.array(mUrl).max(9).optional() }).strict();
+    const b = z.object({ data: dataSchema }).strict().safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request", issues: b.error.issues.slice(0, 3).map((x) => x.path.join(".")) }, 400);
     const user = c.get("user");
     let a = await current(user.id);
@@ -123,6 +126,7 @@ export function applyRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const bytes = Buffer.from(await c.req.arrayBuffer());
     if (bytes.byteLength > 5 * 1024 * 1024) return c.json({ ok: false, error: "too_large" }, 413);
     if (!bytes.byteLength) return c.json({ ok: false, error: "empty" }, 400);
+    if (!docMagicOk(mime, bytes)) return c.json({ ok: false, error: "bad_type" }, 415);
     let fileName = `${kind}.${mime === "application/pdf" ? "pdf" : "jpg"}`;
     try { fileName = decodeURIComponent(c.req.header("x-file-name") ?? fileName); } catch { /* бұзылған атау — әдепкісі (аудит 2026-11-21: бұрын 500 болатын) */ }
     fileName = fileName.replace(/[\u0000-\u001f"\\/]/g, "_").slice(0, 120);

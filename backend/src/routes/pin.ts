@@ -5,7 +5,7 @@
 // ашады → сервер хэшпен салыстырып, токен береді.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
 import type { Config } from "../config.js";
@@ -46,16 +46,25 @@ const Pin = z.string().regex(/^\d{4}$/);
 export function pinRoutes(cfg: Config, db: Db) {
   const r = new Hono<Env>();
   const fresh = async (id: string) => (await db.select().from(users).where(eq(users.id, id)).limit(1))[0];
-  /** PIN-ді тексеру (санағымен). ok болса — санақ нөлденеді. */
+  /** PIN-ді тексеру (транзакция + FOR UPDATE санағымен — параллель сұраулар бұғатты айналып өте алмайды). ok болса — санақ нөлденеді. */
   async function check(c: Context<Env>, pin: string): Promise<{ ok: true } | { ok: false; res: Response }> {
-    const u = await fresh(c.get("user").id);
-    if (!u?.pinHash) return { ok: false, res: c.json({ ok: false, error: "no_pin" }, 409) };
-    if (u.pinLockedUntil && u.pinLockedUntil.getTime() > Date.now()) return { ok: false, res: c.json({ ok: false, error: "locked", until: u.pinLockedUntil }, 423) };
-    if (pinOk(pin, u.pinHash)) { if (u.pinFailed) await db.update(users).set({ pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, u.id)); return { ok: true }; }
-    const failed = u.pinFailed + 1;
-    const lock = failed >= MAX_FAILS ? new Date(Date.now() + LOCK_MIN * 60_000) : null;
-    await db.update(users).set({ pinFailed: lock ? 0 : failed, pinLockedUntil: lock }).where(eq(users.id, u.id));
-    return { ok: false, res: lock ? c.json({ ok: false, error: "locked", until: lock }, 423) : c.json({ ok: false, error: "bad_pin", left: MAX_FAILS - failed }, 403) };
+    const uid = c.get("user").id;
+    return db.transaction(async (tx) => {
+      const [u] = (await tx.execute(sql`select id, pin_hash, pin_failed, pin_locked_until from app.users where id = ${uid} for update`)).rows as
+        { id: string; pin_hash: string | null; pin_failed: number; pin_locked_until: Date | null }[];
+      if (!u?.pin_hash) return { ok: false as const, res: c.json({ ok: false, error: "no_pin" }, 409) };
+      if (u.pin_locked_until && new Date(u.pin_locked_until).getTime() > Date.now()) {
+        return { ok: false as const, res: c.json({ ok: false, error: "locked", until: new Date(u.pin_locked_until) }, 423) };
+      }
+      if (pinOk(pin, u.pin_hash)) {
+        if (u.pin_failed) await tx.update(users).set({ pinFailed: 0, pinLockedUntil: null }).where(eq(users.id, u.id));
+        return { ok: true as const };
+      }
+      const failed = Number(u.pin_failed) + 1;
+      const lock = failed >= MAX_FAILS ? new Date(Date.now() + LOCK_MIN * 60_000) : null;
+      await tx.update(users).set({ pinFailed: lock ? 0 : failed, pinLockedUntil: lock }).where(eq(users.id, u.id));
+      return { ok: false as const, res: lock ? c.json({ ok: false, error: "locked", until: lock }, 423) : c.json({ ok: false, error: "bad_pin", left: MAX_FAILS - failed }, 403) };
+    });
   }
 
   // Орнату не ауыстыру: бұрын қойылған болса — ескісі (old) міндетті
@@ -79,10 +88,10 @@ export function pinRoutes(cfg: Config, db: Db) {
     if (b.data.bio) {
       if (u.pinLockedUntil && u.pinLockedUntil.getTime() > Date.now()) return c.json({ ok: false, error: "locked", until: u.pinLockedUntil }, 423);
       const sid = c.get("sessionId");
-      let stored = u.bioHash;
+      let stored: string | null = u.bioHash;
       if (sid) {
         const [sess] = await db.select({ bioHash: authSessions.bioHash }).from(authSessions).where(and(eq(authSessions.id, sid), eq(authSessions.userId, u.id), isNull(authSessions.revokedAt))).limit(1);
-        stored = sess?.bioHash ?? u.bioHash;
+        stored = sess?.bioHash ?? null; // нативті сессияда тек осы құрылғының bio_hash-ы (AUD-010)
       }
       if (!stored) return c.json({ ok: false, error: "bio_off" }, 403);
       const a = Buffer.from(sha(b.data.bio)), h = Buffer.from(stored);
@@ -105,12 +114,14 @@ export function pinRoutes(cfg: Config, db: Db) {
     else await db.update(users).set({ bioHash: sha(secret) }).where(eq(users.id, u.id));
     return c.json({ ok: true, bio: secret });
   });
-  // Биометрияны серверде өшіру: нативті сессияда тек осы құрылғыныкін өшіреді (#24)
+  // Биометрияны серверде өшіру: нативті сессияда осы құрылғыныкін және ескі users.bio_hash-ты тазалайды (AUD-010)
   r.delete("/me/pin/bio", async (c) => {
     const u = c.get("user");
     const sid = c.get("sessionId");
-    if (sid) await db.update(authSessions).set({ bioHash: null }).where(and(eq(authSessions.id, sid), eq(authSessions.userId, u.id)));
-    else await db.update(users).set({ bioHash: null }).where(eq(users.id, u.id));
+    if (sid) {
+      await db.update(authSessions).set({ bioHash: null }).where(and(eq(authSessions.id, sid), eq(authSessions.userId, u.id)));
+      await db.update(users).set({ bioHash: null }).where(eq(users.id, u.id));
+    } else await db.update(users).set({ bioHash: null }).where(eq(users.id, u.id));
     return c.json({ ok: true });
   });
   // PIN-ді алып тастау (PIN-мен)

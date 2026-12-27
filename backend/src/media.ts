@@ -3,7 +3,7 @@
 // Сақтау: MEDIA_BUCKET (Cloud Run, бакет жария оқуға ашық) немесе MEDIA_DIR (жергілікті әзірлеу/тест — /media арқылы беріледі).
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, normalize } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { Hono } from "hono";
 import sharp from "sharp";
 import type { Config } from "./config.js";
@@ -78,8 +78,12 @@ export function localMediaRoutes(cfg: Config) {
   const r = new Hono();
   r.get("/*", async (c) => {
     if (!cfg.MEDIA_DIR) return c.notFound();
-    const rel = normalize(c.req.path.replace(/^\/media\//, "")).replace(/^(\.\.[/\\])+/, "");
-    try { return c.body(new Uint8Array(await readFile(join(cfg.MEDIA_DIR, rel))), 200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000" }); }
+    const base = resolve(cfg.MEDIA_DIR);
+    let rel = c.req.path.replace(/^\/media\//, "");
+    try { rel = decodeURIComponent(rel); } catch { return c.notFound(); }
+    const full = resolve(base, rel);
+    if (!full.startsWith(base + sep)) return c.notFound();
+    try { return c.body(new Uint8Array(await readFile(full)), 200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000" }); }
     catch { return c.notFound(); }
   });
   return r;

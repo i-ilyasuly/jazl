@@ -215,7 +215,7 @@ export async function deleteAccount(db: Db, userId: string, opts: { cfg?: Config
     if (openApps.length) {
       const appIdsSql = sql.raw(`'{${openApps.map((x) => x.id).filter((id) => /^[0-9a-f-]{36}$/.test(id)).join(",")}}'::uuid[]`);
       await tx.execute(sql`delete from app.venue_docs where application_id = any(${appIdsSql})`);
-      await tx.execute(sql`update app.venue_applications set status = 'rejected', note = 'account_deleted', decided_at = now(), data = data - 'phone' - 'email' - 'contactName' - 'director' where id = any(${appIdsSql})`);
+      await tx.execute(sql`update app.venue_applications set status = 'rejected', note = 'account_deleted', decided_at = now(), data = data - 'phone' - 'email' - 'contactName' - 'director' - 'bin' - 'iban' - 'regDate' - 'legalName' where id = any(${appIdsSql})`);
     }
     // Кіру жолдары, сессиялар, құрылғылар, сақталған карталар, таңдаулылар — толық өшеді
     for (const t of ["user_identities", "auth_sessions", "push_tokens", "payment_cards", "favorites", "venue_follows", "offer_waits", "user_inbox", "gift_lookups"]) {

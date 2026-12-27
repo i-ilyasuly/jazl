@@ -27,6 +27,7 @@ import type { SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
 import { content, decimal, money, useT } from '@/i18n';
 import { SUPPORT_BOT } from '@/lib/links';
+import { isSafeUrl } from '@/lib/safeUrl';
 import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -242,7 +243,7 @@ export default function VenueScreen() {
               <ListGroup>
                 {ht.schedule ? <ListRow icon="gClock" title={t('Жұмыс кестесі')} subtitle={ht.schedule} /> : null}
                 {phone ? <ListRow icon="gPhone" title={phone} subtitle={t('Қоңырау')} onPress={call} /> : null}
-                <ListRow icon="gChat" title={t('Мәселе туралы жазу')} onPress={() => void Linking.openURL(/^(https?:|tg:)\/\//i.test(support) ? support : `https://t.me/${support.replace(/^@/, '')}`).catch(() => undefined)} />
+                <ListRow icon="gChat" title={t('Мәселе туралы жазу')} onPress={() => { const raw = /^(https?:|tg:)\/\//i.test(support) ? support : `https://t.me/${support.replace(/^@/, '')}`; const u = isSafeUrl(raw) ? raw : SUPPORT_BOT; void Linking.openURL(u).catch(() => undefined); }} />
               </ListGroup>
               <ListGroup title={v.branches.length > 1 ? tt('Барлық филиалдар · {0}', [v.branches.length]).toUpperCase() : t('Мекенжай').toUpperCase()}>
                 {v.branches.map((b) => (

@@ -33,7 +33,7 @@ export default function TelegramReturn() {
   const ins = useSafeAreaInsets();
   const k = usePageScale();
   const z = (n: number) => sc(n, k);
-  const { code, error } = useLocalSearchParams<{ code?: string; error?: string }>();
+  const { code, error, state } = useLocalSearchParams<{ code?: string; error?: string; state?: string }>();
   const { onboarded, signIn, finishOnboarding, updateMe } = useAuth();
   const tg = useTelegram();
   const toast = useToast();
@@ -52,10 +52,10 @@ export default function TelegramReturn() {
     await Promise.resolve();
     setErr(null); // «Қайта көруден» кейінгі жаңа код: алдыңғы қате жазуы кетеді
     try {
-      const r = await finishTelegram({ code, error }, (g) => { goal.current = g; });
+      const r = await finishTelegram({ code, error, state }, (g) => { goal.current = g; });
       if (!r) { back(); return; }
       if (r.pinReset) {
-        await pinResetTelegramOidc(r.idToken);
+        await pinResetTelegramOidc(r.idToken, r.nonce);
         await dropBio();
         clearPinToken();
         void updateMe({}).catch(() => undefined);
@@ -65,12 +65,12 @@ export default function TelegramReturn() {
         return;
       }
       if (r.link) {
-        await linkTelegramOidc(r.idToken);
+        await linkTelegramOidc(r.idToken, r.nonce);
         void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] });
         haptic.success(); toast(t('Telegram байланды')); back();
         return;
       }
-      const s = await telegramOidc(r.idToken);
+      const s = await telegramOidc(r.idToken, r.nonce);
       const hadAccount = (await prefs.get('hadAccount')) === '1';
       haptic.success();
       await signIn(s.session, s.user);
@@ -82,6 +82,7 @@ export default function TelegramReturn() {
       }
       if (s.isNew && hadAccount) toast(t('Бұл жаңа аккаунт. Бұрынғы пакеттеріңіз алдыңғы кіру тәсіліндегі аккаунтта тұр'), 'info');
     } catch (e) {
+      if (e instanceof TgLoginError && e.code === 'state') { back(); return; } // бөтен сілтеме — pending кілт сақталды (AUD-014)
       haptic.error();
       if (e instanceof ApiError && e.code === 'identity_in_use') {
         const mergeable = Boolean(e.data?.mergeable);
@@ -95,9 +96,9 @@ export default function TelegramReturn() {
             : otpError(e);
       setErr('vals' in m && m.vals ? tt(m.key, m.vals) : t(m.key));
     }
-  }, [code, error, onboarded, signIn, finishOnboarding, updateMe, qc, toast, t, tt]);
+  }, [code, error, state, onboarded, signIn, finishOnboarding, updateMe, qc, toast, t, tt]);
   // Код бір рет қана жарамды. «Қайта көруден» соң сілтеме осы бетке жаңа кодпен келеді
-  const key = code ?? error ?? '';
+  const key = [code, error, state].filter(Boolean).join('|');
   useEffect(() => { if (ran.current === key) return; ran.current = key; void run(); }, [key, run]);
 
   return (
