@@ -1,5 +1,5 @@
 // 40 үлгі карточка (Патша бекіткен, 2026-12-27): деректің өзі, жұмыс істеп тұрған серверде жаңаруы, нақты төлемде жасырылуы.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -107,6 +107,30 @@ describe.skipIf(!URL_)("Үлгі каталог: жұмыс істеп тұрғ�
     expect(of("party-ready").limit).toMatchObject({ monthly: 30, left: 3 });
     for (const o of c.offers) expect(o.details?.demo, o.slug).toBeUndefined();
     expect((await rows<{ n: number }>(sql`select count(*)::int as n from app.packs`))[0].n).toBe(1);
+  });
+  it("Патша өшіруді сұраған екеуі (0069): тарихы бос болса толық өшеді, пакеті болса тек жасырылады, басқаларға тиіспейді", async () => {
+    const mig = () => dbh.db.execute(sql.raw(readFileSync(fileURLToPath(new URL("../drizzle/0069_remove_two_samples.sql", import.meta.url)), "utf8")));
+    const make = async () => {
+      await dbh.db.execute(sql`insert into app.venues (slug, name, kind, city, status) values ('yudll-1797', 'юдлль', 'food', 'karaganda', 'active')`);
+      await dbh.db.execute(sql`insert into app.branches (venue_id, address) select id, 'x' from app.venues where slug = 'yudll-1797'`);
+      await dbh.db.execute(sql`insert into app.venue_staff (venue_id, user_id, role, status) select v.id, u.id, 'owner', 'active' from app.venues v, app.users u where v.slug = 'yudll-1797' limit 1`);
+      await dbh.db.execute(sql`insert into app.venue_applications (user_id, status, venue_id) select u.id, 'approved', v.id from app.venues v, app.users u where v.slug = 'yudll-1797' limit 1`);
+      await dbh.db.execute(sql`insert into app.offers (venue_id, slug, title, kind, unit_name, units, price, regular_unit_price, status) select id, 'tauyq-shaurmasy-1770', 'Тауық шаурмасы · 4 дана', 'food', 'дана', 4, 6000, 2000, 'active' from app.venues where slug = 'bir-burger'`);
+      await dbh.db.execute(sql`insert into app.favorites (user_id, offer_id) select u.id, o.id from app.users u, app.offers o where o.slug = 'tauyq-shaurmasy-1770' limit 1`);
+    };
+    const left = async () => [(await rows<{ status: string }>(sql`select status from app.venues where slug = 'yudll-1797'`))[0]?.status, (await rows<{ status: string }>(sql`select status from app.offers where slug = 'tauyq-shaurmasy-1770'`))[0]?.status];
+    const before = (await cat()).offers.length;
+    await make(); expect((await cat()).offers.length).toBe(before + 1);
+    await mig(); expect(await left()).toEqual([undefined, undefined]);
+    expect((await rows<{ n: number }>(sql`select count(*)::int as n from app.venue_applications where status = 'approved' and venue_id is null`))[0].n).toBe(1);
+    const c = await cat(); expect(c.offers.length).toBe(before); expect(c.venues.length).toBe(17);
+    // тарихы бар болса: пакет сақталады, екеуі де клиентке көрінбейді
+    await make(); await dbh.db.execute(sql`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, value_total, valid_until, status) select u.id, o.id, 4, 3, 6000, 6000, now() + interval '9 days', 'active' from app.users u, app.offers o where o.slug = 'tauyq-shaurmasy-1770' limit 1`);
+    await dbh.db.execute(sql`insert into app.offers (venue_id, slug, title, kind, unit_name, units, price, regular_unit_price, status) select id, 'yudll-1', 'Бір · 4 дана', 'food', 'дана', 4, 6000, 2000, 'active' from app.venues where slug = 'yudll-1797'`);
+    await dbh.db.execute(sql`insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, value_total, valid_until, status) select u.id, o.id, 4, 3, 6000, 6000, now() + interval '9 days', 'active' from app.users u, app.offers o where o.slug = 'yudll-1' limit 1`);
+    await mig(); expect(await left()).toEqual(["closed", "paused"]);
+    expect((await cat()).offers.length).toBe(before); expect((await rows<{ n: number }>(sql`select count(*)::int as n from app.venue_staff s join app.venues v on v.id = s.venue_id where v.slug = 'yudll-1797'`))[0].n).toBe(1); // жартылай өшірілмейді
+    await mig(); // қайта жүрсе де қате шықпайды
   });
   it("нақты төлем режимі: үлгі мекеме каталогтан жоғалады, қайта орнату оны қайтармайды, өтініммен қосылған мекеме қалады", async () => {
     await dbh.db.execute(sql`insert into app.venues (slug, name, kind, city, status) values ('shyn-mekeme', 'Шын мекеме', 'food', 'karaganda', 'active')`);
