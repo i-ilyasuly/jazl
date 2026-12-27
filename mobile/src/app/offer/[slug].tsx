@@ -364,18 +364,19 @@ export default function OfferScreen() {
                       const dd = discountOf(x.price, x.old);
                       return (
                         <Pressable key={x.units} testID={`size-${x.units}`} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={ended || soldOut} scaleTo={0.97}
-                          onPress={() => setSel(i)} style={[S.size, { backgroundColor: on ? c.accent : c.dSurface }]}>
+                          onPress={() => setSel(i)} style={[S.size, sizes.length > 2 && S.sizeTight, { backgroundColor: on ? c.accent : c.dSurface }]}>
                           {/* Таңдалған күй — тұтас қара, түнде ақ (4-нұсқа, 2026-12-25); жеңілдік — Micro success, санның қасында */}
                           {/* Figma-да «12 дана −35%» жолы оң жақ шегіністің ішіне сәл кіреді (97 > 88) — сол үшін жол оң шегіністі алады;
-                              бәрібір сыймаса (ұзын сөз), сан жолы кішірейеді (нативте) не қысқарады, жеңілдік әрқашан толық */}
-                          <View style={[S.row, { gap: sc(6, k), marginRight: -sc(12, k) }]}>
-                            <Text type="bodyStrong" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{`${x.units} ${words(x.units)}`}</Text>
+                              бәрібір сыймаса (ұзын сөз), сан жолы кішірейеді (нативте) не қысқарады, жеңілдік әрқашан толық.
+                              Үш көлем қатар тұрса (2026-12-27) — sizeTight: жазуы сәл кіші, «−15%» ұяшықтың шетіне тақалмайды */}
+                          <View style={[S.row, sizes.length > 2 ? { gap: sc(4, k) } : { gap: sc(6, k), marginRight: -sc(12, k) }]}>
+                            <Text type="bodyStrong" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={[{ flexShrink: 1 }, sizes.length > 2 && { fontSize: sc(13, k) }]}>{`${x.units} ${words(x.units)}`}</Text>
                             {dd > 0 ? <Text type="micro" color={on ? 'successOnAccent' : 'success'} maxFontSizeMultiplier={1.1} style={{ flexShrink: 0 }}>{`−${dd}%`}</Text> : null}
                           </View>
                           {/* «1 000 ₸ / кесе» 360-та 0,5 px-ке сыймай қалды — бұл жол да оң шегіністі алады (View арқылы: вебте бір жолды Text ені 100%-бен шектеледі),
                               нативте қажет болса кішірейеді */}
-                          <View style={{ marginRight: -sc(12, k) }}>
-                            <Text type="caption" color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text>
+                          <View style={sizes.length > 2 ? null : { marginRight: -sc(12, k) }}>
+                            <Text type="caption" color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1} style={sizes.length > 2 ? { fontSize: sc(12, k) } : undefined}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text>
                           </View>
                         </Pressable>
                       );
@@ -618,6 +619,7 @@ const s = StyleSheet.create({
   pill: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
   // Duet өлшем тақтасы: 3 тең, биіктігі 66, бұрышы 16, шегініс 12, аралық 2
   size: { flex: 1, height: 66, borderRadius: 16, padding: 12, gap: 2 },
+  sizeTight: { paddingHorizontal: 8 },
   inst: { borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, gap: 10 },
   // Төменгі бөлімдер (v2-a): шетінен 20 (мазмұн парағымен бір сызықта), аралық 12 + әр бөлімнің жоғары шегінісі 20, соңында 32
   blocks: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },

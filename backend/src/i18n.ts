@@ -21,7 +21,7 @@ export const moneyIn = (lang: Lang, n: number) => `${Math.round(n).toString().re
 const UNIT_EN: Record<string, [string, string]> = {
   дана: ["item", "items"], рет: ["visit", "visits"], кесе: ["cup", "cups"], стақан: ["glass", "glasses"], стакан: ["glass", "glasses"],
   донер: ["doner", "doners"], пицца: ["pizza", "pizzas"], комбо: ["combo", "combos"], бургер: ["burger", "burgers"], қию: ["haircut", "haircuts"], бірлік: ["use", "uses"],
-  кофе: ["coffee", "coffees"], шаурма: ["shawarma", "shawarmas"], самса: ["samsa", "samsas"], латте: ["latte", "lattes"], американо: ["americano", "americanos"], капучино: ["cappuccino", "cappuccinos"],
+  кофе: ["coffee", "coffees"], шаурма: ["shawarma", "shawarmas"], самса: ["samsa", "samsas"], латте: ["latte", "lattes"], американо: ["americano", "americanos"], капучино: ["cappuccino", "cappuccinos"], порция: ["portion", "portions"], сет: ["set", "sets"],
 };
 /** «3 doners», «1 use»: белгісіз кириллица сөз ағылшынша хабарға шықпайды */
 export function unitEn(word: string | null | undefined, n: number): string {

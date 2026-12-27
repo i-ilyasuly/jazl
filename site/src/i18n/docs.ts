@@ -241,21 +241,21 @@ export const DOCS: Record<Lang, DocPage[]> = {
 /** Үлгі мекемелер (Figma) — тек DEMO режимінде */
 export const DEMO_PLACES: Record<Lang, Place[]> = {
   kk: [
-    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Кофехана", address: "Алматы қ., Абай д-лы, 10", contact: "+7 (727) 000-00-01 · Дс–Жс, 08:00–22:00", map: "2ГИС-те жол сызбасы" },
-    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Кофехана", address: "Алматы қ., Достық д-лы, 52", contact: "+7 (727) 000-00-02 · Дс–Жс, 08:00–22:00", map: "2ГИС-те жол сызбасы" },
-    { letter: "D", tone: "peach", cat: "food", name: "Dämdi Doner", kind: "Тағам", address: "Алматы қ., Сейфуллин д-лы, 500", contact: "+7 (727) 000-00-03 · Дс–Жс, 10:00–23:00", map: "2ГИС-те жол сызбасы" },
-    { letter: "Q", tone: "lilac", cat: "barber", name: "Qala Barber", kind: "Шаштараз", address: "Алматы қ., Тимирязев к-сі, 42", contact: "+7 (727) 000-00-04 · Дс–Сб, 10:00–21:00", map: "2ГИС-те жол сызбасы" },
+    { letter: "T", tone: "ice", cat: "coffee", name: "Tolqyn Coffee", kind: "Кофехана", address: "Алматы қ., Абай д-лы, 10", contact: "+7 (727) 000-00-01 · Дс–Жс, 08:00–22:00", map: "2ГИС-те жол сызбасы" },
+    { letter: "T", tone: "ice", cat: "coffee", name: "Tolqyn Coffee", kind: "Кофехана", address: "Алматы қ., Достық д-лы, 52", contact: "+7 (727) 000-00-02 · Дс–Жс, 08:00–22:00", map: "2ГИС-те жол сызбасы" },
+    { letter: "K", tone: "peach", cat: "food", name: "Köshe Doner", kind: "Тағам", address: "Алматы қ., Сейфуллин д-лы, 500", contact: "+7 (727) 000-00-03 · Дс–Жс, 10:00–23:00", map: "2ГИС-те жол сызбасы" },
+    { letter: "Q", tone: "lilac", cat: "barber", name: "Qaishy Barber", kind: "Шаштараз", address: "Алматы қ., Тимирязев к-сі, 42", contact: "+7 (727) 000-00-04 · Дс–Сб, 10:00–21:00", map: "2ГИС-те жол сызбасы" },
   ],
   ru: [
-    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Кофейня", address: "г. Алматы, пр. Абая, 10", contact: "+7 (727) 000-00-01 · Пн–Вс, 08:00–22:00", map: "Схема проезда в 2ГИС" },
-    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Кофейня", address: "г. Алматы, пр. Достык, 52", contact: "+7 (727) 000-00-02 · Пн–Вс, 08:00–22:00", map: "Схема проезда в 2ГИС" },
-    { letter: "D", tone: "peach", cat: "food", name: "Dämdi Doner", kind: "Еда", address: "г. Алматы, пр. Сейфуллина, 500", contact: "+7 (727) 000-00-03 · Пн–Вс, 10:00–23:00", map: "Схема проезда в 2ГИС" },
-    { letter: "Q", tone: "lilac", cat: "barber", name: "Qala Barber", kind: "Барбершоп", address: "г. Алматы, ул. Тимирязева, 42", contact: "+7 (727) 000-00-04 · Пн–Сб, 10:00–21:00", map: "Схема проезда в 2ГИС" },
+    { letter: "T", tone: "ice", cat: "coffee", name: "Tolqyn Coffee", kind: "Кофейня", address: "г. Алматы, пр. Абая, 10", contact: "+7 (727) 000-00-01 · Пн–Вс, 08:00–22:00", map: "Схема проезда в 2ГИС" },
+    { letter: "T", tone: "ice", cat: "coffee", name: "Tolqyn Coffee", kind: "Кофейня", address: "г. Алматы, пр. Достык, 52", contact: "+7 (727) 000-00-02 · Пн–Вс, 08:00–22:00", map: "Схема проезда в 2ГИС" },
+    { letter: "K", tone: "peach", cat: "food", name: "Köshe Doner", kind: "Еда", address: "г. Алматы, пр. Сейфуллина, 500", contact: "+7 (727) 000-00-03 · Пн–Вс, 10:00–23:00", map: "Схема проезда в 2ГИС" },
+    { letter: "Q", tone: "lilac", cat: "barber", name: "Qaishy Barber", kind: "Барбершоп", address: "г. Алматы, ул. Тимирязева, 42", contact: "+7 (727) 000-00-04 · Пн–Сб, 10:00–21:00", map: "Схема проезда в 2ГИС" },
   ],
   en: [
-    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Coffee shop", address: "10 Abai Ave, Almaty", contact: "+7 (727) 000-00-01 · Mon–Sun, 08:00–22:00", map: "Directions in 2GIS" },
-    { letter: "Q", tone: "ice", cat: "coffee", name: "Qala Coffee", kind: "Coffee shop", address: "52 Dostyk Ave, Almaty", contact: "+7 (727) 000-00-02 · Mon–Sun, 08:00–22:00", map: "Directions in 2GIS" },
-    { letter: "D", tone: "peach", cat: "food", name: "Dämdi Doner", kind: "Food", address: "500 Seifullin Ave, Almaty", contact: "+7 (727) 000-00-03 · Mon–Sun, 10:00–23:00", map: "Directions in 2GIS" },
-    { letter: "Q", tone: "lilac", cat: "barber", name: "Qala Barber", kind: "Barber", address: "42 Timiryazev St, Almaty", contact: "+7 (727) 000-00-04 · Mon–Sat, 10:00–21:00", map: "Directions in 2GIS" },
+    { letter: "T", tone: "ice", cat: "coffee", name: "Tolqyn Coffee", kind: "Coffee shop", address: "10 Abai Ave, Almaty", contact: "+7 (727) 000-00-01 · Mon–Sun, 08:00–22:00", map: "Directions in 2GIS" },
+    { letter: "T", tone: "ice", cat: "coffee", name: "Tolqyn Coffee", kind: "Coffee shop", address: "52 Dostyk Ave, Almaty", contact: "+7 (727) 000-00-02 · Mon–Sun, 08:00–22:00", map: "Directions in 2GIS" },
+    { letter: "K", tone: "peach", cat: "food", name: "Köshe Doner", kind: "Food", address: "500 Seifullin Ave, Almaty", contact: "+7 (727) 000-00-03 · Mon–Sun, 10:00–23:00", map: "Directions in 2GIS" },
+    { letter: "Q", tone: "lilac", cat: "barber", name: "Qaishy Barber", kind: "Barber", address: "42 Timiryazev St, Almaty", contact: "+7 (727) 000-00-04 · Mon–Sat, 10:00–21:00", map: "Directions in 2GIS" },
   ],
 };

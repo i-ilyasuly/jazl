@@ -12,7 +12,7 @@
 | Кезең | Мазмұны | Күйі |
 |---|---|---|
 | B0 | Негіз: құрылым (14 кесте), миграциялар, initData тексеру, `/health`, `/v1/me` | дайын |
-| B1 | Каталог: `GET /v1/catalog` (кірусіз), seed (10 мекеме, 11 ұсыныс), қосымша фонда алады; Профиль → «Жүйе күйі» | дайын |
+| B1 | Каталог: `GET /v1/catalog` (кірусіз), үлгі каталог (17 мекеме, 40 жазылым), қосымша фонда алады; Профиль → «Жүйе күйі» | дайын |
 | B2 | `POST /v1/purchases` (сынақ төлемі, баға серверде, идемпотенттік), `GET /v1/packs`, `GET /v1/receipts/:id`; чек: public + internal | дайын |
 | B3 | `POST /v1/redeem` (касса QR), `POST /v1/orders` (now/plan, 4 таңбалы код), бас тарту, `GET /v1/venue/orders`, `POST /v1/venue/orders/verify`; бірлік бұғатпен шегеріледі | дайын (бот хабарламалары — кейін) |
 | B4 | `POST /v1/ratings`, `POST /v1/packs/:id/extend` (7 тегін бір рет / 14 / 30), `POST /v1/purchases {fromPackId}` (көшіру, 3 күн), `{gift}` + `/v1/gifts/:code` (accept, cancel, 7 күнде қайту), `POST /v1/packs/:id/refund` | дайын |
@@ -97,14 +97,17 @@ gcloud run deploy medeo-api --source backend --region $REGION --allow-unauthenti
 ```
 `--allow-unauthenticated` — API-ді қосымша мен сайттар шақырады; қорғаныс — сессия токені.
 
-## Каталогты толтыру (seed)
-`seed/catalog.json` — үлгі каталог (10 мекеме, 11 ұсыныс). Дерекқорға жазу:
-```bash
-gcloud run jobs deploy medeo-seed --source backend --region europe-west3 --command node --args dist/db/seed.js \
-  --set-secrets DATABASE_URL=medeo-database-url:latest,BOT_TOKEN=medeo-bot-token:latest --max-retries 0
-gcloud run jobs execute medeo-seed --region europe-west3 --wait
-```
-Қайта іске қосуға болады — slug бойынша жаңартады, екі еселемейді.
+## Үлгі каталог (seed/demo.json)
+
+Шын мекеме қосылғанша қосымшада 17 ойдан алынған мекеме мен 40 жазылым көрінеді (Патша бекіткен, 2026-12-27). Мәтіні үш тілде, фотолары
+`site/public/demo/` ішінде (дереккөзі мен лицензиясы — `seed/PHOTOS.md`).
+
+- **Жұмыс істеп тұрған сервер:** «🚀 Орнату» миграциядан кейін `db/demo.ts` → `refreshDemo` шақырады. Файл өзгерсе ғана бір рет жазады, сондықтан
+  панельдегі түзету келесі орнатуда өшпейді. Ескі 10 үлгі мекеменің атауы ауысады (id, қызметкер, пакет сақталады), ескі жазылымдары тоқтатылады.
+- **Нақты төлем:** `PAYMENTS_MODE=live` болса, сервер іске қосылғанда үлгі мекемелер жасырылады (`hideDemo`): көрінбейді әрі сатылмайды.
+- 👥 мен «қалды» белгісінің бастапқы саны — `details.demo`. Тек каталог жауабына қосылады, дерекқорда жалған пакет жоқ.
+- **Бос дерекқор:** `npm run db:seed` не `node dist/db/seed.js`.
+- **Тесттер** бұрынғы тұрақты каталогпен жүреді: `tests/fixtures/catalog.json` (vitest.config.ts → `SEED_CATALOG`).
 
 ## Бот хабарламалары (src/notify.ts)
 Хабар Medeo ботынан (`MINIAPP_BOT_TOKEN`, жоқ болса `BOT_TOKEN`; атауы тарихи) жіберіледі; батырманың мекенжайы — `src/links.ts`.

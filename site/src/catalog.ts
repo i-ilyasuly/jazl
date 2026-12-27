@@ -14,7 +14,7 @@ type RawVenue = { slug: string; name: string };
 const UNIT_EN: Record<string, [string, string]> = {
   дана: ["item", "items"], рет: ["visit", "visits"], кесе: ["cup", "cups"], стақан: ["glass", "glasses"], стакан: ["glass", "glasses"],
   донер: ["doner", "doners"], пицца: ["pizza", "pizzas"], комбо: ["combo", "combos"], бургер: ["burger", "burgers"], қию: ["haircut", "haircuts"], бірлік: ["use", "uses"],
-  кофе: ["coffee", "coffees"], шаурма: ["shawarma", "shawarmas"], самса: ["samsa", "samsas"], латте: ["latte", "lattes"], американо: ["americano", "americanos"], капучино: ["cappuccino", "cappuccinos"],
+  кофе: ["coffee", "coffees"], шаурма: ["shawarma", "shawarmas"], самса: ["samsa", "samsas"], латте: ["latte", "lattes"], американо: ["americano", "americanos"], капучино: ["cappuccino", "cappuccinos"], порция: ["portion", "portions"], сет: ["set", "sets"],
 };
 export function unitsEn(n: number, word: string): string {
   const w = (word ?? "").toLowerCase(), f = UNIT_EN[w] ?? (/^[a-z ]+$/i.test(w) && w ? [w, w] : UNIT_EN["бірлік"]);

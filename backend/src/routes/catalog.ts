@@ -82,8 +82,14 @@ export function catalogRoutes(db: Db, opts: { reviewAi?: boolean; installment?: 
     const st = await getSettings(db);
     // Сату лимиті: «Қалды: 12 / 50» (айлық, 1-інде жаңарады); бір адамға шек — сатып алу парағында ескертіледі
     const month = await soldThisMonth(db, os.filter((o) => limitsOf(o.rules).monthlyLimit).map((o) => o.id));
+    // Үлгі жазылымның (seed/demo.json) бастапқы сандары: тек карточкада көрсетуге, нақты сатылым үстіне қосылады. Есепке, шекке, ақшаға кірмейді;
+    // нақты төлем қосылса үлгі мекеме каталогқа мүлде шықпайды (db/demo.ts)
+    const demoVenue = new Set(vs.filter((v) => v.demo).map((v) => v.id));
+    const demoOf = (o: (typeof os)[number]) => (demoVenue.has(o.venueId) ? (o.details as { demo?: { active?: number; sold?: number; month?: number } } | null)?.demo : null) ?? {};
+    const detailsOut = (o: (typeof os)[number]) => { const { demo: _d, ...d } = (o.details ?? {}) as Record<string, unknown>; return o.details ? d : o.details; };
+    const statsOut = (o: (typeof os)[number]) => { const n = counts.get(o.id) ?? { sold: 0, active: 0 }, d = demoOf(o); return { sold: n.sold + (d.sold ?? 0), active: n.active + (d.active ?? 0) }; };
     const limitOut = (o: (typeof os)[number]) => { const l = limitsOf(o.rules);
-      return l.monthlyLimit || l.perUserLimit ? { monthly: l.monthlyLimit, left: l.monthlyLimit ? Math.max(0, l.monthlyLimit - (month.get(o.id) ?? 0)) : null, perUser: l.perUserLimit } : null; };
+      return l.monthlyLimit || l.perUserLimit ? { monthly: l.monthlyLimit, left: l.monthlyLimit ? Math.max(0, l.monthlyLimit - (month.get(o.id) ?? 0) - (demoOf(o).month ?? 0)) : null, perUser: l.perUserLimit } : null; };
     // Сенімділік белгісі (venueScore.ts): тек жеткілікті дерек (≥ reliabilityMinN) және жоғары үлес (≥ reliabilityBadgeAt) болса
     const trust = (v: { reliability: number | null; reliabilityN: number }) => v.reliability != null && v.reliabilityN >= st.reliabilityMinN && v.reliability >= st.reliabilityBadgeAt ? v.reliability : null;
     c.header("Cache-Control", "public, max-age=30"); // «Қалды» санағы үшін қысқарақ
@@ -96,7 +102,7 @@ export function catalogRoutes(db: Db, opts: { reviewAi?: boolean; installment?: 
         const saleUntil = (o.rules as { saleUntil?: string | null } | null)?.saleUntil ?? null;
         const status = o.status === "active" && saleUntil && saleUntil < todayAlmaty ? "ended" : o.status;
         return { slug: o.slug, venueSlug: slugOf.get(o.venueId), title: o.title, titleRu: o.titleRu, titleEn: o.titleEn ?? null, category: o.category, kind: o.kind, unitName: o.unitName, units: o.units, price: o.price,
-          regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: o.details, photos: o.photos, promoted: o.promoted, status, rules: rulesOut(o.rules, st.features.installment && opts.installment !== false, activeByVenue.get(o.venueId)), stats: counts.get(o.id) ?? { sold: 0, active: 0 }, limit: limitOut(o), saleUntil, createdAt: o.createdAt };
+          regularUnitPrice: o.regularUnitPrice, validDays: o.validDays, sizes: o.sizes, details: detailsOut(o), photos: o.photos, promoted: o.promoted, status, rules: rulesOut(o.rules, st.features.installment && opts.installment !== false, activeByVenue.get(o.venueId)), stats: statsOut(o), limit: limitOut(o), saleUntil, createdAt: o.createdAt };
       }),
     });
   });

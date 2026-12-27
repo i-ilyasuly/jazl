@@ -119,6 +119,8 @@ export const venues = app.table("venues", {
   gallery: text("gallery").array().notNull().default(sql`'{}'::text[]`),
   tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   status: venueStatus("status").notNull().default("draft"),
+  /** Үлгі (ойдан алынған) мекеме (0068, Патша 2026-12-27): seed/demo.json. Нақты төлем қосылса (PAYMENTS_MODE=live) сатылмайды әрі көрінбейді — db/demo.ts */
+  demo: boolean("demo").notNull().default(false),
   /** Medeo мекемені тоқтатса — себебі (Figma «Мекеме уақытша тоқтатылды») */
   statusNote: text("status_note"),
   /** Medeo комиссиясы, % (Figma «Комиссия»: 10 — негізгі, 8 — жоғары рейтинг). null — әдепкі (MEDEO_FEE_PCT) */

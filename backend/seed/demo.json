@@ -1,0 +1,4350 @@
+{
+ "venues": [
+  {
+   "slug": "tolqyn-coffee",
+   "name": "Tolqyn Coffee",
+   "kind": "coffee",
+   "city": "karaganda",
+   "rating": 4.9,
+   "reviewsCount": 212,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Бұқар жырау даңғылы, 52",
+     "lat": 49.8066,
+     "lng": 73.0874,
+     "hours": {
+      "daily": [
+       "08:00",
+       "22:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "kese-coffee",
+   "name": "Kese Coffee",
+   "kind": "coffee",
+   "city": "karaganda",
+   "rating": 4.7,
+   "reviewsCount": 138,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Ерубаев көшесі, 35",
+     "lat": 49.8079,
+     "lng": 73.0832,
+     "hours": {
+      "daily": [
+       "08:00",
+       "21:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "qonyr-coffee",
+   "name": "Qonyr Coffee",
+   "kind": "coffee",
+   "city": "karaganda",
+   "rating": 4.8,
+   "reviewsCount": 96,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Нұркен Әбдіров даңғылы, 17",
+     "lat": 49.8101,
+     "lng": 73.0905,
+     "hours": {
+      "daily": [
+       "08:00",
+       "23:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "ushqyn-coffee",
+   "name": "Ushqyn Coffee",
+   "kind": "coffee",
+   "city": "karaganda",
+   "rating": 4.6,
+   "reviewsCount": 54,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Ермеков көшесі, 58",
+     "lat": 49.8008,
+     "lng": 73.0951,
+     "hours": {
+      "daily": [
+       "09:00",
+       "22:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "bal-nan",
+   "name": "Bal & Nan",
+   "kind": "coffee",
+   "city": "karaganda",
+   "rating": 4.8,
+   "reviewsCount": 71,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Гоголь көшесі, 46",
+     "lat": 49.8052,
+     "lng": 73.0921,
+     "hours": {
+      "daily": [
+       "08:00",
+       "20:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "koshe-doner",
+   "name": "Köshe Doner",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.7,
+   "reviewsCount": 305,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Мұқанов көшесі, 22",
+     "lat": 49.7936,
+     "lng": 73.0968,
+     "hours": {
+      "daily": [
+       "10:00",
+       "23:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "bir-burger",
+   "name": "Bir Burger",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.5,
+   "reviewsCount": 88,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Әлиханов көшесі, 14",
+     "lat": 49.809,
+     "lng": 73.0858,
+     "hours": {
+      "daily": [
+       "11:00",
+       "23:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "domalaq-pizza",
+   "name": "Domalaq Pizza",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.8,
+   "reviewsCount": 174,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Құрылысшылар даңғылы, 21",
+     "lat": 49.7898,
+     "lng": 73.1372,
+     "hours": {
+      "daily": [
+       "11:00",
+       "23:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "teniz-sushi",
+   "name": "Teñiz Sushi",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.6,
+   "reviewsCount": 63,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Абай көшесі, 41",
+     "lat": 49.8037,
+     "lng": 73.0806,
+     "hours": {
+      "daily": [
+       "11:00",
+       "23:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "jasyl-tabaq",
+   "name": "Jasyl Tabaq",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.9,
+   "reviewsCount": 47,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Лободы көшесі, 27",
+     "lat": 49.8112,
+     "lng": 73.0889,
+     "hours": {
+      "daily": [
+       "09:00",
+       "21:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "qytyr-chicken",
+   "name": "Qytyr Chicken",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.4,
+   "reviewsCount": 39,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Язев көшесі, 9",
+     "lat": 49.7862,
+     "lng": 73.129,
+     "hours": {
+      "daily": [
+       "10:00",
+       "23:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "shoq-grill",
+   "name": "Shoq Grill",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.7,
+   "reviewsCount": 126,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Шахтерлер даңғылы, 33",
+     "lat": 49.7815,
+     "lng": 73.1341,
+     "hours": {
+      "daily": [
+       "12:00",
+       "00:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "qazan-basy",
+   "name": "Qazan Basy",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.9,
+   "reviewsCount": 241,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Жамбыл көшесі, 18",
+     "lat": 49.8049,
+     "lng": 73.0779,
+     "hours": {
+      "daily": [
+       "10:00",
+       "22:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "erte-cafe",
+   "name": "Erte Café",
+   "kind": "food",
+   "city": "karaganda",
+   "rating": 4.8,
+   "reviewsCount": 83,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Бейбітшілік бульвары, 11",
+     "lat": 49.8071,
+     "lng": 73.0812,
+     "hours": {
+      "daily": [
+       "07:30",
+       "18:00"
+      ]
+     },
+     "allowsCourier": true
+    }
+   ]
+  },
+  {
+   "slug": "qaishy-barber",
+   "name": "Qaishy Barber",
+   "kind": "hair",
+   "city": "karaganda",
+   "rating": 4.9,
+   "reviewsCount": 158,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Бұқар жырау даңғылы, 74",
+     "lat": 49.8003,
+     "lng": 73.0935,
+     "hours": {
+      "daily": [
+       "10:00",
+       "21:00"
+      ]
+     },
+     "allowsCourier": false
+    }
+   ]
+  },
+  {
+   "slug": "ustara-barber",
+   "name": "Ustara Barber",
+   "kind": "hair",
+   "city": "karaganda",
+   "rating": 4.7,
+   "reviewsCount": 92,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Ерубаев көшесі, 50",
+     "lat": 49.8061,
+     "lng": 73.0861,
+     "hours": {
+      "daily": [
+       "10:00",
+       "21:00"
+      ]
+     },
+     "allowsCourier": false
+    }
+   ]
+  },
+  {
+   "slug": "burym-studio",
+   "name": "Burym Studio",
+   "kind": "hair",
+   "city": "karaganda",
+   "rating": 4.8,
+   "reviewsCount": 117,
+   "acceptsPreorder": true,
+   "branches": [
+    {
+     "address": "Гоголь көшесі, 63",
+     "lat": 49.8024,
+     "lng": 73.096,
+     "hours": {
+      "daily": [
+       "09:00",
+       "20:00"
+      ]
+     },
+     "allowsCourier": false
+    }
+   ]
+  }
+ ],
+ "offers": [
+  {
+   "slug": "morning-coffee",
+   "venueSlug": "tolqyn-coffee",
+   "title": "Латте · 10 кесе",
+   "titleRu": "Латте",
+   "titleEn": "Latte",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "кесе",
+   "units": 10,
+   "price": 11000,
+   "regularUnitPrice": 1300,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 10,
+     "price": 11000
+    },
+    {
+     "units": 20,
+     "price": 21000
+    },
+    {
+     "units": 30,
+     "price": 30000
+    }
+   ],
+   "details": {
+    "packName": "Таңғы кофе",
+    "packNameRu": "Утренний кофе",
+    "packNameEn": "Morning coffee",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Латте 300 мл",
+     {
+      "g": "Сүтін таңдауға болады"
+     },
+     "Сироп кірмейді"
+    ],
+    "includesRu": [
+     "Латте 300 мл",
+     {
+      "g": "Молоко можно выбрать"
+     },
+     "Сироп не входит"
+    ],
+    "includesEn": [
+     "Latte, 300 ml",
+     {
+      "g": "Choice of milk"
+     },
+     "Syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00"
+    ],
+    "keywords": [
+     "латте",
+     "сүт",
+     "молоко"
+    ],
+    "choices": [
+     {
+      "key": "milk",
+      "title": "Сүт",
+      "titleRu": "Молоко",
+      "titleEn": "Milk",
+      "items": [
+       "Сиыр сүті",
+       "Бадам сүті",
+       "Сұлы сүті"
+      ],
+      "itemsRu": [
+       "Коровье",
+       "Миндальное",
+       "Овсяное"
+      ],
+      "itemsEn": [
+       "Cow's milk",
+       "Almond milk",
+       "Oat milk"
+      ]
+     }
+    ],
+    "promo": "top",
+    "demo": {
+     "active": 86,
+     "sold": 138
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/morning-coffee.webp"
+   ],
+   "promoted": true,
+   "status": "active"
+  },
+  {
+   "slug": "lunch-doner",
+   "venueSlug": "koshe-doner",
+   "title": "Тауық донері · 5 донер",
+   "titleRu": "Куриный донер",
+   "titleEn": "Chicken doner",
+   "kind": "food",
+   "category": "Дөнер",
+   "unitName": "донер",
+   "units": 5,
+   "price": 8000,
+   "regularUnitPrice": 1900,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 8000
+    },
+    {
+     "units": 10,
+     "price": 15000
+    },
+    {
+     "units": 20,
+     "price": 29000
+    }
+   ],
+   "details": {
+    "packName": "Түскі донер",
+    "packNameRu": "Донер на обед",
+    "packNameEn": "Lunch doner",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Лаваш, тауық еті, көкөніс, үй соусы",
+     {
+      "g": "Қаптама бағаға кіреді"
+     },
+     "Сусын мен қосымша ет кірмейді"
+    ],
+    "includesRu": [
+     "Лаваш, курица, овощи, домашний соус",
+     {
+      "g": "Упаковка входит в цену"
+     },
+     "Напиток и дополнительное мясо не входят"
+    ],
+    "includesEn": [
+     "Lavash, chicken, vegetables, house sauce",
+     {
+      "g": "Packaging included in the price"
+     },
+     "Drink and extra meat not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
+    ],
+    "keywords": [
+     "шаурма",
+     "лаваш"
+    ],
+    "promo": "top",
+    "demo": {
+     "active": 74,
+     "sold": 118
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/lunch-doner.webp"
+   ],
+   "promoted": true,
+   "status": "active"
+  },
+  {
+   "slug": "always-neat",
+   "venueSlug": "qaishy-barber",
+   "title": "Ерлердің шашын қию · 4 рет",
+   "titleRu": "Мужская стрижка",
+   "titleEn": "Men's haircut",
+   "kind": "hair",
+   "category": "Ерлер шаш қию",
+   "unitName": "рет",
+   "units": 4,
+   "price": 16000,
+   "regularUnitPrice": 5000,
+   "validDays": 120,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 16000
+    },
+    {
+     "units": 8,
+     "price": 30400
+    },
+    {
+     "units": 12,
+     "price": 43800
+    }
+   ],
+   "details": {
+    "packName": "Үнемі ұқыпты",
+    "packNameRu": "Всегда опрятный",
+    "packNameEn": "Always neat",
+    "take": "алдын ала жазылу арқылы",
+    "takeRu": "по предварительной записи",
+    "takeEn": "by appointment",
+    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
+    "useRu": "Записаться на время и отсканировать QR",
+    "useEn": "Book a time, then scan the QR",
+    "includes": [
+     "Шаш қию, жуу және сәндеу",
+     {
+      "g": "Мойын қыру бағаға кіреді"
+     },
+     "Сақал түзету кірмейді"
+    ],
+    "includesRu": [
+     "Стрижка, мытьё и укладка",
+     {
+      "g": "Окантовка шеи входит в цену"
+     },
+     "Коррекция бороды не входит"
+    ],
+    "includesEn": [
+     "Haircut, wash and styling",
+     {
+      "g": "Neck shave included"
+     },
+     "Beard trim not included"
+    ],
+    "about": [
+     {
+      "g": "Тәжірибелі шебер"
+     },
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 45 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Опытный мастер"
+     },
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 45 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Experienced stylist"
+     },
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 45 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
+    ],
+    "keywords": [
+     "барбер",
+     "стрижка",
+     "фейд"
+    ],
+    "duration": "≈ 45 минут",
+    "durationRu": "≈ 45 минут",
+    "durationEn": "≈ 45 minutes",
+    "service": "мекемеде, жазылумен",
+    "serviceRu": "в салоне, по записи",
+    "serviceEn": "at the salon, by appointment",
+    "promo": "top",
+    "demo": {
+     "active": 49,
+     "sold": 78
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/always-neat.webp"
+   ],
+   "promoted": true,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "slug": "pizza-friday",
+   "venueSlug": "domalaq-pizza",
+   "title": "Пепперони · 4 пицца",
+   "titleRu": "Пепперони",
+   "titleEn": "Pepperoni",
+   "kind": "food",
+   "category": "Пицца",
+   "unitName": "пицца",
+   "units": 4,
+   "price": 14400,
+   "regularUnitPrice": 4500,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 14400
+    },
+    {
+     "units": 8,
+     "price": 27200
+    }
+   ],
+   "details": {
+    "packName": "Жұма пиццасы",
+    "packNameRu": "Пицца-пятница",
+    "packNameEn": "Pizza Friday",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Пепперони пиццасы 30 см, сиыр етінен",
+     {
+      "g": "Жұқа не қалың қамыр таңдайсыз"
+     },
+     "Соус пен сусын кірмейді"
+    ],
+    "includesRu": [
+     "Пицца пепперони 30 см, из говядины",
+     {
+      "g": "Тонкое или пышное тесто на выбор"
+     },
+     "Соус и напиток не входят"
+    ],
+    "includesEn": [
+     "Pepperoni pizza, 30 cm, beef",
+     {
+      "g": "Thin or thick crust, your choice"
+     },
+     "Sauce and drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 15–20 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 15–20 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 15–20 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "пепперони"
+    ],
+    "choices": [
+     {
+      "key": "dough",
+      "title": "Қамыр",
+      "titleRu": "Тесто",
+      "titleEn": "Crust",
+      "items": [
+       "Жұқа",
+       "Қалың"
+      ],
+      "itemsRu": [
+       "Тонкое",
+       "Пышное"
+      ],
+      "itemsEn": [
+       "Thin",
+       "Thick"
+      ]
+     }
+    ],
+    "promo": "hot",
+    "demo": {
+     "active": 57,
+     "sold": 91
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/pizza-friday.webp"
+   ],
+   "promoted": true,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "slug": "green-morning",
+   "venueSlug": "ushqyn-coffee",
+   "title": "Матча латте · 6 кесе",
+   "titleRu": "Матча латте",
+   "titleEn": "Matcha latte",
+   "kind": "coffee",
+   "category": "Шай",
+   "unitName": "кесе",
+   "units": 6,
+   "price": 8700,
+   "regularUnitPrice": 1700,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 6,
+     "price": 8700
+    },
+    {
+     "units": 12,
+     "price": 16200
+    }
+   ],
+   "details": {
+    "packName": "Жасыл таң",
+    "packNameRu": "Зелёное утро",
+    "packNameEn": "Green morning",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Матча латте 300 мл",
+     {
+      "g": "Сүтін таңдауға болады"
+     },
+     "Сироп кірмейді"
+    ],
+    "includesRu": [
+     "Матча латте 300 мл",
+     {
+      "g": "Молоко можно выбрать"
+     },
+     "Сироп не входит"
+    ],
+    "includesEn": [
+     "Matcha latte, 300 ml",
+     {
+      "g": "Choice of milk"
+     },
+     "Syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
+    ],
+    "keywords": [
+     "матча",
+     "көк шай"
+    ],
+    "choices": [
+     {
+      "key": "milk",
+      "title": "Сүт",
+      "titleRu": "Молоко",
+      "titleEn": "Milk",
+      "items": [
+       "Сиыр сүті",
+       "Бадам сүті",
+       "Сұлы сүті"
+      ],
+      "itemsRu": [
+       "Коровье",
+       "Миндальное",
+       "Овсяное"
+      ],
+      "itemsEn": [
+       "Cow's milk",
+       "Almond milk",
+       "Oat milk"
+      ]
+     }
+    ],
+    "promo": "hot",
+    "demo": {
+     "active": 31,
+     "sold": 50
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/green-morning.webp"
+   ],
+   "promoted": true,
+   "status": "active"
+  },
+  {
+   "slug": "burgers-with-friends",
+   "venueSlug": "bir-burger",
+   "title": "Чизбургер · 4 бургер",
+   "titleRu": "Чизбургер",
+   "titleEn": "Cheeseburger",
+   "kind": "food",
+   "category": "Бургер",
+   "unitName": "бургер",
+   "units": 4,
+   "price": 8800,
+   "regularUnitPrice": 2700,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 8800
+    },
+    {
+     "units": 8,
+     "price": 16800
+    }
+   ],
+   "details": {
+    "packName": "Достарға бургер",
+    "packNameRu": "Бургеры с друзьями",
+    "packNameEn": "Burgers with friends",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Сиыр етінен котлет, чеддер, қияр, тұздық",
+     {
+      "g": "Соусын таңдауға болады"
+     },
+     "Фри мен сусын кірмейді"
+    ],
+    "includesRu": [
+     "Говяжья котлета, чеддер, огурчик, соус",
+     {
+      "g": "Соус можно выбрать"
+     },
+     "Фри и напиток не входят"
+    ],
+    "includesEn": [
+     "Beef patty, cheddar, pickles, sauce",
+     {
+      "g": "Choice of sauce"
+     },
+     "Fries and drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "чизбургер"
+    ],
+    "choices": [
+     {
+      "key": "sauce",
+      "title": "Соус",
+      "titleRu": "Соус",
+      "titleEn": "Sauce",
+      "items": [
+       "Сырлы",
+       "Барбекю",
+       "Ащы",
+       "Сарымсақты"
+      ],
+      "itemsRu": [
+       "Сырный",
+       "Барбекю",
+       "Острый",
+       "Чесночный"
+      ],
+      "itemsEn": [
+       "Cheese",
+       "BBQ",
+       "Spicy",
+       "Garlic"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 38,
+     "sold": 61
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/burgers-with-friends.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "sushi-for-two",
+   "venueSlug": "teniz-sushi",
+   "title": "Суши сет · 3 сет",
+   "titleRu": "Суши сет",
+   "titleEn": "Sushi set",
+   "kind": "food",
+   "category": "Суши",
+   "unitName": "сет",
+   "units": 3,
+   "price": 15750,
+   "regularUnitPrice": 6500,
+   "validDays": 60,
+   "sizes": [
+    {
+     "units": 3,
+     "price": 15750
+    },
+    {
+     "units": 6,
+     "price": 30000
+    }
+   ],
+   "details": {
+    "packName": "Суши екеуге",
+    "packNameRu": "Суши на двоих",
+    "packNameEn": "Sushi for two",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "16 дана: ролл, нигири, темаки",
+     {
+      "g": "Соя тұздығы, имбирь, васаби кіреді"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "16 штук: роллы, нигири, темаки",
+     {
+      "g": "Соевый соус, имбирь и васаби входят"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "16 pieces: rolls, nigiri, temaki",
+     {
+      "g": "Soy sauce, ginger and wasabi included"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 15–20 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 15–20 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 15–20 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "ролл",
+     "нигири",
+     "сет"
+    ],
+    "demo": {
+     "active": 26,
+     "sold": 42,
+     "month": 31
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/sushi-for-two.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ],
+    "monthlyLimit": 40
+   }
+  },
+  {
+   "slug": "sweet-break",
+   "venueSlug": "tolqyn-coffee",
+   "title": "Латте + торт · 5 комбо",
+   "titleRu": "Латте + торт",
+   "titleEn": "Latte + cake",
+   "kind": "coffee",
+   "category": "Десерт",
+   "unitName": "комбо",
+   "units": 5,
+   "price": 10750,
+   "regularUnitPrice": 2600,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 10750
+    },
+    {
+     "units": 10,
+     "price": 20500
+    }
+   ],
+   "details": {
+    "packName": "Тәтті үзіліс",
+    "packNameRu": "Сладкий перерыв",
+    "packNameEn": "Sweet break",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Латте 300 мл және бір кесек торт",
+     {
+      "g": "Тортын сол күнгі таңдаудан аласыз"
+     },
+     "Екінші сусын кірмейді"
+    ],
+    "includesRu": [
+     "Латте 300 мл и кусочек торта",
+     {
+      "g": "Торт выбираете из витрины дня"
+     },
+     "Второй напиток не входит"
+    ],
+    "includesEn": [
+     "Latte, 300 ml, and a slice of cake",
+     {
+      "g": "Pick any cake of the day"
+     },
+     "Second drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00"
+    ],
+    "keywords": [
+     "торт",
+     "десерт"
+    ],
+    "choices": [
+     {
+      "key": "milk",
+      "title": "Сүт",
+      "titleRu": "Молоко",
+      "titleEn": "Milk",
+      "items": [
+       "Сиыр сүті",
+       "Бадам сүті",
+       "Сұлы сүті"
+      ],
+      "itemsRu": [
+       "Коровье",
+       "Миндальное",
+       "Овсяное"
+      ],
+      "itemsEn": [
+       "Cow's milk",
+       "Almond milk",
+       "Oat milk"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 21,
+     "sold": 34
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/sweet-break.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "new-look",
+   "venueSlug": "burym-studio",
+   "title": "Әйелдердің шашын қию · 3 рет",
+   "titleRu": "Женская стрижка",
+   "titleEn": "Women's haircut",
+   "kind": "hair",
+   "category": "Әйелдер шаш қию",
+   "unitName": "рет",
+   "units": 3,
+   "price": 17400,
+   "regularUnitPrice": 7000,
+   "validDays": 180,
+   "sizes": [
+    {
+     "units": 3,
+     "price": 17400
+    },
+    {
+     "units": 6,
+     "price": 33300
+    }
+   ],
+   "details": {
+    "packName": "Жаңа келбет",
+    "packNameRu": "Новый образ",
+    "packNameEn": "New look",
+    "take": "алдын ала жазылу арқылы",
+    "takeRu": "по предварительной записи",
+    "takeEn": "by appointment",
+    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
+    "useRu": "Записаться на время и отсканировать QR",
+    "useEn": "Book a time, then scan the QR",
+    "includes": [
+     "Шаш қию, жуу және кептіру",
+     {
+      "g": "Шебер кеңесі тегін"
+     },
+     "Бояу мен күрделі сәндеу кірмейді"
+    ],
+    "includesRu": [
+     "Стрижка, мытьё и сушка",
+     {
+      "g": "Консультация мастера бесплатно"
+     },
+     "Окрашивание и сложная укладка не входят"
+    ],
+    "includesEn": [
+     "Haircut, wash and blow-dry",
+     {
+      "g": "Free stylist consultation"
+     },
+     "Coloring and complex styling not included"
+    ],
+    "about": [
+     {
+      "g": "Тәжірибелі шебер"
+     },
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 60 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Опытный мастер"
+     },
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 60 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Experienced stylist"
+     },
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 60 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
+    ],
+    "keywords": [
+     "салон",
+     "стрижка"
+    ],
+    "duration": "≈ 60 минут",
+    "durationRu": "≈ 60 минут",
+    "durationEn": "≈ 60 minutes",
+    "service": "мекемеде, жазылумен",
+    "serviceRu": "в салоне, по записи",
+    "serviceEn": "at the salon, by appointment",
+    "demo": {
+     "active": 30,
+     "sold": 48
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/new-look.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "slug": "full-combo",
+   "venueSlug": "bir-burger",
+   "title": "Бургер + фри · 4 комбо",
+   "titleRu": "Бургер + фри",
+   "titleEn": "Burger + fries",
+   "kind": "food",
+   "category": "Комбо",
+   "unitName": "комбо",
+   "units": 4,
+   "price": 11400,
+   "regularUnitPrice": 3600,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 11400
+    },
+    {
+     "units": 8,
+     "price": 21600
+    },
+    {
+     "units": 12,
+     "price": 31200
+    }
+   ],
+   "details": {
+    "packName": "Толық комбо",
+    "packNameRu": "Полное комбо",
+    "packNameEn": "Full combo",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Бургер, орташа фри, бір соус",
+     {
+      "g": "Соусын таңдауға болады"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "Бургер, средний фри, один соус",
+     {
+      "g": "Соус можно выбрать"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "Burger, medium fries, one sauce",
+     {
+      "g": "Choice of sauce"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "фри",
+     "картошка"
+    ],
+    "choices": [
+     {
+      "key": "sauce",
+      "title": "Соус",
+      "titleRu": "Соус",
+      "titleEn": "Sauce",
+      "items": [
+       "Сырлы",
+       "Барбекю",
+       "Ащы",
+       "Сарымсақты"
+      ],
+      "itemsRu": [
+       "Сырный",
+       "Барбекю",
+       "Острый",
+       "Чесночный"
+      ],
+      "itemsEn": [
+       "Cheese",
+       "BBQ",
+       "Spicy",
+       "Garlic"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 29,
+     "sold": 46
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/full-combo.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "slug": "coffee-for-a-week",
+   "venueSlug": "kese-coffee",
+   "title": "Капучино · 7 кесе",
+   "titleRu": "Капучино",
+   "titleEn": "Cappuccino",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "кесе",
+   "units": 7,
+   "price": 8050,
+   "regularUnitPrice": 1300,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 7,
+     "price": 8050
+    },
+    {
+     "units": 14,
+     "price": 15400
+    },
+    {
+     "units": 28,
+     "price": 29400
+    }
+   ],
+   "details": {
+    "packName": "Апталық кофе",
+    "packNameRu": "Кофе на неделю",
+    "packNameEn": "Coffee for a week",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Капучино 250 мл",
+     {
+      "g": "Екінші эспрессо шоты тегін"
+     },
+     "Сироп кірмейді"
+    ],
+    "includesRu": [
+     "Капучино 250 мл",
+     {
+      "g": "Второй шот эспрессо бесплатно"
+     },
+     "Сироп не входит"
+    ],
+    "includesEn": [
+     "Cappuccino, 250 ml",
+     {
+      "g": "Second espresso shot free"
+     },
+     "Syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00"
+    ],
+    "keywords": [
+     "капучино"
+    ],
+    "demo": {
+     "active": 52,
+     "sold": 83
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/coffee-for-a-week.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "saturday-shashlik",
+   "venueSlug": "shoq-grill",
+   "title": "Шашлық · 4 порция",
+   "titleRu": "Шашлык",
+   "titleEn": "Shashlik",
+   "kind": "food",
+   "category": "Ұлттық тағам",
+   "unitName": "порция",
+   "units": 4,
+   "price": 9200,
+   "regularUnitPrice": 2800,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 9200
+    },
+    {
+     "units": 8,
+     "price": 17600
+    }
+   ],
+   "details": {
+    "packName": "Сенбі шашлығы",
+    "packNameRu": "Субботний шашлык",
+    "packNameEn": "Saturday shashlik",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Тауық шашлығы 300 г, пияз, лаваш",
+     {
+      "g": "Тұздық бағаға кіреді"
+     },
+     "Гарнир мен сусын кірмейді"
+    ],
+    "includesRu": [
+     "Куриный шашлык 300 г, лук, лаваш",
+     {
+      "g": "Соус входит в цену"
+     },
+     "Гарнир и напиток не входят"
+    ],
+    "includesEn": [
+     "Chicken shashlik, 300 g, onion, lavash",
+     {
+      "g": "Sauce included in the price"
+     },
+     "Side and drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 20–25 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 12:00–00:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 20–25 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 12:00–00:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 20–25 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 12:00–00:00"
+    ],
+    "keywords": [
+     "шашлық",
+     "гриль"
+    ],
+    "demo": {
+     "active": 41,
+     "sold": 66
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/saturday-shashlik.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "weekend-morning",
+   "venueSlug": "erte-cafe",
+   "title": "Құймақ · 4 порция",
+   "titleRu": "Панкейки",
+   "titleEn": "Pancakes",
+   "kind": "food",
+   "category": "Таңғы ас",
+   "unitName": "порция",
+   "units": 4,
+   "price": 7000,
+   "regularUnitPrice": 2100,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 7000
+    },
+    {
+     "units": 8,
+     "price": 13600
+    }
+   ],
+   "details": {
+    "packName": "Демалыс таңы",
+    "packNameRu": "Утро выходного",
+    "packNameEn": "Weekend morning",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "4 құймақ, құлпынай, үйеңкі шәрбаты",
+     {
+      "g": "Шәрбаты тегін қосылады"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "4 панкейка, клубника, кленовый сироп",
+     {
+      "g": "Сироп добавят бесплатно"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "4 pancakes, strawberries, maple syrup",
+     {
+      "g": "Extra syrup free"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 07:30–18:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 07:30–18:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 07:30–18:00"
+    ],
+    "keywords": [
+     "құймақ",
+     "блины",
+     "завтрак"
+    ],
+    "demo": {
+     "active": 28,
+     "sold": 45
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/weekend-morning.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "light-lunch",
+   "venueSlug": "jasyl-tabaq",
+   "title": "Лососьті поке · 5 порция",
+   "titleRu": "Поке с лососем",
+   "titleEn": "Salmon poke",
+   "kind": "food",
+   "category": "Салат",
+   "unitName": "порция",
+   "units": 5,
+   "price": 16250,
+   "regularUnitPrice": 3900,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 16250
+    },
+    {
+     "units": 10,
+     "price": 31000
+    }
+   ],
+   "details": {
+    "packName": "Жеңіл түскі ас",
+    "packNameRu": "Лёгкий обед",
+    "packNameEn": "Light lunch",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Күріш, лосось, авокадо, көкөніс 350 г",
+     {
+      "g": "Соусын таңдауға болады"
+     },
+     "Қосымша лосось кірмейді"
+    ],
+    "includesRu": [
+     "Рис, лосось, авокадо, овощи 350 г",
+     {
+      "g": "Соус можно выбрать"
+     },
+     "Дополнительный лосось не входит"
+    ],
+    "includesEn": [
+     "Rice, salmon, avocado, vegetables, 350 g",
+     {
+      "g": "Choice of sauce"
+     },
+     "Extra salmon not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–21:00"
+    ],
+    "keywords": [
+     "поке",
+     "боул"
+    ],
+    "choices": [
+     {
+      "key": "sauce",
+      "title": "Соус",
+      "titleRu": "Соус",
+      "titleEn": "Sauce",
+      "items": [
+       "Сырлы",
+       "Барбекю",
+       "Ащы",
+       "Сарымсақты"
+      ],
+      "itemsRu": [
+       "Сырный",
+       "Барбекю",
+       "Острый",
+       "Чесночный"
+      ],
+      "itemsEn": [
+       "Cheese",
+       "BBQ",
+       "Spicy",
+       "Garlic"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 22,
+     "sold": 35
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/light-lunch.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "cold-coffee",
+   "venueSlug": "tolqyn-coffee",
+   "title": "Айс латте · 8 стақан",
+   "titleRu": "Айс латте",
+   "titleEn": "Iced latte",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "стақан",
+   "units": 8,
+   "price": 10400,
+   "regularUnitPrice": 1500,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 8,
+     "price": 10400
+    },
+    {
+     "units": 16,
+     "price": 19200
+    },
+    {
+     "units": 24,
+     "price": 27600
+    }
+   ],
+   "details": {
+    "packName": "Салқын кофе",
+    "packNameRu": "Холодный кофе",
+    "packNameEn": "Cold coffee",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Мұзды латте 400 мл",
+     {
+      "g": "Сүтін таңдауға болады"
+     },
+     "Сироп кірмейді"
+    ],
+    "includesRu": [
+     "Латте со льдом 400 мл",
+     {
+      "g": "Молоко можно выбрать"
+     },
+     "Сироп не входит"
+    ],
+    "includesEn": [
+     "Iced latte, 400 ml",
+     {
+      "g": "Choice of milk"
+     },
+     "Syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00"
+    ],
+    "keywords": [
+     "айс",
+     "мұзды",
+     "холодный"
+    ],
+    "choices": [
+     {
+      "key": "milk",
+      "title": "Сүт",
+      "titleRu": "Молоко",
+      "titleEn": "Milk",
+      "items": [
+       "Сиыр сүті",
+       "Бадам сүті",
+       "Сұлы сүті"
+      ],
+      "itemsRu": [
+       "Коровье",
+       "Миндальное",
+       "Овсяное"
+      ],
+      "itemsEn": [
+       "Cow's milk",
+       "Almond milk",
+       "Oat milk"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 34,
+     "sold": 54
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/cold-coffee.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "family-pizza",
+   "venueSlug": "domalaq-pizza",
+   "title": "Маргарита · 3 пицца",
+   "titleRu": "Маргарита",
+   "titleEn": "Margherita",
+   "kind": "food",
+   "category": "Пицца",
+   "unitName": "пицца",
+   "units": 3,
+   "price": 10650,
+   "regularUnitPrice": 4200,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 3,
+     "price": 10650
+    },
+    {
+     "units": 6,
+     "price": 20400
+    }
+   ],
+   "details": {
+    "packName": "Отбасы пиццасы",
+    "packNameRu": "Семейная пицца",
+    "packNameEn": "Family pizza",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Маргарита 30 см: моцарелла, томат, насыбайгүл",
+     {
+      "g": "Жұқа не қалың қамыр таңдайсыз"
+     },
+     "Соус пен сусын кірмейді"
+    ],
+    "includesRu": [
+     "Маргарита 30 см: моцарелла, томаты, базилик",
+     {
+      "g": "Тонкое или пышное тесто на выбор"
+     },
+     "Соус и напиток не входят"
+    ],
+    "includesEn": [
+     "Margherita, 30 cm: mozzarella, tomato, basil",
+     {
+      "g": "Thin or thick crust, your choice"
+     },
+     "Sauce and drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 15–20 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 15–20 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 15–20 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "маргарита",
+     "моцарелла"
+    ],
+    "choices": [
+     {
+      "key": "dough",
+      "title": "Қамыр",
+      "titleRu": "Тесто",
+      "titleEn": "Crust",
+      "items": [
+       "Жұқа",
+       "Қалың"
+      ],
+      "itemsRu": [
+       "Тонкое",
+       "Пышное"
+      ],
+      "itemsEn": [
+       "Thin",
+       "Thick"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 19,
+     "sold": 30
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/family-pizza.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "beard-care",
+   "venueSlug": "ustara-barber",
+   "title": "Сақал түзету · 4 рет",
+   "titleRu": "Коррекция бороды",
+   "titleEn": "Beard trim",
+   "kind": "hair",
+   "category": "Сақал",
+   "unitName": "рет",
+   "units": 4,
+   "price": 12000,
+   "regularUnitPrice": 3500,
+   "validDays": 120,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 12000
+    },
+    {
+     "units": 8,
+     "price": 22800
+    }
+   ],
+   "details": {
+    "packName": "Сақал күтімі",
+    "packNameRu": "Уход за бородой",
+    "packNameEn": "Beard care",
+    "take": "алдын ала жазылу арқылы",
+    "takeRu": "по предварительной записи",
+    "takeEn": "by appointment",
+    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
+    "useRu": "Записаться на время и отсканировать QR",
+    "useEn": "Book a time, then scan the QR",
+    "includes": [
+     "Сақалды қысқарту және пішін беру",
+     {
+      "g": "Ыстық сүлгі мен май бағаға кіреді"
+     },
+     "Шаш қию кірмейді"
+    ],
+    "includesRu": [
+     "Стрижка и моделирование бороды",
+     {
+      "g": "Горячее полотенце и масло входят"
+     },
+     "Стрижка волос не входит"
+    ],
+    "includesEn": [
+     "Beard trim and shaping",
+     {
+      "g": "Hot towel and oil included"
+     },
+     "Haircut not included"
+    ],
+    "about": [
+     {
+      "g": "Тәжірибелі шебер"
+     },
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 30 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Опытный мастер"
+     },
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 30 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Experienced stylist"
+     },
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 30 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
+    ],
+    "keywords": [
+     "барбер",
+     "сақал",
+     "борода"
+    ],
+    "duration": "≈ 30 минут",
+    "durationRu": "≈ 30 минут",
+    "durationEn": "≈ 30 minutes",
+    "service": "мекемеде, жазылумен",
+    "serviceRu": "в салоне, по записи",
+    "serviceEn": "at the salon, by appointment",
+    "demo": {
+     "active": 20,
+     "sold": 32
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/beard-care.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "office-coffee",
+   "venueSlug": "kese-coffee",
+   "title": "Американо · 20 кесе",
+   "titleRu": "Американо",
+   "titleEn": "Americano",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "кесе",
+   "units": 20,
+   "price": 16000,
+   "regularUnitPrice": 1000,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 20,
+     "price": 16000
+    },
+    {
+     "units": 40,
+     "price": 30000
+    }
+   ],
+   "details": {
+    "packName": "Кеңсе кофесі",
+    "packNameRu": "Кофе в офис",
+    "packNameEn": "Office coffee",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Американо 300 мл",
+     {
+      "g": "Өзіңізбен алып кетуге болады"
+     },
+     "Сүт пен сироп кірмейді"
+    ],
+    "includesRu": [
+     "Американо 300 мл",
+     {
+      "g": "Можно взять с собой"
+     },
+     "Молоко и сироп не входят"
+    ],
+    "includesEn": [
+     "Americano, 300 ml",
+     {
+      "g": "Takeout available"
+     },
+     "Milk and syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00"
+    ],
+    "keywords": [
+     "қара кофе",
+     "чёрный кофе"
+    ],
+    "demo": {
+     "active": 61,
+     "sold": 98
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/office-coffee.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "homestyle-lunch",
+   "venueSlug": "qazan-basy",
+   "title": "Тауық пен күріш · 5 порция",
+   "titleRu": "Курица с рисом",
+   "titleEn": "Chicken and rice",
+   "kind": "food",
+   "category": "Бизнес-ланч",
+   "unitName": "порция",
+   "units": 5,
+   "price": 10750,
+   "regularUnitPrice": 2600,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 10750
+    },
+    {
+     "units": 10,
+     "price": 20500
+    },
+    {
+     "units": 20,
+     "price": 39000
+    }
+   ],
+   "details": {
+    "packName": "Үйдегідей түскі ас",
+    "packNameRu": "Обед как дома",
+    "packNameEn": "Homestyle lunch",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Тауық сирағы, дәмдеуіш қосылған күріш, салат",
+     {
+      "g": "Шай тегін беріледі"
+     },
+     "Нан мен десерт кірмейді"
+    ],
+    "includesRu": [
+     "Куриная ножка, рис со специями, салат",
+     {
+      "g": "Чай бесплатно"
+     },
+     "Хлеб и десерт не входят"
+    ],
+    "includesEn": [
+     "Chicken leg, spiced rice, salad",
+     {
+      "g": "Free tea"
+     },
+     "Bread and dessert not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–22:00"
+    ],
+    "keywords": [
+     "түскі ас",
+     "обед",
+     "күріш"
+    ],
+    "demo": {
+     "active": 46,
+     "sold": 74,
+     "month": 46
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/homestyle-lunch.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "monthlyLimit": 60
+   }
+  },
+  {
+   "slug": "sweet-six",
+   "venueSlug": "bal-nan",
+   "title": "Донат · 6 дана",
+   "titleRu": "Донат",
+   "titleEn": "Donut",
+   "kind": "coffee",
+   "category": "Десерт",
+   "unitName": "дана",
+   "units": 6,
+   "price": 3600,
+   "regularUnitPrice": 700,
+   "validDays": 20,
+   "sizes": [
+    {
+     "units": 6,
+     "price": 3600
+    },
+    {
+     "units": 12,
+     "price": 6840
+    }
+   ],
+   "details": {
+    "packName": "Тәтті алтылық",
+    "packNameRu": "Сладкая шестёрка",
+    "packNameEn": "Sweet six",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Бір донат, қант ұнтағымен",
+     {
+      "g": "Бәрін бірден алуға да болады"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "Один донат с сахарной пудрой",
+     {
+      "g": "Можно забрать все сразу"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "One donut with powdered sugar",
+     {
+      "g": "You can take them all at once"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Күн сайын жаңа"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–20:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Каждый день свежее"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–20:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Fresh every day"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–20:00"
+    ],
+    "keywords": [
+     "донат",
+     "пончик"
+    ],
+    "demo": {
+     "active": 23,
+     "sold": 37
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/sweet-six.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "party-ready",
+   "venueSlug": "burym-studio",
+   "title": "Шаш сәндеу · 4 рет",
+   "titleRu": "Укладка",
+   "titleEn": "Styling",
+   "kind": "hair",
+   "category": "Күтім",
+   "unitName": "рет",
+   "units": 4,
+   "price": 19200,
+   "regularUnitPrice": 6000,
+   "validDays": 120,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 19200
+    },
+    {
+     "units": 8,
+     "price": 36400
+    }
+   ],
+   "details": {
+    "packName": "Мерекеге дайын",
+    "packNameRu": "Готова к празднику",
+    "packNameEn": "Party ready",
+    "take": "алдын ала жазылу арқылы",
+    "takeRu": "по предварительной записи",
+    "takeEn": "by appointment",
+    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
+    "useRu": "Записаться на время и отсканировать QR",
+    "useEn": "Book a time, then scan the QR",
+    "includes": [
+     "Шаш жуу және щеткамен сәндеу",
+     {
+      "g": "Қорғаныш спрейі бағаға кіреді"
+     },
+     "Шаш қию мен бұйралау кірмейді"
+    ],
+    "includesRu": [
+     "Мытьё и укладка на брашинг",
+     {
+      "g": "Термозащита входит в цену"
+     },
+     "Стрижка и локоны не входят"
+    ],
+    "includesEn": [
+     "Wash and round-brush styling",
+     {
+      "g": "Heat protection included"
+     },
+     "Haircut and curls not included"
+    ],
+    "about": [
+     {
+      "g": "Тәжірибелі шебер"
+     },
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 45 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Опытный мастер"
+     },
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 45 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Experienced stylist"
+     },
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 45 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
+    ],
+    "keywords": [
+     "укладка",
+     "салон"
+    ],
+    "duration": "≈ 45 минут",
+    "durationRu": "≈ 45 минут",
+    "durationEn": "≈ 45 minutes",
+    "service": "мекемеде, жазылумен",
+    "serviceRu": "в салоне, по записи",
+    "serviceEn": "at the salon, by appointment",
+    "demo": {
+     "active": 25,
+     "sold": 40,
+     "month": 27
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/party-ready.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ],
+    "monthlyLimit": 30
+   }
+  },
+  {
+   "slug": "hearty-doner",
+   "venueSlug": "koshe-doner",
+   "title": "Сиыр етінен донер · 4 донер",
+   "titleRu": "Донер из говядины",
+   "titleEn": "Beef doner",
+   "kind": "food",
+   "category": "Дөнер",
+   "unitName": "донер",
+   "units": 4,
+   "price": 8000,
+   "regularUnitPrice": 2300,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 8000
+    },
+    {
+     "units": 8,
+     "price": 15200
+    },
+    {
+     "units": 12,
+     "price": 22200
+    }
+   ],
+   "details": {
+    "packName": "Тойымды донер",
+    "packNameRu": "Сытный донер",
+    "packNameEn": "Hearty doner",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Лаваш, сиыр еті, көкөніс, үй соусы",
+     {
+      "g": "Қаптама бағаға кіреді"
+     },
+     "Сусын мен қосымша ет кірмейді"
+    ],
+    "includesRu": [
+     "Лаваш, говядина, овощи, домашний соус",
+     {
+      "g": "Упаковка входит в цену"
+     },
+     "Напиток и дополнительное мясо не входят"
+    ],
+    "includesEn": [
+     "Lavash, beef, vegetables, house sauce",
+     {
+      "g": "Packaging included in the price"
+     },
+     "Drink and extra meat not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
+    ],
+    "keywords": [
+     "шаурма",
+     "говядина"
+    ],
+    "demo": {
+     "active": 45,
+     "sold": 72
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/hearty-doner.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "rich-taste",
+   "venueSlug": "qonyr-coffee",
+   "title": "Флэт уайт · 8 кесе",
+   "titleRu": "Флэт уайт",
+   "titleEn": "Flat white",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "кесе",
+   "units": 8,
+   "price": 9600,
+   "regularUnitPrice": 1400,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 8,
+     "price": 9600
+    },
+    {
+     "units": 16,
+     "price": 18400
+    }
+   ],
+   "details": {
+    "packName": "Қанық дәм",
+    "packNameRu": "Насыщенный вкус",
+    "packNameEn": "Rich taste",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Флэт уайт 200 мл, қос эспрессо",
+     {
+      "g": "Сүтін таңдауға болады"
+     },
+     "Сироп кірмейді"
+    ],
+    "includesRu": [
+     "Флэт уайт 200 мл, двойной эспрессо",
+     {
+      "g": "Молоко можно выбрать"
+     },
+     "Сироп не входит"
+    ],
+    "includesEn": [
+     "Flat white, 200 ml, double espresso",
+     {
+      "g": "Choice of milk"
+     },
+     "Syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00"
+    ],
+    "keywords": [
+     "флэт уайт"
+    ],
+    "choices": [
+     {
+      "key": "milk",
+      "title": "Сүт",
+      "titleRu": "Молоко",
+      "titleEn": "Milk",
+      "items": [
+       "Сиыр сүті",
+       "Бадам сүті",
+       "Сұлы сүті"
+      ],
+      "itemsRu": [
+       "Коровье",
+       "Миндальное",
+       "Овсяное"
+      ],
+      "itemsEn": [
+       "Cow's milk",
+       "Almond milk",
+       "Oat milk"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 27,
+     "sold": 43
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/rich-taste.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "meat-menu",
+   "venueSlug": "shoq-grill",
+   "title": "Стейк + фри · 3 комбо",
+   "titleRu": "Стейк + фри",
+   "titleEn": "Steak + fries",
+   "kind": "food",
+   "category": "Комбо",
+   "unitName": "комбо",
+   "units": 3,
+   "price": 17400,
+   "regularUnitPrice": 6900,
+   "validDays": 60,
+   "sizes": [
+    {
+     "units": 3,
+     "price": 17400
+    },
+    {
+     "units": 6,
+     "price": 33000
+    }
+   ],
+   "details": {
+    "packName": "Ет мәзірі",
+    "packNameRu": "Мясное меню",
+    "packNameEn": "Meat menu",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Сиыр етінен стейк 200 г, фри",
+     {
+      "g": "Қуырылу дәрежесін таңдайсыз"
+     },
+     "Соус пен сусын кірмейді"
+    ],
+    "includesRu": [
+     "Говяжий стейк 200 г, картофель фри",
+     {
+      "g": "Степень прожарки на выбор"
+     },
+     "Соус и напиток не входят"
+    ],
+    "includesEn": [
+     "Beef steak, 200 g, fries",
+     {
+      "g": "Choose how it is cooked"
+     },
+     "Sauce and drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 20–25 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 12:00–00:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 20–25 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 12:00–00:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 20–25 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 12:00–00:00"
+    ],
+    "keywords": [
+     "стейк",
+     "говядина"
+    ],
+    "demo": {
+     "active": 13,
+     "sold": 21
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/meat-menu.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "slug": "light-breakfast",
+   "venueSlug": "kese-coffee",
+   "title": "Кофе + круассан · 5 комбо",
+   "titleRu": "Кофе + круассан",
+   "titleEn": "Coffee + croissant",
+   "kind": "coffee",
+   "category": "Таңғы ас",
+   "unitName": "комбо",
+   "units": 5,
+   "price": 9250,
+   "regularUnitPrice": 2200,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 9250
+    },
+    {
+     "units": 10,
+     "price": 18000
+    },
+    {
+     "units": 20,
+     "price": 34000
+    }
+   ],
+   "details": {
+    "packName": "Жеңіл таңғы ас",
+    "packNameRu": "Лёгкий завтрак",
+    "packNameEn": "Light breakfast",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Қара кофе 250 мл және круассан",
+     {
+      "g": "Круассан жылытып беріледі"
+     },
+     "Джем мен май кірмейді"
+    ],
+    "includesRu": [
+     "Чёрный кофе 250 мл и круассан",
+     {
+      "g": "Круассан подают тёплым"
+     },
+     "Джем и масло не входят"
+    ],
+    "includesEn": [
+     "Black coffee, 250 ml, and a croissant",
+     {
+      "g": "Croissant served warm"
+     },
+     "Jam and butter not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00"
+    ],
+    "keywords": [
+     "круассан",
+     "завтрак"
+    ],
+    "demo": {
+     "active": 18,
+     "sold": 29
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/light-breakfast.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "healthy-week",
+   "venueSlug": "jasyl-tabaq",
+   "title": "Тауық салаты · 5 порция",
+   "titleRu": "Салат с курицей",
+   "titleEn": "Chicken salad",
+   "kind": "food",
+   "category": "Салат",
+   "unitName": "порция",
+   "units": 5,
+   "price": 12000,
+   "regularUnitPrice": 3000,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 12000
+    },
+    {
+     "units": 10,
+     "price": 23000
+    },
+    {
+     "units": 20,
+     "price": 44000
+    }
+   ],
+   "details": {
+    "packName": "Пайдалы апта",
+    "packNameRu": "Полезная неделя",
+    "packNameEn": "Healthy week",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Тауық төсі, көкөніс, фета ірімшігі 300 г",
+     {
+      "g": "Соусын таңдауға болады"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "Куриное филе, овощи, фета 300 г",
+     {
+      "g": "Соус можно выбрать"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "Chicken breast, vegetables, feta, 300 g",
+     {
+      "g": "Choice of sauce"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–21:00"
+    ],
+    "keywords": [
+     "салат",
+     "фета"
+    ],
+    "choices": [
+     {
+      "key": "sauce",
+      "title": "Соус",
+      "titleRu": "Соус",
+      "titleEn": "Sauce",
+      "items": [
+       "Сырлы",
+       "Барбекю",
+       "Ащы",
+       "Сарымсақты"
+      ],
+      "itemsRu": [
+       "Сырный",
+       "Барбекю",
+       "Острый",
+       "Чесночный"
+      ],
+      "itemsEn": [
+       "Cheese",
+       "BBQ",
+       "Spicy",
+       "Garlic"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 33,
+     "sold": 53
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/healthy-week.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "fruity-day",
+   "venueSlug": "ushqyn-coffee",
+   "title": "Смузи · 6 стақан",
+   "titleRu": "Смузи",
+   "titleEn": "Smoothie",
+   "kind": "coffee",
+   "category": "Басқа",
+   "unitName": "стақан",
+   "units": 6,
+   "price": 9000,
+   "regularUnitPrice": 1800,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 6,
+     "price": 9000
+    },
+    {
+     "units": 12,
+     "price": 16800
+    }
+   ],
+   "details": {
+    "packName": "Жемісті күн",
+    "packNameRu": "Фруктовый день",
+    "packNameEn": "Fruity day",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Манго мен апельсин смузиі 400 мл",
+     {
+      "g": "Қант қосылмайды"
+     },
+     "Протеин кірмейді"
+    ],
+    "includesRu": [
+     "Смузи из манго и апельсина 400 мл",
+     {
+      "g": "Без добавления сахара"
+     },
+     "Протеин не входит"
+    ],
+    "includesEn": [
+     "Mango and orange smoothie, 400 ml",
+     {
+      "g": "No added sugar"
+     },
+     "Protein not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
+    ],
+    "keywords": [
+     "смузи",
+     "манго"
+    ],
+    "demo": {
+     "active": 14,
+     "sold": 22
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/fruity-day.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "warm-evening",
+   "venueSlug": "teniz-sushi",
+   "title": "Лососьті рамен · 4 порция",
+   "titleRu": "Рамен с лососем",
+   "titleEn": "Salmon ramen",
+   "kind": "food",
+   "category": "Басқа",
+   "unitName": "порция",
+   "units": 4,
+   "price": 12400,
+   "regularUnitPrice": 3700,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 12400
+    },
+    {
+     "units": 8,
+     "price": 23600
+    }
+   ],
+   "details": {
+    "packName": "Жылы кеш",
+    "packNameRu": "Тёплый вечер",
+    "packNameEn": "Warm evening",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Кеспе, лосось, жұмыртқа, сорпа 500 г",
+     {
+      "g": "Ащылығын өзіңіз таңдайсыз"
+     },
+     "Қосымша лосось кірмейді"
+    ],
+    "includesRu": [
+     "Лапша, лосось, яйцо, бульон 500 г",
+     {
+      "g": "Остроту выбираете сами"
+     },
+     "Дополнительный лосось не входит"
+    ],
+    "includesEn": [
+     "Noodles, salmon, egg, broth, 500 g",
+     {
+      "g": "You choose the spice level"
+     },
+     "Extra salmon not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "рамен",
+     "кеспе",
+     "лапша"
+    ],
+    "demo": {
+     "active": 11,
+     "sold": 18
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/warm-evening.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "silky-hair",
+   "venueSlug": "burym-studio",
+   "title": "Шаш күтімі · 3 рет",
+   "titleRu": "Уход за волосами",
+   "titleEn": "Hair treatment",
+   "kind": "hair",
+   "category": "Күтім",
+   "unitName": "рет",
+   "units": 3,
+   "price": 21000,
+   "regularUnitPrice": 9000,
+   "validDays": 180,
+   "sizes": [
+    {
+     "units": 3,
+     "price": 21000
+    },
+    {
+     "units": 6,
+     "price": 39900
+    }
+   ],
+   "details": {
+    "packName": "Жібек шаш",
+    "packNameRu": "Шёлковые волосы",
+    "packNameEn": "Silky hair",
+    "take": "алдын ала жазылу арқылы",
+    "takeRu": "по предварительной записи",
+    "takeEn": "by appointment",
+    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
+    "useRu": "Записаться на время и отсканировать QR",
+    "useEn": "Book a time, then scan the QR",
+    "includes": [
+     "Тереңнен қоректендіретін маска, жуу, кептіру",
+     {
+      "g": "Шаш түріне қарай таңдалады"
+     },
+     "Шаш қию кірмейді"
+    ],
+    "includesRu": [
+     "Глубокая питательная маска, мытьё, сушка",
+     {
+      "g": "Подбирают под тип волос"
+     },
+     "Стрижка не входит"
+    ],
+    "includesEn": [
+     "Deep nourishing mask, wash and blow-dry",
+     {
+      "g": "Matched to your hair type"
+     },
+     "Haircut not included"
+    ],
+    "about": [
+     {
+      "g": "Тәжірибелі шебер"
+     },
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 60 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Опытный мастер"
+     },
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 60 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Experienced stylist"
+     },
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 60 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
+    ],
+    "keywords": [
+     "маска",
+     "кератин",
+     "уход"
+    ],
+    "duration": "≈ 60 минут",
+    "durationRu": "≈ 60 минут",
+    "durationEn": "≈ 60 minutes",
+    "service": "мекемеде, жазылумен",
+    "serviceRu": "в салоне, по записи",
+    "serviceEn": "at the salon, by appointment",
+    "demo": {
+     "active": 10,
+     "sold": 16
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/silky-hair.webp"
+   ],
+   "promoted": false,
+   "status": "active",
+   "rules": {
+    "installment": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "slug": "for-the-road",
+   "venueSlug": "bal-nan",
+   "title": "Круассан-сэндвич · 5 дана",
+   "titleRu": "Круассан-сэндвич",
+   "titleEn": "Croissant sandwich",
+   "kind": "coffee",
+   "category": "Таңғы ас",
+   "unitName": "дана",
+   "units": 5,
+   "price": 9500,
+   "regularUnitPrice": 2300,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 5,
+     "price": 9500
+    },
+    {
+     "units": 10,
+     "price": 18000
+    }
+   ],
+   "details": {
+    "packName": "Жол азығы",
+    "packNameRu": "Завтрак в дорогу",
+    "packNameEn": "For the road",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Круассан, жұмсақ ірімшік, алма, руккола",
+     {
+      "g": "Жылытып беріледі"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "Круассан, мягкий сыр, яблоко, руккола",
+     {
+      "g": "Подают тёплым"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "Croissant, soft cheese, apple, arugula",
+     {
+      "g": "Served warm"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–20:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–20:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–20:00"
+    ],
+    "keywords": [
+     "сэндвич",
+     "круассан"
+    ],
+    "demo": {
+     "active": 16,
+     "sold": 26
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/for-the-road.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "crispy-basket",
+   "venueSlug": "qytyr-chicken",
+   "title": "Қытырлақ тауық · 4 порция",
+   "titleRu": "Хрустящая курица",
+   "titleEn": "Crispy chicken",
+   "kind": "food",
+   "category": "Тауық",
+   "unitName": "порция",
+   "units": 4,
+   "price": 9800,
+   "regularUnitPrice": 2900,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 9800
+    },
+    {
+     "units": 8,
+     "price": 18800
+    }
+   ],
+   "details": {
+    "packName": "Қытырлақ себет",
+    "packNameRu": "Хрустящая корзинка",
+    "packNameEn": "Crispy basket",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Қытырлақ тауық кесектері 300 г, бір соус",
+     {
+      "g": "Соусын таңдауға болады"
+     },
+     "Гарнир мен сусын кірмейді"
+    ],
+    "includesRu": [
+     "Хрустящие кусочки курицы 300 г, один соус",
+     {
+      "g": "Соус можно выбрать"
+     },
+     "Гарнир и напиток не входят"
+    ],
+    "includesEn": [
+     "Crispy chicken pieces, 300 g, one sauce",
+     {
+      "g": "Choice of sauce"
+     },
+     "Side and drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
+    ],
+    "keywords": [
+     "тауық",
+     "курица"
+    ],
+    "choices": [
+     {
+      "key": "sauce",
+      "title": "Соус",
+      "titleRu": "Соус",
+      "titleEn": "Sauce",
+      "items": [
+       "Сырлы",
+       "Барбекю",
+       "Ащы",
+       "Сарымсақты"
+      ],
+      "itemsRu": [
+       "Сырный",
+       "Барбекю",
+       "Острый",
+       "Чесночный"
+      ],
+      "itemsEn": [
+       "Cheese",
+       "BBQ",
+       "Spicy",
+       "Garlic"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 17,
+     "sold": 27
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/crispy-basket.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "one-sip",
+   "venueSlug": "qonyr-coffee",
+   "title": "Эспрессо · 15 кесе",
+   "titleRu": "Эспрессо",
+   "titleEn": "Espresso",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "кесе",
+   "units": 15,
+   "price": 9900,
+   "regularUnitPrice": 800,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 15,
+     "price": 9900
+    },
+    {
+     "units": 30,
+     "price": 18900
+    }
+   ],
+   "details": {
+    "packName": "Бір жұтым",
+    "packNameRu": "Один глоток",
+    "packNameEn": "One sip",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Эспрессо 30 мл",
+     {
+      "g": "Бір стақан су тегін"
+     },
+     "Десерт кірмейді"
+    ],
+    "includesRu": [
+     "Эспрессо 30 мл",
+     {
+      "g": "Стакан воды бесплатно"
+     },
+     "Десерт не входит"
+    ],
+    "includesEn": [
+     "Espresso, 30 ml",
+     {
+      "g": "Glass of water free"
+     },
+     "Dessert not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00"
+    ],
+    "keywords": [
+     "эспрессо"
+    ],
+    "demo": {
+     "active": 12,
+     "sold": 19
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/one-sip.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "sweet-breakfast",
+   "venueSlug": "erte-cafe",
+   "title": "Жидекті вафли · 4 порция",
+   "titleRu": "Вафли с ягодами",
+   "titleEn": "Berry waffles",
+   "kind": "food",
+   "category": "Таңғы ас",
+   "unitName": "порция",
+   "units": 4,
+   "price": 8200,
+   "regularUnitPrice": 2400,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 8200
+    },
+    {
+     "units": 8,
+     "price": 15600
+    }
+   ],
+   "details": {
+    "packName": "Тәтті таңғы ас",
+    "packNameRu": "Сладкий завтрак",
+    "packNameEn": "Sweet breakfast",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Вафли, көкжидек, құлпынай, май",
+     {
+      "g": "Шәрбаты бағаға кіреді"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "Вафли, голубика, клубника, масло",
+     {
+      "g": "Сироп входит в цену"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "Waffles, blueberries, strawberries, butter",
+     {
+      "g": "Syrup included in the price"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 07:30–18:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 07:30–18:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 07:30–18:00"
+    ],
+    "keywords": [
+     "вафли",
+     "завтрак"
+    ],
+    "demo": {
+     "active": 15,
+     "sold": 24
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/sweet-breakfast.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "taste-of-italy",
+   "venueSlug": "domalaq-pizza",
+   "title": "Фунги паста · 4 порция",
+   "titleRu": "Паста фунги",
+   "titleEn": "Funghi pasta",
+   "kind": "food",
+   "category": "Басқа",
+   "unitName": "порция",
+   "units": 4,
+   "price": 11600,
+   "regularUnitPrice": 3400,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 11600
+    },
+    {
+     "units": 8,
+     "price": 22400
+    }
+   ],
+   "details": {
+    "packName": "Италия дәмі",
+    "packNameRu": "Вкус Италии",
+    "packNameEn": "Taste of Italy",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Паста, саңырауқұлақ, пармезан 320 г",
+     {
+      "g": "Нан тегін беріледі"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "Паста, грибы, пармезан 320 г",
+     {
+      "g": "Хлеб бесплатно"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "Pasta, mushrooms, parmesan, 320 g",
+     {
+      "g": "Bread free of charge"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "паста",
+     "грибы",
+     "саңырауқұлақ"
+    ],
+    "demo": {
+     "active": 8,
+     "sold": 13
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/taste-of-italy.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "bright-day",
+   "venueSlug": "qonyr-coffee",
+   "title": "Айс американо · 10 стақан",
+   "titleRu": "Айс американо",
+   "titleEn": "Iced americano",
+   "kind": "coffee",
+   "category": "Кофе",
+   "unitName": "стақан",
+   "units": 10,
+   "price": 10500,
+   "regularUnitPrice": 1200,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 10,
+     "price": 10500
+    },
+    {
+     "units": 20,
+     "price": 20000
+    }
+   ],
+   "details": {
+    "packName": "Сергек күн",
+    "packNameRu": "Бодрый день",
+    "packNameEn": "Bright day",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Мұзды американо 400 мл",
+     {
+      "g": "Өзіңізбен алып кетуге болады"
+     },
+     "Сироп кірмейді"
+    ],
+    "includesRu": [
+     "Американо со льдом 400 мл",
+     {
+      "g": "Можно взять с собой"
+     },
+     "Сироп не входит"
+    ],
+    "includesEn": [
+     "Iced americano, 400 ml",
+     {
+      "g": "Takeout available"
+     },
+     "Syrup not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00"
+    ],
+    "keywords": [
+     "айс",
+     "мұзды"
+    ],
+    "demo": {
+     "active": 9,
+     "sold": 14
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/bright-day.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "perfect-shave",
+   "venueSlug": "ustara-barber",
+   "title": "Ұстарамен қырыну · 4 рет",
+   "titleRu": "Влажное бритьё",
+   "titleEn": "Straight razor shave",
+   "kind": "hair",
+   "category": "Сақал",
+   "unitName": "рет",
+   "units": 4,
+   "price": 13200,
+   "regularUnitPrice": 4000,
+   "validDays": 120,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 13200
+    },
+    {
+     "units": 8,
+     "price": 24800
+    }
+   ],
+   "details": {
+    "packName": "Мінсіз қырыну",
+    "packNameRu": "Идеальное бритьё",
+    "packNameEn": "Perfect shave",
+    "take": "алдын ала жазылу арқылы",
+    "takeRu": "по предварительной записи",
+    "takeEn": "by appointment",
+    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
+    "useRu": "Записаться на время и отсканировать QR",
+    "useEn": "Book a time, then scan the QR",
+    "includes": [
+     "Ұстарамен толық қырыну",
+     {
+      "g": "Ыстық сүлгі мен күтім кремі кіреді"
+     },
+     "Сақалға пішін беру кірмейді"
+    ],
+    "includesRu": [
+     "Полное бритьё опасной бритвой",
+     {
+      "g": "Горячее полотенце и крем входят"
+     },
+     "Моделирование бороды не входит"
+    ],
+    "includesEn": [
+     "Full shave with a straight razor",
+     {
+      "g": "Hot towel and aftercare cream included"
+     },
+     "Beard shaping not included"
+    ],
+    "about": [
+     {
+      "g": "Тәжірибелі шебер"
+     },
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 40 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Опытный мастер"
+     },
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 40 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Experienced stylist"
+     },
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 40 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
+    ],
+    "keywords": [
+     "барбер",
+     "қырыну"
+    ],
+    "duration": "≈ 40 минут",
+    "durationRu": "≈ 40 минут",
+    "durationEn": "≈ 40 minutes",
+    "service": "мекемеде, жазылумен",
+    "serviceRu": "в салоне, по записи",
+    "serviceEn": "at the salon, by appointment",
+    "demo": {
+     "active": 5,
+     "sold": 8
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/perfect-shave.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "movie-night",
+   "venueSlug": "qytyr-chicken",
+   "title": "Стрипс + фри · 4 комбо",
+   "titleRu": "Стрипсы + фри",
+   "titleEn": "Strips + fries",
+   "kind": "food",
+   "category": "Комбо",
+   "unitName": "комбо",
+   "units": 4,
+   "price": 9200,
+   "regularUnitPrice": 2800,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 9200
+    },
+    {
+     "units": 8,
+     "price": 17600
+    }
+   ],
+   "details": {
+    "packName": "Кино кеші",
+    "packNameRu": "Вечер кино",
+    "packNameEn": "Movie night",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "5 стрипс, орташа фри, бір соус",
+     {
+      "g": "Соусын таңдауға болады"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "5 стрипсов, средний фри, один соус",
+     {
+      "g": "Соус можно выбрать"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "5 strips, medium fries, one sauce",
+     {
+      "g": "Choice of sauce"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
+    ],
+    "keywords": [
+     "стрипс",
+     "фри"
+    ],
+    "choices": [
+     {
+      "key": "sauce",
+      "title": "Соус",
+      "titleRu": "Соус",
+      "titleEn": "Sauce",
+      "items": [
+       "Сырлы",
+       "Барбекю",
+       "Ащы",
+       "Сарымсақты"
+      ],
+      "itemsRu": [
+       "Сырный",
+       "Барбекю",
+       "Острый",
+       "Чесночный"
+      ],
+      "itemsEn": [
+       "Cheese",
+       "BBQ",
+       "Spicy",
+       "Garlic"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 6,
+     "sold": 10
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/movie-night.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "thirst-quencher",
+   "venueSlug": "ushqyn-coffee",
+   "title": "Үй лимонады · 8 стақан",
+   "titleRu": "Лимонад",
+   "titleEn": "Homemade lemonade",
+   "kind": "coffee",
+   "category": "Басқа",
+   "unitName": "стақан",
+   "units": 8,
+   "price": 8800,
+   "regularUnitPrice": 1400,
+   "validDays": 30,
+   "sizes": [
+    {
+     "units": 8,
+     "price": 8800
+    },
+    {
+     "units": 16,
+     "price": 16800
+    }
+   ],
+   "details": {
+    "packName": "Шөлбасар",
+    "packNameRu": "Утоли жажду",
+    "packNameEn": "Thirst quencher",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Лимон мен жалбыз қосылған лимонад 400 мл",
+     {
+      "g": "Күн сайын жаңадан жасалады"
+     },
+     "Қосымша жеміс кірмейді"
+    ],
+    "includesRu": [
+     "Лимонад с лимоном и мятой 400 мл",
+     {
+      "g": "Готовят каждый день"
+     },
+     "Дополнительные фрукты не входят"
+    ],
+    "includesEn": [
+     "Lemon and mint lemonade, 400 ml",
+     {
+      "g": "Made fresh every day"
+     },
+     "Extra fruit not included"
+    ],
+    "about": [
+     {
+      "g": "Күн сайын жаңа"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Каждый день свежее"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Fresh every day"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
+    ],
+    "keywords": [
+     "лимонад"
+    ],
+    "demo": {
+     "active": 7,
+     "sold": 11
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/thirst-quencher.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "asian-evening",
+   "venueSlug": "teniz-sushi",
+   "title": "Дамплинг · 4 порция",
+   "titleRu": "Дамплинги",
+   "titleEn": "Dumplings",
+   "kind": "food",
+   "category": "Басқа",
+   "unitName": "порция",
+   "units": 4,
+   "price": 9000,
+   "regularUnitPrice": 2600,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 4,
+     "price": 9000
+    },
+    {
+     "units": 8,
+     "price": 17200
+    }
+   ],
+   "details": {
+    "packName": "Азия кеші",
+    "packNameRu": "Азиатский вечер",
+    "packNameEn": "Asian evening",
+    "take": "мекемеде немесе алып кету",
+    "takeRu": "в заведении или с собой",
+    "takeEn": "dine in or takeout",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "10 дамплинг, тауық етімен",
+     {
+      "g": "Соя тұздығы бағаға кіреді"
+     },
+     "Сусын кірмейді"
+    ],
+    "includesRu": [
+     "10 дамплингов с курицей",
+     {
+      "g": "Соевый соус входит в цену"
+     },
+     "Напиток не входит"
+    ],
+    "includesEn": [
+     "10 chicken dumplings",
+     {
+      "g": "Soy sauce included in the price"
+     },
+     "Drink not included"
+    ],
+    "about": [
+     {
+      "g": "Тапсырыспен дайындалады"
+     },
+     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Готовят под заказ"
+     },
+     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Made to order"
+     },
+     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
+    ],
+    "keywords": [
+     "пельмени",
+     "тұшпара",
+     "азия"
+    ],
+    "demo": {
+     "active": 24,
+     "sold": 38
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/asian-evening.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  },
+  {
+   "slug": "over-tea",
+   "venueSlug": "ushqyn-coffee",
+   "title": "Шай · 10 кесе",
+   "titleRu": "Чай",
+   "titleEn": "Tea",
+   "kind": "coffee",
+   "category": "Шай",
+   "unitName": "кесе",
+   "units": 10,
+   "price": 7600,
+   "regularUnitPrice": 900,
+   "validDays": 45,
+   "sizes": [
+    {
+     "units": 10,
+     "price": 7600
+    },
+    {
+     "units": 20,
+     "price": 14600
+    }
+   ],
+   "details": {
+    "packName": "Шай үстінде",
+    "packNameRu": "За чаем",
+    "packNameEn": "Over tea",
+    "take": "алып кету немесе орында",
+    "takeRu": "с собой или на месте",
+    "takeEn": "takeout or dine in",
+    "use": "Кассадағы QR-ды сканерлеу",
+    "useRu": "Отсканировать QR на кассе",
+    "useEn": "Scan the QR at the counter",
+    "includes": [
+     "Қара не көк шай, шәйнегімен 400 мл",
+     {
+      "g": "Ыстық су тегін құйылады"
+     },
+     "Сүт пен тәтті кірмейді"
+    ],
+    "includesRu": [
+     "Чёрный или зелёный чай, чайник 400 мл",
+     {
+      "g": "Кипяток доливают бесплатно"
+     },
+     "Молоко и сладости не входят"
+    ],
+    "includesEn": [
+     "Black or green tea, 400 ml pot",
+     {
+      "g": "Free hot water refills"
+     },
+     "Milk and sweets not included"
+    ],
+    "about": [
+     {
+      "g": "Күн сайын жаңа"
+     },
+     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
+    ],
+    "aboutRu": [
+     {
+      "g": "Каждый день свежее"
+     },
+     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
+    ],
+    "aboutEn": [
+     {
+      "g": "Fresh every day"
+     },
+     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
+    ],
+    "keywords": [
+     "шай",
+     "чай"
+    ],
+    "choices": [
+     {
+      "key": "tea",
+      "title": "Шай",
+      "titleRu": "Чай",
+      "titleEn": "Tea",
+      "items": [
+       "Қара",
+       "Көк"
+      ],
+      "itemsRu": [
+       "Чёрный",
+       "Зелёный"
+      ],
+      "itemsEn": [
+       "Black",
+       "Green"
+      ]
+     }
+    ],
+    "demo": {
+     "active": 3,
+     "sold": 5
+    }
+   },
+   "photos": [
+    "https://medeo-site.vercel.app/demo/over-tea.webp"
+   ],
+   "promoted": false,
+   "status": "active"
+  }
+ ]
+}

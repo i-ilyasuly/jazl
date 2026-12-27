@@ -139,7 +139,7 @@ d("Ағылшын тілі: сервер", () => {
   });
   it("бастапқы каталогта ағылшынша атау бар", async () => {
     const { readFileSync } = await import("node:fs");
-    const seed = JSON.parse(readFileSync(new globalThis.URL("../seed/catalog.json", import.meta.url), "utf8")) as { offers: { slug: string; titleEn?: string }[] };
+    const seed = JSON.parse(readFileSync(new globalThis.URL("./fixtures/catalog.json", import.meta.url), "utf8")) as { offers: { slug: string; titleEn?: string }[] };
     expect(seed.offers.every((o) => typeof o.titleEn === "string" && /^[\x20-\x7e]+$/.test(o.titleEn))).toBe(true);
   });
   it("бар ұсыныстардың ағылшынша атауы: каталогта бар; fill-title-en.sql тек бос өрісті толтырады", async () => {

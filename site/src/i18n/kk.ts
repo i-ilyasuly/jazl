@@ -1,7 +1,7 @@
 // Қазақша мәтіндер — Figma «Medeo · Басты бет · Қазақша» (10:417, мобиль 28:736) мәтінінен алынған.
 // Орысшасы — ru.ts (Figma 42:826 / 42:1550). Екі файлдың құрылымы бірдей (Dict түрі).
 // Figma-да жоқ, жаңа жазылған (Патша растауы керек): сұрақтардың 2–6 жауаптары, үнем есебінің тағам/шаштараз бағалары,
-// «ақылы / тегін» сөйлемі. Figma-дан ауытқу: Bahandi → Dämdi Doner (нақты желі атауы қолданылмайды).
+// «ақылы / тегін» сөйлемі. Figma-дан ауытқу: мекеме атаулары — ойдан алынған үлгілер (backend/seed/demo.json), нақты желі атауы қолданылмайды.
 
 export const kk = {
   lang: "kk",
@@ -28,15 +28,15 @@ export const kk = {
     scan: "Телефон камерасымен сканерлеңіз",
   },
   pass: {
-    backVenue: "Dämdi Doner",
-    backTitle: "Түскі комбо",
-    venue: "Qala Coffee",
-    title: "Таңғы американо",
+    backVenue: "Köshe Doner",
+    backTitle: "Түскі донер",
+    venue: "Tolqyn Coffee",
+    title: "Таңғы кофе",
     left: "7 / 10 қалды",
-    price: "10 000 ₸",
+    price: "11 000 ₸",
     old: "13 000 ₸",
     valid: "30 күн жарамды",
-    discount: "23%",
+    discount: "15%",
   },
   steps: {
     title: "Үш қадам, кезек жоқ",
@@ -51,10 +51,10 @@ export const kk = {
     title: "Қазір сұранысы жоғары",
     note: "Баға теңгемен, барлық салықтарды қоса. Қосымша комиссия жоқ.",
     items: [
-      { venue: "Dämdi Doner", title: "Түскі комбо", price: "12 500 ₸", units: "5 рет", off: "20%", tone: "peach" },
-      { venue: "Qala Coffee", title: "Таңғы американо", price: "10 000 ₸", units: "10 кесе", off: "23%", tone: "ice" },
-      { venue: "Qala Barber", title: "Ерлерге шаш қию", price: "16 000 ₸", units: "4 рет", off: "20%", tone: "lilac" },
-      { venue: "Dämdi Doner", title: "Тойымды", price: "6 000 ₸", units: "4 дана", off: "25%", tone: "lime" },
+      { venue: "Köshe Doner", title: "Түскі донер", price: "8 000 ₸", units: "5 донер", off: "16%", tone: "peach" },
+      { venue: "Tolqyn Coffee", title: "Таңғы кофе", price: "11 000 ₸", units: "10 кесе", off: "15%", tone: "ice" },
+      { venue: "Qaishy Barber", title: "Үнемі ұқыпты", price: "16 000 ₸", units: "4 рет", off: "20%", tone: "lilac" },
+      { venue: "Domalaq Pizza", title: "Жұма пиццасы", price: "14 400 ₸", units: "4 пицца", off: "20%", tone: "lime" },
     ],
   },
   savings: {
@@ -91,9 +91,9 @@ export const kk = {
     countTpl: "{n} пікір бойынша орташа баға",
     all: "Барлық пікірлер",
     items: [
-      { cat: "Шаштараз", text: "Шебері керемет, жазылу оңай.", who: "Дана Т.", venue: "Qala Barber", tone: "lilac" },
-      { cat: "Тағамдар", text: "Түскі комбоны аптасына үш рет аламын. Қанша қалғаны телефонда көрініп тұрады.", who: "Ерлан Ж.", venue: "Dämdi Doner", tone: "peach" },
-      { cat: "Кофе", text: "Таңертең кезексіз кофе аламын, айына үш мыңдай теңге үнемдеймін.", who: "Айгерім С.", venue: "Qala Coffee", tone: "paper" },
+      { cat: "Шаштараз", text: "Шебері керемет, жазылу оңай.", who: "Дана Т.", venue: "Qaishy Barber", tone: "lilac" },
+      { cat: "Тағамдар", text: "Түскі донерді аптасына үш рет аламын. Қанша қалғаны телефонда көрініп тұрады.", who: "Ерлан Ж.", venue: "Köshe Doner", tone: "peach" },
+      { cat: "Кофе", text: "Таңертең кезексіз кофе аламын, айына үш мыңдай теңге үнемдеймін.", who: "Айгерім С.", venue: "Tolqyn Coffee", tone: "paper" },
     ],
   },
   partners: {
