@@ -170,7 +170,8 @@ export function Banners({ k }: { k: number }) {
   const { t } = useT();
   const reduce = useReducedMotion();
   const { width, fontScale } = useWindowDimensions();
-  const H = sc(SLIDE_H + Math.max(0, Math.min(fontScale, 1.4) - 1) * 70, k);
+  const fs = Math.min(Math.max(fontScale, 1), 1.4); // мәтіннің ең үлкен ұлғаюы — 1,4 (ui/Text)
+  const H = sc(SLIDE_H + (fs - 1) * 70, k);
   const W = sc(SLIDE_W, k), G = sc(GAP, k), PAD = sc(16, k);
   const list = useRef<FlatList<Slide>>(null);
   const [i, setI] = useState(0);
@@ -179,7 +180,7 @@ export function Banners({ k }: { k: number }) {
   const how = { title: t('Қалай жұмыс істейді?'), steps: [t('Пакет аласыз'), t('Сканерлейсіз'), t('Қалғаны сізде')] };
   const gift = { title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу') };
   const slides: Slide[] = [
-    { key: 'save', label: `${save.title}. ${save.sub}. ${save.cta}`, bg: fixed.black, body: <SaveSlide {...save} k={k} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'save', label: `${save.title}. ${save.sub}. ${save.cta}`, bg: fixed.black, body: <SaveSlide {...save} k={k} fs={fs} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
     { key: 'how', label: `${how.title} ${how.steps.join('. ')}`, bg: c.banner, body: <HowSlide {...how} k={k} />, go: () => router.push('/how') },
     ...(giftsOn ? [{ key: 'gift', label: `${gift.title}. ${gift.cta}`, bg: c.success, body: <GiftSlide {...gift} k={k} />, go: () => router.push('/gift') } satisfies Slide] : []),
   ];
@@ -229,15 +230,16 @@ function Cta({ label, bg, ink, k }: { label: string; bg: string; ink: string; k:
   );
 }
 
+// Қаріп үлкейсе, қосымша жол да кеңейеді: қайтару ережесі екі жолға толық сыяды, «…» болып кесілмейді.
 // «Болат»: ою суретінің сол жағы мен үсті күңгірттеліп салынған (b_steel.webp), сондықтан мәтін оюдың үстінде де оқылады
-function SaveSlide({ title, sub, cta, k }: { title: string; sub: string; cta: string; k: number }) {
+function SaveSlide({ title, sub, cta, k, fs }: { title: string; sub: string; cta: string; k: number; fs: number }) {
   const { c } = useTheme();
   return (
     <>
       <Image source={require('../../assets/tiles/b_steel.webp')} style={[s.steel, { width: sc(208, k) }]} contentFit="cover" />
       <View style={{ flex: 1, paddingHorizontal: sc(18, k), paddingTop: sc(14, k), paddingBottom: sc(12, k) }}>
         <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: fixed.white }}>{title}</Text>
-        <Text exact size={13} lineHeight={16} numberOfLines={2} style={{ color: fixed.steelSub, width: sc(206, k), marginTop: sc(3, k) }}>{sub}</Text>
+        <Text exact size={13} lineHeight={16} numberOfLines={2} style={{ color: fixed.steelSub, width: sc(Math.min(206 * fs, 284), k), marginTop: sc(3, k) }}>{sub}</Text>
         <View style={{ flex: 1 }} />
         <Cta label={cta} bg={fixed.white} ink={fixed.black} k={k} />
       </View>

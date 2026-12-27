@@ -39,6 +39,8 @@ it('басқанда: Болат — үнемі көбі алдымен тұрғ
 it('жүйелік қаріп үлкен болса, слайд биіктейді — мәтіндер бір-біріне шықпайды', async () => {
   mockFont = 1.4; await show();
   for (const k of keys()) expect(StyleSheet.flatten(screen.getByTestId(k).props.style).height).toBe(148);
+  // қайтару туралы жол да кеңейеді (206 → 284): 1,4 есе қаріпте үш тілде де екі жолға сыяды, кесілмейді
+  expect(StyleSheet.flatten(screen.getAllByText('Қолданбаған пакетті 14 күн ішінде қайтара аласыз')[0].props.style).width).toBe(284);
 });
 
 it('сыйлау қосылса, «Сыйлық» үшінші болып шығады', async () => {
