@@ -6,8 +6,7 @@ import { StyleSheet } from 'react-native';
 import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { allOff, allOn } from '@/lib/features.testutil';
-import { ThemeProvider } from '@/theme/ThemeProvider';
-import { fixed } from '@/theme/tokens';
+import { DarkScope, ThemeProvider } from '@/theme/ThemeProvider';
 import { Banners } from './parts';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -22,10 +21,23 @@ beforeEach(() => { mockFont = 1; allOff(); jest.mocked(router.push).mockClear();
 it('екі слайд: бірінші — Болат, екінші — қалай жұмыс істейді; карта жоқ', async () => {
   await show();
   expect(keys()).toEqual(['banner-save', 'banner-how']);
-  expect(StyleSheet.flatten(screen.getByTestId('banner-save').props.style)).toMatchObject({ width: 320, height: 120, backgroundColor: fixed.black });
+  expect(StyleSheet.flatten(screen.getByTestId('banner-save').props.style)).toMatchObject({ width: 320, height: 120, backgroundColor: '#FFFFFF' });
   expect(screen.getByTestId('banner-save').props.accessibilityLabel).toBe('Бірден алсаңыз, арзанырақ. Қолданбаған пакетті 14 күн ішінде қайтара аласыз. Ұсыныстарды көру');
   expect(screen.getByTestId('banner-how').props.accessibilityLabel).toBe('Қалай жұмыс істейді? Пакет аласыз. Сканерлейсіз. Қалғаны сізде');
   expect(screen.queryByText(/%/)).toBeNull(); // қолмен жазылған пайыз жоқ
+});
+
+it('Болат жарық режимде ақ, түнгі режимде қара; жазуы мен батырмасы да соған сай ауысады', async () => {
+  const look = () => ({
+    bg: StyleSheet.flatten(screen.getByTestId('banner-save').props.style).backgroundColor,
+    title: StyleSheet.flatten(screen.getAllByText('Бірден алсаңыз, арзанырақ')[0].props.style).color,
+    cta: StyleSheet.flatten(screen.getAllByText(/Ұсыныстарды көру/)[0].props.style).color,
+  });
+  const day = await show();
+  expect(look()).toEqual({ bg: '#FFFFFF', title: '#111111', cta: '#FFFFFF' });
+  await day.unmount();
+  await render(<ThemeProvider><LangProvider initial="kk"><DarkScope><Banners k={1} /></DarkScope></LangProvider></ThemeProvider>);
+  expect(look()).toEqual({ bg: '#000000', title: '#F4F4F5', cta: '#0B0B0C' });
 });
 
 it('басқанда: Болат — үнемі көбі алдымен тұрған іздеу, екіншісі — «Қалай жұмыс істейді» беті', async () => {

@@ -9,7 +9,7 @@
 //   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Сақина түсі қалған уақытқа қарай (Патша, 2026-12-25): 7 күннен көп — жасыл,
 //   4–7 күн — сары, ≤ 3 күн — қызыл (чип те dangerSoft, «N күн қалды» dDanger). Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
 // • Banners — ауыспалы блок: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 16, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
-//   Мазмұны (Патша, 2026-12-27): 1) «Болат» — қара блок, жарық түскен ою (дүкен суреттерінің стилі), екі режимде бірдей, түнде жіңішке жиегі бар → іздеу, үнемі көбі алдымен;
+//   Мазмұны (Патша, 2026-12-27): 1) «Болат» — жарық түскен ою (дүкен суреттерінің стилі): жарық режимде ақ, түнгі режимде қара, жіңішке жиегімен → іздеу, үнемі көбі алдымен;
 //   2) «Қалай жұмыс істейді?» — үш қадам, үшіншісі PackRings сақинасының өзі → /how; 3) «Сыйлық» — тек gifts қосулы болса: success, мәтіні dOnAccent, түймесі ақ.
 //   Пайыз қолмен жазылмайды: жеңілдік әр карточкада нақты тұр. Жүйелік қаріп үлкейсе, слайд та биіктейді (мәтіндер бір-біріне шықпайды).
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
@@ -180,7 +180,7 @@ export function Banners({ k }: { k: number }) {
   const how = { title: t('Қалай жұмыс істейді?'), steps: [t('Пакет аласыз'), t('Сканерлейсіз'), t('Қалғаны сізде')] };
   const gift = { title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу') };
   const slides: Slide[] = [
-    { key: 'save', label: `${save.title}. ${save.sub}. ${save.cta}`, bg: fixed.black, body: <SaveSlide {...save} k={k} fs={fs} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'save', label: `${save.title}. ${save.sub}. ${save.cta}`, bg: c.steel, body: <SaveSlide {...save} k={k} fs={fs} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
     { key: 'how', label: `${how.title} ${how.steps.join('. ')}`, bg: c.banner, body: <HowSlide {...how} k={k} />, go: () => router.push('/how') },
     ...(giftsOn ? [{ key: 'gift', label: `${gift.title}. ${gift.cta}`, bg: c.success, body: <GiftSlide {...gift} k={k} />, go: () => router.push('/gift') } satisfies Slide] : []),
   ];
@@ -231,17 +231,18 @@ function Cta({ label, bg, ink, k }: { label: string; bg: string; ink: string; k:
 }
 
 // Қаріп үлкейсе, қосымша жол да кеңейеді: қайтару ережесі екі жолға толық сыяды, «…» болып кесілмейді.
-// «Болат»: ою суретінің сол жағы мен үсті күңгірттеліп салынған (b_steel.webp), сондықтан мәтін оюдың үстінде де оқылады
+// «Болат»: ою суретінің сол жағы мен үсті фонға сіңіріліп салынған (b_steel_*.webp), сондықтан мәтін оюдың үстінде де оқылады
+const STEEL = { light: require('../../assets/tiles/b_steel_light.webp'), dark: require('../../assets/tiles/b_steel_dark.webp') };
 function SaveSlide({ title, sub, cta, k, fs }: { title: string; sub: string; cta: string; k: number; fs: number }) {
-  const { c } = useTheme();
+  const { c, scheme } = useTheme();
   return (
     <>
-      <Image source={require('../../assets/tiles/b_steel.webp')} style={[s.steel, { width: sc(208, k) }]} contentFit="cover" />
+      <Image source={scheme === 'dark' ? STEEL.dark : STEEL.light} style={[s.steel, { width: sc(208, k) }]} contentFit="cover" />
       <View style={{ flex: 1, paddingHorizontal: sc(18, k), paddingTop: sc(14, k), paddingBottom: sc(12, k) }}>
-        <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: fixed.white }}>{title}</Text>
-        <Text exact size={13} lineHeight={16} numberOfLines={2} style={{ color: fixed.steelSub, width: sc(Math.min(206 * fs, 284), k), marginTop: sc(3, k) }}>{sub}</Text>
+        <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color="ink">{title}</Text>
+        <Text exact size={13} lineHeight={16} numberOfLines={2} color="steelSub" style={{ width: sc(Math.min(206 * fs, 284), k), marginTop: sc(3, k) }}>{sub}</Text>
         <View style={{ flex: 1 }} />
-        <Cta label={cta} bg={fixed.white} ink={fixed.black} k={k} />
+        <Cta label={cta} bg={c.accent} ink={c.dOnAccent} k={k} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: sc(16, k), borderWidth: 1, borderColor: c.steelEdge }]} />
     </>
