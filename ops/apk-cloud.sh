@@ -243,6 +243,7 @@ ensure_maps_key() {
 }
 
 # ── Жинау ортасы: дайын Docker бейнесі (Android SDK, NDK, JDK 17, Node 22, Gradle) ──
+. "$ROOT/ops/lib/ar-image.sh"
 BUILDER_IMG=""
 builder_img_name() {
   local hash
@@ -250,11 +251,14 @@ builder_img_name() {
   BUILDER_IMG="${REGION}-docker.pkg.dev/${PROJECT}/${AR_REPO}/medeo-apk-builder:${hash}"
 }
 ensure_builder_image() {
-  local force_rebuild="${1:-0}" bid="" mt rc
+  local force_rebuild="${1:-0}" bid="" mt rc state=0
   builder_img_name
-  if [ "$force_rebuild" != 1 ] && gcloud artifacts docker images describe "$BUILDER_IMG" >/dev/null 2>&1; then
-    say "✓ Жинау ортасы дайын (${BUILDER_IMG##*:})"
-    return 0
+  if [ "$force_rebuild" != 1 ]; then
+    ar_image_state "$BUILDER_IMG" || state=$?
+    case "$state" in
+      0) say "✓ Жинау ортасы дайын (${BUILDER_IMG##*:})"; return 0 ;;
+      2) say "ℹ Жинау ортасын тексеру мүмкін болмады (код ${AR_CODE}): бұрын жиналғаны пайдаланылады"; return 0 ;;
+    esac
   fi
   gcloud services enable cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com --quiet >/dev/null 2>&1 \
     || warn "Cloud Build / Artifact Registry API-ларын қосу тексерілмеді"
@@ -410,7 +414,7 @@ if [ "$CMD" = doctor ]; then
   done
   if gcloud secrets versions access latest --secret "$MAPS_SECRET" >/dev/null 2>&1; then ok "Google Maps кілті бар"; else bad "Google Maps кілті жоқ — картасыз жиналады"; fi
   builder_img_name
-  gcloud artifacts docker images describe "$BUILDER_IMG" >/dev/null 2>&1 && ok "Жинау ортасы дайын (${BUILDER_IMG##*:})" || bad "Жинау ортасы әлі жоқ (бірінші жинауда ~6–12 мин дайындалады)"
+  if ar_image_state "$BUILDER_IMG"; then ok "Жинау ортасы дайын (${BUILDER_IMG##*:})"; elif [ "$AR_CODE" = 404 ]; then bad "Жинау ортасы әлі жоқ (бірінші жинауда ~6–12 мин дайындалады)"; else bad "Жинау ортасы тексерілмеді (код ${AR_CODE})"; fi
   say "Соңғы APK жинаулары:"
   gcloud builds list --limit=30 --format=json 2>/dev/null \
     | jq -r '[.[]? | select((.tags // []) | index("medeo-apk"))][:5][] | "  \(.createTime[0:16]) · \(.status) · \(.id)"' 2>/dev/null || true

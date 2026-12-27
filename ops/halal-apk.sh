@@ -59,12 +59,19 @@ ONGOING="$(gcloud builds list --ongoing --filter="tags=halal-apk" --format='valu
 # ── Жинау ортасы (Medeo-ның Dockerfile-ы, momyn-t1 ішінде бір рет) ──
 HASH="$(cat "$ROOT/ops/apk-builder/Dockerfile" "$ROOT/ops/apk-builder/maven-mirror.init.gradle" | sha256sum | cut -c1-12)"
 IMG="${REGION}-docker.pkg.dev/${PROJECT}/halal-apk/builder:${HASH}"
-if ! gcloud artifacts docker images describe "$IMG" >/dev/null 2>&1; then
+. "$ROOT/ops/lib/ar-image.sh"
+IMG_STATE=0; ar_image_state "$IMG" || IMG_STATE=$?
+if [ "$IMG_STATE" -eq 0 ]; then
+  say "✓ Жинау ортасы дайын, қайта жиналмайды"
+elif [ "$IMG_STATE" -eq 2 ]; then
+  say "ℹ Жинау ортасын тексеру мүмкін болмады (код ${AR_CODE}): бұрын жиналғаны пайдаланылады"
+else
   gcloud artifacts repositories describe halal-apk --location="$REGION" >/dev/null 2>&1 \
     || gcloud artifacts repositories create halal-apk --repository-format=docker --location="$REGION" --quiet >/dev/null 2>"$WORK/err" || need_setup
-  say "▶ Жинау ортасы дайындалуда (тек алғаш рет, 6–12 мин)…"
+  say "▶ Жинау ортасы әлі жоқ, дайындалуда (6–12 мин). Бір рет қана: келесі жолы дайыны алынады…"
   gcloud builds submit "$ROOT/ops/apk-builder" --config="$ROOT/ops/apk-builder/cloudbuild.yaml" --substitutions="_IMG=${IMG}" \
     --machine-type=e2-highcpu-8 --quiet --suppress-logs >/dev/null 2>"$WORK/err" || { tail -n 5 "$WORK/err"; die "Жинау ортасы дайындалмады"; }
+  ar_image_state "$IMG" || say "⚠️ Жинау ортасы сақталмаған сияқты (код ${AR_CODE}): келесі жолы қайта жиналуы мүмкін"
 fi
 
 TAG="${SHA}-$(date +%s)"
