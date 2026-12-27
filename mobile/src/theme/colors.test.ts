@@ -51,11 +51,17 @@ describe('жарық режимнің қабаттары', () => {
     expect([d.inset, d.paper]).toEqual([d.dBg, d.dBg]);
     expect(d.fill).toBe(d.surface2);
   });
-  it.each(['light', 'dark'] as const)('%s: жазылым карточкасының белгілері — ашық фон, қою жазу (≥ 4,5)', (scheme) => {
+  // Карточканың әйнек белгілері (Патша таңдаған түстер, 2026-12-27): үсті ашық, асты қоюлау градиент. Градиенттің үстінде жазу толық оқылады (≥ 4,5);
+  // ең астыңғы шетінде «Ыстық» пен «−N%» 3,6–4,2-ге түседі — Патшаға айтылған, түсін өз бетімізше өзгертпейміз, бірақ бұдан төмендетпейміз.
+  it.each(['light', 'dark'] as const)('%s: әйнек белгілердің жазуы оқылады, ақ карточкадан бөлінеді', (scheme) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS файл
+    const { glassBadge } = require('./colors') as { glassBadge: Record<'light' | 'dark', Record<string, string[]>> };
     const x = theme[scheme];
-    for (const [bg, ink] of [['promoTopSoft', 'promoTop'], ['orangeSoft', 'orangeInk'], ['instSoft', 'yellowInk'], ['successSoft', 'success']]) {
-      expect(ratio(x[ink], x[bg])).toBeGreaterThanOrEqual(4.5);
-      if (scheme === 'light') expect(ratio(x[bg], x.dSurface)).toBeGreaterThan(1.1);
+    for (const [hue, ink] of [['top', 'promoTop'], ['hot', 'orangeInk'], ['inst', 'yellowInk'], ['off', 'success'], ['plain', 'ink']]) {
+      const [from, to] = glassBadge[scheme][hue];
+      expect(ratio(x[ink], from)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(x[ink], to)).toBeGreaterThanOrEqual(3.6);
+      expect(ratio(to, x.dSurface)).toBeGreaterThan(1.2);
     }
   });
 });

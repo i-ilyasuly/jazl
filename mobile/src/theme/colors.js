@@ -19,11 +19,12 @@ const RING = { ok: '#1A9E4B', mid: '#E6A700', low: '#E0281F', nightOk: '#3DD68C'
   okSoft: '#D6F1E0', midSoft: '#FBE9B5', lowSoft: '#FEE6E6', nightOkSoft: '#0F2A1B', nightMidSoft: '#2C2510' };
 /** Жалғыз қызыл (Патша таңдаған Қ3): жою, қате, «Соңғы N». Суреттердегі ашық қызыл (art.red) бөлек. heart — таңдаулы жүрегі (Патша бекіткен карточка, 2026-12-26) */
 const RED = { main: '#D70015', heart: '#E11D48', soft: '#FDECEC', night: '#FF5A5A', nightSoft: '#3A1C1C' };
-/** Екінші түс (сары): белгінің өзегі, ★; badge — «0·0·6» белгісінің ашық фоны, жазуы ink (Патша, 2026-12-26) */
-const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', badge: '#FCF0C9', nightBadge: '#2C2510', ink: '#854D0E', night: '#F5C842', nightSoft: '#3A321A' };
+/** Екінші түс (сары): белгінің өзегі, ★; ink — «0·0·6» белгісінің жазуы (фоны — glassBadge.inst) */
+const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', ink: '#854D0E', night: '#F5C842', nightSoft: '#3A321A' };
 
 // ── 2. Негізгі бейтарап түстер ──
 const WHITE = '#FFFFFF';
+const GLASS_STAR = '#FFD24A'; // фотодағы мөлдір әйнек белгінің ★ мен сағаты: екі режимде бірдей (Патша, 2026-12-27)
 const BLACK = '#000000';
 // Жарық режимнің үш қабаты (Патша, 2026-12-26: «ақ фондағы сұр элементтерді енді керісінше жаса»; бұрын бет ақ, карточка #EEEEEE еді):
 //   бет — сұрғылт (PAGE) → ұяшық, карточка, іздеу жолы — ақ (CELL) → ақтың ішіндегі бөлік қайта сұрғылт (INNER)
@@ -60,7 +61,7 @@ const theme = {
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
-    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, instSoft: YELLOW.badge, // instSoft — «0·0·6» белгісінің фоны
+    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, glassStar: GLASS_STAR,
     red: RED.main, redSoft: RED.soft, heart: RED.heart,
     // Қосымша (айнымалысыз) түстер
     onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
@@ -109,7 +110,7 @@ const theme = {
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
-    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, instSoft: YELLOW.nightBadge,
+    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, glassStar: GLASS_STAR,
     red: RED.night, redSoft: RED.nightSoft, heart: RED.night,
     // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
     // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.
@@ -176,6 +177,22 @@ const fixed = {
   flowerOk: '#0F7A3D', // «Дайын!» — кассир үшін жасыл: екі режимде де қою (түнгі ашық жасылда ақ желек көрінбейді)
 };
 
+// ── 4а. Жазылым карточкасының әйнек белгілері (Патша, 2026-12-27) ──
+// Мәндері Figma «Glass/…» стильдерімен бірдей (01 бет, «Жазылым карточкасы» бөлімі). Бір түсті осы жерден өзгертсек, барлық карточка өзгереді.
+// hue — [үсті, асты]: ақ бөліктегі белгінің градиенті; hi, lo — ішкі жарығы; rimA (сол жақ үсті), rimB (оң жақ асты), rim (қалған жері) — жіңішке жиегі.
+const glassBadge = {
+  light: {
+    top: ['#EEF3FF', '#CFDDFF'], hot: ['#FFF3EC', '#FFD9C6'], off: ['#E9F8EF', '#C3EBD2'], inst: ['#FFF7DF', '#FBE3A0'], plain: ['#F6F7FA', '#DFE3EC'],
+    hi: 'rgba(255,255,255,0.90)', lo: 'rgba(255,255,255,0.60)', rimA: 'rgba(255,255,255,0.75)', rimB: 'rgba(255,255,255,0.60)', rim: 'rgba(255,255,255,0.40)',
+  },
+  dark: {
+    top: ['#16203D', '#2A3C72'], hot: ['#3A2418', '#6A3A22'], off: ['#0F2A1B', '#1D5233'], inst: ['#2C2510', '#5A4A17'], plain: ['#26262A', '#3C3C44'],
+    hi: 'rgba(255,255,255,0.20)', lo: 'rgba(255,255,255,0.10)', rimA: 'rgba(255,255,255,0.20)', rimB: 'rgba(255,255,255,0.16)', rim: 'rgba(255,255,255,0.10)',
+  },
+  // Фотодағы белгі (★, 👥, «қалды») — мөлдір әйнек. Фотоның ашық-күңгіртіне қарамай БІРДЕЙ: ашық фотода қоюлатпаймыз (Патша, 2026-12-27)
+  photo: { fill: 'rgba(11,13,20,0.20)', ink: WHITE, rimA: 'rgba(255,255,255,0.70)', rimB: 'rgba(255,255,255,0.50)', rim: 'rgba(255,255,255,0.26)', textShadow: 'rgba(0,0,0,0.55)' },
+};
+
 // ── 5. Суреттер мен анимациялар (конфетти, сыйлық, санат белгішелері, аватар) ──
 const art = {
   yellow: YELLOW.main, yellowDeep: '#E0A800',
@@ -208,4 +225,4 @@ const logo = {
   notification: '#121211',
 };
 
-module.exports = { theme, fixed, art, brands, mapNight, logo };
+module.exports = { theme, fixed, glassBadge, art, brands, mapNight, logo };

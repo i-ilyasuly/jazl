@@ -107,3 +107,34 @@ describe('Жазылым карточкасы · жүрек', () => {
     expect(b.width).toBeGreaterThanOrEqual(30 * 0.9);
   });
 });
+
+// Патша, 2026-12-27: белгілер әйнек. Фотода — мөлдір, жазуы ақ, реңкі БАРЛЫҚ фотода бірдей (ашық фотода қоюлатпаймыз); ақ бөлікте — ақ әйнек, жазуы түсті.
+describe('Жазылым карточкасы · әйнек белгілер', () => {
+  type N = { props: { style?: unknown; children?: unknown } };
+  const flat = (n: N) => StyleSheet.flatten(n.props.style as never) as { color?: string; backgroundColor?: string };
+  const fills = () => screen.getAllByTestId('glass-photo').map((n) => flat((n.children as unknown as N[])[0]).backgroundColor);
+  const full = { ...o, promo: 'hot' as const, rating: 4.9, reviews: 50, photo: 'https://x/white.jpg' };
+  for (const variant of ['row', 'large'] as const) {
+    it(`${variant}: жұлдыз бен адам саны мөлдір әйнекте ақ жазумен, реңкі ашық фотода да 20% ғана`, async () => {
+      await wrap(<OfferCard o={{ ...full, promo: null }} variant={variant} />); // кіші карточкада белгі үшеуден аспайды
+      for (const t of ['4,9', '48']) expect(flat(screen.getByText(t)).color).toBe('#FFFFFF');
+      expect(fills()).toEqual(['rgba(11,13,20,0.20)', 'rgba(11,13,20,0.20)']);
+    });
+    it(`${variant}: «Ыстық» пен −25% ақ әйнекте, жазуы сол түстің қоюы`, async () => {
+      await wrap(<OfferCard o={full} variant={variant} />);
+      expect(screen.getByTestId('glass-hot')).toBeTruthy();
+      expect(screen.getByTestId('glass-off')).toBeTruthy();
+      expect(flat(screen.getByText('Ыстық')).color).toBe('#C2410C');
+      expect(flat(screen.getByText('−25%')).color).toBe('#0F7A3D');
+    });
+  }
+  it('«қалды» белгісі де фотода тұр — сол мөлдір әйнек, ақ жазу', async () => {
+    await wrap(<OfferCard o={{ ...full, left: 3, monthly: 30 }} />);
+    expect(flat(screen.getByText('Соңғы 3')).color).toBe('#FFFFFF');
+    expect(new Set(fills())).toEqual(new Set(['rgba(11,13,20,0.20)']));
+  });
+  it('мекеме бетінде «Ең көп алынады» — бейтарап ақ әйнек', async () => {
+    await wrap(<OfferCard o={o} inVenue={{ top: true, branches: 1 }} />);
+    expect(screen.getByTestId('glass-plain')).toBeTruthy();
+  });
+});

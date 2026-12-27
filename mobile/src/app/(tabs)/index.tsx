@@ -33,6 +33,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useUnread } from '@/profile/api';
 import { BellBadge } from '@/ui/BellBadge';
 import { Button } from '@/ui/Button';
+import { liquid } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
 import { searchHint } from '@/ui/searchHint';
@@ -45,6 +46,12 @@ import { tabBarSpace } from '@/ui/TabBar';
 import { Text, TextScale } from '@/ui/Text';
 
 const PAGE = 10;
+// Алғашқы карточкалар кезекпен шығады. iOS 26 әйнегі бар телефонда мөлдірден айқындалмайды, тек сырғиды: ата-аналық opacity 0 болса,
+// жүйе карточкадағы әйнек белгіні мүлде салмай қоюы мүмкін (ui/Glass.tsx, ЕСКЕРТУ)
+const enterCard = (i: number) => {
+  const a = FadeInDown.duration(220).delay(Math.min(i, 6) * 30);
+  return liquid ? a.withInitialValues({ opacity: 1, transform: [{ translateY: 25 }] }) : a;
+};
 /* 3.8 (Expo «The Grand Entrance»): карточкалар тек қосымша ашылғандағы алғашқы көрсетілуде ғана төменнен шығады.
    Бұрын тізімді жоғары-төмен айналдырғанда не сұрыптауды ауыстырғанда әр жолы қайта «билейтін». */
 let entranceDone = false;
@@ -149,7 +156,7 @@ export default function Home() {
         keyExtractor={__DEV__ ? (o, i) => `${o.slug}-${i}` : (o) => o.slug}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
-          <Animated.View entering={reduce || entranceDone || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
+          <Animated.View entering={reduce || entranceDone || index >= PAGE ? undefined : enterCard(index)}>
             {/* Сынақ (Патша, 2026-12-01): әр 3-карточка үлкен нұсқасында */}
             <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
           </Animated.View>

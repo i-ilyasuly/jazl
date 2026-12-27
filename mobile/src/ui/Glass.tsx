@@ -28,7 +28,8 @@ function nativeGlass() {
   if (Platform.OS !== 'ios') return false;
   try { return isLiquidGlassAvailable() && isGlassEffectAPIAvailable(); } catch { return false; }
 }
-const liquid = nativeGlass();
+/** Нағыз Apple әйнегі бар құрылғы (iOS 26+). Мұндайда әйнегі бар элементті opacity 0-ден шығармаймыз (жоғарыдағы ЕСКЕРТУ) */
+export const liquid = nativeGlass();
 // Әлсіз Android (H11 жылдамдық, 2026-12-04): нағыз бұлдыр (dimezis) айналдырғанда әр кадрда артын қайта бұлдыратады — P30 lite сияқты
 // телефондарда кадр түседі. Жады < 4,5 ГБ не Android 12-ден (API 31) төмен — бұлдырсыз жартылай мөлдір бет (оқылуы бірдей).
 export const weakAndroid = Platform.OS === 'android' && ((Device.totalMemory ?? 0) < 4.5e9 || Number(Platform.Version) < 31);

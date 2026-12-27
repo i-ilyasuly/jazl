@@ -1,4 +1,5 @@
-// Жазылым карточкалары — Патша бекіткен дизайн (2026-12-26): Figma «Жазылым карточкасы · Толық жиекті фото», «Тіке бұрыш», жеңіл белгілер.
+// Жазылым карточкалары — Патша бекіткен дизайн (2026-12-26): Figma «Жазылым карточкасы · Толық жиекті фото», «Тіке бұрыш».
+// Белгілері әйнек (Патша, 2026-12-27; ui/GlassBadge.tsx): фотода — мөлдір, жазуы ақ (ашық фотода қоюлатпаймыз); ақ бөлікте — ақ әйнек, жазуы сол түстің қоюы.
 // Барлық сан — Figma-дағы нүкте × k (k = экран ені / 393, ≤ 1; useCardScale). Карточка ақ (dSurface), бұрышы 16, жұмсақ көлеңкесі бар (cardShadow).
 // • row (377×136): фото 128, үсті-асты мен сол жағы шетіне дейін, оң бұрыштары тік; фотода ★ (сол 8, үсті 8) пен 👥 (сол 8, асты 8).
 //   Мәтін бағаны (шегініс 12/14) екі шетке тартылған: жоғарғы топ (аралық 4) — [атау 15 Semi Bold + ТОП/Ыстық ОҢ жағында] + ♥ 30; өнім 13;
@@ -6,7 +7,7 @@
 // • large (377×285): фото 188, үш жағынан шетіне дейін, төменгі бұрыштары тік; ★ (сол 11, үсті 11), ♥ 28 (дөңгелексіз, ақ сызық; басу аймағы 44), 👥 (сол 11, асты 11).
 //   Мәтін (шегініс 12/15, аралық 4): [атау 17 Semi Bold + ТОП/Ыстық оңында] … 0·0·N, −N% оң шетте; өнім · мекеме · км 13 (сыймаса 2-жолға);
 //   баға 20 … бір бірлік.
-// • ТОП/Ыстық белгісі — әрқашан атаудың ОҢ жағында (Патша, 2026-12-11). Белгілердің фоны ашық, жазуы сол түстің қоюы; карточканың фоны
+// • ТОП/Ыстық белгісі — әрқашан атаудың ОҢ жағында (Патша, 2026-12-11). Карточканың фоны
 //   барлық жерде бірдей (бұрын іздеу мен таңдаулыда Ыстық сары, ТОП көк карточка еді).
 // • Белгі ережелері (catalog/badges.ts): бюджет row 3 / large 4; артығы мәтінге; рейтинг 4,7+ және ≥10 пікір; «қалды» тек ≤30% қалғанда.
 // • Мәтін әріп аралығы −0,6%.
@@ -19,7 +20,7 @@ import { Share, StyleSheet, View, useWindowDimensions, type StyleProp, type Text
 import { api, API_BASE } from '@/api';
 import { money, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { trackingFor, type ColorName, alpha, cardShadow, chipShadow, fixed } from '@/theme/tokens';
+import { trackingFor, type ColorName, alpha, cardShadow, fixed } from '@/theme/tokens';
 import { useContextMenu } from '@/ui/ContextMenu';
 import { setHeroSource } from '@/ui/HeroFly';
 import { Icon } from '@/ui/Icon';
@@ -29,7 +30,7 @@ import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { useFavorites, useToggleFavorite } from './favorites';
 import { HeartPop } from '@/ui/HeartPop';
-import { Shine } from '@/ui/Shine';
+import { PhotoGlass, SoftGlass, photoInk } from '@/ui/GlassBadge';
 import { BUDGET, fmtRating, pickBadges, type BadgeKey, type Scarcity } from './badges';
 import { fmtKm, type OfferVM } from './model';
 import type { Kind } from './types';
@@ -56,41 +57,39 @@ function useS() {
   return v;
 }
 
-/** «ТОП» — ашық көкте қою көк, «Ыстық» — ашық қызғылт сарыда қою қызғылт сары */
+/** «ТОП» — көк, «Ыстық» — қызғылт сары ақ әйнек (ui/GlassBadge), жазуы сол түстің қоюы */
 export function PromoTag({ promo }: { promo: OfferVM['promo'] }) {
   const { c } = useTheme();
   const { t } = useT();
   const S = useS();
   if (!promo) return null;
   return (
-    <View style={[S.tag, { backgroundColor: promo === 'hot' ? c.orangeSoft : c.promoTopSoft }]}>
+    <SoftGlass hue={promo} style={S.tag} radius={S.tagR}>
       <Text size={12} weight="bold" style={[S.f12, { color: promo === 'hot' ? c.orangeInk : c.promoTop }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
-    </View>
+    </SoftGlass>
   );
 }
 
-/** Жеңілдік: «−23%» (төмен жебе «нашарлады» деп оқылатын, Патша 2026-12-02). Figma «А»: 12 Bold, шегініс 3/8, бұрыш 10 */
+/** Жеңілдік: «−23%» (төмен жебе «нашарлады» деп оқылатын, Патша 2026-12-02). 12 Bold, шегініс 3/8; жасыл ақ әйнек */
 export function DiscountPill({ pct }: { pct: number }) {
-  const { c } = useTheme();
   const S = useS();
   if (pct <= 0) return null;
   return (
-    <Shine style={[S.disc, { backgroundColor: c.successSoft }]}>
+    <SoftGlass hue="off" style={S.tag} radius={S.tagR} shine>
       <Text size={12} weight="bold" color="success" style={S.f12}>{`−${pct}%`}</Text>
-    </Shine>
+    </SoftGlass>
   );
 }
 
-function People({ n }: { n: number }) {
-  const { c, scheme } = useTheme();
+function People({ n, still }: { n: number; still?: boolean }) {
   const { tt } = useT();
   const S = useS();
   if (n <= 0) return null;
   return (
-    <View style={[S.chip, { backgroundColor: c.elevated, boxShadow: chipShadow(scheme) }]} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
-      <Icon name="people" size={S.k * 14} />
-      <Text size={12} weight="bold" style={S.f12}>{n}</Text>
-    </View>
+    <PhotoGlass style={S.chip} radius={S.chipR} still={still} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
+      <Icon name="people" size={S.k * 14} color="onAccent" />
+      <Text size={12} weight="bold" style={[S.f12, photoInk]}>{n}</Text>
+    </PhotoGlass>
   );
 }
 
@@ -130,44 +129,42 @@ const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { 
 const prefetchOffer = (qc: QueryClient, slug: string) => void qc.prefetchQuery({ queryKey: ['reviews', slug], queryFn: () => api.get(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), staleTime: 60_000 });
 
 /** ★ 4,8 — мекеме рейтингі (суреттің сол үсті; тек 4,7+ және ≥10 пікір — badges.ts) */
-function RatingPill({ value }: { value: number }) {
-  const { c, scheme } = useTheme();
+function RatingPill({ value, still }: { value: number; still?: boolean }) {
   const { t } = useT();
   const S = useS();
   return (
-    <View style={[S.chip, { backgroundColor: c.elevated, boxShadow: chipShadow(scheme) }]} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
-      <Icon name="starFill" size={S.k * 14} color="yellow" />
-      <Text size={12} weight="bold" style={S.f12}>{fmtRating(value)}</Text>
-    </View>
+    <PhotoGlass style={S.chip} radius={S.chipR} still={still} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
+      <Icon name="starFill" size={S.k * 14} color="glassStar" />
+      <Text size={12} weight="bold" style={[S.f12, photoInk]}>{fmtRating(value)}</Text>
+    </PhotoGlass>
   );
 }
 
 /** «6 қалды» / «Соңғы 3»: түс + белгіше (сағат 12) + сан — түс жалғыз белгі емес (WCAG 1.4.1). Азы ≤30% ғана көрінеді (badges.ts) */
-function ScarcePill({ sc }: { sc: Scarcity }) {
-  const { c } = useTheme();
+function ScarcePill({ sc, still }: { sc: Scarcity; still?: boolean }) {
   const { t, tt } = useT();
   const S = useS();
   const red = sc.tone === 'red';
-  // Duet ережесі: шұғылдық — сары-қоңыр (warning), қызыл тек қате/қауіпке
-  const bg = c.warningSoft;
-  const fg = c.warning;
+  // Фотода тұр, сондықтан ★ мен 👥 сияқты мөлдір әйнек; шұғылдығын сары сағат айтады (қызыл тек қате/қауіпке)
   const text = sc.left <= 0 ? t('Таусылды') : red ? tt('Соңғы {0}', [sc.left]) : tt('{0} қалды', [sc.left]);
   return (
-    <View style={[S.xPill, { backgroundColor: bg }]}>
-      <Icon name="clock" size={S.k * 12} color="warning" />
-      <Text size={12} weight="semibold" style={[S.f12, { color: fg }]}>{text}</Text>
-    </View>
+    <PhotoGlass style={S.chip} radius={S.chipR} still={still}>
+      <Icon name="clock" size={S.k * 12} color="glassStar" />
+      <Text size={12} weight="bold" style={[S.f12, photoInk]}>{text}</Text>
+    </PhotoGlass>
   );
 }
 
-/** «0·0·6» — бірінші жарна 0, үстеме 0, N ай; сары БЕЛГІ тек осы (Патша, 2026-12-01 / 12-06): ашық сарыда қоңыр жазу. Figma: 12 Semi Bold, 3/7 */
+/** «0·0·6» — бірінші жарна 0, үстеме 0, N ай; сары БЕЛГІ тек осы (Патша, 2026-12-01 / 12-06): сары ақ әйнекте қоңыр жазу. 12 Bold, 3/7 */
 function InstPill({ months }: { months: number }) {
   const { c } = useTheme();
   const { tt } = useT();
   const S = useS();
   return (
-    <View style={[S.pill, { backgroundColor: c.instSoft }]} accessibilityLabel={tt('Бөліп төлеу · {0} ай', [months])}>
-      <Text size={12} weight="semibold" style={[S.f12, { color: c.yellowInk }]}>{`0·0·${months}`}</Text>
+    <View accessibilityLabel={tt('Бөліп төлеу · {0} ай', [months])}>
+      <SoftGlass hue="inst" style={S.pill} radius={S.tagR}>
+        <Text size={12} weight="bold" style={[S.f12, { color: c.yellowInk }]}>{`0·0·${months}`}</Text>
+      </SoftGlass>
     </View>
   );
 }
@@ -184,14 +181,14 @@ function PlainLine({ o, keys }: { o: OfferVM; keys: BadgeKey[] }) {
 }
 
 /** Суреттің сол асты: «қалды» және/немесе 👥 (қолжетімділік аймағы). Кішкентай карточкада орын аз — «қалды» басым */
-function PhotoBottom({ o, shown, sc, both, style }: { o: OfferVM; shown: BadgeKey[]; sc: Scarcity | null; both: boolean; style: StyleProp<ViewStyle> }) {
+function PhotoBottom({ o, shown, sc, both, still, style }: { o: OfferVM; shown: BadgeKey[]; sc: Scarcity | null; both: boolean; still?: boolean; style: StyleProp<ViewStyle> }) {
   const showSc = shown.includes('scarce') && sc;
   const showAct = shown.includes('active') && (both || !showSc);
   if (!showSc && !showAct) return null;
   return (
     <View style={style}>
-      {showSc ? <ScarcePill sc={sc} /> : null}
-      {showAct ? <People n={o.active} /> : null}
+      {showSc ? <ScarcePill sc={sc} still={still} /> : null}
+      {showAct ? <People n={o.active} still={still} /> : null}
     </View>
   );
 }
@@ -234,7 +231,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const has = (k: BadgeKey) => pk.shown.includes(k);
   const instOn = useFeature('installment'); // «0·0·N» — бөліп төлеу қосулы болса ғана
   const instMonths = instOn && o.installment?.length ? Math.max(...o.installment) : 0;
-  const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} /></View> : null;
+  const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} still={preview} /></View> : null;
   const unit = tt('{0} / {1}', [money(o.unitPrice), o.unitWord]);
   const pressProps = {
     testID: preview ? undefined : `${inVenue ? 'venue-offer' : 'offer'}-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
@@ -257,7 +254,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
           <Photo o={o} style={S.largePhoto} boxRef={photo}>
             {rating}
             <View style={S.heartL}><Heart o={o} photo /></View>
-            <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both style={S.photoBottomL} />
+            <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both still={preview} style={S.photoBottomL} />
           </Photo>
           <View style={S.largeText}>
             <View style={S.largeHead}>
@@ -285,11 +282,11 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
       <Pressable {...pressProps} style={[S.card, S.row, { backgroundColor: c.dSurface, boxShadow: cardShadow(scheme) }]}>
         <Photo o={o} style={S.rowPhoto} boxRef={photo}>
           {rating}
-          <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} style={S.photoBottom} />
+          <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} still={preview} style={S.photoBottom} />
         </Photo>
         <View style={S.rowBody}>
           <View style={S.rowTop}>
-            {inVenue?.top ? <View style={[S.tag, S.tagTop, { backgroundColor: c.surface2 }]}><Text size={12} weight="semibold" style={S.f12}>{t('Ең көп алынады')}</Text></View> : null}
+            {inVenue?.top ? <View style={S.tagTop}><SoftGlass hue="plain" style={S.tag} radius={S.tagR}><Text size={12} weight="semibold" style={S.f12}>{t('Ең көп алынады')}</Text></SoftGlass></View> : null}
             <View style={S.titleLine}>
               {title(15)}
               <Heart o={o} />
@@ -353,15 +350,13 @@ function makeStyles(k: number) {
     unitR: { textAlign: 'right' },
     photoTL: { position: 'absolute', left: z(8, k), top: z(8, k) },
     photoBottom: { position: 'absolute', left: z(8, k), bottom: z(8, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
-    // Белгілер: ТОП/Ыстық — бұрыш 8, 3/8; −N% — бұрыш 11, 3/8; 👥/★ — ақ, бұрыш 12, 4/9/4/7
-    tag: { borderRadius: z(8, k), paddingHorizontal: z(8, k), paddingVertical: z(3, k) },
+    // Белгілер (бұрышы — tagR/chipR, түсі мен жиегі — ui/GlassBadge): ақ бөлікте 3/8 («0·0·N» 3/7), толық дөңгелек; фотода 4/9/4/7, бұрыш 12
+    tag: { paddingHorizontal: z(8, k), paddingVertical: z(3, k) },
     tagTop: { alignSelf: 'flex-start' },
-    disc: { borderRadius: z(11, k), paddingHorizontal: z(8, k), paddingVertical: z(3, k) },
-    pill: { borderRadius: z(8, k), paddingHorizontal: z(7, k), paddingVertical: z(3, k) },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), borderRadius: z(12, k), paddingLeft: z(7, k), paddingRight: z(9, k), paddingVertical: z(4, k) },
-    xPill: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), borderRadius: z(8, k), paddingLeft: z(5, k), paddingRight: z(7, k), paddingVertical: z(3, k) },
+    pill: { paddingHorizontal: z(7, k), paddingVertical: z(3, k) },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), paddingLeft: z(7, k), paddingRight: z(9, k), paddingVertical: z(4, k) },
   });
-  return { ...st, k, photoR: z(16, k), f12: fz(12, k), f13: fz(13, k), f15: fz(15, k), f17: fz(17, k), f20: fz(20, k) };
+  return { ...st, k, photoR: z(16, k), tagR: z(10.5, k), chipR: z(12, k), f12: fz(12, k), f13: fz(13, k), f15: fz(15, k), f17: fz(17, k), f20: fz(20, k) };
 }
 
 const s = StyleSheet.create({
