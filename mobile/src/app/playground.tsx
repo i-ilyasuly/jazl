@@ -66,7 +66,7 @@ export default function Playground() {
           <Text size={20} weight="semibold">ӘҒҚҢӨҰҮҺІ әғқңөұүһі</Text>
           <Text size={17} weight="semibold">Төлеу · {money(6000)}</Text>
           <Text size={15} weight="medium">Кассада «Medeo бойынша» деп айтыңыз</Text>
-          <Text size={13} color="ink2">Пакетпен 30%-ға дейін үнемдеңіз · Экономьте до 30%</Text>
+          <Text size={13} color="ink2">Бірден алсаңыз, арзанырақ · Сразу несколько — дешевле</Text>
           <Text size={12} weight="bold" color="orangeInk">3 КҮН ҚАЛДЫ · №000184</Text>
         </Card>
       </Section>

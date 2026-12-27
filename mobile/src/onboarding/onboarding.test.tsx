@@ -49,7 +49,7 @@ describe('Сәлемдесу', () => {
     await wait(SHOW[1] - 4500 + 100); expect(screen.getByText('Кассада сканерлеп,\nкофеңізді алыңыз')).toBeTruthy();
     expect(hidden('welcome-till-6')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeNull();
     await wait(3000); expect(hidden('welcome-till-5')).toBeTruthy();
-    await wait(SHOW[2] - 3000 + 100); expect(screen.getByText('Сүйікті орындарыңыз\n30%-ға дейін арзан')).toBeTruthy();
+    await wait(SHOW[2] - 3000 + 100); expect(screen.getByText('Бірден алсаңыз,\nарзанырақ')).toBeTruthy();
     await wait(SHOW[3] + REST - 500); expect(hidden('welcome-3')).toBeTruthy();
     await wait(700); await wait(50); expect(screen.getByLabelText('Сәлем!')).toBeTruthy(); expect(hidden('flower-scene-first')).toBeTruthy();
   });

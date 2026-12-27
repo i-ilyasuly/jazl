@@ -10,15 +10,15 @@ export const botLang = (v: unknown): BotLang => (v === "ru" || v === "en" ? v : 
 
 /** Бот профиліндегі қысқа сипаттама (≤120 таңба) */
 export const SHORT: Record<BotLang, string> = {
-  kk: "Сүйікті кафе, кофе мен шаштаразға пакетпен төлеңіз — 30%-ға дейін үнем.",
-  ru: "Платите пакетами в любимых кафе, кофейнях и барбершопах — экономия до 30%.",
-  en: "Pay with packs at your favorite cafes, coffee shops and barbers. Save up to 30%.",
+  kk: "Сүйікті кафе, кофе мен шаштаразға пакетпен төлеңіз. Бірден алсаңыз, арзанырақ.",
+  ru: "Платите пакетами в любимых кафе, кофейнях и барбершопах. Сразу несколько — дешевле.",
+  en: "Pay with packs at your favorite cafes, coffee shops and barbers. Buy ahead, pay less.",
 };
 /** «Бот не істей алады?» — бос чатта көрінеді (≤512 таңба) */
 export const DESCRIPTION: Record<BotLang, string> = {
-  kk: "Medeo — сүйікті орындарыңызға пакетпен төлеу.\n\n☕ Кофе, тағам, шаштараз — 4, 8, 12 данадан\n💸 Бөлек алғаннан 30%-ға дейін арзан\n📲 Кассада QR сканерлейсіз — болды\n🛡 Қолданылмаған пакет 14 күнде қайтарылады\n\nПакеттер — Medeo қосымшасында. Бұл бот хабарлама жібереді, кіруді растайды, сұрағыңызды командаға жеткізеді 👇",
-  ru: "Medeo — оплата пакетами в любимых местах.\n\n☕ Кофе, еда, стрижки — пакеты по 4, 8, 12\n💸 До 30% дешевле, чем по отдельности\n📲 На кассе сканируете QR — и готово\n🛡 Неиспользованный пакет вернём в течение 14 дней\n\nПакеты — в приложении Medeo. Этот бот присылает уведомления, подтверждает вход и передаёт вопросы команде 👇",
-  en: "Medeo lets you pay with packs at your favorite places.\n\n☕ Coffee, food, haircuts: packs of 4, 8 or 12\n💸 Up to 30% cheaper than paying one by one\n📲 Scan the QR at the counter, and you're done\n🛡 We refund an unused pack within 14 days\n\nYour packs are in the Medeo app. This bot sends updates, confirms your login and passes your questions to our team 👇",
+  kk: "Medeo — сүйікті орындарыңызға пакетпен төлеу.\n\n☕ Кофе, тағам, шаштараз — 4, 8, 12 данадан\n💸 Бірден алсаңыз, арзанырақ\n📲 Кассада QR сканерлейсіз — болды\n🛡 Қолданылмаған пакет 14 күнде қайтарылады\n\nПакеттер — Medeo қосымшасында. Бұл бот хабарлама жібереді, кіруді растайды, сұрағыңызды командаға жеткізеді 👇",
+  ru: "Medeo — оплата пакетами в любимых местах.\n\n☕ Кофе, еда, стрижки — пакеты по 4, 8, 12\n💸 Сразу несколько — дешевле\n📲 На кассе сканируете QR — и готово\n🛡 Неиспользованный пакет вернём в течение 14 дней\n\nПакеты — в приложении Medeo. Этот бот присылает уведомления, подтверждает вход и передаёт вопросы команде 👇",
+  en: "Medeo lets you pay with packs at your favorite places.\n\n☕ Coffee, food, haircuts: packs of 4, 8 or 12\n💸 Buy ahead, pay less\n📲 Scan the QR at the counter, and you're done\n🛡 We refund an unused pack within 14 days\n\nYour packs are in the Medeo app. This bot sends updates, confirms your login and passes your questions to our team 👇",
 };
 /** Командалар мәзірі («/» басқанда) */
 export const COMMANDS: Record<BotLang, { command: string; description: string }[]> = {

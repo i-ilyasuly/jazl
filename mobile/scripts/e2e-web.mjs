@@ -45,7 +45,7 @@ async function run({ scheme, lang, full }) {
   ok(await vis(page.getByLabel(T('Сәлем!', 'Привет!'))), `[${tag}] бірінші ашылу → сәлем`);
   ok(await vis(page.getByTestId('welcome-lang-kk')) && await vis(page.getByTestId('welcome-lang-ru')), `[${tag}] тіл бірінші бетте`);
   await shot('09-1-hello');
-  for (const [i, kk, ru] of [[2, 'алты кофе алыңыз', 'получите шесть кофе'], [3, 'Кассада сканерлеп', 'Сканируйте на кассе'], [4, '30%-ға дейін арзан', 'до 30% дешевле']]) {
+  for (const [i, kk, ru] of [[2, 'алты кофе алыңыз', 'получите шесть кофе'], [3, 'Кассада сканерлеп', 'Сканируйте на кассе'], [4, 'Бірден алсаңыз,', 'Сразу несколько —']]) {
     await page.getByTestId('welcome-next').click();
     ok(await vis(page.getByText(T(kk, ru))) && await vis(page.getByTestId('welcome-telegram')), `[${tag}] ${i}-сурет, кіру батырмасы орнында`);
     await shot(`09-${i}`);

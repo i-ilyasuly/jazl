@@ -128,7 +128,7 @@ export default function PacksScreen() {
                   {active.length ? active.map((vm) => (
                     // Сырғытып «Қолдану» (ұсыныс №10): оңға — пейджердің солға сырғытуымен қақтығыспайды
                     <SwipeRow key={vm.pack.id} side="left" buzz={false} radius={z(16)} label={t('Қолдану|ctx:button')} icon="qr" color="accent" onAction={() => start(vm)}><PackCard vm={vm} onUse={start} /></SwipeRow>))
-                    : noPacks ? <EmptyState title={t('Әзірге пакет жоқ')} text={t('Сүйікті кофеханаңыз бен донерханаңыздан пакет алып, 30%-ға дейін үнемдеңіз')} cta={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />
+                    : noPacks ? <EmptyState title={t('Әзірге пакет жоқ')} text={t('Сүйікті кофеханаңыз бен донерханаңыздан пакет алыңыз. Бірден алсаңыз, арзанырақ')} cta={t('Ұсыныстарды көру')} onPress={() => router.navigate('/')} />
                       : <PastPacks all={all} />}
                   {rateCard}
                 </>

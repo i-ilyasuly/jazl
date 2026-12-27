@@ -97,7 +97,7 @@ d("жарнама көзі", () => {
   it("жарнама беті: таныстыру, код батырмада да, Google Play сілтемесінде де; дүкен жоқ болса — артық нұсқау жоқ", async () => {
     const shop = createApp({ ...cfg, PLAY_STORE_URL: PLAY }, dbh.db);
     const h = await (await shop.request("/app/ad_TG1")).text();
-    expect(h).toContain("Пакетпен 30%-ға дейін үнемдеңіз"); expect(h).toContain("Экономьте до 30% с пакетом");
+    expect(h).toContain("Бірден алсаңыз, арзанырақ"); expect(h).toContain("Сразу несколько — дешевле"); expect(h).not.toMatch(/30\s?%/);
     expect(h).toContain("open?start=ad_TG1"); expect(h).toContain("&amp;referrer=ad_tg1"); expect(h).toContain("осы бетке оралып");
     expect(await (await shop.request("/app/home")).text()).not.toContain("referrer=");
     const bare = await (await app.request("/app/ad_TG1")).text();

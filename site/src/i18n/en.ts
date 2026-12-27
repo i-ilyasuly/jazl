@@ -7,7 +7,7 @@ export const en: Dict = {
   htmlLang: "en",
   meta: {
     title: "Medeo: packs for your favorite places",
-    description: "Coffee, lunches, haircuts: pay for several in advance and save up to 30%. Almaty.",
+    description: "Coffee, lunches, haircuts: buy several ahead and pay less. Almaty.",
   },
   nav: {
     offers: "Offers",
@@ -21,7 +21,7 @@ export const en: Dict = {
     themeDark: "Dark theme",
   },
   hero: {
-    title: "Packs for your favorite places. Up to 30% cheaper.",
+    title: "Packs for your favorite places. Buy\u00A0ahead, pay\u00A0less.",
     lead: "Coffee, lunches, haircuts: pay for several in advance and get a discount. What's left stays on your phone.",
     venues: "For places",
     scan: "Scan with your phone camera",
