@@ -111,13 +111,13 @@ export const PackCard = memo(function PackCard({ vm, onUse }: { vm: PackVM; onUs
       <View style={[u.rowC, { gap: z(8), minHeight: z(40) }]}>
         <View style={[u.count, { gap: z(6) }]}>
           <Text type="h1">{p.unitsLeft}</Text>
-          {/* Орысшада «Использование» батырмасы ұзын — жазу қиылмай, екі жолға ауысады (қазақшада бір жол, Figma-дағыдай) */}
+          {/* Орысшада «Использовать» батырмасы ұзын — жазу қиылмай, екі жолға ауысады (қазақшада бір жол, Figma-дағыдай) */}
           <Text type="body" color="ink2" numberOfLines={2} style={{ flexShrink: 1 }}>{tt('/ {0} {1} қалды', [p.unitsTotal, vm.unitWord(p.unitsTotal)])}</Text>
         </View>
-        <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану')} onPress={() => onUse(vm)}
+        <Pressable testID={`use-${p.id}`} accessibilityLabel={t('Қолдану|ctx:button')} onPress={() => onUse(vm)}
           style={[u.rowC, { backgroundColor: c.accent, borderRadius: 999, height: z(40), paddingLeft: z(16), paddingRight: z(18), gap: z(6) }]}>
           <Icon name="qr" size={z(18)} color="dOnAccent" />
-          <Text type="button" color="dOnAccent">{t('Қолдану')}</Text>
+          <Text type="button" color="dOnAccent">{t('Қолдану|ctx:button')}</Text>
         </Pressable>
       </View>
       <Units left={p.unitsLeft} total={p.unitsTotal} tone={ringTone(d)} max={20} h={z(6)} />

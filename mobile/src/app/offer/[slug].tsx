@@ -182,7 +182,8 @@ export default function OfferScreen() {
 
   const size = sizes[Math.min(sel, sizes.length - 1)];
   const m = / · (\d+) (\S+)$/.exec(raw.title);
-  const qtyWord = m ? m[2] : raw.unitName; // «дана»
+  const unitKk = m ? m[2] : raw.unitName; // «кесе»; тілі мен санына қарай: орысша «12 чашек», «850 ₸ / чашка»
+  const words = (n: number) => unitWord(unitKk, n, lang);
   const ended = raw.status === 'ended' || isOfferSaleExpired(raw, new Date(now));
   const limit = raw.limit?.monthly != null ? raw.limit : null;
   // Бөліп төлеу өшірулі болса — жол, қадам мәтіні, төлем тәсілі де жоқ (HALYK_INSTALLMENT=off болса да #36)
@@ -368,13 +369,13 @@ export default function OfferScreen() {
                           {/* Figma-да «12 дана −35%» жолы оң жақ шегіністің ішіне сәл кіреді (97 > 88) — сол үшін жол оң шегіністі алады;
                               бәрібір сыймаса (ұзын сөз), сан жолы кішірейеді (нативте) не қысқарады, жеңілдік әрқашан толық */}
                           <View style={[S.row, { gap: sc(6, k), marginRight: -sc(12, k) }]}>
-                            <Text type="bodyStrong" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{`${x.units} ${qtyWord}`}</Text>
+                            <Text type="bodyStrong" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{`${x.units} ${words(x.units)}`}</Text>
                             {dd > 0 ? <Text type="micro" color={on ? 'successOnAccent' : 'success'} maxFontSizeMultiplier={1.1} style={{ flexShrink: 0 }}>{`−${dd}%`}</Text> : null}
                           </View>
                           {/* «1 000 ₸ / кесе» 360-та 0,5 px-ке сыймай қалды — бұл жол да оң шегіністі алады (View арқылы: вебте бір жолды Text ені 100%-бен шектеледі),
                               нативте қажет болса кішірейеді */}
                           <View style={{ marginRight: -sc(12, k) }}>
-                            <Text type="caption" color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${qtyWord}`}</Text>
+                            <Text type="caption" color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text>
                           </View>
                         </Pressable>
                       );
@@ -481,7 +482,7 @@ export default function OfferScreen() {
           </View>
         </Sheet>
       ) : null}
-      <BuySheet open={buy} onClose={() => setBuy(false)} initialMethod={buyMethod} offer={{ slug, name: vm.name, venueName: vm.venueName, venueCity: venue?.city, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord, installment: realInst, planOnly: Boolean(raw.rules?.planOnly) }} size={size}
+      <BuySheet open={buy} onClose={() => setBuy(false)} initialMethod={buyMethod} offer={{ slug, name: vm.name, venueName: vm.venueName, venueCity: venue?.city, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: words(size.units), installment: realInst, planOnly: Boolean(raw.rules?.planOnly) }} size={size}
         fromPackId={carryFrom} carry={{ n: left, word: unitWord(raw.unitName, left, lang) }} />
       </> : null}
       {useSheet}

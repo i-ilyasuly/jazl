@@ -225,6 +225,22 @@ describe('Төлеу блогы', () => {
   });
 });
 
+// 2026-12-27: орысша мен ағылшыншада өлшемі қазақша қалып қоятын («12 кесе», «850 ₸ / кесе»), батырма «Использование» / «Using it» болатын
+describe('Бірлік сөзі мен «Қолдану» батырмасы үш тілде', () => {
+  it.each([['kk', '4 дана', / \/ дана$/], ['ru', '4 шт.', / \/ шт\.$/], ['en', '4 items', / \/ item$/]] as [Lang, string, RegExp][])('пакет өлшемі · %s', async (lang, size, per) => {
+    allOff();
+    await open(<OfferScreen />, lang, { slug: 'latte' });
+    const tile = within(screen.getByTestId('size-4'));
+    expect(tile.getByText(size)).toBeTruthy();
+    expect(tile.getByText(per)).toBeTruthy();
+  });
+  it.each([['kk', 'Қолдану'], ['ru', 'Использовать'], ['en', 'Use']] as [Lang, string][])('пакет карточкасы · %s', async (lang, label) => {
+    allOff();
+    await open(<Packs />, lang);
+    expect(within(screen.getByTestId('use-active')).getByText(label)).toBeTruthy();
+  });
+});
+
 describe('Бөліп төлеу', () => {
   const chooseWay = async () => { await fireEvent.press(screen.getByTestId('offer-pay')); await fireEvent.press(screen.getByTestId('pay-method')); };
   it.each([['kk', 'Қосымшада бірден төлейсіз'], ['ru', 'Оплачиваете сразу в приложении'], ['en', 'You pay right in the app']] as [Lang, string][])('өшірулі: жол, белгі, төлем тәсілі жоқ, Kaspi мен карта бар (%s)', async (lang, step) => {

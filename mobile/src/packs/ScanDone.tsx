@@ -154,7 +154,8 @@ export function ScanDone({ vm, out, venue, address }: { vm: PackVM; out: RedeemO
                 <View key={i} style={{ flex: 1, alignItems: 'center' }}>
                   {i < used ? (
                     <View style={[s.stamp, { width: z(48), height: z(48), borderColor: c.ink3, borderStyle: 'dashed' }]}>
-                      <Text exact size={11} weight="semibold" tracking={0} color="ink3">{atW ? (atW.toDateString() === today ? t('бүгін') : `${pad(atW.getDate())}.${pad(atW.getMonth() + 1)}`) : t('бүгін')}</Text>
+                      {/* «сегодня» 11-мен дөңгелектен шығып кетеді */}
+                      <Text exact size={(!atW || atW.toDateString() === today) && t('бүгін').length > 6 ? 10 : 11} weight="semibold" tracking={0} color="ink3" numberOfLines={1}>{atW ? (atW.toDateString() === today ? t('бүгін') : `${pad(atW.getDate())}.${pad(atW.getMonth() + 1)}`) : t('бүгін')}</Text>
                     </View>
                   ) : (
                     <View style={[s.stamp, { width: z(48), height: z(48), borderColor: c.line, backgroundColor: c[photoBg[vm.kind]] }]}>

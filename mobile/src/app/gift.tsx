@@ -250,7 +250,7 @@ function GiftForm({ slug, units }: { slug: string; units: number }) {
         )}
       </View>
       <BuySheet open={buy} onClose={() => setBuy(false)}
-        offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: vm.unitWord, installment: null }}
+        offer={{ slug, name: vm.name, venueName: vm.venueName, kind: raw.kind, photo: vm.photo, validDays: raw.validDays, qtyWord: unitWord(raw.unitName, size.units, lang), installment: null }}
         size={{ units: size.units, price: total, old: size.old * count }}
         gift={{ message: msg.trim() || undefined, anonymous: anon, toPhone, toUsername, ...(many ? { count } : {}) }} />
     </Page>

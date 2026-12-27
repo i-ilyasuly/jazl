@@ -297,6 +297,7 @@ export const EN: Record<string, string> = {
   'Қалай қолданамын?': 'How do I use it?',
   'Қалды': 'Left',
   'Қолдану': 'Using it',
+  'Қолдану|ctx:button': 'Use',
   'Қолдану · QR': 'Use · QR',
   'Қолданылмаған бірлік бонус болып қайтады — осы мекемеде, 3 ай': 'Unused uses come back as a bonus for this place, valid 3 months',
   'Қызмет': 'Service',
@@ -1308,7 +1309,7 @@ export const EN: Record<string, string> = {
   '{0} рет алдыңыз': 'Bought {0} {0|time|times}',
   'Жаңа ұсыныстарды көру': 'See new offers',
   // Duet 2 · 10 v2-c «Дайын!» және 28 v3-l бағалау
-  'Дайын! {0} {1} алынды': 'Done! {0} {1} received',
+  'Дайын! {0} {1} алынды': 'Done! {0}\u00a0{1} received',
   'Кассирге көрсетіңіз': 'Show to the cashier',
   'Растау № {0} · сағат тірі жүріп тұр': 'Confirmation #{0} · live clock',
   'Сағат тірі жүріп тұр': 'Live clock',
