@@ -20,7 +20,7 @@ export function HomeSkeleton() {
         <View style={{ flex: 1, gap: 44 }}><Skeleton height={57} radius={18} /><Skeleton height={57} radius={18} /></View>
         <View style={{ flex: 1 }}><Skeleton height={158} radius={18} /></View>
       </View>
-      <Skeleton height={120} radius={24} />
+      <Skeleton height={120} radius={18} />
       <Skeleton height={285} radius={16} />
     </View>
   );

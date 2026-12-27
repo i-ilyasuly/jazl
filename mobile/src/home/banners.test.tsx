@@ -7,7 +7,7 @@ import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { allOff, allOn } from '@/lib/features.testutil';
 import { DarkScope, ThemeProvider } from '@/theme/ThemeProvider';
-import { Banners } from './parts';
+import { Banners, CategoryShelf } from './parts';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 let mockFont = 1;
@@ -38,6 +38,15 @@ it('Болат жарық режимде ақ, түнгі режимде қар�
   await day.unmount();
   await render(<ThemeProvider><LangProvider initial="kk"><DarkScope><Banners k={1} /></DarkScope></LangProvider></ThemeProvider>);
   expect(look()).toEqual({ bg: '#000000', title: '#F4F4F5', cta: '#0B0B0C' });
+});
+
+it('карточканың бұрышы жоғарыдағы санат ұяшықтарымен дәл бірдей, кіші телефонда да', async () => {
+  for (const k of [1, 0.92]) {
+    const r = await render(<ThemeProvider><LangProvider initial="kk"><CategoryShelf k={k} counts={{ food: 1, coffee: 1, hair: 1 }} onPick={jest.fn()} /><Banners k={k} /></LangProvider></ThemeProvider>);
+    const shape = (id: string) => { const x = StyleSheet.flatten(screen.getByTestId(id).props.style); return [x.borderRadius, x.borderCurve]; };
+    for (const id of ['cat-tile-coffee', 'cat-tile-hair', 'cat-tile-food', 'banner-save', 'banner-how']) expect(shape(id)).toEqual([18 * k, 'continuous']);
+    await r.unmount();
+  }
 });
 
 it('басқанда: Болат — үнемі көбі алдымен тұрған іздеу, екіншісі — «Қалай жұмыс істейді» беті', async () => {

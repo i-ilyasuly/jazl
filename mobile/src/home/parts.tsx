@@ -8,7 +8,7 @@
 //   (биіктігі 60, бұрыш 16, шегініс 10/14/10/10, аралық 10; чиптер арасы 8): сақина 40 (4 px, екі бөлік, арасы 3 pt), ішінде қалған бірлік
 //   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Сақина түсі қалған уақытқа қарай (Патша, 2026-12-25): 7 күннен көп — жасыл,
 //   4–7 күн — сары, ≤ 3 күн — қызыл (чип те dangerSoft, «N күн қалды» dDanger). Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
-// • Banners — ауыспалы блок: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрыш 16, 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
+// • Banners — ауыспалы блок: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрышы санат ұяшығымен бірдей, 18 (tileShape), 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
 //   Мазмұны (Патша, 2026-12-27): 1) «Болат» — жарық түскен ою (дүкен суреттерінің стилі): жарық режимде ақ, түнгі режимде қара, жіңішке жиегімен → іздеу, үнемі көбі алдымен;
 //   2) «Қалай жұмыс істейді?» — үш қадам, үшіншісі PackRings сақинасының өзі → /how; 3) «Сыйлық» — тек gifts қосулы болса: success, мәтіні dOnAccent, түймесі ақ.
 //   Пайыз қолмен жазылмайды: жеңілдік әр карточкада нақты тұр. Жүйелік қаріп үлкейсе, слайд та биіктейді (мәтіндер бір-біріне шықпайды).
@@ -57,6 +57,8 @@ const SHELF: Record<Kind, { x: number; y: number; h: number; art: { left: number
   hair: { x: 0, y: 101, h: 57, art: { left: 37.78, top: -13.07, width: 78.5, height: 70.44 } },
   food: { x: 202, y: 0, h: 158, art: { left: -3.97, top: 13, width: 156.64, height: 148.66 } },
 };
+/** Санат ұяшығы мен ауыспалы блоктың бұрышы бірдей (Патша, 2026-12-28): екеуі де осы пішінді алады */
+const tileShape = (k: number) => ({ borderRadius: 18 * k, borderCurve: 'continuous' as const });
 const SHELF_W = 361, SHELF_TILE_W = 159, SHELF_TOP = 14, SHELF_LABEL = 19; // үстіңгі орын — сурет шығатын жер; атау: 3 + 16
 const SHELF_OUT = 40; // сурет тақтайшадан шыға алатын шек (Figma «Сурет (астынан кесіледі)» жақтауы)
 
@@ -68,7 +70,7 @@ function ShelfTile({ kind, k, count, onPick }: { kind: Kind; k: number; count: n
   return (
     <Pressable testID={`cat-${kind}`} accessibilityRole="button" accessibilityLabel={`${t(KIND_LABEL[kind])}, ${tt('{0} ұсыныс', [count])}`} onPress={() => onPick(kind)} scaleTo={0.97}
       style={{ position: 'absolute', left: m.x * k, top: (SHELF_TOP + m.y) * k, width: SHELF_TILE_W * k }}>
-      <View style={{ height: h, borderRadius: 18 * k, borderCurve: 'continuous', backgroundColor: c.dSurface }} />
+      <View testID={`cat-tile-${kind}`} style={[tileShape(k), { height: h, backgroundColor: c.dSurface }]} />
       {/* Тек астынан кеседі: жақтау тақтайшадан үстіне және екі жағына 40 шығады, асты — тақтайша жиегі */}
       <View pointerEvents="none" style={{ position: 'absolute', left: -SHELF_OUT, right: -SHELF_OUT, top: -SHELF_OUT, height: h + SHELF_OUT, overflow: 'hidden' }}>
         <Image source={CAT_ART[kind]} contentFit="fill"
@@ -210,7 +212,7 @@ export function Banners({ k }: { k: number }) {
         contentContainerStyle={{ paddingLeft: PAD, paddingRight: Math.max(PAD, width - W - PAD), gap: G }}
         renderItem={({ item }) => (
           <Pressable testID={item.key === 'loop' ? undefined : `banner-${item.key}`} accessibilityLabel={item.label} onPress={item.go} scaleTo={0.98}
-            style={[s.slide, { width: W, height: H, borderRadius: sc(16, k), backgroundColor: item.bg }]}>
+            style={[s.slide, tileShape(k), { width: W, height: H, backgroundColor: item.bg }]}>
             {item.body}
           </Pressable>
         )}
@@ -244,7 +246,7 @@ function SaveSlide({ title, sub, cta, k, fs }: { title: string; sub: string; cta
         <View style={{ flex: 1 }} />
         <Cta label={cta} bg={c.accent} ink={c.dOnAccent} k={k} />
       </View>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: sc(16, k), borderWidth: 1, borderColor: c.steelEdge }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, tileShape(k), { borderWidth: 1, borderColor: c.steelEdge }]} />
     </>
   );
 }
