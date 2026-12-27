@@ -30,7 +30,7 @@ import { Pressable } from '@/ui/Pressable';
 import { Text } from '@/ui/Text';
 import { useFavorites, useToggleFavorite } from './favorites';
 import { HeartPop } from '@/ui/HeartPop';
-import { PhotoGlass, SoftGlass, photoInk } from '@/ui/GlassBadge';
+import { PhotoGlass, RIM, SoftGlass, photoInk } from '@/ui/GlassBadge';
 import { BUDGET, fmtRating, pickBadges, type BadgeKey, type Scarcity } from './badges';
 import { fmtKm, type OfferVM } from './model';
 import type { Kind } from './types';
@@ -65,7 +65,7 @@ export function PromoTag({ promo }: { promo: OfferVM['promo'] }) {
   if (!promo) return null;
   return (
     <SoftGlass hue={promo} style={S.tag} radius={S.tagR}>
-      <Text size={12} weight="bold" style={[S.f12, { color: promo === 'hot' ? c.orangeInk : c.promoTop }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
+      <Text size={12} weight="bold" style={[S.f12, { color: promo === 'hot' ? c.hotInk : c.promoTop }]}>{promo === 'hot' ? t('Ыстық') : t('ТОП')}</Text>
     </SoftGlass>
   );
 }
@@ -81,12 +81,12 @@ export function DiscountPill({ pct }: { pct: number }) {
   );
 }
 
-function People({ n, still }: { n: number; still?: boolean }) {
+function People({ n }: { n: number }) {
   const { tt } = useT();
   const S = useS();
   if (n <= 0) return null;
   return (
-    <PhotoGlass style={S.chip} radius={S.chipR} still={still} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
+    <PhotoGlass style={S.chip} radius={S.chipR} accessibilityLabel={tt('{0} белсенді пакет', [n])}>
       <Icon name="people" size={S.k * 14} color="onAccent" />
       <Text size={12} weight="bold" style={[S.f12, photoInk]}>{n}</Text>
     </PhotoGlass>
@@ -129,11 +129,11 @@ const open = (o: OfferVM) => router.push({ pathname: '/offer/[slug]', params: { 
 const prefetchOffer = (qc: QueryClient, slug: string) => void qc.prefetchQuery({ queryKey: ['reviews', slug], queryFn: () => api.get(`/v1/catalog/reviews?offer=${encodeURIComponent(slug)}`, { auth: false }), staleTime: 60_000 });
 
 /** ★ 4,8 — мекеме рейтингі (суреттің сол үсті; тек 4,7+ және ≥10 пікір — badges.ts) */
-function RatingPill({ value, still }: { value: number; still?: boolean }) {
+function RatingPill({ value }: { value: number }) {
   const { t } = useT();
   const S = useS();
   return (
-    <PhotoGlass style={S.chip} radius={S.chipR} still={still} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
+    <PhotoGlass style={S.chip} radius={S.chipR} accessibilityLabel={`${t('Рейтинг')} ${fmtRating(value)}`}>
       <Icon name="starFill" size={S.k * 14} color="glassStar" />
       <Text size={12} weight="bold" style={[S.f12, photoInk]}>{fmtRating(value)}</Text>
     </PhotoGlass>
@@ -141,14 +141,14 @@ function RatingPill({ value, still }: { value: number; still?: boolean }) {
 }
 
 /** «6 қалды» / «Соңғы 3»: түс + белгіше (сағат 12) + сан — түс жалғыз белгі емес (WCAG 1.4.1). Азы ≤30% ғана көрінеді (badges.ts) */
-function ScarcePill({ sc, still }: { sc: Scarcity; still?: boolean }) {
+function ScarcePill({ sc }: { sc: Scarcity }) {
   const { t, tt } = useT();
   const S = useS();
   const red = sc.tone === 'red';
   // Фотода тұр, сондықтан ★ мен 👥 сияқты мөлдір әйнек; шұғылдығын сары сағат айтады (қызыл тек қате/қауіпке)
   const text = sc.left <= 0 ? t('Таусылды') : red ? tt('Соңғы {0}', [sc.left]) : tt('{0} қалды', [sc.left]);
   return (
-    <PhotoGlass style={S.chip} radius={S.chipR} still={still}>
+    <PhotoGlass style={S.chip} radius={S.chipR}>
       <Icon name="clock" size={S.k * 12} color="glassStar" />
       <Text size={12} weight="bold" style={[S.f12, photoInk]}>{text}</Text>
     </PhotoGlass>
@@ -181,14 +181,14 @@ function PlainLine({ o, keys }: { o: OfferVM; keys: BadgeKey[] }) {
 }
 
 /** Суреттің сол асты: «қалды» және/немесе 👥 (қолжетімділік аймағы). Кішкентай карточкада орын аз — «қалды» басым */
-function PhotoBottom({ o, shown, sc, both, still, style }: { o: OfferVM; shown: BadgeKey[]; sc: Scarcity | null; both: boolean; still?: boolean; style: StyleProp<ViewStyle> }) {
+function PhotoBottom({ o, shown, sc, both, style }: { o: OfferVM; shown: BadgeKey[]; sc: Scarcity | null; both: boolean; style: StyleProp<ViewStyle> }) {
   const showSc = shown.includes('scarce') && sc;
   const showAct = shown.includes('active') && (both || !showSc);
   if (!showSc && !showAct) return null;
   return (
     <View style={style}>
-      {showSc ? <ScarcePill sc={sc} still={still} /> : null}
-      {showAct ? <People n={o.active} still={still} /> : null}
+      {showSc ? <ScarcePill sc={sc} /> : null}
+      {showAct ? <People n={o.active} /> : null}
     </View>
   );
 }
@@ -231,7 +231,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const has = (k: BadgeKey) => pk.shown.includes(k);
   const instOn = useFeature('installment'); // «0·0·N» — бөліп төлеу қосулы болса ғана
   const instMonths = instOn && o.installment?.length ? Math.max(...o.installment) : 0;
-  const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} still={preview} /></View> : null;
+  const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} /></View> : null;
   const unit = tt('{0} / {1}', [money(o.unitPrice), o.unitWord]);
   const pressProps = {
     testID: preview ? undefined : `${inVenue ? 'venue-offer' : 'offer'}-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
@@ -254,7 +254,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
           <Photo o={o} style={S.largePhoto} boxRef={photo}>
             {rating}
             <View style={S.heartL}><Heart o={o} photo /></View>
-            <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both still={preview} style={S.photoBottomL} />
+            <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both style={S.photoBottomL} />
           </Photo>
           <View style={S.largeText}>
             <View style={S.largeHead}>
@@ -282,7 +282,7 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
       <Pressable {...pressProps} style={[S.card, S.row, { backgroundColor: c.dSurface, boxShadow: cardShadow(scheme) }]}>
         <Photo o={o} style={S.rowPhoto} boxRef={photo}>
           {rating}
-          <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} still={preview} style={S.photoBottom} />
+          <PhotoBottom o={o} shown={pk.shown} sc={pk.scarcity} both={false} style={S.photoBottom} />
         </Photo>
         <View style={S.rowBody}>
           <View style={S.rowTop}>
@@ -350,11 +350,11 @@ function makeStyles(k: number) {
     unitR: { textAlign: 'right' },
     photoTL: { position: 'absolute', left: z(8, k), top: z(8, k) },
     photoBottom: { position: 'absolute', left: z(8, k), bottom: z(8, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
-    // Белгілер (бұрышы — tagR/chipR, түсі мен жиегі — ui/GlassBadge): ақ бөлікте 3/8 («0·0·N» 3/7), толық дөңгелек; фотода 4/9/4/7, бұрыш 12
-    tag: { paddingHorizontal: z(8, k), paddingVertical: z(3, k) },
+    // Белгілер (бұрышы — tagR/chipR, түсі мен жиегі — ui/GlassBadge): ақ бөлікте 3/8 («0·0·N» 3/7), толық дөңгелек; фотода 4/9/4/7, бұрыш 12; жиегі (RIM) осы шегіністің ішінде
+    tag: { paddingHorizontal: z(8, k) - RIM, paddingVertical: z(3, k) - RIM },
     tagTop: { alignSelf: 'flex-start' },
-    pill: { paddingHorizontal: z(7, k), paddingVertical: z(3, k) },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), paddingLeft: z(7, k), paddingRight: z(9, k), paddingVertical: z(4, k) },
+    pill: { paddingHorizontal: z(7, k) - RIM, paddingVertical: z(3, k) - RIM },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), paddingLeft: z(7, k) - RIM, paddingRight: z(9, k) - RIM, paddingVertical: z(4, k) - RIM },
   });
   return { ...st, k, photoR: z(16, k), tagR: z(10.5, k), chipR: z(12, k), f12: fz(12, k), f13: fz(13, k), f15: fz(15, k), f17: fz(17, k), f20: fz(20, k) };
 }

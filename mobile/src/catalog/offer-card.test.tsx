@@ -2,6 +2,8 @@
 // Баға, жеңілдік % және бір бірлік бағасы орнында қалады; қазақша да, орысша да.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -112,7 +114,7 @@ describe('Жазылым карточкасы · жүрек', () => {
 describe('Жазылым карточкасы · әйнек белгілер', () => {
   type N = { props: { style?: unknown; children?: unknown } };
   const flat = (n: N) => StyleSheet.flatten(n.props.style as never) as { color?: string; backgroundColor?: string };
-  const fills = () => screen.getAllByTestId('glass-photo').map((n) => flat((n.children as unknown as N[])[0]).backgroundColor);
+  const fills = () => screen.getAllByTestId('glass-photo').map((n) => flat(n).backgroundColor);
   const full = { ...o, promo: 'hot' as const, rating: 4.9, reviews: 50, photo: 'https://x/white.jpg' };
   for (const variant of ['row', 'large'] as const) {
     it(`${variant}: жұлдыз бен адам саны мөлдір әйнекте ақ жазумен, реңкі ашық фотода да 20% ғана`, async () => {
@@ -124,7 +126,7 @@ describe('Жазылым карточкасы · әйнек белгілер', (
       await wrap(<OfferCard o={full} variant={variant} />);
       expect(screen.getByTestId('glass-hot')).toBeTruthy();
       expect(screen.getByTestId('glass-off')).toBeTruthy();
-      expect(flat(screen.getByText('Ыстық')).color).toBe('#C2410C');
+      expect(flat(screen.getByText('Ыстық')).color).toBe('#B33C0B');
       expect(flat(screen.getByText('−25%')).color).toBe('#0F7A3D');
     });
   }
@@ -132,6 +134,14 @@ describe('Жазылым карточкасы · әйнек белгілер', (
     await wrap(<OfferCard o={{ ...full, left: 3, monthly: 30 }} />);
     expect(flat(screen.getByText('Соңғы 3')).color).toBe('#FFFFFF');
     expect(new Set(fills())).toEqual(new Set(['rgba(11,13,20,0.20)']));
+  });
+  // Патша: «қатпауы керек» — белгі бір рет салынады. Тірі әйнек пен бұлдыр тізім жылжыған сайын қайта салынады, ішкі көлеңке де ауыр
+  it('белгілерде тірі әйнек, бұлдыр және ішкі көлеңке жоқ', async () => {
+    await wrap(<><OfferCard o={full} variant="large" /><OfferCard o={{ ...full, slug: 'b' }} /></>);
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree).not.toMatch(/GlassView|GlassEffect|BlurView|ExpoBlur/);
+    expect(tree).not.toContain('inset ');
+    expect(readFileSync(join(__dirname, '..', 'ui', 'GlassBadge.tsx'), 'utf8')).not.toMatch(/from 'expo-(glass-effect|blur)'/);
   });
   it('мекеме бетінде «Ең көп алынады» — бейтарап ақ әйнек', async () => {
     await wrap(<OfferCard o={o} inVenue={{ top: true, branches: 1 }} />);

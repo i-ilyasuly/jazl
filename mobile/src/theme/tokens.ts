@@ -20,6 +20,12 @@ export const alpha = (hex: string, a: number) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
+/** Түске ақ қосу (0 — өзі, 1 — таза ақ): әйнек белгінің жиегі мен ішкі жарығы бір рет, қосымша ашылғанда есептеледі */
+export const lighten = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `#${[16, 8, 0].map((b) => { const v = (n >> b) & 255; return Math.round(v + (255 - v) * a).toString(16).padStart(2, '0'); }).join('')}`;
+};
+
 /** Ақ карточканың жұмсақ көлеңкесі (Патша бекіткен карточка, 2026-12-26): бет пен карточка реңкі жақын, көлеңке карточканы бөліп тұрады.
  *  Түнде карточка фонынан ашығырақ, көлеңке керек емес. */
 export const cardShadow = (scheme: Scheme) => (scheme === 'dark' ? undefined : `0 1px 3px ${alpha(fixed.glassShadow, 0.07)}, 0 6px 18px ${alpha(fixed.glassShadow, 0.07)}`);

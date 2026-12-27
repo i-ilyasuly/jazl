@@ -1,70 +1,66 @@
 // Жазылым карточкасының әйнек белгілері (Патша, 2026-12-27; Figma «Glass/…» стильдері, 01 бет «Жазылым карточкасы»).
-//  • PhotoGlass — фотоның үстінде (★, 👥, «қалды»): мөлдір әйнек, жазуы ақ. Реңкі барлық фотода БІРДЕЙ: ашық фотода да қоюлатпаймыз (Патша).
-//    iOS 26+ — нағыз Apple әйнегі (clear), жиегін жүйе салады. Android, ескі iPhone, веб — сол реңк пен жарық жиек; жиектегі сыну жоқ,
-//    бұлдыр да қоспаймыз: карточка сайын екі бұлдыр тізімді баяулатады, ал бұл өлшемде айырмасы білінбейді.
-//    Реңк әйнектің астында әрқашан салынады: әйнек қандай да бір себеппен шықпай қалса да, ақ жазу жалаң фотода қалмайды.
-//  • SoftGlass — карточканың ақ бөлігінде (ТОП, Ыстық, −N%, 0·0·N, «Ең көп алынады»): градиент + ішкі жарық + жиек + сол түстің көлеңкесі.
-//    Астында сындыратын сурет жоқ, сондықтан барлық телефонда бірдей сурет (ішкі жарық пен жиектің жылтыры — Android 10-нан бастап).
-import { GlassView } from 'expo-glass-effect';
+//  • PhotoGlass — фотоның үстінде (★, 👥, «қалды»): мөлдір реңк, жарық жиек, ақ жазу. Реңкі барлық фотода БІРДЕЙ: ашық фотода да қоюлатпаймыз (Патша).
+//  • SoftGlass — карточканың ақ бөлігінде (ТОП, Ыстық, −N%, 0·0·N, «Ең көп алынады»): жиек градиенті, оның ішінде бет градиенті.
+//
+// ЖЫЛДАМДЫҚ (Патша, 2026-12-27: «қатпауы керек»): белгі бір рет салынады, тізім жылжығанда дайын күйінде жылжиды. Сондықтан мұнда:
+//  – тірі әйнек (expo-glass-effect) пен бұлдыр (expo-blur) ЖОҚ, iOS 26-да да: олар астындағы сурет жылжыған сайын қайта салынады;
+//  – ішкі (inset) boxShadow жоқ: жиек пен жарық градиентпен берілген. Көлеңке біреу ғана, түнде ол да жоқ;
+//  – түстер қосымша ашылғанда бір рет есептеледі, рендерде есептеу жоқ.
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { alpha, glassBadge, type Scheme } from '@/theme/tokens';
-import { liquid, useReduceTransparency } from './Glass';
+import { alpha, glassBadge, lighten, type Scheme } from '@/theme/tokens';
 import { Shine } from './Shine';
 
 export type GlassHue = 'top' | 'hot' | 'off' | 'inst' | 'plain';
 const HUES: GlassHue[] = ['top', 'hot', 'off', 'inst', 'plain'];
-const RIM = 0.75;
+/** Жиектің жуандығы. Белгінің өлшемі өзгермеуі үшін шегіністен осыны аламыз (OfferCard.tsx) */
+export const RIM = 0.75;
 
-// Жарық сол жақ үстінен түседі: жиегі сол жақ үсті мен оң жақ астында жарқырайды, қалған жері бәсең
-const rim = (x: { rimA: string; rimB: string; rim: string }) => `inset ${RIM}px ${RIM}px 0 0 ${x.rimA}, inset -${RIM}px -${RIM}px 0 0 ${x.rimB}, inset 0 0 0 ${RIM}px ${x.rim}`;
-const soft = (scheme: Scheme) => {
+type Four = readonly [string, string, string, string];
+const look = (scheme: Scheme, h: GlassHue) => {
   const g = glassBadge[scheme];
-  return { light: { boxShadow: `${rim(g)}, inset 0 1px 1.5px ${g.hi}, inset 0 -1px 3px ${g.lo}` } as ViewStyle,
-    drop: Object.fromEntries(HUES.map((h) => [h, scheme === 'dark' ? undefined : `0 1.5px 4px ${alpha(g[h][1], 0.5)}`])) as Record<GlassHue, string | undefined> };
+  const [from, to, shadow] = g[h];
+  const [a, b, c, d] = g.rim;
+  return {
+    rim: [lighten(from, a), lighten(from, b), lighten(to, c), lighten(to, d)] as Four,
+    face: [lighten(from, g.light[0]), from, to, lighten(to, g.light[1])] as Four,
+    shadow: scheme === 'dark' ? undefined : { boxShadow: `0 1.5px 4px ${alpha(shadow, 0.5)}` },
+  };
 };
-const SOFT = { light: soft('light'), dark: soft('dark') };
-const PHOTO: ViewStyle = { boxShadow: rim(glassBadge.photo) };
+const all = (scheme: Scheme) => Object.fromEntries(HUES.map((h) => [h, look(scheme, h)])) as Record<GlassHue, ReturnType<typeof look>>;
+const LOOK = { light: all('light'), dark: all('dark') };
+const RIM_AT = [0, 0.35, 0.65, 1] as const;
+const FACE_AT = [0, 0.1, 0.9, 1] as const;
+const TL = { x: 0, y: 0 }, BR = { x: 1, y: 1 };
 
 /** Мөлдір әйнектегі ақ жазу: жұқа көлеңкесі әріпті фотодан ажыратады */
 export const photoInk: TextStyle = { color: glassBadge.photo.ink, textShadowColor: glassBadge.photo.textShadow, textShadowOffset: { width: 0, height: 0.5 }, textShadowRadius: 3 };
 
-/** still — көшірме (контекст мәзірі): мөлдірден шығады, сондықтан нативті әйнек қойылмайды */
-export function PhotoGlass({ children, style, radius, still, accessibilityLabel }: { children: ReactNode; style?: StyleProp<ViewStyle>; radius: number; still?: boolean; accessibilityLabel?: string }) {
-  const solid = useReduceTransparency();
-  const r = { borderRadius: radius };
-  const native = liquid && !solid && !still;
-  return (
-    <View testID="glass-photo" style={r} accessibilityLabel={accessibilityLabel}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, r, { backgroundColor: glassBadge.photo.fill }]} />
-      {native ? <GlassView pointerEvents="none" glassEffectStyle="clear" style={[StyleSheet.absoluteFill, r, s.clip]} />
-        : <View pointerEvents="none" style={[StyleSheet.absoluteFill, r, PHOTO]} />}
-      <View style={style}>{children}</View>
-    </View>
-  );
+export function PhotoGlass({ children, style, radius, accessibilityLabel }: { children: ReactNode; style?: StyleProp<ViewStyle>; radius: number; accessibilityLabel?: string }) {
+  return <View testID="glass-photo" style={[s.photo, { borderRadius: radius }, style]} accessibilityLabel={accessibilityLabel}>{children}</View>;
 }
 
 /** shine — бір рет жүгіріп өтетін жылтыр (жеңілдік). Көлеңкесі сыртқы қабатта: Shine мазмұнын кеседі */
 export function SoftGlass({ hue, children, style, radius, shine }: { hue: GlassHue; children: ReactNode; style?: StyleProp<ViewStyle>; radius: number; shine?: boolean }) {
   const { scheme } = useTheme();
-  const g = SOFT[scheme];
+  const g = LOOK[scheme][hue];
   const r = { borderRadius: radius };
-  const [from, to] = glassBadge[scheme][hue];
-  const inner = (
-    <>
-      <LinearGradient pointerEvents="none" colors={[from, to]} style={[StyleSheet.absoluteFill, r]} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, r, g.light]} />
-      {children}
-    </>
+  const badge = (
+    <LinearGradient colors={g.rim} locations={RIM_AT} start={TL} end={BR} style={[r, s.rim]}>
+      <LinearGradient colors={g.face} locations={FACE_AT} style={[style, { borderRadius: radius - RIM }]}>{children}</LinearGradient>
+    </LinearGradient>
   );
-  return (
-    <View testID={`glass-${hue}`} style={[r, { boxShadow: g.drop[hue] }]}>
-      {shine ? <Shine style={[style, r]}>{inner}</Shine> : <View style={[style, r]}>{inner}</View>}
-    </View>
-  );
+  return <View testID={`glass-${hue}`} style={[r, g.shadow]}>{shine ? <Shine style={r}>{badge}</Shine> : badge}</View>;
 }
 
-const s = StyleSheet.create({ clip: { overflow: 'hidden' } });
+const s = StyleSheet.create({
+  rim: { padding: RIM },
+  // Жарық сол жақ үстінен түседі: үсті мен сол жағы жарығырақ
+  photo: {
+    backgroundColor: glassBadge.photo.fill, borderWidth: RIM,
+    borderTopColor: glassBadge.photo.rimA, borderLeftColor: glassBadge.photo.rimA, borderRightColor: glassBadge.photo.rimB, borderBottomColor: glassBadge.photo.rimB,
+  },
+});

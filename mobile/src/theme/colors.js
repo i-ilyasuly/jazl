@@ -59,7 +59,7 @@ const theme = {
     banner: CELL, // басты беттегі жарнама слайды: бейтарап фон, жазуы ink, батырмасы accent
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
-    orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C',
+    orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C', hotInk: '#B33C0B', // hotInk — «Ыстық» әйнек белгісінің жазуы: градиентте анық оқылуы үшін сәл қоюлау
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
     yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, glassStar: GLASS_STAR,
     red: RED.main, redSoft: RED.soft, heart: RED.heart,
@@ -108,7 +108,7 @@ const theme = {
     banner: NIGHT.tile,
     photoTile: NIGHT.tile, // бұрын қоңыр (warningSoft) — көмір сұрының үстінде лас көрінетін
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
-    orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45',
+    orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45', hotInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
     yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, glassStar: GLASS_STAR,
     red: RED.night, redSoft: RED.nightSoft, heart: RED.night,
@@ -179,18 +179,19 @@ const fixed = {
 
 // ── 4а. Жазылым карточкасының әйнек белгілері (Патша, 2026-12-27) ──
 // Мәндері Figma «Glass/…» стильдерімен бірдей (01 бет, «Жазылым карточкасы» бөлімі). Бір түсті осы жерден өзгертсек, барлық карточка өзгереді.
-// hue — [үсті, асты]: ақ бөліктегі белгінің градиенті; hi, lo — ішкі жарығы; rimA (сол жақ үсті), rimB (оң жақ асты), rim (қалған жері) — жіңішке жиегі.
+// hue — [үсті, асты, көлеңкесі]: ақ бөліктегі белгінің градиенті. Жазуы градиенттің ең астында да ≥ 4,5 оқылады (Патша, 2026-12-27; colors.test.ts).
+// rim — жиегіндегі ақ жарықтың күші: сол жақ үстінен оң жақ астына; light — беттің үстіңгі, астыңғы шетіндегі ішкі жарық.
 const glassBadge = {
   light: {
-    top: ['#EEF3FF', '#CFDDFF'], hot: ['#FFF3EC', '#FFD9C6'], off: ['#E9F8EF', '#C3EBD2'], inst: ['#FFF7DF', '#FBE3A0'], plain: ['#F6F7FA', '#DFE3EC'],
-    hi: 'rgba(255,255,255,0.90)', lo: 'rgba(255,255,255,0.60)', rimA: 'rgba(255,255,255,0.75)', rimB: 'rgba(255,255,255,0.60)', rim: 'rgba(255,255,255,0.40)',
+    top: ['#EEF3FF', '#CFDDFF', '#CFDDFF'], hot: ['#FFF3EC', '#FFDDCC', '#FFD9C6'], off: ['#E9F8EF', '#D6F2E0', '#C3EBD2'], inst: ['#FFF7DF', '#FBE3A0', '#FBE3A0'], plain: ['#F6F7FA', '#DFE3EC', '#DFE3EC'],
+    rim: [1, 0.75, 0.4, 0.9], light: [0.6, 0.3],
   },
   dark: {
-    top: ['#16203D', '#2A3C72'], hot: ['#3A2418', '#6A3A22'], off: ['#0F2A1B', '#1D5233'], inst: ['#2C2510', '#5A4A17'], plain: ['#26262A', '#3C3C44'],
-    hi: 'rgba(255,255,255,0.20)', lo: 'rgba(255,255,255,0.10)', rimA: 'rgba(255,255,255,0.20)', rimB: 'rgba(255,255,255,0.16)', rim: 'rgba(255,255,255,0.10)',
+    top: ['#16203D', '#273769', '#273769'], hot: ['#3A2418', '#522F1D', '#522F1D'], off: ['#0F2A1B', '#1D5233', '#1D5233'], inst: ['#2C2510', '#5A4A17', '#5A4A17'], plain: ['#26262A', '#3C3C44', '#3C3C44'],
+    rim: [0.38, 0.14, 0.07, 0.3], light: [0.1, 0.05],
   },
   // Фотодағы белгі (★, 👥, «қалды») — мөлдір әйнек. Фотоның ашық-күңгіртіне қарамай БІРДЕЙ: ашық фотода қоюлатпаймыз (Патша, 2026-12-27)
-  photo: { fill: 'rgba(11,13,20,0.20)', ink: WHITE, rimA: 'rgba(255,255,255,0.70)', rimB: 'rgba(255,255,255,0.50)', rim: 'rgba(255,255,255,0.26)', textShadow: 'rgba(0,0,0,0.55)' },
+  photo: { fill: 'rgba(11,13,20,0.20)', ink: WHITE, rimA: 'rgba(255,255,255,0.80)', rimB: 'rgba(255,255,255,0.55)', textShadow: 'rgba(0,0,0,0.55)' },
 };
 
 // ── 5. Суреттер мен анимациялар (конфетти, сыйлық, санат белгішелері, аватар) ──
