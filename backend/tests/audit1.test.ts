@@ -326,7 +326,7 @@ d("AUD-001–AUD-006 & AUD-Q01 интеграциялық регрессия т�
     const [br] = await q("insert into app.branches (venue_id, address, active, payee_id) values ($1, 'Абай 99', true, null) returning id", [v.id]);
     const [offer] = await q("insert into app.offers (venue_id, slug, kind, title, price, units, regular_unit_price, unit_name, valid_days, status) values ($1, $2, 'food', 'Тест', 1000, 1, 1000, 'дана', 30, 'active') returning id", [v.id, slug + "-o"]);
     const [pk] = await q("insert into app.packs (user_id, offer_id, units_total, units_left, price_paid, value_total, valid_until, status) values ($1, $2, 1, 0, 1000, 1000, now() + interval '30 days', 'used') returning id", [clientId, offer.id]);
-    await q("insert into app.redemptions (pack_id, branch_id, units, amount, fee_pct, created_at) values ($1, $2, 1, 1000, 10, now() - interval '2 days')", [pk.id, br.id]);
+    await q("insert into app.redemptions (pack_id, branch_id, units, amount, fee_pct, created_at) values ($1, $2, 1, 1000, 10, '2026-12-20')", [pk.id, br.id]); // күні бекітілген: аударым кезеңінің (01–25.12) ішінде
     await q("insert into app.venue_payouts (venue_id, payee_id, amount, period_from, period_to, paid_at) values ($1, null, 500, '2026-12-01', '2026-12-25', '2026-12-25')", [v.id]);
 
     const gs = await balances(dbh.db, v.id);
