@@ -984,8 +984,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.post("/venue/qr", async (c) => {
     const b = MakeQr.safeParse(await c.req.json().catch(() => null));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
-    const [br] = await db.select().from(branches).where(eq(branches.id, b.data.branchId)).limit(1);
-    if (!br) return c.json({ ok: false, error: "not_found" }, 404);
+    const [row] = await db.select({ b: branches, v: venues }).from(branches).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(branches.id, b.data.branchId)).limit(1);
+    if (!row || !row.b.active || row.v.status === "closed") return c.json({ ok: false, error: "not_found" }, 404);
+    const br = row.b;
     const me = await guard(c, br.venueId);
     if (!me || (me.branchId && me.branchId !== br.id)) return deny(c);
     const [of] = await db.select().from(offers).where(and(eq(offers.id, b.data.offerId), eq(offers.venueId, br.venueId))).limit(1);
@@ -1019,7 +1020,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
 
   // Кассир экраны әр 2 с сұрайды: жаңа QR суреті (30 с) + күйі (күтілуде / төленді / мерзімі өтті)
   r.get("/venue/qr/:id", async (c) => {
-    const [x] = await db.select({ s: qrSessions, b: branches }).from(qrSessions).innerJoin(branches, eq(qrSessions.branchId, branches.id)).where(eq(qrSessions.id, c.req.param("id"))).limit(1);
+    const [x] = await db.select({ s: qrSessions, b: branches, v: venues }).from(qrSessions).innerJoin(branches, eq(qrSessions.branchId, branches.id)).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(qrSessions.id, c.req.param("id"))).limit(1);
     const me = x ? await guard(c, x.b.venueId) : null;
     if (!x || !me || (me.branchId && me.branchId !== x.b.id)) return c.json({ ok: false, error: "not_found" }, 404);
     if (x.s.redemptionId) {
@@ -1033,6 +1034,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     }
     if (x.s.cancelledAt) return c.json({ ok: true, status: "cancelled" });
     if (x.s.expiresAt.getTime() < Date.now()) return c.json({ ok: true, status: "expired" });
+    if (!x.b.active || x.v.status === "closed" || !branchStatus(x.b).open) {
+      return c.json({ ok: true, status: "expired", reason: "branch_closed" });
+    }
     let { code, codeExp } = x.s;
     if (codeExp.getTime() <= Date.now() + 1000) { // 30 с өтті — жаңа код пен QR, ескісін 15 с буферге сақтаймыз (#14)
       const nextCode = await freeCode();

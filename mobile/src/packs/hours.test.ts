@@ -40,4 +40,9 @@ describe('жоспарлау уақыттары', () => {
     expect(ok(R(), '2027-01-15', FAR, t('2027-01-15', '10:20'))).toEqual(['11:30', '12:00', '12:30']);
     expect(ok(R(), '2027-01-15', t('2027-01-15', '11:00'))).toEqual(['10:00', '10:30', '11:00']);
   });
+  it('кестесіз немесе қате hours → бос тізім және null аралық', () => {
+    expect(slotsFor({ hours: null }, day('2027-01-15'), FAR, NOW)).toEqual([]);
+    expect(rangeText({ hours: null }, day('2027-01-15'))).toBeNull();
+    expect(slotsFor({ hours: {} }, day('2027-01-15'), FAR, NOW)).toEqual([]);
+  });
 });

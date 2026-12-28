@@ -5,6 +5,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { openSeedBranches } from "./helpers.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { parseQr } from "../src/qr.js";
@@ -33,7 +34,7 @@ d("Мекеме жапсырмасы", () => {
   beforeAll(async () => {
     const c = new pg.Client({ connectionString: URL }); await c.connect();
     await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db);
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await openSeedBranches(dbh.pool);
     app = createApp(cfg, dbh.db);
     live = createApp(loadConfig({ DATABASE_URL: URL, BOT_TOKEN: TOKEN, DB_SSL: "disable", NODE_ENV: "test", PAYMENTS_MODE: "live" }), dbh.db);
     const r = (await dbh.pool.query("select b.sticker_code, v.id from app.branches b join app.venues v on v.id = b.venue_id where v.slug = 'damdi'")).rows[0];

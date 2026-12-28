@@ -31,9 +31,9 @@ export function dayRange(r: SlotRules, date: Date): [number, number] | null {
     if (hol) return hol.closed || !hol.open || !hol.close ? null : span(hol.open, hol.close);
     const h = r.hours;
     if (h === '247') return [9 * 60, 22 * 60];
-    if (!h) return [10 * 60, 20 * 60];
+    if (!h) return null;
     if (Array.isArray(h.days) && h.days.length === 7) { const d = h.days[dow]; return d.on ? span(d.open, d.close) : null; }
-    return Array.isArray(h.daily) ? span(h.daily[0], h.daily[1]) : [10 * 60, 20 * 60];
+    return Array.isArray(h.daily) && h.daily.length === 2 && h.daily[0] && h.daily[1] ? span(h.daily[0], h.daily[1]) : null;
   };
   const b = base();
   if (!b || !r.offPeak) return b;

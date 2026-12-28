@@ -33,7 +33,9 @@ describe("#31 branchStatus / branchDisplayStatus", () => {
     const yHol = { name: "Түнгі мереке", from: "2026-12-25", to: "2026-12-25", closed: false, open: "20:00", close: "02:00" };
     expect(branchStatus({ is247: false, hours: { days: Array(7).fill({ on: false, open: "09:00", close: "18:00" }) }, holidays: [yHol], closedUntil: null }, night).open).toBe(true);
 
-    // includeDaily=true болса {daily} кестесін ескереді (каталогтағы «Қазір ашық»)
+    // branchStatus пен branchDisplayStatus екеуі де {daily} кестесін нақты ескереді
+    expect(branchStatus({ is247: false, hours: { daily: ["09:00", "21:00"] }, holidays: [], closedUntil: null }, day).open).toBe(true);
+    expect(branchStatus({ is247: false, hours: { daily: ["09:00", "21:00"] }, holidays: [], closedUntil: null }, night).open).toBe(false);
     expect(branchDisplayStatus({ is247: false, hours: { daily: ["09:00", "21:00"] }, holidays: [], closedUntil: null }, day).open).toBe(true);
     expect(branchDisplayStatus({ is247: false, hours: { daily: ["09:00", "21:00"] }, holidays: [], closedUntil: null }, night).open).toBe(false);
   });

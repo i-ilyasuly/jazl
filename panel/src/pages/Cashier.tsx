@@ -101,6 +101,9 @@ function QrView({ s, onPaid, onCancel, onAgain }: { s: Sess; onPaid: (p: Paid) =
     return () => { dead = true; clearInterval(t); clearInterval(c); };
   }, [s.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (st?.status === "expired" && st.reason === "branch_closed") {
+    return <Empty icon={<Clock size={20} />} title={L("Филиал қазір жабық", "Филиал сейчас закрыт")} text={L("Жұмыс уақыты аяқталды немесе филиал уақытша жабылды.", "Рабочее время закончилось или филиал временно закрыт.")} action={<button className="btn ghost s" onClick={onCancel}>{L("Жабу", "Закрыть")}</button>} />;
+  }
   const expired = st?.status === "expired" || st?.status === "cancelled" || (st?.status === "waiting" && new Date(st.expiresAt).getTime() <= now);
   if (expired) return <Empty icon={<Clock size={20} />} title={L("QR мерзімі өтті", "Срок QR истёк")} text={L("Қауіпсіздік үшін QR шектеулі уақыт жарамды.", "В целях безопасности QR действует ограниченное время.")} action={<div className="row"><button className="btn primary s" onClick={onAgain}><RotateCcw size={14} />{L("Жаңа QR", "Новый QR")}</button><button className="btn ghost s" onClick={onCancel}>{L("Жабу", "Закрыть")}</button></div>} />;
   const left = st?.status === "waiting" ? Math.max(0, Math.round((new Date(st.codeExp).getTime() - now) / 1000)) : 30;

@@ -29,8 +29,9 @@ export default function Branches() {
       <Load q={q} skeleton={<div className="card"><Skeleton rows={5} /></div>}>{(d) => d.branches.length ? (
         <div className="grid g2">{d.branches.map((b) => {
           const closed = b.closedUntil && new Date(b.closedUntil).getTime() > Date.now();
+          const stOpen = typeof b.status === "object" && b.status ? b.status.open : !closed;
           return (
-            <Card key={b.id} title={<span className="row"><MapPin size={16} className="c3" />{b.address}</span>} extra={closed ? <Chip tone="red" dot>{L("Уақытша жабық", "Временно закрыт")}</Chip> : <Chip tone="green" dot>{L("Ашық", "Открыт")}</Chip>}>
+            <Card key={b.id} title={<span className="row"><MapPin size={16} className="c3" />{b.address}</span>} extra={closed ? <Chip tone="red" dot>{L("Уақытша жабық", "Временно закрыт")}</Chip> : !stOpen ? <Chip tone="amber" dot>{L("Жабық", "Закрыт")}</Chip> : <Chip tone="green" dot>{L("Ашық", "Открыт")}</Chip>}>
               <div className="grid g2" style={{ gap: 12 }}>
                 <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Бүгін", "Сегодня")}</span><span className="t-num">{num(b.today)}</span></div>
                 <div className="col" style={{ gap: 2 }}><span className="t-label">{L("Кассир", "Кассиров")}</span><span className="t-num">{num(b.cashiers)}</span></div>
@@ -66,6 +67,9 @@ const holDays = (h: Holiday) => (h.from === h.to ? dayMonth(`${h.from}T12:00:00+
 function Hours({ b }: { b: Branch }) {
   const L = useL();
   const days = b.hours?.days ?? [];
+  if (!days.length && Array.isArray(b.hours?.daily) && b.hours.daily.length === 2) {
+    return <>{L("Күн сайын", "Ежедневно")} {b.hours.daily[0]}–{b.hours.daily[1]}</>;
+  }
   const same = days.length === 7 && days.every((d) => d.on && d.open === days[0].open && d.close === days[0].close);
   if (same) return <>{L("Күн сайын", "Ежедневно")} {days[0].open}–{days[0].close}</>;
   const off = days.map((d, i) => (!d.on ? L(DAYS_KK[i], DAYS_RU[i]).slice(0, 2) : null)).filter(Boolean);
@@ -88,7 +92,8 @@ function EditModal({ vid, hair, b, onClose, onDone }: { vid: string; hair: boole
   const [cap, setCap] = useState(b.slotCapacity ? String(b.slotCapacity) : "");
   const [address, setAddress] = useState(b.address);
   const [is247, set247] = useState(b.is247);
-  const [days, setDays] = useState(b.hours?.days?.length === 7 ? b.hours.days : Array.from({ length: 7 }, () => ({ on: true, open: "09:00", close: "22:00" })));
+  const initDaily = Array.isArray(b.hours?.daily) && b.hours.daily.length === 2 ? b.hours.daily : null;
+  const [days, setDays] = useState(b.hours?.days?.length === 7 ? b.hours.days : Array.from({ length: 7 }, () => ({ on: true, open: initDaily?.[0] ?? "09:00", close: initDaily?.[1] ?? "22:00" })));
   const [hol, setHol] = useState<Holiday[]>(b.holidays ?? []);
   const [pin, setPin] = useState(b.lat != null && b.lng != null ? { lat: b.lat, lng: b.lng } : null);
   const [picking, setPicking] = useState(false);

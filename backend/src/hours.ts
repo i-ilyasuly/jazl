@@ -1,11 +1,12 @@
 // Филиалдың жұмыс уақыты (Figma «07 · Филиалдар»). Барлық есеп Алматы уақытымен.
-// Тәртібі: уақытша жабық → мереке/ерекше күн → 24/7 → апта күні. Жұмыс уақытынан тыс QR төлем қабылданбайды.
-// Ескі сид пішімі {daily:[open,close]} тек ақпарат үшін: шектеу мекеме кестені редакторда сақтағаннан кейін ғана қосылады.
+// Тәртібі: уақытша жабық → мереке/ерекше күн → 24/7 → апта күні → {daily:[open,close]}.
+// Белгісіз немесе қате кестесі бар филиал — жабық (fail-closed). Каталог пен төлем/тапсырыс бірдей ережеге сүйенеді.
 export interface Day { on: boolean; open: string; close: string }
 export interface Holiday { name: string; from: string; to: string; closed: boolean; open?: string; close?: string }
 export interface BranchTime { hours: unknown; is247: boolean; closedUntil: Date | null; closedReason?: string | null; holidays: unknown }
 
 const tz = "Asia/Almaty";
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const parts = (d: Date) => {
   const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).formatToParts(d);
   const g = (t: string) => f.find((x) => x.type === t)!.value;
@@ -19,7 +20,7 @@ export const weekOf = (hours: unknown): Day[] | null => {
 /** Уақыт аралығына кіре ме (жабылу ашылудан ерте не тең болса — түн ортасынан асады) */
 const inRange = (min: number, open: string, close: string) => { const a = m(open), b = m(close); return b > a ? min >= a && min < b : min >= a || min < b; };
 
-export function branchStatus(b: BranchTime, now = new Date(), includeDaily = false): { open: boolean; kind: "open" | "temp" | "holiday" | "247" | "closed" | "unknown"; until: string | null; reason?: string | null } {
+export function branchStatus(b: BranchTime, now = new Date()): { open: boolean; kind: "open" | "temp" | "holiday" | "247" | "closed" | "unknown"; until: string | null; reason?: string | null } {
   const p = parts(now);
   if (b.closedUntil && b.closedUntil.getTime() > now.getTime()) {
     const u = parts(b.closedUntil);
@@ -41,15 +42,13 @@ export function branchStatus(b: BranchTime, now = new Date(), includeDaily = fal
   if (b.is247) return { open: true, kind: "247", until: null };
   const week = weekOf(b.hours);
   if (!week) {
-    if (includeDaily) {
-      const daily = (b.hours as { daily?: [string, string] } | null)?.daily;
-      if (Array.isArray(daily) && daily.length === 2 && daily[0] && daily[1]) {
-        const isOpen = inRange(p.min, daily[0], daily[1]);
-        return { open: isOpen, kind: isOpen ? "open" : "closed", until: isOpen ? daily[1] : p.min < m(daily[0]) ? daily[0] : null };
-      }
-      return { open: false, kind: "unknown", until: null };
+    const daily = (b.hours as { daily?: [string, string] } | null)?.daily;
+    if (Array.isArray(daily) && daily.length === 2 && typeof daily[0] === "string" && typeof daily[1] === "string" && HM_RE.test(daily[0]) && HM_RE.test(daily[1])) {
+      if (!yHol && m(daily[1]) <= m(daily[0]) && p.min < m(daily[1])) return { open: true, kind: "open", until: daily[1] };
+      if (inRange(p.min, daily[0], daily[1]) && !(m(daily[1]) <= m(daily[0]) && p.min < m(daily[1]))) return { open: true, kind: "open", until: daily[1] };
+      return { open: false, kind: "closed", until: p.min < m(daily[0]) ? daily[0] : null };
     }
-    return { open: true, kind: "unknown", until: null };
+    return { open: false, kind: "unknown", until: null };
   }
   const d = week[p.dow];
   // Кеше басталып түннен асқан ауысым әлі жүріп жатыр ма (кеше мереке болмаса)
@@ -59,8 +58,8 @@ export function branchStatus(b: BranchTime, now = new Date(), includeDaily = fal
   return { open: false, kind: "closed", until: d.on && p.min < m(d.open) ? d.open : null };
 }
 
-/** Каталог пен «Қазір ашық» сүзгісі үшін: { daily } ескі пішімін де нақты Алматы уақытымен бағалайды (#31) */
-export const branchDisplayStatus = (b: BranchTime, now = new Date()) => branchStatus(b, now, true);
+/** Каталог пен «Қазір ашық» сүзгісі де төлеммен бірдей branchStatus ережесін қолданады */
+export const branchDisplayStatus = (b: BranchTime, now = new Date()) => branchStatus(b, now);
 
 /** Филиал [from, from + durMs) аралығында түгел ашық па (5 минуттық қадаммен + соңғы сәті). */
 export function branchOpenFor(b: BranchTime, from: Date, durMs: number): boolean {

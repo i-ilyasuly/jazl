@@ -118,7 +118,7 @@ function Link({ title, onPress, color = 'accent', testID }: { title: string; onP
 }
 
 /** v3-i және басқа қателер: тақырып жолы, керек болса 3 кеңес, «Қайта сканерлеу» + «Кодты қолмен енгізу» */
-export function FailBody({ title, text, icon, tone, tips, onScan, onCode }: { title: string; text: string; icon?: IconName; tone: 'warning' | 'info'; tips?: boolean; onScan: () => void; onCode: () => void }) {
+export function FailBody({ title, text, icon, tone, tips, hideCode, onScan, onCode }: { title: string; text: string; icon?: IconName; tone: 'warning' | 'info'; tips?: boolean; hideCode?: boolean; onScan: () => void; onCode: () => void }) {
   const { c } = useTheme();
   const { t } = useT();
   const k = usePageScale();
@@ -145,7 +145,7 @@ export function FailBody({ title, text, icon, tone, tips, onScan, onCode }: { ti
       ) : null}
       <View style={{ gap: z(10) }}>
         <BigButton testID="msg-main" title={t('Қайта сканерлеу')} onPress={onScan} />
-        <BigButton testID="msg-second" tone="soft" title={t('Кодты қолмен енгізу')} onPress={onCode} />
+        {hideCode ? null : <BigButton testID="msg-second" tone="soft" title={t('Кодты қолмен енгізу')} onPress={onCode} />}
       </View>
     </View>
   );

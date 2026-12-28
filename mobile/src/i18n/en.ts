@@ -1589,4 +1589,6 @@ export const EN: Record<string, string> = {
   'Фискалдық чек': 'Fiscal receipt',
   'ОФД': 'OFD',
   'ОФД-да тексеру': 'Verify on OFD',
+  '{0} дейін жабық': 'Closed until {0}',
+  'Мекеменің жұмыс уақытында қайталап көріңіз': 'Please try again during opening hours',
 };
