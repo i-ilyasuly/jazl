@@ -12,7 +12,7 @@ import { roles, type ColorName, type FontSize, type Role, type Weight } from '@/
 import { Text } from './Text';
 
 /** type — Duet мәтін рөлі (мыс. 'body'): берілсе, өлшем/салмақ сол рөлден алынады (бет масштабымен k) */
-export function Strike({ children, size = 15, color = 'ink3', weight = 'regular', type, testID, textStyle }: { children: string; size?: FontSize; color?: ColorName; weight?: Weight; type?: Role; testID?: string; textStyle?: TextStyle }) {
+export function Strike({ children, size = 15, color = 'ink3', weight = 'regular', type, testID, textStyle, exact, lineHeight }: { exact?: boolean; lineHeight?: number; children: string; size?: FontSize; color?: ColorName; weight?: Weight; type?: Role; testID?: string; textStyle?: TextStyle }) {
   const { c } = useTheme();
   const fs = type ? roles[type].size : size;
   const th = fs >= 15 ? 1.5 : 1; // сызық қалыңдығы
@@ -29,7 +29,7 @@ export function Strike({ children, size = 15, color = 'ink3', weight = 'regular'
   };
   return (
     <View style={{ alignSelf: 'flex-start', justifyContent: 'center' }} testID={testID} accessibilityLabel={children}>
-      <Text {...(type ? { type } : { size, weight })} color={color} style={textStyle} accessibilityElementsHidden onLayout={onLayout} onTextLayout={onTextLayout}>{children}</Text>
+      <Text {...(type ? { type } : { size, weight, exact, lineHeight, ...(exact ? { tracking: 0 } : null) })} color={color} style={textStyle} accessibilityElementsHidden onLayout={onLayout} onTextLayout={onTextLayout}>{children}</Text>
       <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, height: th, backgroundColor: c[color] },
         top != null ? { top } : { top: '50%', marginTop: fs >= 15 ? 0 : 0.5 }]} />
     </View>

@@ -188,7 +188,7 @@ export function HistoryTab({ all, items, loading, onRate, bg = 'dSurface' }: { a
             ) : r.right === 'again' ? (
               <Pressable onPress={() => (carryOpen(r.vm!.pack) ? router.push({ pathname: '/rebuy/[pack]', params: { pack: r.vm!.pack.id } }) : router.push({ pathname: '/offer/[slug]', params: { slug: r.vm!.pack.offerSlug } }))} style={[small, { backgroundColor: c.accentSoft }]}><Text type="caption" weight="semibold" color="accentInk">{t('Қайта алу')}</Text></Pressable>
             ) : r.right ? (
-              <View style={[s.row, { gap: z(3) }]}><Icon name="starFill" size={z(14)} color="warning" /><Text type="bodyStrong" color="warning">{r.right.stars}</Text></View>
+              <View style={[s.row, { gap: z(3) }]}><Icon name="starFill" size={z(14)} color="star" /><Text type="bodyStrong">{r.right.stars}</Text></View>
             ) : null}
           </Pressable>
           {rating === r.key && r.vm ? <View style={{ paddingHorizontal: z(14), paddingBottom: z(12) }}><Stars value={0} size={z(30)} gap={z(8)} onPick={(n) => { setRating(null); onRate(r.vm!, n); }} /></View> : null}

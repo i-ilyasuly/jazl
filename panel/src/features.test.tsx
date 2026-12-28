@@ -9,7 +9,7 @@ vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: v
 vi.mock("./venue", async (orig) => ({ ...(await orig<typeof import("./venue")>()),
   useCurrent: () => ({ role: "owner", venue: { id: "v1", name: "Arabica" }, branches: [] }),
   useData: (key: string) => ({ data: st.data[key] ?? null, error: null, loading: false, reload: async () => {}, set: () => {} }) }));
-import OfferEdit from "./pages/OfferEdit";
+import OfferEdit, { excludesBody } from "./pages/OfferEdit";
 
 const offer = { id: "o1", status: "active", title: "Латте", titleRu: "Латте", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "Әр донерге тегін шай", bonusRu: "Чай к каждому донеру", perk: "", perkRu: "", keywords: [], photos: [], regularUnitPrice: 1000, validDays: 30,
   sizes: [{ units: 10, price: 8000, sold: 1 }], rules: { carry: false, extend: false, preorder: true, branches: null, installment: [12] }, soldMonth: 1, stats: { sold: 1, active: 1, used: 0, gross: 8000, revenue: 7200, series: [], growth: null } };
@@ -41,3 +41,13 @@ for (const lang of ["kk", "ru"]) {
     expect(h).not.toContain(extend);
   });
 }
+
+it("«Не кіреді / не кірмейді» өрістері екі тілде; ескі серверге бос өріс жіберілмейді (Патша, 2026-12-28)", () => {
+  st.lang = "kk"; const kk = page();
+  expect(kk).toContain("Не кіреді (қазақша)"); expect(kk).toContain("Не кірмейді (орысша)"); expect(kk).toContain("✕");
+  st.lang = "ru"; expect(page()).toContain("Что не входит (рус.)");
+  const none = { excludes: " ", excludesRu: "", excludesEn: "" };
+  expect(excludesBody(none)).toEqual({});
+  expect(excludesBody(none, { excludes: "Сусын кірмейді" })).toEqual({ excludes: "", excludesRu: "", excludesEn: "" });
+  expect(excludesBody({ excludes: "Сусын кірмейді ", excludesRu: "Напиток не входит", excludesEn: "" })).toEqual({ excludes: "Сусын кірмейді", excludesRu: "Напиток не входит", excludesEn: "" });
+});

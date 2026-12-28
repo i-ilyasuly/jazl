@@ -400,7 +400,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     .refine((x) => new Set(x.items).size === x.items.length, { message: "items_unique" });
   /** Ұсыныстың details ішіне жазылатын құрам/порция (бос жол — жоқ) */
   /** Мәтін өрістері: қазақшасы, орысшасы және ағылшыншасы (42-құжат). Жоқ (undefined) — өзгеріссіз, бос жол — өшіру */
-  const TEXT_KEYS = ["bonus", "bonusRu", "bonusEn", "perk", "perkRu", "perkEn", "packName", "packNameRu", "packNameEn", "composition", "compositionRu", "compositionEn", "aboutEn"] as const;
+  const TEXT_KEYS = ["bonus", "bonusRu", "bonusEn", "perk", "perkRu", "perkEn", "packName", "packNameRu", "packNameEn", "composition", "compositionRu", "compositionEn", "excludes", "excludesRu", "excludesEn", "aboutEn"] as const;
   type TextKey = (typeof TEXT_KEYS)[number];
   const extraDetails = (d: { choices?: z.infer<typeof Choice>[] | null; keywords?: string[]; portion?: { value: number; unit: string } | null } & Partial<Record<TextKey, string>>) => ({
     ...Object.fromEntries(TEXT_KEYS.filter((k) => d[k] !== undefined).map((k) => [k, d[k] || null])),
@@ -438,6 +438,8 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     publish: z.boolean().default(false),
     /** Құрамы (екі тілде) және порциясы (Патша, 2026-11-18): «Лаваш, тауық еті, көкөніс…», «350 г» */
     composition: z.string().trim().max(300).optional(), compositionRu: z.string().trim().max(300).optional(),
+    /** Пакетке кірмейтіні (Патша, 2026-12-28): ұсыныс бетінде ✕ белгісімен, әр жолы бөлек («Сироп кірмейді»). Құрамының да әр жолы ✓ болып шығады */
+    excludes: z.string().trim().max(200).optional(), excludesRu: z.string().trim().max(200).optional(), excludesEn: z.string().trim().max(200).optional(),
     /** Ағылшынша мәтіндер (42-құжат, Патша 2026-12-24): бәрі міндетті емес; бос болса клиент орысшасын, ол да жоқ болса қазақшасын көреді */
     compositionEn: z.string().trim().max(300).optional(), aboutEn: z.string().max(500).optional(), packNameEn: z.string().trim().max(40).optional(),
     bonusEn: z.string().trim().max(80).optional(), perkEn: z.string().trim().max(80).optional(),
@@ -494,6 +496,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (d.publish && !d.titleRu) return c.json({ ok: false, error: "title_ru_required" }, 400); // клиент орысша да көреді
     if (d.publish && d.about && !d.aboutRu) return c.json({ ok: false, error: "about_ru_required" }, 400);
     if (d.publish && d.composition && !d.compositionRu) return c.json({ ok: false, error: "composition_ru_required" }, 400);
+    if (d.publish && d.excludes && !d.excludesRu) return c.json({ ok: false, error: "excludes_ru_required" }, 400);
     // Пакет атауы — бренд, аударылмайды (Патша, 2026-11-25): орысшасы міндетті емес, жоқ болса клиент орысша да осы атауды көреді
     if (d.publish && ((d.bonus && !d.bonusRu) || (d.perk && !d.perkRu))) return c.json({ ok: false, error: "extras_ru_required" }, 400);
     if (d.rules.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
@@ -530,6 +533,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (d.publish && draft && !(d.titleRu ?? cur.titleRu)) return c.json({ ok: false, error: "title_ru_required" }, 400);
     if (d.publish && draft && d.about && !(d.aboutRu ?? (cur.details as { aboutRu?: string } | null)?.aboutRu)) return c.json({ ok: false, error: "about_ru_required" }, 400);
     if (d.composition && !(d.compositionRu ?? (cur.details as { compositionRu?: string } | null)?.compositionRu) && (d.publish || !draft)) return c.json({ ok: false, error: "composition_ru_required" }, 400);
+    if (d.excludes && !(d.excludesRu ?? (cur.details as { excludesRu?: string } | null)?.excludesRu) && (d.publish || !draft)) return c.json({ ok: false, error: "excludes_ru_required" }, 400);
     { const cd = (cur.details ?? {}) as { bonusRu?: string; perkRu?: string };
       if ((d.publish || !draft) && ((d.bonus && !(d.bonusRu ?? cd.bonusRu)) || (d.perk && !(d.perkRu ?? cd.perkRu)))) return c.json({ ok: false, error: "extras_ru_required" }, 400); }
     if (d.rules.saleUntil && d.rules.saleUntil !== (cur.rules as { saleUntil?: string } | null)?.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
@@ -563,7 +567,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     return c.json({ ok: true, offer: { id: o.id, slug: o.slug, title: o.title.split(" · ")[0], titleRu: o.titleRu, titleEn: o.titleEn ?? null, kind: o.kind, status: o.status, stoppedByAdmin: isAdminStopped(o), reviewNote: o.reviewNote, category: o.category, about: (o.details as { about?: string } | null)?.about ?? "", aboutRu: (o.details as { aboutRu?: string } | null)?.aboutRu ?? null,
       aboutEn: (o.details as { aboutEn?: string } | null)?.aboutEn ?? null,
       packName: (o.details as { packName?: string } | null)?.packName ?? "", packNameRu: (o.details as { packNameRu?: string } | null)?.packNameRu ?? "",
-      ...Object.fromEntries((["bonus", "bonusRu", "bonusEn", "perk", "perkRu", "perkEn", "packNameEn", "compositionEn"] as const).map((k) => [k, (o.details as Record<string, string | undefined> | null)?.[k] ?? ""])),
+      ...Object.fromEntries((["bonus", "bonusRu", "bonusEn", "perk", "perkRu", "perkEn", "packNameEn", "compositionEn", "excludes", "excludesRu", "excludesEn"] as const).map((k) => [k, (o.details as Record<string, string | undefined> | null)?.[k] ?? ""])),
       keywords: (o.details as { keywords?: string[] } | null)?.keywords ?? [],
       choices: (o.details as { choices?: unknown[] } | null)?.choices ?? [],
       composition: (o.details as { composition?: string } | null)?.composition ?? "", compositionRu: (o.details as { compositionRu?: string } | null)?.compositionRu ?? "", portion: (o.details as { portion?: unknown } | null)?.portion ?? null,

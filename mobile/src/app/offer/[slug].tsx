@@ -1,9 +1,9 @@
-// Ұсыныс беті — Duet (27-блок, 05 «Ұсыныс беті» v1-a 832:6373). Бәрі Figma 393 өлшемі × k (360-та × 0,916).
-// Тік реті: фото 340 (нүктелер) + жоғарыда $elevated дөңгелектер 44: артқа · бөлісу · ♥ (♥ атау қасынан осында көшті, мөлдірлігі 60%) →
-// мазмұн парағы ($bg, үстіңгі бұрыштары 24, фотоның үстіне 24 кіреді, шегініс 24/20, аралық 12): атауы H1, «өнім · мекеме · км», «★ 4,8 · N бағалау · M пікір»
-// → баға H1 + ескі баға + «N пакет қалды» (warningSoft) → «N күн ішінде қолданасыз» → «Пакет өлшемі» + 3 тақта (таңдалғаны accentSoft) →
-// «Бөліп төлеу» жолы (features.installment қосулы болса ғана); пакеті бар болса — «Пакетіңіз белсенді». Сосын — Duet 2 · 05 v2-a «толық скролл» (900:4490, 15.12; offer/v2.tsx):
-// «Пакетке не кіреді» → «Қалай қолданылады» → үнем карточкасы → «Орын» → «Пікірлер» → «Шарттар» (аккордеон) → «<мекеме>-нің басқа пакеттері» → «Сұрағыңыз бар ма?».
+// Ұсыныс беті. Негізі — Duet (05 «Ұсыныс беті»); 2026-12-28-де Патша он түзетуді бекітті (Figma 04-бет). Бәрі Figma 393 өлшемі × k (360-та × 0,916).
+// Бірінші экран: фото (биіктігі мазмұнға қарай) + жоғарыда $elevated дөңгелектер 44: артқа · бөлісу · ♥ →
+// мазмұн парағы ($bg, үстіңгі бұрыштары 24, фотоның үстіне 24 кіреді, шегініс 24/20): атауы H1, «өнім · мекеме · км», «★ 4,9 · 212 бағалау · Ашық 22:00-ге дейін»
+// → баға H1 + дәл 8 қасында ескі баға + «N пакет қалды» → «Пакет өлшемі» + тақталар (саны / бір данасының бағасы / жеңілдігі — үш жол, сөз қиылмайды)
+// → мерзімі мен 14 күндік қайтару (KeyTerms) → «Бөліп төлеу» жолы (features.installment қосулы болса ғана); пакеті бар болса — «Пакетіңіз белсенді».
+// Одан төмен (offer/v2.tsx): «Пакетке не кіреді» → «Қалай қолданылады» → «Орын» → «Пікірлер» → «Шарттар» → «<мекеме>-нің басқа пакеттері» → көмек.
 // Төменгі панель: парақ түсі + жоғарғы жиегі $line; «Толық батырма» (Патша, 2026-12-26): «4 донер · 1 900 ₸ / донер» … «X ₸ үнем», астында «Төлеу · баға» бүкіл енге;
 // пакеті бар: «Тағы алу» + «Қолдану · QR»;
 // айлық лимит бітсе / аяқталса — «Ашылғанда хабарлау».
@@ -11,11 +11,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, scrollTo, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Linking, Modal, Platform, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,10 +27,9 @@ import { useCity } from '@/location/city';
 import { cityKey, cityLabel } from '@/onboarding/cities';
 import { useCatalogModel, useCatalog } from '@/catalog/api';
 import { useFavorites, useToggleFavorite } from '@/catalog/favorites';
-import { allowedBranches, buildOfferVM, closedText, dailyHours, discountOf, fmtKm, isOfferSaleExpired, isOfferSoldOut, isOpen, packTexts, pickOfferBranch, productLine, unitWord, untilText } from '@/catalog/model';
+import { allowedBranches, buildOfferVM, discountOf, fmtKm, isOfferSaleExpired, isOfferSoldOut, packTexts, pickOfferBranch, productLine, statusLine, unitWord } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
-import type { Seg } from '@/catalog/types';
-import { content, decimal, money, useT } from '@/i18n';
+import { decimal, money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { openLegal, SUPPORT_BOT } from '@/lib/links';
 import { isSafeUrl } from '@/lib/safeUrl';
@@ -39,10 +38,10 @@ import { HeartPop } from '@/ui/HeartPop';
 import { FlowMoney } from '@/ui/FlowMoney';
 import { goBack } from '@/lib/nav';
 import { About, ActivePack } from '@/offer/parts';
-import { Accordion, Contents, genitive, HelpCard, Place, SaveCard, Section, Steps, VenuePacks } from '@/offer/v2';
+import { offerContents } from '@/offer/contents';
+import { Accordion, Contents, Facts, genitive, HelpCard, KeyTerms, Place, Section, Steps, VenuePacks } from '@/offer/v2';
 import { activePacks, carryUnits, daysLeft, useOrders, usePacks } from '@/packs/api';
 import { demoReviews, ReviewsV2, type ReviewsData } from '@/offer/Reviews';
-import { choiceItems, choiceTitle } from '@/packs/Choice';
 import { BuySheet } from '@/purchase/BuySheet';
 import { sizesOf } from '@/offer/sizes';
 import { useUse } from '@/packs/UseSheet';
@@ -115,7 +114,7 @@ export default function OfferScreen() {
   const padB = Math.max(ins.bottom, sc(buying ? PAY.bottom : 34, k));
   const barH = 1 + sc(12 + 52 + (buying ? PAY.line + PAY.gap : 0), k) + padB;
   const heroTop = sc(340, k);
-  const [hero, setHero] = useState(() => Math.min(heroTop, Math.max(HERO_MIN, winH - barH - sc((instOn ? 408 : 408 - 82) - 24, k))));
+  const [hero, setHero] = useState(() => Math.min(heroTop, Math.max(HERO_MIN, winH - barH - sc((sizes.length > 1 ? 416 : 298) + (instOn ? 82 : 0) - 24, k))));
   const heroV = useSharedValue(hero);
   useEffect(() => { heroV.set(hero); }, [hero, heroV]);
   const onMain = (h: number) => { const v = Math.round(Math.min(heroTop, Math.max(HERO_MIN, winH - barH - h + sc(24, k)))); if (Math.abs(v - hero) > 2) setHero(v); };
@@ -137,6 +136,17 @@ export default function OfferScreen() {
   const now = useNow();
   const nav = useNavigation();
   const [rest, setRest] = useState(false);
+  // «Қолданбаған пакетті 14 күн ішінде қайтара аласыз ›» — «Шарттардағы» толық ережеге апарып, соны ашады
+  const scroller = useAnimatedRef<Animated.ScrollView>();
+  const termsRef = useRef<ComponentRef<typeof View>>(null);
+  const [openTerm, setOpenTerm] = useState(-1);
+  const showRefund = () => {
+    setOpenTerm(0);
+    // Орны басқан сәтте өлшенеді: жоғарыдағы «Толығырақ» ашылып-жабылса, бұрын сақталған орын ескіріп қалар еді
+    termsRef.current?.measureInWindow((_x, y) => {
+      scheduleOnUI((dy: number) => { 'worklet'; scrollTo(scroller, 0, Math.max(0, px.y.get() + dy), true); }, y - ins.top - BAR);
+    });
+  };
   const [moreOpen, setMore] = useState(false); // «Тағы алу» → өзіме не сыйлау (Патша, 2026-12-04); сыйлау өшірулі болса — бірден төлем парағы
   useEffect(() => {
     const show = () => setRest(true);
@@ -161,7 +171,7 @@ export default function OfferScreen() {
     }
     return (
       <View style={{ flex: 1, backgroundColor: c.dBg }} testID="offer-loading">
-        {/* Қаңқа нақты беттің пішінімен (Reacticx Shimmer сабағы): фото · атау · мета · баға · мерзім · 3 өлшем · бөліп төлеу (қосулы болса) —
+        {/* Қаңқа нақты беттің пішінімен (Reacticx Shimmer сабағы): фото · атау · мета · баға · 3 өлшем · мерзім мен қайтару · бөліп төлеу (қосулы болса) —
             дерек келгенде бет секірмей, орнында толады */}
         <Skeleton height={hero} radius={0} />
         <View style={[S.sheet, { backgroundColor: c.dBg }]}>
@@ -170,8 +180,9 @@ export default function OfferScreen() {
             <Skeleton height={sc(16, k)} width="72%" radius={6} />
           </View>
           <Skeleton height={sc(30, k)} width="46%" radius={8} />
-          <Skeleton height={sc(14, k)} width="40%" radius={6} />
-          <View style={{ flexDirection: 'row', gap: sc(8, k) }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1 }}><Skeleton height={sc(66, k)} radius={sc(16, k)} /></View>)}</View>
+          <Skeleton height={sc(20, k)} width="32%" radius={6} />
+          <View style={{ flexDirection: 'row', gap: sc(8, k) }}>{[0, 1, 2].map((i) => <View key={i} style={{ flex: 1 }}><Skeleton height={sc(86, k)} radius={sc(16, k)} /></View>)}</View>
+          <Skeleton height={sc(104, k)} radius={sc(18, k)} />
           {instOn ? <Skeleton height={sc(70, k)} radius={sc(16, k)} /> : null}
         </View>
         {cat.isError ? <Text type="body" color="ink2" align="center">{t('Байланыс жоқ')}</Text> : null}
@@ -193,46 +204,32 @@ export default function OfferScreen() {
   const inst = instList ? Math.max(...instList) : null;
   // Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі (ReviewsBlock-тағыдай); рейтинг жолы осыдан («★ 4,8 · N бағалау · M пікір»)
   const rv = reviews.data && reviews.data.count > 0 ? reviews.data : __DEV__ && reviews.data ? demoReviews(now) : reviews.data;
-  const rvTexts = rv?.reviews.filter((r) => r.text?.trim()).length ?? 0;
   const product = productLine({ title: raw.title.replace(/ · \d+ \S+$/, ''), titleRu: raw.titleRu?.replace(/ · \d+ \S+$/, '') ?? null, titleEn: raw.titleEn?.replace(/ · \d+ \S+$/, '') ?? null }, lang).split(' · ')[0];
   const meta = [product, vm.venueName, vm.km != null ? fmtKm(vm.km) : null].filter(Boolean).join(' · ');
   const h1 = sc(30, k);
   const priceStyle = { fontFamily: fonts.bold, fontSize: h1, lineHeight: sc(36, k), letterSpacing: Math.round(h1 * -1.5) / 100, color: c.ink };
   const photos = raw.photos?.length ? raw.photos : [];
-  const d = raw.details ?? {};
-  // Мекеме жазған жолдар тілге қарай: ағылшыншасы жоқ болса — орысшасы, ол да жоқ болса — қазақшасы (catalog/model packTexts)
-  const { about, take, use, service, duration, includes: incl } = packTexts(d, lang);
+  const { about } = packTexts(raw.details ?? {}, lang);
   const offerBranches = venue ? allowedBranches(venue, raw) : [];
   const restricted = Boolean(venue && raw.rules?.branches?.length && offerBranches.length < venue.branches.length);
   const nowDate = new Date(now);
   const branch = pickOfferBranch(offerBranches, coords, nowDate).branch;
-  const open = branch ? isOpen(branch, nowDate) : null;
-  const openText = !branch || open == null ? null : open ? untilText(branch, lang, nowDate) : closedText(branch, lang, nowDate);
-  const rows: [string, string][] = [
-    [t('Бірлік'), tt('{0} {1}, әрқайсысы бөлек', [size.units, unitWord(raw.unitName, size.units, lang)])],
-    ...(d.portion ? [[raw.kind === 'hair' ? t('Ұзақтығы') : t('Порция'), `${d.portion.value} ${d.portion.unit === 'g' ? t('г') : d.portion.unit === 'ml' ? t('мл') : d.portion.unit === 'min' ? t('мин') : d.portion.unit}${raw.kind === 'hair' ? '' : tt(', бір {0}', [unitWord(raw.unitName, 1, lang)])}`] as [string, string]] : []),
-    ...(duration ? [[t('Ұзақтығы'), duration] as [string, string]] : []),
-    ...(service ? [[t('Қызмет'), service] as [string, string]] : take ? [[t('Алу'), take] as [string, string]] : []),
-    ...(d.choices ?? []).map((ch) => [choiceTitle(ch, lang), `${choiceItems(ch, lang)}\n${t('Тапсырыс бергенде таңдайсыз')}`] as [string, string]),
-    [t('Қолдану'), raw.rules?.planOnly ? t('Тек алдын ала жоспар бойынша: әр келуге күн мен уақыт таңдайсыз') : use || t('Кассада QR сканерлеп')],
-    ...(inst ? [[t('Бөліп төлеу'), tt('{0} айға, бірінші жарнасыз және үстемесіз', [instList!.join(', ')])] as [string, string]] : []),
-  ];
-  const comp = content(lang, d.composition, d.compositionRu, d.compositionEn) || null;
-  const includes: Seg[] = comp ? [] : incl ?? [];
-  // «Пакетке не кіреді» (v2-a): тақырып — мекеме жазған құрамы, болмаса «4 донер · 300 г»; тізім — жұмыс уақыты және «Пакет шарттары» жолдары
-  const portionRow = rows.find(([key]) => key === t('Порция'));
-  const contentsTitle = comp || [tt('{0} {1}', [size.units, unitWord(raw.unitName, size.units, lang)]), portionRow ? portionRow[1] : null].filter(Boolean).join(' · ');
-  const skip = new Set([t('Бірлік'), t('Бөліп төлеу'), ...(comp ? [] : [t('Порция')]), ...(!raw.rules?.planOnly && !use ? [t('Қолдану')] : [])]);
-  const every = branch ? dailyHours(branch) : null;
-  const bullets = [
-    ...(branch?.is247 ? ['24/7'] : every ? [tt('Күн сайын {0}–{1} аралығында', every)] : []),
-    ...(restricted ? [offerBranches.length === 1 ? tt('Тек осы филиалда жарамды: {0}', [offerBranches[0].address]) : tt('Тек {0} филиалда жарамды', [offerBranches.length])] : []),
-    ...rows.filter(([key]) => !skip.has(key)).map(([key, v]) => `${key}: ${v.replace('\n', '. ')}`),
-  ];
+  const status = branch && !ended ? statusLine(branch, lang, nowDate) : null;
+  // «Пакетке не кіреді»: тақырыбы, ✓ кіретіні, ✕ кірмейтіні (offer/contents.ts)
+  const contents = offerContents({ details: raw.details, kind: raw.kind, units: size.units, word: words(size.units), lang });
+  // «Қалай қолданылады» — пакеттің шын жолымен (packs/UseSheet waysOf): шаштаразда алдымен уақытқа жазылады, келгенде кассирге 4 таңбалы кодты айтады;
+  // қалғаны кассадағы QR-ды сканерлейді. Бұрын бәріне «QR-ды сканерлейсіз» деп жазылатын (Патша, 2026-12-28)
+  const booking = raw.rules?.planOnly || (raw.kind === 'hair' && raw.rules?.preorder !== false);
+  const rest3 = t('Қалғаны «Пакеттерім» бөлімінде тұрады');
   const steps: [string, string][] = [
     [t('Пакетті сатып аласыз'), inst ? t('Картамен немесе бөліп төлеп') : t('Қосымшада бірден төлейсіз')],
-    raw.rules?.planOnly ? [t('Күн мен уақытты таңдайсыз'), t('Мекеме дәл сол уақытқа дайындайды')] : [t('Кассадағы QR-ды сканерлейсіз'), t('Сосын Face ID не саусақ ізімен растайсыз')],
-    [t('Бір дана есептен шығады'), t('Қалғаны «Пакеттерім» бөлімінде тұрады')],
+    ...(booking ? [
+      raw.kind === 'hair' ? [t('Уақытқа жазыласыз'), t('Күнтізбеден өзіңізге ыңғайлысын таңдайсыз')] : [t('Күн мен уақытты таңдайсыз'), t('Мекеме дәл сол уақытқа дайындайды')],
+      [t('Келгенде кассирге кодты айтасыз'), rest3],
+    ] as [string, string][] : [
+      [t('Кассадағы QR-ды сканерлейсіз'), Platform.OS === 'ios' ? t('Сосын Face ID не саусақ ізімен растайсыз') : t('Сосын саусақ ізімен не PIN-мен растайсыз')],
+      [raw.kind === 'hair' ? t('Бір келу есептен шығады') : tt('Бір {0} есептен шығады', [words(1)]), rest3],
+    ] as [string, string][]),
   ];
   const more = (model?.offers ?? []).filter((o) => o.venueSlug === raw.venueSlug && o.slug !== slug);
   const phones = offerBranches.filter((b) => b.phone);
@@ -292,7 +289,7 @@ export default function OfferScreen() {
       {photos.length ? <HeroFly slug={slug} width={width} height={hero} /> : null}
       <TextScale.Provider value={k}>
       <PullArea px={px}>
-      <Animated.ScrollView onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: barH + sc(24, k) }} showsVerticalScrollIndicator={false}>
+      <Animated.ScrollView ref={scroller} onScroll={px.onScroll} {...px.touch} scrollEventThrottle={16} overScrollMode="never" contentContainerStyle={{ paddingBottom: barH + sc(24, k) }} showsVerticalScrollIndicator={false}>
         <ParallaxContent style={px.contentStyle}>
         {/* Фото: 340 × k, сырғытылады; нүктелер — қара капсула (парақтың 24 кіруінен жоғары). Параллакс (анимация №3): жоғары айналдырғанда фото баяу (0,45×) жылжиды,
             iOS-та төмен тартқанда фото созылып үлкейеді. */}
@@ -319,13 +316,10 @@ export default function OfferScreen() {
         <View style={[S.sheet, { backgroundColor: c.dBg }]} onLayout={(e) => onMain(e.nativeEvent.layout.height)} testID="offer-main">
           <View style={{ gap: sc(4, k) }}>
             <Text type="h1" style={{ opacity: ended ? 0.5 : 1 }} accessibilityRole="header">{vm.name}</Text>
-            <Text type="body" color="ink2" numberOfLines={1}>{meta}</Text>
-            {rv && rv.count > 0 && rv.avg != null ? (
-              <View style={[S.row, { gap: sc(6, k) }]} testID="offer-rating">
-                <Text type="bodyStrong" color="warning">{`★ ${decimal(rv.avg)}`}</Text>
-                <Text type="caption" color="ink2" numberOfLines={1} style={{ flexShrink: 1 }}>{`· ${tt('{0} бағалау', [rv.count])} · ${tt('{0} пікір', [rvTexts])}`}</Text>
-              </View>
-            ) : null}
+            <Text exact size={16} lineHeight={22} tracking={0} color="ink2" numberOfLines={1}>{meta}</Text>
+            <View style={{ paddingTop: sc(2, k) }}>
+              <Facts avg={rv && rv.count > 0 && rv.avg != null ? decimal(rv.avg) : null} count={rv ? tt('{0} бағалау', [rv.count]) : null} status={status} />
+            </View>
           </View>
           {venue?.city && cityKey(venue.city) !== cityKey(userCity) ? (
             <View testID="offer-other-city" style={[S.row, { gap: sc(10, k), padding: sc(12, k), borderRadius: sc(14, k), backgroundColor: c.warningSoft }]}>
@@ -339,51 +333,42 @@ export default function OfferScreen() {
             <ActivePack left={mine.unitsLeft} total={mine.unitsTotal} meta={tt('{0}-тен {1} {2} қалды · мерзімі {3} күн', [mine.unitsTotal, mine.unitsLeft, unitWord(raw.unitName, mine.unitsLeft, lang), daysLeft(mine.validUntil)])} />
           ) : (
             <>
-              <View style={[S.row, { gap: sc(8, k) }]}>
-                <View style={[S.row, { gap: sc(8, k), opacity: ended || soldOut ? 0.45 : 1 }]}>
-                  {/* Тек негізгі баға санағыштай айналады (Патша, 2026-12-02); орны ең ұзын бағаға сақталады — ескі баға жылжымайды */}
-                  <FlowMoney testID="offer-price" value={size.price} values={sizes.map((x) => x.price)} textStyle={priceStyle} />
-                  {/* Strike өзі alignSelf: flex-start — жолдың ортасына (Figma: баға 36 биік жолда ескі баға 7 төмен) орау арқылы */}
-                  {size.old > size.price ? <View><Strike type="body" testID="offer-old">{money(size.old)}</Strike></View> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: sc(8, k) }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: sc(8, k), opacity: ended || soldOut ? 0.45 : 1 }}>
+                  {/* Тек негізгі баға санағыштай айналады (Патша, 2026-12-02). Ескі баға оның дәл 8 қасында, табан сызығы бір: 30/36 мен 16/22 → 12 төмен */}
+                  <FlowMoney fit testID="offer-price" value={size.price} values={sizes.map((x) => x.price)} textStyle={priceStyle} />
+                  {size.old > size.price ? <View style={{ paddingTop: sc(12, k) }}><Strike size={16} exact lineHeight={22} color="ink2" testID="offer-old">{money(size.old)}</Strike></View> : null}
                 </View>
-                <View style={{ flex: 1 }} />
-                {/* Айлық шек (Duet: шұғылдық — тек сары/warning): «7 пакет қалды»; таусылса — «Осы айға таусылды» */}
+                {/* Айлық шек (бағамен бір жолға сыймаса — астына түседі) (Duet: шұғылдық — тек сары/warning): «7 пакет қалды»; таусылса — «Осы айға таусылды» */}
                 {limit?.monthly != null && !ended ? (
                   <View style={[S.pill, { backgroundColor: c.warningSoft }]} testID="offer-left">
                     <Text type="caption" color="warning" numberOfLines={1}>{soldOut ? t('Осы айға таусылды') : tt('{0} пакет қалды', [limit.left ?? 0])}</Text>
                   </View>
                 ) : null}
               </View>
-              <Text type="caption" color="ink2">{ended ? t('Ұсыныс аяқталды') : tt('{0} күн ішінде қолданасыз', [raw.validDays])}</Text>
+              {ended ? <Text type="caption" color="ink2" testID="offer-ended">{t('Ұсыныс аяқталды')}</Text> : null}
               {sizes.length > 1 ? (
                 <>
-                  <Text type="bodyStrong">{t('Пакет өлшемі')}</Text>
-                  <View style={[S.row, { gap: sc(8, k), opacity: ended || soldOut ? 0.45 : 1 }]} accessibilityRole="radiogroup">
+                  <Text exact size={15} lineHeight={20} weight="semibold" tracking={0} style={{ marginTop: sc(2, k), marginBottom: -sc(4, k) }}>{t('Пакет өлшемі')}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sc(8, k), opacity: ended || soldOut ? 0.45 : 1 }} accessibilityRole="radiogroup">
                     {sizes.map((x, i) => {
                       const on = i === sel;
                       const dd = discountOf(x.price, x.old);
                       return (
                         <Pressable key={x.units} testID={`size-${x.units}`} accessibilityRole="radio" accessibilityState={{ checked: on }} disabled={ended || soldOut} scaleTo={0.97}
-                          onPress={() => setSel(i)} style={[S.size, sizes.length > 2 && S.sizeTight, { backgroundColor: on ? c.accent : c.dSurface }]}>
-                          {/* Таңдалған күй — тұтас қара, түнде ақ (4-нұсқа, 2026-12-25); жеңілдік — Micro success, санның қасында */}
-                          {/* Figma-да «12 дана −35%» жолы оң жақ шегіністің ішіне сәл кіреді (97 > 88) — сол үшін жол оң шегіністі алады;
-                              бәрібір сыймаса (ұзын сөз), сан жолы кішірейеді (нативте) не қысқарады, жеңілдік әрқашан толық.
-                              Үш көлем қатар тұрса (2026-12-27) — sizeTight: жазуы сәл кіші, «−15%» ұяшықтың шетіне тақалмайды */}
-                          <View style={[S.row, sizes.length > 2 ? { gap: sc(4, k) } : { gap: sc(6, k), marginRight: -sc(12, k) }]}>
-                            <Text type="bodyStrong" color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={[{ flexShrink: 1 }, sizes.length > 2 && { fontSize: sc(13, k) }]}>{`${x.units} ${words(x.units)}`}</Text>
-                            {dd > 0 ? <Text type="micro" color={on ? 'successOnAccent' : 'success'} maxFontSizeMultiplier={1.1} style={{ flexShrink: 0 }}>{`−${dd}%`}</Text> : null}
-                          </View>
-                          {/* «1 000 ₸ / кесе» 360-та 0,5 px-ке сыймай қалды — бұл жол да оң шегіністі алады (View арқылы: вебте бір жолды Text ені 100%-бен шектеледі),
-                              нативте қажет болса кішірейеді */}
-                          <View style={sizes.length > 2 ? null : { marginRight: -sc(12, k) }}>
-                            <Text type="caption" color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.1} style={sizes.length > 2 ? { fontSize: sc(12, k) } : undefined}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text>
-                          </View>
+                          onPress={() => setSel(i)} style={[S.size, sizes.length === 2 ? S.sizeWide : sizes.length > 3 ? S.sizeThird : null, { backgroundColor: on ? c.accent : c.dSurface }]}>
+                          {/* Таңдалған күй — тұтас қара, түнде ақ (4-нұсқа, 2026-12-25). Үш жол: саны, бір данасының бағасы, жеңілдігі (Патша, 2026-12-28) —
+                              бұрын саны мен жеңілдік бір жолда тұрып, «20 дон…» деп қиылатын */}
+                          <Text exact size={16} lineHeight={20} weight="bold" tracking={-1.2} color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>{`${x.units} ${words(x.units)}`}</Text>
+                          <Text exact size={12} lineHeight={17} tracking={-0.8} color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ marginTop: sc(3, k), opacity: on ? 0.85 : 1 }}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text>
+                          {dd > 0 ? <Text exact size={14} lineHeight={18} weight="semibold" tracking={0} color={on ? 'successOnAccent' : 'success'} maxFontSizeMultiplier={1.1} style={{ marginTop: sc(5, k) }}>{`−${dd}%`}</Text> : null}
                         </Pressable>
                       );
                     })}
                   </View>
                 </>
               ) : null}
+              {!ended ? <KeyTerms days={tt('{0} күн ішінде қолданасыз', [raw.validDays])} onRefund={showRefund} /> : null}
               {inst && !ended && !soldOut ? (
                 <Pressable testID="offer-installment" onPress={() => onBuy('installment')} scaleTo={0.98} style={[S.row, S.inst, { backgroundColor: c.dSurface }]}>
                   <View style={{ flex: 1, gap: sc(2, k) }}>
@@ -399,25 +384,24 @@ export default function OfferScreen() {
 
         {rest ? <View style={S.blocks}>
           <Section title={t('Пакетке не кіреді')}>
-            <Contents units={size.units} word={(n) => unitWord(raw.unitName, n, lang)} title={contentsTitle} includes={includes} bullets={bullets}
-              extra={about && (typeof about !== 'string' || about.trim()) ? <><View style={{ height: 1, backgroundColor: c.line }} /><About about={about} /></> : null} />
+            <Contents data={contents} about={about && (typeof about !== 'string' || about.trim()) ? <About about={about} /> : null} />
           </Section>
           <Section title={t('Қалай қолданылады')}><Steps steps={steps} /></Section>
-          {!mine ? <SaveCard price={size.price} old={size.old} units={size.units} /> : null}
           <Section title={t('Орын')}>
-            <Place km={vm.km} line={[vm.venueName, branch?.address].filter(Boolean).join(' · ')} open={open} openText={openText}
-              canGo={Boolean(branch?.lat && branch?.lng)} onMap={directions} onDirections={directions} onCall={call}
+            <Place km={vm.km} name={vm.venueName} address={branch?.address ?? null} canGo={Boolean(branch?.lat && branch?.lng)} onDirections={directions} onCall={call}
               onVenue={() => router.push({ pathname: '/venue/[slug]', params: { slug: raw.venueSlug } })} />
-            {restricted && offerBranches.length > 1 ? (
-              <Text type="caption" color="ink2">{tt('Жарамды филиалдар: {0}', [offerBranches.map((b) => b.address).join(', ')])}</Text>
+            {restricted ? (
+              <Text type="caption" color="ink2" testID="offer-branches">{offerBranches.length > 1 ? tt('Жарамды филиалдар: {0}', [offerBranches.map((b) => b.address).join(', ')]) : tt('Тек осы филиалда жарамды: {0}', [offerBranches[0].address])}</Text>
             ) : null}
           </Section>
           {/* Пікірлер: нақтысы жоқ болса — әзірлеуде үлгі пікірлер */}
           <ReviewsV2 data={rv} now={now} rateFrom={(packs.data ?? []).find((p) => p.offerSlug === slug && p.usedAt && p.rated == null)?.id ?? null} />
-          <Section title={t('Шарттар')}><Accordion items={terms} /></Section>
+          <View ref={termsRef} collapsable={false}>
+            <Section title={t('Шарттар')}><Accordion items={terms} open={openTerm} onOpen={setOpenTerm} /></Section>
+          </View>
           {more.length ? (
             <Section title={tt('{0} басқа пакеттері', [lang === 'kk' ? genitive(vm.venueName) : vm.venueName])} testID="offer-more">
-              <VenuePacks list={more} qty={(o) => { const q = / · (\d+) (\S+)$/.exec(o.name); return q ? `${q[1]} ${q[2]}` : o.product; }} />
+              <VenuePacks list={more} />
             </Section>
           ) : null}
           <HelpCard onPress={() => void WebBrowser.openBrowserAsync(isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT).catch(() => undefined)} />
@@ -617,9 +601,10 @@ const s = StyleSheet.create({
   sheet: { marginTop: -24, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 24, paddingBottom: 12, paddingHorizontal: 20, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center' },
   pill: { borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
-  // Duet өлшем тақтасы: 3 тең, биіктігі 66, бұрышы 16, шегініс 12, аралық 2
-  size: { flex: 1, height: 66, borderRadius: 16, padding: 12, gap: 2 },
-  sizeTight: { paddingHorizontal: 8 },
+  // Өлшем тақтасы (Патша, 2026-12-28): үш жол, биіктігі 86, бұрышы 16; екеу болса шегінісі 12, үшеу болса 10. Төртеу-бесеу болса — келесі жолға түседі (бір жолда үшеу)
+  size: { flex: 1, minHeight: 86, borderRadius: 16, paddingTop: 12, paddingBottom: 11, paddingHorizontal: 10 },
+  sizeWide: { paddingHorizontal: 12 },
+  sizeThird: { flexGrow: 1, flexShrink: 0, flexBasis: '30%' },
   inst: { borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, gap: 10 },
   // Төменгі бөлімдер (v2-a): шетінен 20 (мазмұн парағымен бір сызықта), аралық 12 + әр бөлімнің жоғары шегінісі 20, соңында 32
   blocks: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },

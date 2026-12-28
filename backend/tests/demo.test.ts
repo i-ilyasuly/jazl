@@ -39,12 +39,16 @@ describe("Үлгі каталог: дерек", () => {
   it("үш тілде толық; санаты тізімнен; бірлік сөзінің ағылшыншасы бар; атауы «Өнім · N бірлік»", () => {
     for (const o of D.offers) {
       const d = det(o);
-      for (const k of ["packName", "take", "use", "includes", "about"]) for (const l of ["", "Ru", "En"]) expect(d[k + l], `${o.slug} ${k}${l}`).toBeTruthy();
+      for (const k of ["packName", "take", "use", "includes", "excludes", "duration", "about"]) for (const l of ["", "Ru", "En"]) expect(d[k + l], `${o.slug} ${k}${l}`).toBeTruthy();
       expect(o.titleRu && o.titleEn, o.slug).toBeTruthy();
       expect(o.title.endsWith(` · ${o.units} ${o.unitName}`), o.slug).toBe(true);
       expect(CATEGORIES[o.kind].map((c) => c.kk), o.slug).toContain(o.category);
       expect(unitEn(o.unitName, 2), o.slug).not.toBe("uses");
-      expect(`${o.titleEn} ${d.packNameEn} ${JSON.stringify([d.includesEn, d.aboutEn, d.takeEn, d.useEn])}`, o.slug).not.toMatch(/[а-яёәғқңөұүһі]/i);
+      expect(`${o.titleEn} ${d.packNameEn} ${JSON.stringify([d.includesEn, d.excludesEn, d.durationEn, d.aboutEn, d.takeEn, d.useEn])}`, o.slug).not.toMatch(/[а-яёәғқңөұүһі]/i);
+      // Кірмейтіні тек excludes ішінде: includes-те тұрса, клиент оны ✓ белгісімен көреді (Патша, 2026-12-28)
+      expect(JSON.stringify([d.includes, d.includesRu, d.includesEn]), o.slug).not.toMatch(/кірмейді|не вход|not included/i);
+      // Уақытқа жазылған клиент келгенде QR сканерлемейді, кассирге кодты айтады
+      if (o.kind === "hair") expect(d.use, o.slug).toMatch(/кодты айту/);
       if (d.demo.month) expect(d.demo.month).toBeLessThan((o.rules as { monthlyLimit: number }).monthlyLimit);
     }
   });

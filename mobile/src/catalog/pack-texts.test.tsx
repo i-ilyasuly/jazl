@@ -23,7 +23,7 @@ const pizza: OfferDetails = {
 
 describe('packTexts: мекеме мәтіні тілге қарай', () => {
   it('қазақша режимде — бұрынғыдай тек қазақшасы', () => {
-    expect(packTexts(pizza, 'kk')).toEqual({ about: pizza.about, take: pizza.take, use: pizza.use, service: undefined, duration: undefined, includes: pizza.includes });
+    expect(packTexts(pizza, 'kk')).toEqual({ about: pizza.about, take: pizza.take, use: pizza.use, service: undefined, duration: undefined, excludes: undefined, includes: pizza.includes });
   });
   it('орысша және ағылшынша режимде — сол тілдегісі', () => {
     expect(packTexts(pizza, 'ru')).toMatchObject({ take: 'в заведении или с собой', includes: pizza.includesRu, about: pizza.aboutRu });

@@ -8,6 +8,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { DEMO_REVIEWS } from '@/catalog/dict';
 import { decimal, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
+import { TILE_R } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { Sheet } from '@/ui/Sheet';
@@ -25,13 +26,13 @@ export function demoReviews(now: number): ReviewsData {
 }
 
 function Stars({ n, size = 12 }: { n: number; size?: number }) {
-  return <View style={{ flexDirection: 'row', gap: 1 }}>{[1, 2, 3, 4, 5].map((k) => <Icon key={k} name={k <= n ? 'starFill' : 'starLine'} size={size} color={k <= n ? 'warning' : 'line'} />)}</View>;
+  return <View style={{ flexDirection: 'row', gap: 1 }}>{[1, 2, 3, 4, 5].map((k) => <Icon key={k} name={k <= n ? 'starFill' : 'starLine'} size={size} color={k <= n ? 'star' : 'line'} />)}</View>;
 }
 
-/** Duet 2 · 05 v2-a «Пікірлер» (900:4617): тақырып 20 bold + «Барлығы ›» 14 semibold accentInk; қорытынды карточка (surface + 1px line, r16, p16, биіктігі 100):
- *  орташа 34 bold · ★★★★★ 12 semibold warning · «N бағалау» 12 ink2 (ені 90) + 5 жолақ (сан 12 medium ink2 · жол 6 surface2, толғаны warning · саны 12 medium ink3);
- *  астында көлденең пікірлер (270, surface + line, r16, p14, аралық 8): аватар 32 accentSoft + әріп 13 semibold accentInk, аты 14 semibold, уақыты 12 ink3,
- *  жұлдыздар 12 semibold warning, мәтін 14/20.
+/** Duet 2 · 05 v2-a «Пікірлер» (900:4617): тақырып 20 bold + «Барлығы ›» 14 semibold accentInk; қорытынды карточка (ақ, r18, p16, биіктігі 100):
+ *  орташа 34 bold · ★★★★★ 12 star (сары) · «N бағалау» 12 ink2 (ені 90) + 5 жолақ (сан 12 medium ink2 · жол 6 surface2, толғаны star · саны 12 medium ink3);
+ *  астында көлденең пікірлер (270, ақ, r18, p14, аралық 8): аватар 32 accentSoft + әріп 13 semibold accentInk, аты 14 semibold, уақыты 12 ink3,
+ *  жұлдыздар 12 star, мәтін 14/20.
  *  Жолақтар — серверден келген соңғы 50 пікір бойынша; барлық баға сонда болмаса (50-ден көп), сандар жасырылып, тек үлес көрсетіледі.
  *  rateFrom — клиенттің осы ұсыныс бойынша пайдаланған, әлі бағаланбаған пакеті: «Бірінші болып бағалау» сол пакет бетінің бағалауын ашады. */
 export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefined; now: number; rateFrom?: string | null }) {
@@ -46,7 +47,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
   const dist = [5, 4, 3, 2, 1].map((n) => list.filter((r) => r.stars === n).length);
   const max = Math.max(1, list.length);
   const texts = list.filter((r) => r.text?.trim()).slice(0, 5);
-  const box = { backgroundColor: c.dSurface, borderWidth: 1, borderColor: c.cellLine, borderRadius: z(16) };
+  const box = { backgroundColor: c.dSurface, borderRadius: z(TILE_R) };
   return (
     <View style={{ paddingTop: z(20), gap: z(12) }} testID="offer-reviews">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -62,7 +63,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
           <View style={[box, { flexDirection: 'row', alignItems: 'center', gap: z(16), padding: z(16), minHeight: z(100) }]} testID="reviews-summary">
             <View style={{ width: z(90), alignItems: 'center', gap: z(2) }}>
               <Text exact size={34} weight="bold" tracking={0}>{decimal(data!.avg ?? '')}</Text>
-              <Text exact size={12} weight="semibold" tracking={0} color="warning">{'★'.repeat(Math.round(data!.avg ?? 0))}</Text>
+              <Stars n={Math.round(data!.avg ?? 0)} size={z(12)} />
               <Text exact size={12} tracking={0} color="ink2">{tt('{0} бағалау', [data!.count])}</Text>
             </View>
             <View style={{ flex: 1, gap: z(6) }}>
@@ -70,7 +71,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
                 <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: z(8) }} testID={`reviews-bar-${5 - i}`}>
                   <Text exact size={12} weight="medium" tracking={0} color="ink2" style={{ width: z(8) }}>{5 - i}</Text>
                   <View style={{ flex: 1, height: z(6), borderRadius: 999, backgroundColor: c.surface2, overflow: 'hidden' }}>
-                    <View style={{ width: `${(n / max) * 100}%`, height: '100%', borderRadius: 999, backgroundColor: c.warning }} />
+                    <View style={{ width: `${(n / max) * 100}%`, height: '100%', borderRadius: 999, backgroundColor: c.star }} />
                   </View>
                   {full ? <Text exact size={12} weight="medium" tracking={0} color="ink3" tabular style={{ minWidth: z(16), textAlign: 'right' }}>{n}</Text> : null}
                 </View>
@@ -90,7 +91,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
                       <Text exact size={12} tracking={0} color="ink3">{ago(r.at, now, tt, t)}</Text>
                     </View>
                   </View>
-                  <Text exact size={12} weight="semibold" tracking={0} color="warning">{'★'.repeat(r.stars)}</Text>
+                  <Stars n={r.stars} size={z(12)} />
                   <Text exact size={14} lineHeight={20} tracking={0} numberOfLines={4}>{r.text}</Text>
                 </Pressable>
               ))}
@@ -102,7 +103,7 @@ export function ReviewsV2({ data, now, rateFrom }: { data: ReviewsData | undefin
           <Text size={15} color="ink3">{rateFrom ? t('Әлі пікір жоқ — бірінші болып бағалаңыз') : t('Әлі пікір жоқ. Пакетті пайдаланған соң бірінші болып бағалай аласыз')}</Text>
           {rateFrom ? (
             <Pressable testID="reviews-first" onPress={() => router.push({ pathname: '/pack/[id]', params: { id: rateFrom, rate: '1' } })} style={[s.first, { backgroundColor: c.ink }]} accessibilityRole="button">
-              <Icon name="starFill" size={z(16)} color="warning" />
+              <Icon name="starFill" size={z(16)} color="star" />
               <Text size={14} weight="semibold" color="bg">{t('Бағалау')}</Text>
             </Pressable>
           ) : null}

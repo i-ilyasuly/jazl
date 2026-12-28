@@ -292,7 +292,7 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: z(12) }} accessibilityRole="radiogroup">
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable key={n} testID={`rate-star-${n}`} accessibilityRole="radio" accessibilityState={{ checked: n === stars }} accessibilityLabel={tt('{0} жұлдыз', [n])} hitSlop={4} scaleTo={0.9} onPress={() => pick(n)}>
-            <Icon name={n <= stars ? 'starFill' : 'starLine'} size={z(40)} color={n <= stars ? 'warning' : 'line'} />
+            <Icon name={n <= stars ? 'starFill' : 'starLine'} size={z(40)} color={n <= stars ? 'star' : 'line'} />
           </Pressable>
         ))}
       </View>

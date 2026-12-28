@@ -9,8 +9,9 @@ import { StyleSheet, Text as RNText, View, type StyleProp, type TextStyle, type 
 
 import { money } from '@/i18n';
 
-export function FlowMoney({ value, values, textStyle, strike, align = 'left', style, testID }: {
-  value: number; values: number[]; textStyle: TextStyle; strike?: string; align?: 'left' | 'center' | 'right'; style?: StyleProp<ViewStyle>; testID?: string;
+export function FlowMoney({ value, values, textStyle, strike, align = 'left', style, testID, fit }: {
+  /** Ені салынған соманың өзінікі (ең ұзынынікі емес): қасындағы ескі баға әрқашан бірдей аралықта тұрады (Патша, 2026-12-28) */
+  fit?: boolean; value: number; values: number[]; textStyle: TextStyle; strike?: string; align?: 'left' | 'center' | 'right'; style?: StyleProp<ViewStyle>; testID?: string;
 }) {
   const [ws, setWs] = useState<Record<number, number>>({});
   const all = Array.from(new Set([value, ...values]));
@@ -20,7 +21,7 @@ export function FlowMoney({ value, values, textStyle, strike, align = 'left', st
   useEffect(() => { const x = ws[value]; if (x) lw.set(lw.get() === 0 ? x : withTiming(x, { duration: 380 })); }, [ws, value, lw]);
   const lineSt = useAnimatedStyle(() => ({ width: lw.get() }));
   return (
-    <View style={[{ width: w ? w + 2 : undefined, alignItems: align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center' }, style]} testID={testID} accessibilityLabel={money(value)}>
+    <View style={[{ width: !fit && w ? w + 2 : undefined, alignItems: align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center' }, style]} testID={testID} accessibilityLabel={money(value)}>
       {/* Өлшеу: ең ұзын мәтіннің ені (көрінбейді, орын алмайды) */}
       <View style={s.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {all.map((v) => <RNText key={v} style={textStyle} onLayout={(e) => { const x = Math.ceil(e.nativeEvent.layout.width); setWs((p) => (p[v] === x ? p : { ...p, [v]: x })); }}>{money(v)}</RNText>)}

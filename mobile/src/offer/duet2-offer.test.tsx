@@ -1,16 +1,17 @@
 // Duet 2 · 05 v2-a «Ұсыныс беті · толық скролл» (Figma 900:4490): бөлімдер, үнем, орын, пікірлер, шарттар аккордеоны, көмек
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { closesAt, dailyHours, untilText } from '@/catalog/model';
+import { closesAt, dailyHours, statusLine, untilText } from '@/catalog/model';
+import type { SrvBranch } from '@/catalog/types';
 import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ReviewsV2, type ReviewsData } from './Reviews';
-import { Accordion, Contents, genitive, HelpCard, Place, SaveCard, Steps } from './v2';
+import { Accordion, Contents, Facts, genitive, HelpCard, KeyTerms, Place, Steps } from './v2';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 
@@ -50,29 +51,67 @@ describe('Duet 2 · 05 v2-a ұсыныс беті', () => {
     expect(dailyHours({ days: [...week('10:00', '22:00').days.slice(0, 6), { on: false, open: '10:00', close: '22:00' }] })).toBeNull();
   });
 
-  it('«Пакетке не кіреді»: 6-дан көп дана болса 5 тақта + «+N», тізім жолдары', async () => {
-    await wrap(<Contents units={8} word={() => 'дана'} title="8 донер · 300 г" includes={[]} bullets={['Күн сайын 10:00–22:00 аралығында', 'Алу: Залда немесе өзіңізбен']} />);
-    expect(screen.getByText('8 донер · 300 г')).toBeTruthy();
-    expect(screen.getByText('+3', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByText('Алу: Залда немесе өзіңізбен')).toBeTruthy();
+  it('«Пакетке не кіреді»: кіретіні ✓, кірмейтіні ✕; сипаттама «Толығырақ» басылғанша жабық; басылатын сияқты 1-2-3 тақталары жоқ', async () => {
+    await wrap(<Contents data={{ title: '10 кесе · Латте 300 мл', yes: ['Алып кету немесе орында', 'Шамамен 3–5 минут ішінде дайын'], no: ['Сироп кірмейді'] }} about={<Text>Мекеме сипаттамасы</Text>} />);
+    expect(screen.getByTestId('contents-title')).toHaveTextContent('10 кесе · Латте 300 мл');
+    expect(screen.getAllByTestId('contents-yes')).toHaveLength(2);
+    expect(screen.getByTestId('contents-no')).toHaveTextContent('Сироп кірмейді');
+    expect(screen.getByLabelText('Кірмейді: Сироп кірмейді')).toBeTruthy(); // экран оқығыш ✕ белгісін сөзбен айтады
+    expect(screen.getByTestId('about-more')).toHaveProp('accessibilityState', { expanded: false });
+    await fireEvent.press(screen.getByTestId('about-more'));
+    expect(screen.getByTestId('about-more')).toHaveProp('accessibilityState', { expanded: true });
+    expect(screen.queryByText('1', { exact: true })).toBeNull();
   });
 
-  it('қадамдар мен үнем карточкасы', async () => {
-    await wrap(<><Steps steps={[['Пакетті сатып аласыз', 'Қосымшада бірден төлейсіз'], ['Кассадағы QR-ды сканерлейсіз', 'Сосын Face ID не саусақ ізімен растайсыз'], ['Бір дана есептен шығады', 'Қалғаны «Пакеттерім» бөлімінде тұрады']]} />
-      <SaveCard price={6000} old={8000} units={4} /></>);
-    expect(screen.getByText('Кассадағы QR-ды сканерлейсіз')).toBeTruthy();
-    expect(screen.getByText(/Пакетпен 2\s000\s₸ үнемдейсіз/)).toBeTruthy();
-    expect(screen.getByText(/Әр келгенде 500\s₸ үнем · 25%/)).toBeTruthy();
+  it('тізім жоқ, тек сипаттама болса — ол бірден ашық, «Толығырақ» жоқ', async () => {
+    await wrap(<Contents data={{ title: '4 донер', yes: [], no: [] }} about={<Text>Мекеме сипаттамасы</Text>} />);
+    expect(screen.getByText('Мекеме сипаттамасы')).toBeTruthy();
+    expect(screen.queryByTestId('about-more')).toBeNull();
   });
 
-  it('жеңілдік жоқ болса үнем карточкасы көрінбейді', async () => {
-    await wrap(<SaveCard price={6000} old={6000} units={4} />);
-    expect(screen.queryByTestId('offer-save')).toBeNull();
+  it('қадамдар', async () => {
+    await wrap(<Steps steps={[['Пакетті сатып аласыз', 'Қосымшада бірден төлейсіз'], ['Уақытқа жазыласыз', 'Күнтізбеден өзіңізге ыңғайлысын таңдайсыз'], ['Келгенде кассирге кодты айтасыз', 'Қалғаны «Пакеттерім» бөлімінде тұрады']]} />);
+    expect(screen.getByText('Уақытқа жазыласыз')).toBeTruthy();
+  });
+
+  it('рейтинг жолы: баға, бағалау саны, ашық не жабық; пікір жоқ болса — тек күйі; екеуі де жоқ болса — жол жоқ', async () => {
+    const r = await wrap(<Facts avg="4,9" count="212 бағалау" status={{ open: true, label: 'Ашық', rest: '22:00-ге дейін' }} />);
+    expect(screen.getByLabelText('Рейтинг 4,9')).toBeTruthy();
+    expect(screen.getByTestId('offer-open')).toHaveTextContent(/Ашық 22:00-ге дейін/);
+    await r.unmount();
+    const r2 = await wrap(<Facts avg={null} count={null} status={{ open: false, label: 'Жабық,', rest: 'ертең 10:00-да ашылады' }} />);
+    expect(screen.queryByTestId('offer-rating')).toBeNull();
+    expect(screen.getByTestId('offer-open')).toHaveTextContent(/Жабық, ертең 10:00-да ашылады/);
+    await r2.unmount();
+    await wrap(<Facts avg={null} count={null} status={null} />);
+    expect(screen.queryByTestId('offer-facts')).toBeNull();
+  });
+
+  it('ашық / жабық күйі үш тілде, қайталанбайды', () => {
+    const b = (o: object) => ({ id: 'b', address: '', lat: null, lng: null, hours: week('10:00', '22:00'), is247: false, closedUntil: null, ...o }) as unknown as SrvBranch;
+    expect(statusLine(b({}), 'kk', NOW)).toEqual({ open: true, label: 'Ашық', rest: '22:00-ге дейін' });
+    expect(statusLine(b({}), 'ru', NOW)).toEqual({ open: true, label: 'Открыто', rest: 'до 22:00' });
+    expect(statusLine(b({ is247: true }), 'kk', NOW)).toEqual({ open: true, label: 'Ашық', rest: '24/7' });
+    const night = new Date('2026-12-17T18:00:00Z'); // 23:00 Алматы
+    expect(statusLine(b({}), 'kk', night)).toEqual({ open: false, label: 'Жабық,', rest: 'ертең 10:00-да ашылады' });
+    expect(statusLine(b({}), 'ru', night)).toEqual({ open: false, label: 'Закрыто,', rest: 'откроется завтра в 10:00' });
+    expect(statusLine(b({}), 'en', night)).toEqual({ open: false, label: 'Closed,', rest: 'opens tomorrow at 10:00' });
+    expect(statusLine(b({ closedUntil: '2026-12-17T12:00:00Z' }), 'ru', NOW)).toEqual({ open: false, label: 'Закрыто до 17:00', rest: null });
+    expect(statusLine(b({ hours: null }), 'kk', NOW)).toBeNull();
+  });
+
+  it('бірінші экрандағы екі дерек: мерзімі және 14 күндік қайтару; екіншісі толық ережені ашады', async () => {
+    const go = jest.fn();
+    await wrap(<KeyTerms days="30 күн ішінде қолданасыз" onRefund={go} />);
+    expect(screen.getByTestId('offer-days')).toHaveTextContent('30 күн ішінде қолданасыз');
+    await fireEvent.press(screen.getByTestId('offer-refund'));
+    expect(screen.getByTestId('offer-refund')).toHaveTextContent('Қолданбаған пакетті 14 күн ішінде қайтара аласыз');
+    expect(go).toHaveBeenCalledTimes(1);
   });
 
   it('«Орын»: жаяу минут, «Бағыт» мен «Қоңырау шалу» басылады', async () => {
     const go = jest.fn(), call = jest.fn(), venue = jest.fn();
-    await wrap(<Place km={1.2} line="Dämdi · Ерубаев 50" open openText="бүгін 22:00-ге дейін" canGo onMap={go} onDirections={go} onCall={call} onVenue={venue} />);
+    await wrap(<Place km={1.2} name="Dämdi" address="Ерубаев 50" canGo onDirections={go} onCall={call} onVenue={venue} />);
     expect(screen.getByTestId('offer-walk')).toHaveTextContent(/15 мин жаяу/);
     await fireEvent.press(screen.getByTestId('offer-directions'));
     await fireEvent.press(screen.getByTestId('offer-contact'));
@@ -82,8 +121,11 @@ describe('Duet 2 · 05 v2-a ұсыныс беті', () => {
     expect(venue).toHaveBeenCalledTimes(1);
   });
 
-  it('шарттар аккордеоны: біріншісі ашық, басқасын басқанда сол ашылады', async () => {
-    await wrap(<Accordion items={[{ title: 'Ақшаны қайтару', body: <Text>A мәтін</Text> }, { title: 'Сыйға беру', body: <Text>B мәтін</Text> }]} />);
+  it('шарттар аккордеоны: бәрі жабық тұрады, біреуін басқанда сол ғана ашылады', async () => {
+    const Box = () => { const [open, setOpen] = useState(-1); return <Accordion open={open} onOpen={setOpen} items={[{ title: 'Ақшаны қайтару', body: <Text>A мәтін</Text> }, { title: 'Сыйға беру', body: <Text>B мәтін</Text> }]} />; };
+    await wrap(<Box />);
+    expect(screen.getByTestId('terms-0')).toHaveProp('accessibilityState', { expanded: false });
+    await fireEvent.press(screen.getByTestId('terms-0'));
     expect(screen.getByTestId('terms-0')).toHaveProp('accessibilityState', { expanded: true });
     await fireEvent.press(screen.getByTestId('terms-1'));
     expect(screen.getByTestId('terms-1')).toHaveProp('accessibilityState', { expanded: true });
@@ -106,9 +148,9 @@ describe('Duet 2 · 05 v2-a ұсыныс беті', () => {
 
   it('көмек карточкасы мен орысша мәтіндер', async () => {
     const help = jest.fn();
-    await wrap(<><HelpCard onPress={help} /><SaveCard price={6000} old={8000} units={4} /></>, 'ru');
+    await wrap(<><HelpCard onPress={help} /><KeyTerms days="" onRefund={help} /></>, 'ru');
     expect(screen.getByText('Есть вопросы?')).toBeTruthy();
-    expect(screen.getByText('Обычная цена')).toBeTruthy();
+    expect(screen.getByText('14 дней на возврат неиспользованного пакета')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('offer-help'));
     expect(help).toHaveBeenCalled();
   });
@@ -118,7 +160,7 @@ describe('Ағылшынша экранда кириллица қалмайды 
   // Деректің өзі (мекеме/пакет атауы — мекеме береді): ағылшыншасы жоқ болса өзгеріссіз
   const allow: string[] = [];
   it.each([
-    ['Help+Save-0', () => <><HelpCard onPress={jest.fn()} /><SaveCard price={6000} old={8000} units={4} /></>],
+    ['Help+Terms-0', () => <><HelpCard onPress={jest.fn()} /><KeyTerms days="Use within 30 days" onRefund={jest.fn()} /><Contents data={{ title: '10 cups', yes: ['Latte'], no: ['Syrup not included'] }} about={<Text>About</Text>} /><Place km={1.2} name="Dämdi" address={null} canGo onDirections={jest.fn()} onCall={jest.fn()} onVenue={jest.fn()} /></>],
   ])('%s', async (_n, ui) => {
     await wrap(ui(), 'en');
     await screen.findAllByText(/./);

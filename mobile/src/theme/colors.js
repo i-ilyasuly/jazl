@@ -24,6 +24,7 @@ const YELLOW = { main: '#F2BE1E', soft: '#FDF4D6', ink: '#854D0E', night: '#F5C8
 
 // ── 2. Негізгі бейтарап түстер ──
 const WHITE = '#FFFFFF';
+const STAR = '#F2BE1E'; // бет пен карточканың үстіндегі ★ (рейтинг, пікір, баға қою): бәрі сары (Патша, 2026-12-28)
 const GLASS_STAR = '#FFD24A'; // фотодағы мөлдір әйнек белгінің ★ мен сағаты: екі режимде бірдей (Патша, 2026-12-27)
 const BLACK = '#000000';
 // Жарық режимнің үш қабаты (Патша, 2026-12-26: «ақ фондағы сұр элементтерді енді керісінше жаса»; бұрын бет ақ, карточка #EEEEEE еді):
@@ -65,7 +66,7 @@ const theme = {
     green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C', hotInk: '#B33C0B', // hotInk — «Ыстық» әйнек белгісінің жазуы: градиентте анық оқылуы үшін сәл қоюлау
     violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
-    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, glassStar: GLASS_STAR,
+    yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, star: STAR, glassStar: GLASS_STAR,
     red: RED.main, redSoft: RED.soft, heart: RED.heart,
     // Қосымша (айнымалысыз) түстер
     onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
@@ -116,7 +117,7 @@ const theme = {
     green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45', hotInk: '#FF7A45',
     violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
-    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, glassStar: GLASS_STAR,
+    yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, star: GLASS_STAR, glassStar: GLASS_STAR,
     red: RED.night, redSoft: RED.nightSoft, heart: RED.night,
     // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
     // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.

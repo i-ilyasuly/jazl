@@ -431,44 +431,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Латте 300 мл",
-     {
-      "g": "Сүтін таңдауға болады"
-     },
-     "Сироп кірмейді"
+     "Латте 300 мл"
     ],
+    "excludes": "Сироп кірмейді",
     "includesRu": [
-     "Латте 300 мл",
-     {
-      "g": "Молоко можно выбрать"
-     },
-     "Сироп не входит"
+     "Латте 300 мл"
     ],
+    "excludesRu": "Сироп не входит",
     "includesEn": [
-     "Latte, 300 ml",
-     {
-      "g": "Choice of milk"
-     },
-     "Syrup not included"
+     "Latte, 300 ml"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00"
-    ],
+    "excludesEn": "Syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00",
     "keywords": [
      "латте",
      "сүт",
@@ -501,7 +477,10 @@
     "demo": {
      "active": 86,
      "sold": 138
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/morning-coffee.webp"
@@ -548,43 +527,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Лаваш, тауық еті, көкөніс, үй соусы",
-     {
-      "g": "Қаптама бағаға кіреді"
-     },
-     "Сусын мен қосымша ет кірмейді"
+     "Қаптама бағаға кіреді"
     ],
+    "excludes": "Сусын мен қосымша ет кірмейді",
     "includesRu": [
      "Лаваш, курица, овощи, домашний соус",
-     {
-      "g": "Упаковка входит в цену"
-     },
-     "Напиток и дополнительное мясо не входят"
+     "Упаковка входит в цену"
     ],
+    "excludesRu": "Напиток и дополнительное мясо не входят",
     "includesEn": [
      "Lavash, chicken, vegetables, house sauce",
-     {
-      "g": "Packaging included in the price"
-     },
-     "Drink and extra meat not included"
+     "Packaging included in the price"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
-    ],
+    "excludesEn": "Drink and extra meat not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00",
     "keywords": [
      "шаурма",
      "лаваш"
@@ -593,7 +551,10 @@
     "demo": {
      "active": 74,
      "sold": 118
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/lunch-doner.webp"
@@ -635,47 +596,41 @@
     "take": "алдын ала жазылу арқылы",
     "takeRu": "по предварительной записи",
     "takeEn": "by appointment",
-    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
-    "useRu": "Записаться на время и отсканировать QR",
-    "useEn": "Book a time, then scan the QR",
+    "use": "Уақытқа жазылу, келгенде кассада кодты айту",
+    "useRu": "Записаться на время и назвать код на кассе",
+    "useEn": "Book a time, then tell the cashier your code",
     "includes": [
      "Шаш қию, жуу және сәндеу",
-     {
-      "g": "Мойын қыру бағаға кіреді"
-     },
-     "Сақал түзету кірмейді"
+     "Мойын қыру бағаға кіреді"
     ],
+    "excludes": "Сақал түзету кірмейді",
     "includesRu": [
      "Стрижка, мытьё и укладка",
-     {
-      "g": "Окантовка шеи входит в цену"
-     },
-     "Коррекция бороды не входит"
+     "Окантовка шеи входит в цену"
     ],
+    "excludesRu": "Коррекция бороды не входит",
     "includesEn": [
      "Haircut, wash and styling",
-     {
-      "g": "Neck shave included"
-     },
-     "Beard trim not included"
+     "Neck shave included"
     ],
+    "excludesEn": "Beard trim not included",
     "about": [
      {
       "g": "Тәжірибелі шебер"
      },
-     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 45 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
     ],
     "aboutRu": [
      {
       "g": "Опытный мастер"
      },
-     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 45 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
     ],
     "aboutEn": [
      {
       "g": "Experienced stylist"
      },
-     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 45 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
     ],
     "keywords": [
      "барбер",
@@ -740,44 +695,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Пепперони пиццасы 30 см, сиыр етінен",
-     {
-      "g": "Жұқа не қалың қамыр таңдайсыз"
-     },
-     "Соус пен сусын кірмейді"
+     "Пепперони пиццасы 30 см, сиыр етінен"
     ],
+    "excludes": "Соус пен сусын кірмейді",
     "includesRu": [
-     "Пицца пепперони 30 см, из говядины",
-     {
-      "g": "Тонкое или пышное тесто на выбор"
-     },
-     "Соус и напиток не входят"
+     "Пицца пепперони 30 см, из говядины"
     ],
+    "excludesRu": "Соус и напиток не входят",
     "includesEn": [
-     "Pepperoni pizza, 30 cm, beef",
-     {
-      "g": "Thin or thick crust, your choice"
-     },
-     "Sauce and drink not included"
+     "Pepperoni pizza, 30 cm, beef"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 15–20 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 15–20 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 15–20 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Sauce and drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "пепперони"
     ],
@@ -805,7 +736,10 @@
     "demo": {
      "active": 57,
      "sold": 91
-    }
+    },
+    "duration": "15–20 минут",
+    "durationRu": "15–20 минут",
+    "durationEn": "15–20 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/pizza-friday.webp"
@@ -853,44 +787,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Матча латте 300 мл",
-     {
-      "g": "Сүтін таңдауға болады"
-     },
-     "Сироп кірмейді"
+     "Матча латте 300 мл"
     ],
+    "excludes": "Сироп кірмейді",
     "includesRu": [
-     "Матча латте 300 мл",
-     {
-      "g": "Молоко можно выбрать"
-     },
-     "Сироп не входит"
+     "Матча латте 300 мл"
     ],
+    "excludesRu": "Сироп не входит",
     "includesEn": [
-     "Matcha latte, 300 ml",
-     {
-      "g": "Choice of milk"
-     },
-     "Syrup not included"
+     "Matcha latte, 300 ml"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
-    ],
+    "excludesEn": "Syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00",
     "keywords": [
      "матча",
      "көк шай"
@@ -922,7 +832,10 @@
     "demo": {
      "active": 31,
      "sold": 50
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/green-morning.webp"
@@ -964,44 +877,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Сиыр етінен котлет, чеддер, қияр, тұздық",
-     {
-      "g": "Соусын таңдауға болады"
-     },
-     "Фри мен сусын кірмейді"
+     "Сиыр етінен котлет, чеддер, қияр, тұздық"
     ],
+    "excludes": "Фри мен сусын кірмейді",
     "includesRu": [
-     "Говяжья котлета, чеддер, огурчик, соус",
-     {
-      "g": "Соус можно выбрать"
-     },
-     "Фри и напиток не входят"
+     "Говяжья котлета, чеддер, огурчик, соус"
     ],
+    "excludesRu": "Фри и напиток не входят",
     "includesEn": [
-     "Beef patty, cheddar, pickles, sauce",
-     {
-      "g": "Choice of sauce"
-     },
-     "Fries and drink not included"
+     "Beef patty, cheddar, pickles, sauce"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Fries and drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "чизбургер"
     ],
@@ -1034,7 +923,10 @@
     "demo": {
      "active": 38,
      "sold": 61
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/burgers-with-friends.webp"
@@ -1077,43 +969,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "16 дана: ролл, нигири, темаки",
-     {
-      "g": "Соя тұздығы, имбирь, васаби кіреді"
-     },
-     "Сусын кірмейді"
+     "Соя тұздығы, имбирь, васаби кіреді"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "16 штук: роллы, нигири, темаки",
-     {
-      "g": "Соевый соус, имбирь и васаби входят"
-     },
-     "Напиток не входит"
+     "Соевый соус, имбирь и васаби входят"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "16 pieces: rolls, nigiri, temaki",
-     {
-      "g": "Soy sauce, ginger and wasabi included"
-     },
-     "Drink not included"
+     "Soy sauce, ginger and wasabi included"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 15–20 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 15–20 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 15–20 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "ролл",
      "нигири",
@@ -1123,7 +994,10 @@
      "active": 26,
      "sold": 42,
      "month": 31
-    }
+    },
+    "duration": "15–20 минут",
+    "durationRu": "15–20 минут",
+    "durationEn": "15–20 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/sushi-for-two.webp"
@@ -1173,43 +1047,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Латте 300 мл және бір кесек торт",
-     {
-      "g": "Тортын сол күнгі таңдаудан аласыз"
-     },
-     "Екінші сусын кірмейді"
+     "Тортын сол күнгі таңдаудан аласыз"
     ],
+    "excludes": "Екінші сусын кірмейді",
     "includesRu": [
      "Латте 300 мл и кусочек торта",
-     {
-      "g": "Торт выбираете из витрины дня"
-     },
-     "Второй напиток не входит"
+     "Торт выбираете из витрины дня"
     ],
+    "excludesRu": "Второй напиток не входит",
     "includesEn": [
      "Latte, 300 ml, and a slice of cake",
-     {
-      "g": "Pick any cake of the day"
-     },
-     "Second drink not included"
+     "Pick any cake of the day"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00"
-    ],
+    "excludesEn": "Second drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00",
     "keywords": [
      "торт",
      "десерт"
@@ -1240,7 +1093,10 @@
     "demo": {
      "active": 21,
      "sold": 34
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/sweet-break.webp"
@@ -1278,47 +1134,41 @@
     "take": "алдын ала жазылу арқылы",
     "takeRu": "по предварительной записи",
     "takeEn": "by appointment",
-    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
-    "useRu": "Записаться на время и отсканировать QR",
-    "useEn": "Book a time, then scan the QR",
+    "use": "Уақытқа жазылу, келгенде кассада кодты айту",
+    "useRu": "Записаться на время и назвать код на кассе",
+    "useEn": "Book a time, then tell the cashier your code",
     "includes": [
      "Шаш қию, жуу және кептіру",
-     {
-      "g": "Шебер кеңесі тегін"
-     },
-     "Бояу мен күрделі сәндеу кірмейді"
+     "Шебер кеңесі тегін"
     ],
+    "excludes": "Бояу мен күрделі сәндеу кірмейді",
     "includesRu": [
      "Стрижка, мытьё и сушка",
-     {
-      "g": "Консультация мастера бесплатно"
-     },
-     "Окрашивание и сложная укладка не входят"
+     "Консультация мастера бесплатно"
     ],
+    "excludesRu": "Окрашивание и сложная укладка не входят",
     "includesEn": [
      "Haircut, wash and blow-dry",
-     {
-      "g": "Free stylist consultation"
-     },
-     "Coloring and complex styling not included"
+     "Free stylist consultation"
     ],
+    "excludesEn": "Coloring and complex styling not included",
     "about": [
      {
       "g": "Тәжірибелі шебер"
      },
-     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 60 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
     ],
     "aboutRu": [
      {
       "g": "Опытный мастер"
      },
-     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 60 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
     ],
     "aboutEn": [
      {
       "g": "Experienced stylist"
      },
-     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 60 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
     ],
     "keywords": [
      "салон",
@@ -1385,44 +1235,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Бургер, орташа фри, бір соус",
-     {
-      "g": "Соусын таңдауға болады"
-     },
-     "Сусын кірмейді"
+     "Бургер, орташа фри, бір соус"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
-     "Бургер, средний фри, один соус",
-     {
-      "g": "Соус можно выбрать"
-     },
-     "Напиток не входит"
+     "Бургер, средний фри, один соус"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
-     "Burger, medium fries, one sauce",
-     {
-      "g": "Choice of sauce"
-     },
-     "Drink not included"
+     "Burger, medium fries, one sauce"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "фри",
      "картошка"
@@ -1456,7 +1282,10 @@
     "demo": {
      "active": 29,
      "sold": 46
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/full-combo.webp"
@@ -1509,50 +1338,32 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Капучино 250 мл",
-     {
-      "g": "Екінші эспрессо шоты тегін"
-     },
-     "Сироп кірмейді"
+     "Екінші эспрессо шоты тегін"
     ],
+    "excludes": "Сироп кірмейді",
     "includesRu": [
      "Капучино 250 мл",
-     {
-      "g": "Второй шот эспрессо бесплатно"
-     },
-     "Сироп не входит"
+     "Второй шот эспрессо бесплатно"
     ],
+    "excludesRu": "Сироп не входит",
     "includesEn": [
      "Cappuccino, 250 ml",
-     {
-      "g": "Second espresso shot free"
-     },
-     "Syrup not included"
+     "Second espresso shot free"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00"
-    ],
+    "excludesEn": "Syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00",
     "keywords": [
      "капучино"
     ],
     "demo": {
      "active": 52,
      "sold": 83
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/coffee-for-a-week.webp"
@@ -1595,43 +1406,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Тауық шашлығы 300 г, пияз, лаваш",
-     {
-      "g": "Тұздық бағаға кіреді"
-     },
-     "Гарнир мен сусын кірмейді"
+     "Тұздық бағаға кіреді"
     ],
+    "excludes": "Гарнир мен сусын кірмейді",
     "includesRu": [
      "Куриный шашлык 300 г, лук, лаваш",
-     {
-      "g": "Соус входит в цену"
-     },
-     "Гарнир и напиток не входят"
+     "Соус входит в цену"
     ],
+    "excludesRu": "Гарнир и напиток не входят",
     "includesEn": [
      "Chicken shashlik, 300 g, onion, lavash",
-     {
-      "g": "Sauce included in the price"
-     },
-     "Side and drink not included"
+     "Sauce included in the price"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 20–25 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 12:00–00:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 20–25 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 12:00–00:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 20–25 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 12:00–00:00"
-    ],
+    "excludesEn": "Side and drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 12:00–00:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 12:00–00:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 12:00–00:00",
     "keywords": [
      "шашлық",
      "гриль"
@@ -1639,7 +1429,10 @@
     "demo": {
      "active": 41,
      "sold": 66
-    }
+    },
+    "duration": "20–25 минут",
+    "durationRu": "20–25 минут",
+    "durationEn": "20–25 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/saturday-shashlik.webp"
@@ -1682,43 +1475,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "4 құймақ, құлпынай, үйеңкі шәрбаты",
-     {
-      "g": "Шәрбаты тегін қосылады"
-     },
-     "Сусын кірмейді"
+     "Шәрбаты тегін қосылады"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "4 панкейка, клубника, кленовый сироп",
-     {
-      "g": "Сироп добавят бесплатно"
-     },
-     "Напиток не входит"
+     "Сироп добавят бесплатно"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "4 pancakes, strawberries, maple syrup",
-     {
-      "g": "Extra syrup free"
-     },
-     "Drink not included"
+     "Extra syrup free"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 07:30–18:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 07:30–18:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 07:30–18:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 07:30–18:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 07:30–18:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 07:30–18:00",
     "keywords": [
      "құймақ",
      "блины",
@@ -1727,7 +1499,10 @@
     "demo": {
      "active": 28,
      "sold": 45
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/weekend-morning.webp"
@@ -1769,44 +1544,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Күріш, лосось, авокадо, көкөніс 350 г",
-     {
-      "g": "Соусын таңдауға болады"
-     },
-     "Қосымша лосось кірмейді"
+     "Күріш, лосось, авокадо, көкөніс 350 г"
     ],
+    "excludes": "Қосымша лосось кірмейді",
     "includesRu": [
-     "Рис, лосось, авокадо, овощи 350 г",
-     {
-      "g": "Соус можно выбрать"
-     },
-     "Дополнительный лосось не входит"
+     "Рис, лосось, авокадо, овощи 350 г"
     ],
+    "excludesRu": "Дополнительный лосось не входит",
     "includesEn": [
-     "Rice, salmon, avocado, vegetables, 350 g",
-     {
-      "g": "Choice of sauce"
-     },
-     "Extra salmon not included"
+     "Rice, salmon, avocado, vegetables, 350 g"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–21:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–21:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–21:00"
-    ],
+    "excludesEn": "Extra salmon not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–21:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–21:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–21:00",
     "keywords": [
      "поке",
      "боул"
@@ -1840,7 +1591,10 @@
     "demo": {
      "active": 22,
      "sold": 35
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/light-lunch.webp"
@@ -1886,44 +1640,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Мұзды латте 400 мл",
-     {
-      "g": "Сүтін таңдауға болады"
-     },
-     "Сироп кірмейді"
+     "Мұзды латте 400 мл"
     ],
+    "excludes": "Сироп кірмейді",
     "includesRu": [
-     "Латте со льдом 400 мл",
-     {
-      "g": "Молоко можно выбрать"
-     },
-     "Сироп не входит"
+     "Латте со льдом 400 мл"
     ],
+    "excludesRu": "Сироп не входит",
     "includesEn": [
-     "Iced latte, 400 ml",
-     {
-      "g": "Choice of milk"
-     },
-     "Syrup not included"
+     "Iced latte, 400 ml"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00"
-    ],
+    "excludesEn": "Syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–22:00",
     "keywords": [
      "айс",
      "мұзды",
@@ -1955,7 +1685,10 @@
     "demo": {
      "active": 34,
      "sold": 54
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/cold-coffee.webp"
@@ -1997,44 +1730,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Маргарита 30 см: моцарелла, томат, насыбайгүл",
-     {
-      "g": "Жұқа не қалың қамыр таңдайсыз"
-     },
-     "Соус пен сусын кірмейді"
+     "Маргарита 30 см: моцарелла, томат, насыбайгүл"
     ],
+    "excludes": "Соус пен сусын кірмейді",
     "includesRu": [
-     "Маргарита 30 см: моцарелла, томаты, базилик",
-     {
-      "g": "Тонкое или пышное тесто на выбор"
-     },
-     "Соус и напиток не входят"
+     "Маргарита 30 см: моцарелла, томаты, базилик"
     ],
+    "excludesRu": "Соус и напиток не входят",
     "includesEn": [
-     "Margherita, 30 cm: mozzarella, tomato, basil",
-     {
-      "g": "Thin or thick crust, your choice"
-     },
-     "Sauce and drink not included"
+     "Margherita, 30 cm: mozzarella, tomato, basil"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 15–20 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 15–20 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 15–20 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Sauce and drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "маргарита",
      "моцарелла"
@@ -2062,7 +1771,10 @@
     "demo": {
      "active": 19,
      "sold": 30
-    }
+    },
+    "duration": "15–20 минут",
+    "durationRu": "15–20 минут",
+    "durationEn": "15–20 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/family-pizza.webp"
@@ -2100,47 +1812,41 @@
     "take": "алдын ала жазылу арқылы",
     "takeRu": "по предварительной записи",
     "takeEn": "by appointment",
-    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
-    "useRu": "Записаться на время и отсканировать QR",
-    "useEn": "Book a time, then scan the QR",
+    "use": "Уақытқа жазылу, келгенде кассада кодты айту",
+    "useRu": "Записаться на время и назвать код на кассе",
+    "useEn": "Book a time, then tell the cashier your code",
     "includes": [
      "Сақалды қысқарту және пішін беру",
-     {
-      "g": "Ыстық сүлгі мен май бағаға кіреді"
-     },
-     "Шаш қию кірмейді"
+     "Ыстық сүлгі мен май бағаға кіреді"
     ],
+    "excludes": "Шаш қию кірмейді",
     "includesRu": [
      "Стрижка и моделирование бороды",
-     {
-      "g": "Горячее полотенце и масло входят"
-     },
-     "Стрижка волос не входит"
+     "Горячее полотенце и масло входят"
     ],
+    "excludesRu": "Стрижка волос не входит",
     "includesEn": [
      "Beard trim and shaping",
-     {
-      "g": "Hot towel and oil included"
-     },
-     "Haircut not included"
+     "Hot towel and oil included"
     ],
+    "excludesEn": "Haircut not included",
     "about": [
      {
       "g": "Тәжірибелі шебер"
      },
-     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 30 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
     ],
     "aboutRu": [
      {
       "g": "Опытный мастер"
      },
-     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 30 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
     ],
     "aboutEn": [
      {
       "g": "Experienced stylist"
      },
-     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 30 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
     ],
     "keywords": [
      "барбер",
@@ -2198,44 +1904,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Американо 300 мл",
-     {
-      "g": "Өзіңізбен алып кетуге болады"
-     },
-     "Сүт пен сироп кірмейді"
+     "Американо 300 мл"
     ],
+    "excludes": "Сүт пен сироп кірмейді",
     "includesRu": [
-     "Американо 300 мл",
-     {
-      "g": "Можно взять с собой"
-     },
-     "Молоко и сироп не входят"
+     "Американо 300 мл"
     ],
+    "excludesRu": "Молоко и сироп не входят",
     "includesEn": [
-     "Americano, 300 ml",
-     {
-      "g": "Takeout available"
-     },
-     "Milk and syrup not included"
+     "Americano, 300 ml"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00"
-    ],
+    "excludesEn": "Milk and syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00",
     "keywords": [
      "қара кофе",
      "чёрный кофе"
@@ -2243,7 +1925,10 @@
     "demo": {
      "active": 61,
      "sold": 98
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/office-coffee.webp"
@@ -2290,43 +1975,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Тауық сирағы, дәмдеуіш қосылған күріш, салат",
-     {
-      "g": "Шай тегін беріледі"
-     },
-     "Нан мен десерт кірмейді"
+     "Шай тегін беріледі"
     ],
+    "excludes": "Нан мен десерт кірмейді",
     "includesRu": [
      "Куриная ножка, рис со специями, салат",
-     {
-      "g": "Чай бесплатно"
-     },
-     "Хлеб и десерт не входят"
+     "Чай бесплатно"
     ],
+    "excludesRu": "Хлеб и десерт не входят",
     "includesEn": [
      "Chicken leg, spiced rice, salad",
-     {
-      "g": "Free tea"
-     },
-     "Bread and dessert not included"
+     "Free tea"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–22:00"
-    ],
+    "excludesEn": "Bread and dessert not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–22:00",
     "keywords": [
      "түскі ас",
      "обед",
@@ -2336,7 +2000,10 @@
      "active": 46,
      "sold": 74,
      "month": 46
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/homestyle-lunch.webp"
@@ -2382,43 +2049,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Бір донат, қант ұнтағымен",
-     {
-      "g": "Бәрін бірден алуға да болады"
-     },
-     "Сусын кірмейді"
+     "Бәрін бірден алуға да болады"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "Один донат с сахарной пудрой",
-     {
-      "g": "Можно забрать все сразу"
-     },
-     "Напиток не входит"
+     "Можно забрать все сразу"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "One donut with powdered sugar",
-     {
-      "g": "You can take them all at once"
-     },
-     "Drink not included"
+     "You can take them all at once"
     ],
-    "about": [
-     {
-      "g": "Күн сайын жаңа"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–20:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Каждый день свежее"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–20:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Fresh every day"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–20:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–20:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–20:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–20:00",
     "keywords": [
      "донат",
      "пончик"
@@ -2426,7 +2072,10 @@
     "demo": {
      "active": 23,
      "sold": 37
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/sweet-six.webp"
@@ -2464,47 +2113,41 @@
     "take": "алдын ала жазылу арқылы",
     "takeRu": "по предварительной записи",
     "takeEn": "by appointment",
-    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
-    "useRu": "Записаться на время и отсканировать QR",
-    "useEn": "Book a time, then scan the QR",
+    "use": "Уақытқа жазылу, келгенде кассада кодты айту",
+    "useRu": "Записаться на время и назвать код на кассе",
+    "useEn": "Book a time, then tell the cashier your code",
     "includes": [
      "Шаш жуу және щеткамен сәндеу",
-     {
-      "g": "Қорғаныш спрейі бағаға кіреді"
-     },
-     "Шаш қию мен бұйралау кірмейді"
+     "Қорғаныш спрейі бағаға кіреді"
     ],
+    "excludes": "Шаш қию мен бұйралау кірмейді",
     "includesRu": [
      "Мытьё и укладка на брашинг",
-     {
-      "g": "Термозащита входит в цену"
-     },
-     "Стрижка и локоны не входят"
+     "Термозащита входит в цену"
     ],
+    "excludesRu": "Стрижка и локоны не входят",
     "includesEn": [
      "Wash and round-brush styling",
-     {
-      "g": "Heat protection included"
-     },
-     "Haircut and curls not included"
+     "Heat protection included"
     ],
+    "excludesEn": "Haircut and curls not included",
     "about": [
      {
       "g": "Тәжірибелі шебер"
      },
-     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 45 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
     ],
     "aboutRu": [
      {
       "g": "Опытный мастер"
      },
-     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 45 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
     ],
     "aboutEn": [
      {
       "g": "Experienced stylist"
      },
-     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 45 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
     ],
     "keywords": [
      "укладка",
@@ -2574,43 +2217,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Лаваш, сиыр еті, көкөніс, үй соусы",
-     {
-      "g": "Қаптама бағаға кіреді"
-     },
-     "Сусын мен қосымша ет кірмейді"
+     "Қаптама бағаға кіреді"
     ],
+    "excludes": "Сусын мен қосымша ет кірмейді",
     "includesRu": [
      "Лаваш, говядина, овощи, домашний соус",
-     {
-      "g": "Упаковка входит в цену"
-     },
-     "Напиток и дополнительное мясо не входят"
+     "Упаковка входит в цену"
     ],
+    "excludesRu": "Напиток и дополнительное мясо не входят",
     "includesEn": [
      "Lavash, beef, vegetables, house sauce",
-     {
-      "g": "Packaging included in the price"
-     },
-     "Drink and extra meat not included"
+     "Packaging included in the price"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
-    ],
+    "excludesEn": "Drink and extra meat not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00",
     "keywords": [
      "шаурма",
      "говядина"
@@ -2618,7 +2240,10 @@
     "demo": {
      "active": 45,
      "sold": 72
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/hearty-doner.webp"
@@ -2660,44 +2285,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Флэт уайт 200 мл, қос эспрессо",
-     {
-      "g": "Сүтін таңдауға болады"
-     },
-     "Сироп кірмейді"
+     "Флэт уайт 200 мл, қос эспрессо"
     ],
+    "excludes": "Сироп кірмейді",
     "includesRu": [
-     "Флэт уайт 200 мл, двойной эспрессо",
-     {
-      "g": "Молоко можно выбрать"
-     },
-     "Сироп не входит"
+     "Флэт уайт 200 мл, двойной эспрессо"
     ],
+    "excludesRu": "Сироп не входит",
     "includesEn": [
-     "Flat white, 200 ml, double espresso",
-     {
-      "g": "Choice of milk"
-     },
-     "Syrup not included"
+     "Flat white, 200 ml, double espresso"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00"
-    ],
+    "excludesEn": "Syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00",
     "keywords": [
      "флэт уайт"
     ],
@@ -2727,7 +2328,10 @@
     "demo": {
      "active": 27,
      "sold": 43
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/rich-taste.webp"
@@ -2770,43 +2374,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Сиыр етінен стейк 200 г, фри",
-     {
-      "g": "Қуырылу дәрежесін таңдайсыз"
-     },
-     "Соус пен сусын кірмейді"
+     "Қуырылу дәрежесін таңдайсыз"
     ],
+    "excludes": "Соус пен сусын кірмейді",
     "includesRu": [
      "Говяжий стейк 200 г, картофель фри",
-     {
-      "g": "Степень прожарки на выбор"
-     },
-     "Соус и напиток не входят"
+     "Степень прожарки на выбор"
     ],
+    "excludesRu": "Соус и напиток не входят",
     "includesEn": [
      "Beef steak, 200 g, fries",
-     {
-      "g": "Choose how it is cooked"
-     },
-     "Sauce and drink not included"
+     "Choose how it is cooked"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 20–25 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 12:00–00:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 20–25 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 12:00–00:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 20–25 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 12:00–00:00"
-    ],
+    "excludesEn": "Sauce and drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 12:00–00:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 12:00–00:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 12:00–00:00",
     "keywords": [
      "стейк",
      "говядина"
@@ -2814,7 +2397,10 @@
     "demo": {
      "active": 13,
      "sold": 21
-    }
+    },
+    "duration": "20–25 минут",
+    "durationRu": "20–25 минут",
+    "durationEn": "20–25 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/meat-menu.webp"
@@ -2867,43 +2453,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Қара кофе 250 мл және круассан",
-     {
-      "g": "Круассан жылытып беріледі"
-     },
-     "Джем мен май кірмейді"
+     "Круассан жылытып беріледі"
     ],
+    "excludes": "Джем мен май кірмейді",
     "includesRu": [
      "Чёрный кофе 250 мл и круассан",
-     {
-      "g": "Круассан подают тёплым"
-     },
-     "Джем и масло не входят"
+     "Круассан подают тёплым"
     ],
+    "excludesRu": "Джем и масло не входят",
     "includesEn": [
      "Black coffee, 250 ml, and a croissant",
-     {
-      "g": "Croissant served warm"
-     },
-     "Jam and butter not included"
+     "Croissant served warm"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00"
-    ],
+    "excludesEn": "Jam and butter not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–21:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–21:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–21:00",
     "keywords": [
      "круассан",
      "завтрак"
@@ -2911,7 +2476,10 @@
     "demo": {
      "active": 18,
      "sold": 29
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/light-breakfast.webp"
@@ -2957,44 +2525,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Тауық төсі, көкөніс, фета ірімшігі 300 г",
-     {
-      "g": "Соусын таңдауға болады"
-     },
-     "Сусын кірмейді"
+     "Тауық төсі, көкөніс, фета ірімшігі 300 г"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
-     "Куриное филе, овощи, фета 300 г",
-     {
-      "g": "Соус можно выбрать"
-     },
-     "Напиток не входит"
+     "Куриное филе, овощи, фета 300 г"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
-     "Chicken breast, vegetables, feta, 300 g",
-     {
-      "g": "Choice of sauce"
-     },
-     "Drink not included"
+     "Chicken breast, vegetables, feta, 300 g"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–21:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–21:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–21:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–21:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–21:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–21:00",
     "keywords": [
      "салат",
      "фета"
@@ -3028,7 +2572,10 @@
     "demo": {
      "active": 33,
      "sold": 53
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/healthy-week.webp"
@@ -3071,43 +2618,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Манго мен апельсин смузиі 400 мл",
-     {
-      "g": "Қант қосылмайды"
-     },
-     "Протеин кірмейді"
+     "Қант қосылмайды"
     ],
+    "excludes": "Протеин кірмейді",
     "includesRu": [
      "Смузи из манго и апельсина 400 мл",
-     {
-      "g": "Без добавления сахара"
-     },
-     "Протеин не входит"
+     "Без добавления сахара"
     ],
+    "excludesRu": "Протеин не входит",
     "includesEn": [
      "Mango and orange smoothie, 400 ml",
-     {
-      "g": "No added sugar"
-     },
-     "Protein not included"
+     "No added sugar"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
-    ],
+    "excludesEn": "Protein not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00",
     "keywords": [
      "смузи",
      "манго"
@@ -3115,7 +2641,10 @@
     "demo": {
      "active": 14,
      "sold": 22
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/fruity-day.webp"
@@ -3158,43 +2687,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Кеспе, лосось, жұмыртқа, сорпа 500 г",
-     {
-      "g": "Ащылығын өзіңіз таңдайсыз"
-     },
-     "Қосымша лосось кірмейді"
+     "Ащылығын өзіңіз таңдайсыз"
     ],
+    "excludes": "Қосымша лосось кірмейді",
     "includesRu": [
      "Лапша, лосось, яйцо, бульон 500 г",
-     {
-      "g": "Остроту выбираете сами"
-     },
-     "Дополнительный лосось не входит"
+     "Остроту выбираете сами"
     ],
+    "excludesRu": "Дополнительный лосось не входит",
     "includesEn": [
      "Noodles, salmon, egg, broth, 500 g",
-     {
-      "g": "You choose the spice level"
-     },
-     "Extra salmon not included"
+     "You choose the spice level"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Extra salmon not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "рамен",
      "кеспе",
@@ -3203,7 +2711,10 @@
     "demo": {
      "active": 11,
      "sold": 18
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/warm-evening.webp"
@@ -3241,47 +2752,41 @@
     "take": "алдын ала жазылу арқылы",
     "takeRu": "по предварительной записи",
     "takeEn": "by appointment",
-    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
-    "useRu": "Записаться на время и отсканировать QR",
-    "useEn": "Book a time, then scan the QR",
+    "use": "Уақытқа жазылу, келгенде кассада кодты айту",
+    "useRu": "Записаться на время и назвать код на кассе",
+    "useEn": "Book a time, then tell the cashier your code",
     "includes": [
      "Тереңнен қоректендіретін маска, жуу, кептіру",
-     {
-      "g": "Шаш түріне қарай таңдалады"
-     },
-     "Шаш қию кірмейді"
+     "Шаш түріне қарай таңдалады"
     ],
+    "excludes": "Шаш қию кірмейді",
     "includesRu": [
      "Глубокая питательная маска, мытьё, сушка",
-     {
-      "g": "Подбирают под тип волос"
-     },
-     "Стрижка не входит"
+     "Подбирают под тип волос"
     ],
+    "excludesRu": "Стрижка не входит",
     "includesEn": [
      "Deep nourishing mask, wash and blow-dry",
-     {
-      "g": "Matched to your hair type"
-     },
-     "Haircut not included"
+     "Matched to your hair type"
     ],
+    "excludesEn": "Haircut not included",
     "about": [
      {
       "g": "Тәжірибелі шебер"
      },
-     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 60 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 09:00–20:00"
     ],
     "aboutRu": [
      {
       "g": "Опытный мастер"
      },
-     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 60 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 09:00–20:00"
     ],
     "aboutEn": [
      {
       "g": "Experienced stylist"
      },
-     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 60 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• You agree on the result with the stylist on the spot.\nOpen: 09:00–20:00"
     ],
     "keywords": [
      "маска",
@@ -3346,43 +2851,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Круассан, жұмсақ ірімшік, алма, руккола",
-     {
-      "g": "Жылытып беріледі"
-     },
-     "Сусын кірмейді"
+     "Жылытып беріледі"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "Круассан, мягкий сыр, яблоко, руккола",
-     {
-      "g": "Подают тёплым"
-     },
-     "Напиток не входит"
+     "Подают тёплым"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "Croissant, soft cheese, apple, arugula",
-     {
-      "g": "Served warm"
-     },
-     "Drink not included"
+     "Served warm"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–20:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–20:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–20:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–20:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–20:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–20:00",
     "keywords": [
      "сэндвич",
      "круассан"
@@ -3390,7 +2874,10 @@
     "demo": {
      "active": 16,
      "sold": 26
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/for-the-road.webp"
@@ -3432,44 +2919,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Қытырлақ тауық кесектері 300 г, бір соус",
-     {
-      "g": "Соусын таңдауға болады"
-     },
-     "Гарнир мен сусын кірмейді"
+     "Қытырлақ тауық кесектері 300 г, бір соус"
     ],
+    "excludes": "Гарнир мен сусын кірмейді",
     "includesRu": [
-     "Хрустящие кусочки курицы 300 г, один соус",
-     {
-      "g": "Соус можно выбрать"
-     },
-     "Гарнир и напиток не входят"
+     "Хрустящие кусочки курицы 300 г, один соус"
     ],
+    "excludesRu": "Гарнир и напиток не входят",
     "includesEn": [
-     "Crispy chicken pieces, 300 g, one sauce",
-     {
-      "g": "Choice of sauce"
-     },
-     "Side and drink not included"
+     "Crispy chicken pieces, 300 g, one sauce"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
-    ],
+    "excludesEn": "Side and drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00",
     "keywords": [
      "тауық",
      "курица"
@@ -3503,7 +2966,10 @@
     "demo": {
      "active": 17,
      "sold": 27
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/crispy-basket.webp"
@@ -3546,50 +3012,32 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Эспрессо 30 мл",
-     {
-      "g": "Бір стақан су тегін"
-     },
-     "Десерт кірмейді"
+     "Бір стақан су тегін"
     ],
+    "excludes": "Десерт кірмейді",
     "includesRu": [
      "Эспрессо 30 мл",
-     {
-      "g": "Стакан воды бесплатно"
-     },
-     "Десерт не входит"
+     "Стакан воды бесплатно"
     ],
+    "excludesRu": "Десерт не входит",
     "includesEn": [
      "Espresso, 30 ml",
-     {
-      "g": "Glass of water free"
-     },
-     "Dessert not included"
+     "Glass of water free"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00"
-    ],
+    "excludesEn": "Dessert not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00",
     "keywords": [
      "эспрессо"
     ],
     "demo": {
      "active": 12,
      "sold": 19
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/one-sip.webp"
@@ -3632,43 +3080,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Вафли, көкжидек, құлпынай, май",
-     {
-      "g": "Шәрбаты бағаға кіреді"
-     },
-     "Сусын кірмейді"
+     "Шәрбаты бағаға кіреді"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "Вафли, голубика, клубника, масло",
-     {
-      "g": "Сироп входит в цену"
-     },
-     "Напиток не входит"
+     "Сироп входит в цену"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "Waffles, blueberries, strawberries, butter",
-     {
-      "g": "Syrup included in the price"
-     },
-     "Drink not included"
+     "Syrup included in the price"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 07:30–18:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 07:30–18:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 07:30–18:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 07:30–18:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 07:30–18:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 07:30–18:00",
     "keywords": [
      "вафли",
      "завтрак"
@@ -3676,7 +3103,10 @@
     "demo": {
      "active": 15,
      "sold": 24
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/sweet-breakfast.webp"
@@ -3719,43 +3149,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Паста, саңырауқұлақ, пармезан 320 г",
-     {
-      "g": "Нан тегін беріледі"
-     },
-     "Сусын кірмейді"
+     "Нан тегін беріледі"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "Паста, грибы, пармезан 320 г",
-     {
-      "g": "Хлеб бесплатно"
-     },
-     "Напиток не входит"
+     "Хлеб бесплатно"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "Pasta, mushrooms, parmesan, 320 g",
-     {
-      "g": "Bread free of charge"
-     },
-     "Drink not included"
+     "Bread free of charge"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "паста",
      "грибы",
@@ -3764,7 +3173,10 @@
     "demo": {
      "active": 8,
      "sold": 13
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/taste-of-italy.webp"
@@ -3806,44 +3218,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "Мұзды американо 400 мл",
-     {
-      "g": "Өзіңізбен алып кетуге болады"
-     },
-     "Сироп кірмейді"
+     "Мұзды американо 400 мл"
     ],
+    "excludes": "Сироп кірмейді",
     "includesRu": [
-     "Американо со льдом 400 мл",
-     {
-      "g": "Можно взять с собой"
-     },
-     "Сироп не входит"
+     "Американо со льдом 400 мл"
     ],
+    "excludesRu": "Сироп не входит",
     "includesEn": [
-     "Iced americano, 400 ml",
-     {
-      "g": "Takeout available"
-     },
-     "Syrup not included"
+     "Iced americano, 400 ml"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00"
-    ],
+    "excludesEn": "Syrup not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 08:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 08:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 08:00–23:00",
     "keywords": [
      "айс",
      "мұзды"
@@ -3851,7 +3239,10 @@
     "demo": {
      "active": 9,
      "sold": 14
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/bright-day.webp"
@@ -3889,47 +3280,41 @@
     "take": "алдын ала жазылу арқылы",
     "takeRu": "по предварительной записи",
     "takeEn": "by appointment",
-    "use": "Уақытқа жазылу, келгенде QR сканерлеу",
-    "useRu": "Записаться на время и отсканировать QR",
-    "useEn": "Book a time, then scan the QR",
+    "use": "Уақытқа жазылу, келгенде кассада кодты айту",
+    "useRu": "Записаться на время и назвать код на кассе",
+    "useEn": "Book a time, then tell the cashier your code",
     "includes": [
      "Ұстарамен толық қырыну",
-     {
-      "g": "Ыстық сүлгі мен күтім кремі кіреді"
-     },
-     "Сақалға пішін беру кірмейді"
+     "Ыстық сүлгі мен күтім кремі кіреді"
     ],
+    "excludes": "Сақалға пішін беру кірмейді",
     "includesRu": [
      "Полное бритьё опасной бритвой",
-     {
-      "g": "Горячее полотенце и крем входят"
-     },
-     "Моделирование бороды не входит"
+     "Горячее полотенце и крем входят"
     ],
+    "excludesRu": "Моделирование бороды не входит",
     "includesEn": [
      "Full shave with a straight razor",
-     {
-      "g": "Hot towel and aftercare cream included"
-     },
-     "Beard shaping not included"
+     "Hot towel and aftercare cream included"
     ],
+    "excludesEn": "Beard shaping not included",
     "about": [
      {
       "g": "Тәжірибелі шебер"
      },
-     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Бір келу шамамен 40 минут.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
+     " жұмыс істейді, құралдар әр клиенттен кейін залалсыздандырылады.\n• Келетін уақытыңызды күнтізбеден өзіңіз таңдайсыз.\n• Нәтижесін шебермен орнында келісесіз.\nЖұмыс уақыты: 10:00–21:00"
     ],
     "aboutRu": [
      {
       "g": "Опытный мастер"
      },
-     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Один визит длится около 40 минут.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
+     ", инструменты стерилизуют после каждого клиента.\n• Время визита выбираете сами в календаре.\n• Результат обсуждаете с мастером на месте.\nЧасы работы: 10:00–21:00"
     ],
     "aboutEn": [
      {
       "g": "Experienced stylist"
      },
-     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• One visit takes about 40 minutes.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
+     ", tools are sterilized after every client.\n• You pick the visit time in the calendar.\n• You agree on the result with the stylist on the spot.\nOpen: 10:00–21:00"
     ],
     "keywords": [
      "барбер",
@@ -3986,44 +3371,20 @@
     "useRu": "Отсканировать QR на кассе",
     "useEn": "Scan the QR at the counter",
     "includes": [
-     "5 стрипс, орташа фри, бір соус",
-     {
-      "g": "Соусын таңдауға болады"
-     },
-     "Сусын кірмейді"
+     "5 стрипс, орташа фри, бір соус"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
-     "5 стрипсов, средний фри, один соус",
-     {
-      "g": "Соус можно выбрать"
-     },
-     "Напиток не входит"
+     "5 стрипсов, средний фри, один соус"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
-     "5 strips, medium fries, one sauce",
-     {
-      "g": "Choice of sauce"
-     },
-     "Drink not included"
+     "5 strips, medium fries, one sauce"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 10:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 10:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 10:00–23:00",
     "keywords": [
      "стрипс",
      "фри"
@@ -4057,7 +3418,10 @@
     "demo": {
      "active": 6,
      "sold": 10
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/movie-night.webp"
@@ -4100,50 +3464,32 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Лимон мен жалбыз қосылған лимонад 400 мл",
-     {
-      "g": "Күн сайын жаңадан жасалады"
-     },
-     "Қосымша жеміс кірмейді"
+     "Күн сайын жаңадан жасалады"
     ],
+    "excludes": "Қосымша жеміс кірмейді",
     "includesRu": [
      "Лимонад с лимоном и мятой 400 мл",
-     {
-      "g": "Готовят каждый день"
-     },
-     "Дополнительные фрукты не входят"
+     "Готовят каждый день"
     ],
+    "excludesRu": "Дополнительные фрукты не входят",
     "includesEn": [
      "Lemon and mint lemonade, 400 ml",
-     {
-      "g": "Made fresh every day"
-     },
-     "Extra fruit not included"
+     "Made fresh every day"
     ],
-    "about": [
-     {
-      "g": "Күн сайын жаңа"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Каждый день свежее"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Fresh every day"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
-    ],
+    "excludesEn": "Extra fruit not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00",
     "keywords": [
      "лимонад"
     ],
     "demo": {
      "active": 7,
      "sold": 11
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/thirst-quencher.webp"
@@ -4186,43 +3532,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "10 дамплинг, тауық етімен",
-     {
-      "g": "Соя тұздығы бағаға кіреді"
-     },
-     "Сусын кірмейді"
+     "Соя тұздығы бағаға кіреді"
     ],
+    "excludes": "Сусын кірмейді",
     "includesRu": [
      "10 дамплингов с курицей",
-     {
-      "g": "Соевый соус входит в цену"
-     },
-     "Напиток не входит"
+     "Соевый соус входит в цену"
     ],
+    "excludesRu": "Напиток не входит",
     "includesEn": [
      "10 chicken dumplings",
-     {
-      "g": "Soy sauce included in the price"
-     },
-     "Drink not included"
+     "Soy sauce included in the price"
     ],
-    "about": [
-     {
-      "g": "Тапсырыспен дайындалады"
-     },
-     ": дайындалуы шамамен 10–15 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Готовят под заказ"
-     },
-     ": готовность примерно 10–15 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Made to order"
-     },
-     ": ready in about 10–15 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00"
-    ],
+    "excludesEn": "Drink not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 11:00–23:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 11:00–23:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 11:00–23:00",
     "keywords": [
      "пельмени",
      "тұшпара",
@@ -4231,7 +3556,10 @@
     "demo": {
      "active": 24,
      "sold": 38
-    }
+    },
+    "duration": "10–15 минут",
+    "durationRu": "10–15 минут",
+    "durationEn": "10–15 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/asian-evening.webp"
@@ -4274,43 +3602,22 @@
     "useEn": "Scan the QR at the counter",
     "includes": [
      "Қара не көк шай, шәйнегімен 400 мл",
-     {
-      "g": "Ыстық су тегін құйылады"
-     },
-     "Сүт пен тәтті кірмейді"
+     "Ыстық су тегін құйылады"
     ],
+    "excludes": "Сүт пен тәтті кірмейді",
     "includesRu": [
      "Чёрный или зелёный чай, чайник 400 мл",
-     {
-      "g": "Кипяток доливают бесплатно"
-     },
-     "Молоко и сладости не входят"
+     "Кипяток доливают бесплатно"
     ],
+    "excludesRu": "Молоко и сладости не входят",
     "includesEn": [
      "Black or green tea, 400 ml pot",
-     {
-      "g": "Free hot water refills"
-     },
-     "Milk and sweets not included"
+     "Free hot water refills"
     ],
-    "about": [
-     {
-      "g": "Күн сайын жаңа"
-     },
-     ": дайындалуы шамамен 3–5 минут.\n• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00"
-    ],
-    "aboutRu": [
-     {
-      "g": "Каждый день свежее"
-     },
-     ": готовность примерно 3–5 минут.\n• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00"
-    ],
-    "aboutEn": [
-     {
-      "g": "Fresh every day"
-     },
-     ": ready in about 3–5 minutes.\n• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00"
-    ],
+    "excludesEn": "Milk and sweets not included",
+    "about": "• Пакетті мерзімі біткенше кез келген күні жұмсайсыз.\n• Бір келгенде бірнешеуін алуға да болады.\n• Қалған саны қосымшада көрініп тұрады.\nЖұмыс уақыты: 09:00–22:00",
+    "aboutRu": "• Пакет можно использовать в любой день до конца срока.\n• За один раз можно взять несколько.\n• Остаток всегда виден в приложении.\nЧасы работы: 09:00–22:00",
+    "aboutEn": "• Use your pack on any day before it expires.\n• You can take several at once.\n• The app always shows how many are left.\nOpen: 09:00–22:00",
     "keywords": [
      "шай",
      "чай"
@@ -4338,7 +3645,10 @@
     "demo": {
      "active": 3,
      "sold": 5
-    }
+    },
+    "duration": "3–5 минут",
+    "durationRu": "3–5 минут",
+    "durationEn": "3–5 minutes"
    },
    "photos": [
     "https://medeo-site.vercel.app/demo/over-tea.webp"

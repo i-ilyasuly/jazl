@@ -31,6 +31,8 @@ export type OfferDetails = {
   includes?: Seg[] | null; use?: string | null; take?: string | null; service?: string | null; duration?: string | null;
   /** Ағылшынша мен орысшасы (42-құжат, Патша 2026-12-24): бастапқы пакеттерде миграциямен толтырылады; жоқ болса — en → ru → kk */
   includesRu?: Seg[] | null; includesEn?: Seg[] | null; useRu?: string | null; useEn?: string | null; takeRu?: string | null; takeEn?: string | null;
+  /** Пакетке кірмейтіні (Патша, 2026-12-28): әр жолы бөлек, «Сироп кірмейді» */
+  excludes?: string | null; excludesRu?: string | null; excludesEn?: string | null;
   serviceRu?: string | null; serviceEn?: string | null; durationRu?: string | null; durationEn?: string | null;
   portion?: { unit: string; value: number } | null; bonus?: string | null; bonusRu?: string | null; bonusEn?: string | null; perk?: string | null; perkRu?: string | null; perkEn?: string | null;
   choices?: OfferChoice[] | null;

@@ -401,6 +401,20 @@ export function closedText(target: SrvBranch | Hours, lang: Lang, now = new Date
   });
 }
 
+/** Ұсыныс бетінің рейтинг жолындағы күй (Патша, 2026-12-28): «Ашық 22:00-ге дейін», «Жабық, ертең 10:00-да ашылады», «Уақытша жабық».
+ *  label — түсті қалың сөз, rest — қасындағы сұр жалғасы. Жұмыс уақыты белгісіз болса — null. */
+export function statusLine(b: SrvBranch, lang: Lang, now = new Date()): { open: boolean; label: string; rest: string | null } | null {
+  const st = branchOpenStatus(b, now);
+  if (st.open == null) return null;
+  if (st.open) {
+    const at = st.reason === '247' ? '24/7' : st.closes ? timeUntilText(st.closes, lang) : null;
+    return { open: true, label: translate(lang, 'Ашық|ctx:status'), rest: at };
+  }
+  const text = closedText(b, lang, now);
+  if (st.reason === 'closed_until' && text) return { open: false, label: text, rest: null }; // «12:00 дейін жабық» — өзі толық сөйлем
+  return { open: false, label: translate(lang, 'Жабық|ctx:status') + (text ? ',' : ''), rest: text ? text.charAt(0).toLowerCase() + text.slice(1) : null };
+}
+
 /** «Ыстық» белгісі қатар тұрмасын (Патша, 2026-12-02): тізім реті сақталады, қатар келген ыстық келесі қарапайым карточкадан кейін жылжиды */
 export function spacePromos<T extends { promo: Promo }>(list: T[]): T[] {
   const out: T[] = [], wait: T[] = [];
@@ -421,6 +435,7 @@ export function packTexts(d: OfferDetails, lang: Lang) {
     about: byLang(lang, { kk: d.about ?? null, ru: seg(d.aboutRu) ?? d.about ?? null, en: seg(d.aboutEn) ?? seg(d.aboutRu) ?? d.about ?? null }),
     take: content(lang, d.take, d.takeRu, d.takeEn), use: content(lang, d.use, d.useRu, d.useEn),
     service: content(lang, d.service, d.serviceRu, d.serviceEn), duration: content(lang, d.duration, d.durationRu, d.durationEn),
+    excludes: content(lang, d.excludes, d.excludesRu, d.excludesEn),
     includes: byLang(lang, { kk: d.includes ?? null, ru: list(d.includesRu) ?? d.includes ?? null, en: list(d.includesEn) ?? list(d.includesRu) ?? d.includes ?? null }),
   };
 }

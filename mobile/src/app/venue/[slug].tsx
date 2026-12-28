@@ -323,7 +323,7 @@ const limited = (o: OfferVM, total: number) => (o.branches?.length && total > 1 
 function StarRow({ value, size }: { value: number; size: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 2 }} accessibilityLabel={`${value} / 5`}>
-      {[1, 2, 3, 4, 5].map((n) => <Icon key={n} name={n <= Math.round(value) ? 'starFill' : 'starLine'} size={size} color={n <= Math.round(value) ? 'warning' : 'line'} />)}
+      {[1, 2, 3, 4, 5].map((n) => <Icon key={n} name={n <= Math.round(value) ? 'starFill' : 'starLine'} size={size} color={n <= Math.round(value) ? 'star' : 'line'} />)}
     </View>
   );
 }

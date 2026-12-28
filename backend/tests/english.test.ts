@@ -189,18 +189,24 @@ d("Ағылшын тілі: сервер", () => {
     const oid = (await q("select id from app.offers where slug = 'doner'")).rows[0].id as string;
     const cur = (await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer;
     const body = { title: cur.title, titleRu: cur.titleRu, about: "Жаңа сипаттама", aboutRu: "Новое описание", aboutEn: "New description", composition: "Лаваш, тауық", compositionRu: "Лаваш, курица", compositionEn: "Lavash, chicken",
+      excludes: "Сусын кірмейді\nФри кірмейді", excludesRu: "Напиток не входит\nФри не входит", excludesEn: "",
       packNameEn: "Hearty", bonus: "Тегін шай", bonusRu: "Чай в подарок", bonusEn: "Tea on us", perkEn: "",
       sizes: cur.sizes.map((x: { units: number; price: number }) => ({ units: x.units, price: x.price })), regularUnitPrice: cur.regularUnitPrice, validDays: cur.validDays, photos: cur.photos ?? [], rules: { carry: true, extend: true, preorder: true, branches: null } };
     const put = await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify(body) });
     expect(put.status).toBe(200);
     const got = (await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer;
-    expect(got).toMatchObject({ aboutEn: "New description", compositionEn: "Lavash, chicken", packNameEn: "Hearty", bonusEn: "Tea on us", perkEn: "" });
+    expect(got).toMatchObject({ aboutEn: "New description", compositionEn: "Lavash, chicken", packNameEn: "Hearty", bonusEn: "Tea on us", perkEn: "", excludes: "Сусын кірмейді\nФри кірмейді", excludesRu: "Напиток не входит\nФри не входит", excludesEn: "" });
     const cat = await (await app.request("/v1/catalog")).json() as { offers: { slug: string; details: Record<string, unknown> }[] };
-    expect(cat.offers.find((o) => o.slug === "doner")?.details).toMatchObject({ aboutEn: "New description", compositionEn: "Lavash, chicken", packNameEn: "Hearty" });
+    expect(cat.offers.find((o) => o.slug === "doner")?.details).toMatchObject({ aboutEn: "New description", compositionEn: "Lavash, chicken", packNameEn: "Hearty", excludes: "Сусын кірмейді\nФри кірмейді" });
     // Ағылшыншасы жоқ (бұрынғы) панель сұрауы: өрістер жіберілмесе — өзгеріссіз қалады
-    const { aboutEn: _a, compositionEn: _c, packNameEn: _p, bonusEn: _b, perkEn: _k, ...old } = body;
+    const { aboutEn: _a, compositionEn: _c, packNameEn: _p, bonusEn: _b, perkEn: _k, excludes: _x, excludesRu: _y, excludesEn: _z, ...old } = body;
     await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify(old) });
-    expect((await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer.compositionEn).toBe("Lavash, chicken");
+    expect((await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer).toMatchObject({ compositionEn: "Lavash, chicken", excludes: "Сусын кірмейді\nФри кірмейді" });
+    // «Не кірмейді» (Патша, 2026-12-28): орысшасы міндетті; бос жол өшіреді
+    const noRu = await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify({ ...body, excludesRu: "" }) });
+    expect([noRu.status, (await noRu.json()).error]).toEqual([400, "excludes_ru_required"]);
+    await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify({ ...body, excludes: "", excludesRu: "" }) });
+    expect((await (await app.request(`/v1/venue/${vid}/offers/${oid}`, { headers: tma(8301) })).json()).offer.excludes).toBe("");
     // Таңдау топтары: ағылшыншасы саны тең болуы керек
     const bad = await app.request(`/v1/venue/${vid}/offers/${oid}`, { method: "PUT", headers: { ...tma(8301), "Content-Type": "application/json" }, body: JSON.stringify({ ...body, choices: [{ key: "drink", title: "Сусын", items: ["Кола", "Су"], itemsEn: ["Cola"] }] }) });
     expect(bad.status).toBe(400);

@@ -24,6 +24,8 @@ export interface Choice { key: string; title: string; titleRu?: string | null; t
 export interface OfferFull {
   id: string; slug: string; title: string; titleRu: string | null; titleEn?: string | null; kind: string; status: OfferStatus; stoppedByAdmin?: boolean; reviewNote: string | { text: string; field?: string; at?: string } | null; category: string | null; about: string; aboutRu: string | null;
   packName: string; packNameRu: string; bonus: string; bonusRu: string; perk: string; perkRu: string; keywords: string[]; composition: string; compositionRu: string;
+  /** Кірмейтіні; ескі сервер бұл өрісті бермейді (undefined) — онда бос мәнін жібермейміз */
+  excludes?: string; excludesRu?: string; excludesEn?: string;
   aboutEn?: unknown; compositionEn?: string; packNameEn?: string; bonusEn?: string; perkEn?: string; portion: { value: number; unit: string } | null; choices?: Choice[] | null;
   soldMonth: number; regularUnitPrice: number; validDays: number; photos: string[]; rules: OfferRules; sizes: { units: number; price: number; sold: number }[];
   stats: { sold: number; active: number; used: number; gross: number; revenue: number; series: { date: string; n: number }[]; growth: number | null };

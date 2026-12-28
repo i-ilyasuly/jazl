@@ -252,7 +252,7 @@ function Stars({ packId }: { packId: string }) {
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} testID={`inbox-star-${n}`} accessibilityRole="button" accessibilityLabel={tt('{0} жұлдыз', [n])} onPress={() => rate(n)} feedback="selection"
           style={[st.center, { width: z(32), height: z(32), borderRadius: z(10), backgroundColor: c.inset, borderWidth: 1, borderColor: c.line }]}>
-          <Icon name={n <= v ? 'starFill' : 'starLine'} size={z(18)} color={n <= v ? 'warning' : 'ink3'} />
+          <Icon name={n <= v ? 'starFill' : 'starLine'} size={z(18)} color={n <= v ? 'star' : 'ink3'} />
         </Pressable>
       ))}
       {v ? <Text type="caption" color="ink3" style={{ alignSelf: 'center', marginLeft: z(4) }}>{t('Рақмет!')}</Text> : null}
