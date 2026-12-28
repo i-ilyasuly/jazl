@@ -111,7 +111,7 @@ export function ScanDone({ vm, out, venue, address }: { vm: PackVM; out: RedeemO
   const savedNow = per * out.units, savedAll = per * used;
   const branchAddr = out.confirm?.address ?? out.address ?? address ?? '';
   const { height } = useWindowDimensions();
-  const compact = height / k < 780;
+  const compact = height / k < 820;
   const remSec = Math.ceil(leftMs / 1000);
   const remLabel = `${pad(Math.floor(remSec / 60))}:${pad(remSec % 60)}`;
   const lit = expired ? 0 : Math.ceil(DASHES * Math.max(0, Math.min(1, leftMs / totalMs)));
@@ -125,7 +125,7 @@ export function ScanDone({ vm, out, venue, address }: { vm: PackVM; out: RedeemO
   return (
     <TextScale.Provider value={k}>
     <View style={{ flex: 1, backgroundColor: c.dBg }} testID="scan-paid">
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: ins.top + z(8), paddingBottom: z(8), paddingHorizontal: z(16), gap: z(compact ? 14 : 22) }} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: ins.top + z(8), paddingBottom: z(8), paddingHorizontal: z(16), gap: z(compact ? 14 : 22) }} alwaysBounceVertical={false}>
         {/* Экран оқығыш тек осы тақырыпты өзі айтады: бүкіл бет «тірі» болса, сағатты секунд сайын оқып тұрар еді */}
         <View accessibilityLiveRegion="assertive" style={{ alignItems: 'center', gap: z(4), paddingHorizontal: z(4) }}>
           <Flower scene="accepted" tone="ok" disc={expired ? c.flowerOff : undefined} size={z(compact ? 56 : 76)} style={{ marginBottom: z(8) }} />
