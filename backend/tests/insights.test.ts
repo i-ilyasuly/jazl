@@ -6,6 +6,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { openSeedBranches } from "./helpers.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 
@@ -32,7 +33,7 @@ d("Мекеме талдауы және аударымдар", () => {
   beforeAll(async () => {
     const c = new pg.Client({ connectionString: URL }); await c.connect();
     await c.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await c.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); app = createApp(cfg, dbh.db);
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await openSeedBranches(dbh.pool); app = createApp(cfg, dbh.db);
     const r = (await dbh.pool.query("select v.id as v, b.id as b from app.venues v join app.branches b on b.venue_id = v.id where v.slug='damdi' limit 1")).rows[0];
     venueId = r.v; branchId = r.b;
     donerId = (await dbh.pool.query("select id from app.offers where slug='doner'")).rows[0].id;

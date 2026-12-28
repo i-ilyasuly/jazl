@@ -155,8 +155,11 @@ export function branchOpenStatus(b: SrvBranch, now = new Date()): BranchOpenStat
     const open = d.on && inRange(p.min, d.open, d.close) && !(toMin(d.close) <= toMin(d.open) && p.min < toMin(d.close));
     return { open, reason: 'schedule', closes: open ? d.close : null };
   }
-  if (Array.isArray(h.daily)) {
-    const open = inRange(p.min, h.daily[0], h.daily[1]);
+  if (Array.isArray(h.daily) && h.daily.length === 2 && h.daily[0] && h.daily[1]) {
+    if (!yHol && toMin(h.daily[1]) <= toMin(h.daily[0]) && p.min < toMin(h.daily[1])) {
+      return { open: true, reason: 'schedule', closes: h.daily[1] };
+    }
+    const open = inRange(p.min, h.daily[0], h.daily[1]) && !(toMin(h.daily[1]) <= toMin(h.daily[0]) && p.min < toMin(h.daily[1]));
     return { open, reason: 'schedule', closes: open ? h.daily[1] : null };
   }
   return { open: null };

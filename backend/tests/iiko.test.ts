@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
+import { openSeedBranches } from "./helpers.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
 import { iikoTime, openKey, sealKey } from "../src/iiko/client.js";
@@ -88,7 +89,7 @@ d("iiko · Medeo тапсырысы кассаға түседі", () => {
     vi.stubGlobal("fetch", x.fetch);
     const admin = new pg.Client({ connectionString: URL }); await admin.connect();
     await admin.query("drop schema if exists app cascade; drop schema if exists app_migrations cascade"); await admin.end();
-    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); app = createApp(cfg, dbh.db);
+    await runMigrations(URL!, "disable"); dbh = createDb(cfg); await seedCatalog(dbh.db); await openSeedBranches(dbh.pool); app = createApp(cfg, dbh.db);
     const v = (await dbh.pool.query("select o.id as offer, o.venue_id as venue from app.offers o where o.slug = 'doner'")).rows[0];
     venueId = v.venue; offerId = v.offer;
     branchId = (await dbh.pool.query("select id from app.branches where venue_id = $1 order by created_at limit 1", [venueId])).rows[0].id;

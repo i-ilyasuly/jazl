@@ -145,7 +145,8 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     }
     const [br] = await db.select({ b: branches, v: venues }).from(branches).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(branches.id, branchId)).limit(1);
     if (!br || !br.b.active || br.v.status === "closed") return c.json({ ok: false, error: "branch_not_found" }, 404);
-    if (!branchStatus(br.b).open) return c.json({ ok: false, error: "branch_closed", venue: br.v.name }, 409);
+    const bs = branchStatus(br.b);
+    if (!bs.open) return c.json({ ok: false, error: "branch_closed", venue: br.v.name, until: bs.until, kind: bs.kind, reason: bs.reason ?? null }, 409);
     return c.json({ ok: true, kind: q.kind === "session" ? "dynamic" : q.kind === "sticker" ? "static" : q.kind, sticker: q.kind === "sticker", venue: { slug: br.v.slug, name: br.v.name }, branch: { id: br.b.id, address: br.b.address },
       units, offer, amount: q.kind === "amount" ? q.amount : null, valid, expired });
   });
@@ -155,7 +156,9 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const code = String((await c.req.json().catch(() => ({})))?.code ?? "").replace(/\D/g, "");
     if (code.length !== 4) return c.json({ ok: false, error: "bad_request" }, 400);
     const cutoff = new Date(Date.now() - 15_000);
-    const [ss] = await db.select().from(qrSessions)
+    const [ss] = await db.select({ s: qrSessions, b: branches, v: venues }).from(qrSessions)
+      .innerJoin(branches, eq(qrSessions.branchId, branches.id))
+      .innerJoin(venues, eq(branches.venueId, venues.id))
       .where(and(
         or(
           and(eq(qrSessions.code, code), gt(qrSessions.codeExp, cutoff)),
@@ -168,7 +171,10 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       .orderBy(sql`(${qrSessions.code} = ${code}) desc`, desc(qrSessions.createdAt))
       .limit(1);
     if (!ss) return c.json({ ok: false, error: "code_not_found" }, 404);
-    return c.json({ ok: true, qr: makeSessionQr(signKey(cfg), ss.id).payload });
+    if (!ss.b.active || ss.v.status === "closed") return c.json({ ok: false, error: "branch_not_found" }, 404);
+    const bs = branchStatus(ss.b);
+    if (!bs.open) return c.json({ ok: false, error: "branch_closed", venue: ss.v.name, until: bs.until, kind: bs.kind, reason: bs.reason ?? null }, 409);
+    return c.json({ ok: true, qr: makeSessionQr(signKey(cfg), ss.s.id).payload });
   });
 
   const redeemPrevReply = async (dbQ: Tx | Db, packId: string, idempotencyKey: string, isSticker: boolean) => {
@@ -210,13 +216,17 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const [br] = await db.select({ b: branches, v: venues }).from(branches).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(branches.id, branchId)).limit(1);
     if (!br || !br.b.active || br.v.status === "closed") return c.json({ ok: false, error: "branch_not_found" }, 404);
     const bs = branchStatus(br.b);
-    if (!bs.open) return c.json({ ok: false, error: "branch_closed", venue: br.v.name }, 409); // Figma: жұмыс уақытынан тыс QR төлем қабылданбайды
+    if (!bs.open) return c.json({ ok: false, error: "branch_closed", venue: br.v.name, until: bs.until, kind: bs.kind, reason: bs.reason ?? null }, 409); // Figma: жұмыс уақытынан тыс QR төлем қабылданбайды
     try {
       const out = await db.transaction(async (tx) => {
         // Қатар келген бірдей idempotencyKey сұраныстары кезекке тұрады (#8)
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id}), hashtext(${b.data.idempotencyKey}))`);
         const prevTx = await redeemPrevReply(tx, b.data.packId, b.data.idempotencyKey, q.kind === "sticker");
         if (prevTx) return { repeated: true as const, res: prevTx };
+        const [brTx] = await tx.select({ b: branches, v: venues }).from(branches).innerJoin(venues, eq(branches.venueId, venues.id)).where(eq(branches.id, branchId)).limit(1);
+        if (!brTx || !brTx.b.active || brTx.v.status === "closed") throw new UseError("branch_not_found", 404);
+        const bsTx = branchStatus(brTx.b);
+        if (!bsTx.open) throw new UseError("branch_closed", 409, { venue: brTx.v.name, until: bsTx.until, kind: bsTx.kind, reason: bsTx.reason ?? null });
         // Сеанс бір рет қана төленеді: жолды бұғаттаймыз (екі клиент бір QR-ды қатар сканерлесе — біреуі ғана өтеді)
         if (ss) {
           const lk = (await tx.execute(sql`select redemption_id, cancelled_at, expires_at from app.qr_sessions where id = ${ss.s.id} for update`)).rows[0] as { redemption_id: string | null; cancelled_at: Date | null; expires_at: Date };
@@ -316,6 +326,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
           }
         }
         const [v] = await tx.select().from(venues).where(eq(venues.id, p.venueId));
+        if (!v || v.status === "closed") throw new UseError("branch_not_found", 404);
         if (d.type === "now" && !v.acceptsPreorder) throw new UseError("no_preorder");
         const only = Array.isArray(p.onlyBranches) && p.onlyBranches.length ? p.onlyBranches : null;
         const refAt = at ?? new Date();
@@ -328,7 +339,10 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         if (!br) throw new UseError("branch_not_found", 404);
         await assertBranch(tx, only, br.id);
         // Филиал сол уақытта жабық болса не қызмет/дайындау уақыты жабылғанға дейін сыймаса — тапсырыс жіберілмейді (#13)
-        if (!branchOpenFor(br, refAt, durMs)) throw new UseError("branch_closed", 409, { address: br.address });
+        if (!branchOpenFor(br, refAt, durMs)) {
+          const bs = branchStatus(br, refAt);
+          throw new UseError("branch_closed", 409, { address: br.address, until: bs.until, kind: bs.kind });
+        }
         await lockVenue(tx, v.id);
         if (at) {
           // Сол уақытта орын бар ма (филиал қойған сан; шаштараздың әдепкісі — 1)
@@ -368,11 +382,11 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
   // Қашықтықты клиент өзі есептейді (орналасу телефоннан шықпайды).
   // busy — орын қалмаған уақыттар (ISO), closedUntil — уақытша жабық болса. ?move=<тапсырыс> — ауыстырылып жатқан жоспар өз орнын «бос емес» қылмайды.
   r.get("/packs/:id/branches", async (c) => {
-    const [row] = (await db.execute(sql`select o.venue_id,
+    const [row] = (await db.execute(sql`select o.venue_id, v.status as venue_status,
       case when p.offer_snapshot is not null then jsonb_strip_nulls(jsonb_build_object('choices', p.offer_snapshot->'choices', 'portion', p.offer_snapshot->'portion', 'prepMin', p.offer_snapshot->'prepMin')) else o.details end as details,
       v.kind,
       case when p.offer_snapshot is not null then p.offer_snapshot->'branches' else o.rules->'branches' end as only
-      from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${c.req.param("id")} and p.user_id = ${c.get("user").id}`)).rows as { venue_id: string; details: unknown; kind: string; only: string[] | null }[];
+      from app.packs p join app.offers o on o.id = p.offer_id join app.venues v on v.id = o.venue_id where p.id = ${c.req.param("id")} and p.user_id = ${c.get("user").id}`)).rows as { venue_id: string; venue_status: string; details: unknown; kind: string; only: string[] | null }[];
     if (!row) return c.json({ ok: false, error: "pack_not_found" }, 404);
     const only = Array.isArray(row.only) && row.only.length ? row.only : null;
     const restricted = only ? await db.select().from(branches).where(and(eq(branches.venueId, row.venue_id), eq(branches.active, true), inArray(branches.id, only))).orderBy(branches.createdAt) : [];
@@ -383,8 +397,12 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const durationMin = Math.round(durMs / 60_000);
     const now = new Date();
     const busy = await Promise.all(bs.map(async (b) => { const cap = capacityOf(b, row.kind); return cap === null ? [] : busySlots(await bookingsOf(db, b.id, move), cap, durMs); }));
-    return c.json({ ok: true, branches: bs.map((b, i) => { const st = branchStatus(b, now);
-      return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, orderOpen: st.open && branchOpenFor(b, now, nowDurMs), durationMin, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b, now), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil && b.closedUntil.getTime() > Date.now() ? b.closedUntil : null, busy: busy[i] }; }) });
+    const venueClosed = row.venue_status === "closed";
+    return c.json({ ok: true, branches: bs.map((b, i) => {
+      if (venueClosed) return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: false, orderOpen: false, durationMin, kind: "closed", until: null, reason: null, today: null, hours: null, holidays: [], closedUntil: null, busy: busy[i] };
+      const st = branchStatus(b, now);
+      return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, orderOpen: st.open && branchOpenFor(b, now, nowDurMs), durationMin, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b, now), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil && b.closedUntil.getTime() > Date.now() ? b.closedUntil : null, busy: busy[i] };
+    }) });
   });
 
   // ?from=&to= (ISO) — жоспарланған уақыт аралығы (Figma 16 P1-A күнтізбесінің түсті нүктелері: kind бойынша түс)
@@ -402,7 +420,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
       const live = (LIVE as readonly string[]).includes(x.o.status);
       const snap = x.p.offerSnapshot as { portion?: unknown } | null;
       const details = snap?.portion !== undefined ? snap : x.off.details;
-      const closedNow = live && (!x.b.active || (x.o.type === "plan" && x.o.scheduledAt ? !branchOpenFor(x.b, x.o.scheduledAt, serviceMs(details)) : !branchStatus(x.b).open));
+      const closedNow = live && (!x.b.active || x.v.status === "closed" || (x.o.type === "plan" && x.o.scheduledAt ? !branchOpenFor(x.b, x.o.scheduledAt, serviceMs(details)) : !branchStatus(x.b).open));
       const closed = live && (closedNow || closedEverIds.has(x.o.id));
       return { ...orderDto(x.o), closed, title: x.off.title, titleRu: x.off.titleRu, offerSlug: x.off.slug, venue: x.v.name, venueSlug: x.v.slug, kind: x.v.kind, address: x.b.address };
     }) });

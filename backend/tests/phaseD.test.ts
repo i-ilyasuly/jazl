@@ -41,9 +41,9 @@ describe("D-кезең · hours.ts unit тесті (№21)", () => {
     expect(branchStatus(b, night)).toMatchObject({ open: true, kind: "holiday", until: "02:00" });
     expect(branchDisplayStatus(b, night)).toMatchObject({ open: true, kind: "holiday", until: "02:00" });
 
-    // Кестесіз филиал: сатып/қолдану рұқсат (branchStatus open: true), ал каталог/іздеуде белгісіз (open: false, kind: unknown)
+    // Кестесіз филиал: fail-closed (branchStatus және branchDisplayStatus екеуі де жабық: open: false, kind: unknown)
     const noHours = { is247: false, hours: null, holidays: [], closedUntil: null };
-    expect(branchStatus(noHours, night)).toMatchObject({ open: true, kind: "unknown" });
+    expect(branchStatus(noHours, night)).toMatchObject({ open: false, kind: "unknown" });
     expect(branchDisplayStatus(noHours, night)).toMatchObject({ open: false, kind: "unknown" });
   });
 });

@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { timeOpenText } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -19,6 +20,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
+import { usePackBranches } from './api';
 import type { PackVM } from './view';
 
 type Way = 'scan' | 'plan' | 'order';
@@ -49,12 +51,16 @@ const WAY_ICON: Record<Way, IconName> = { scan: 'qr', plan: 'calendar', order: '
 
 export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => void }) {
   const { c } = useTheme();
-  const { t, tt } = useT();
+  const { t, tt, lang } = useT();
   const k = usePageScale();
   const s = useScaled(base);
+  const brQ = usePackBranches(vm?.pack.id);
   const ways = vm ? waysOf(vm) : [];
+  const allClosed = Boolean(brQ.data && brQ.data.length > 0 && brQ.data.every((b) => !b.open));
+  const nextUntil = brQ.data?.find((b) => b.until)?.until ?? null;
   const [pick, setPick] = useState<Way | null>(null);
-  const sel = pick && ways.includes(pick) ? pick : ways[0];
+  const fallbackWay = allClosed && ways.includes('plan') ? 'plan' : ways[0];
+  const sel = pick && ways.includes(pick) ? pick : fallbackWay;
   const close = () => { setPick(null); onClose(); };
   if (!vm) return <Sheet open={false} onClose={close}>{null}</Sheet>;
 
@@ -86,6 +92,12 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
     ],
   };
   const cta: Record<Way, string> = { scan: t('QR-ды сканерлеу'), plan: t('Уақытты таңдау'), order: t('Тапсырыс беру') };
+  const closedNote = nextUntil && /^\d{2}:\d{2}$/.test(nextUntil)
+    ? `${t('Мекеме қазір жабық')} · ${timeOpenText(nextUntil, lang)}`
+    : nextUntil
+      ? `${t('Мекеме қазір жабық')} · ${tt('{0} дейін', [nextUntil])}`
+      : t('Мекеме қазір жабық');
+  const blocked = allClosed && sel !== 'plan';
 
   return (
     <Sheet open onClose={close}>
@@ -104,6 +116,13 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
             <Text type="bodyStrong" color="ink2">✕</Text>
           </Pressable>
         </View>
+
+        {allClosed ? (
+          <View testID="use-closed" style={{ backgroundColor: c.warningSoft, borderRadius: sc(12, k), paddingVertical: sc(10, k), paddingHorizontal: sc(12, k), flexDirection: 'row', alignItems: 'center', gap: sc(8, k) }}>
+            <Icon name="clock" size={sc(18, k)} color="warning" />
+            <Text type="caption" color="warning" style={{ flex: 1 }}>{closedNote}</Text>
+          </View>
+        ) : null}
 
         <Text type="micro" color="ink3" style={{ textTransform: 'uppercase' }}>{t('Қалай аласыз?')}</Text>
 
@@ -135,7 +154,7 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
           ))}
         </View>
 
-        <Button testID="use-continue" title={cta[sel]} onPress={() => { const id = p.id; close(); go(sel, id); }} />
+        <Button testID="use-continue" title={blocked ? t('Мекеме қазір жабық') : cta[sel]} disabled={blocked} onPress={() => { const id = p.id; close(); go(sel, id); }} />
       </View>
     </Sheet>
   );

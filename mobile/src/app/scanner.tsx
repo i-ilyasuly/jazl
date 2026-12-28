@@ -24,6 +24,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { api, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
+import { timeOpenText } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
@@ -59,7 +60,7 @@ type Stage =
   | { k: 'confirm'; qr: string; info: QrInfo; vm: PackVM; units: number }
   | { k: 'done'; info: QrInfo; vm: PackVM; out: RedeemOut }
   | { k: 'other'; qr: string; info: QrInfo; alt: PackVM | null }
-  | { k: 'error'; title: string; text: string; icon?: IconName; tips?: boolean }
+  | { k: 'error'; title: string; text: string; icon?: IconName; tips?: boolean; hideCode?: boolean }
   | { k: 'empty'; vm: PackVM }
   | { k: 'rebuy'; vm: PackVM; size: OfferSize; validDays: number }
   | { k: 'code' }
@@ -68,7 +69,7 @@ type Stage =
 export default function Scanner() {
   const { pack: wantedId, qr: qrParam } = useLocalSearchParams<{ pack?: string; qr?: string }>();
   const { c } = useTheme();
-  const { t, tt } = useT();
+  const { t, tt, lang } = useT();
   const ins = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const k = usePageScale();
@@ -120,7 +121,18 @@ export default function Scanner() {
   // Жапсырманы телефон камерасымен сканерлеп, қосымшаға кірмеген күйі келді: алдымен кіру, сосын осы бет қайта ашылады
   useEffect(() => { if (qrParam && auth.status === 'guest') { goBack(); auth.requireAuth(`/scanner?qr=${encodeURIComponent(qrParam)}`); } }, [qrParam, auth.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fail = (title: string, text: string, icon?: IconName, tips?: boolean) => { haptic.error(); setStage({ k: 'error', title, text, icon, tips }); };
+  const fail = (title: string, text: string, icon?: IconName, tips?: boolean, hideCode?: boolean) => { haptic.error(); setStage({ k: 'error', title, text, icon, tips, hideCode }); };
+  const closedFail = (e: ApiError, refundNote = false) => {
+    const venue = typeof e.data?.venue === 'string' ? e.data.venue : null;
+    const until = typeof e.data?.until === 'string' ? e.data.until : null;
+    const parts: string[] = [];
+    if (venue) parts.push(venue);
+    if (until && /^\d{2}:\d{2}$/.test(until)) parts.push(timeOpenText(until, lang));
+    else if (until) parts.push(tt('{0} дейін жабық', [until]));
+    if (refundNote) parts.push(t('Бірлік жұмсалған жоқ.'));
+    const msg = parts.length ? parts.join(' · ') : t('Мекеменің жұмыс уақытында қайталап көріңіз');
+    fail(t('Мекеме қазір жабық'), msg, 'clock', false, true);
+  };
   const again = () => { lock.current = false; inFlight.current = false; setSubmitting(false); setStage({ k: 'scan' }); };
   const carryOf = (vm: PackVM) => { const n = carryUnits(packsQ.data, vm.pack.offerSlug); return { n, word: vm.unitWord(n) }; };
   const effectiveLeftOf = (vm: PackVM) => vm.pack.unitsLeft + (settleCountByPack.get(vm.pack.id) ?? 0);
@@ -150,7 +162,8 @@ export default function Scanner() {
         }
         return fail(t('Бұл Medeo QR-ы емес'), t('Кассадағы Medeo терминалының экранындағы QR-ды сканерлеңіз.'));
       }
-      if (code && ['qr_used', 'qr_cancelled', 'qr_expired', 'branch_closed', 'branch_not_found', 'static_qr_disabled'].includes(code)) {
+      if (code === 'branch_closed' && e instanceof ApiError) return closedFail(e);
+      if (code && ['qr_used', 'qr_cancelled', 'qr_expired', 'branch_not_found', 'static_qr_disabled'].includes(code)) {
         return fail(t('QR қабылданбады'), t(actionError(code)));
       }
       // Duet 2 · 27 v3-i: «QR оқылмады» — себебі + 3 кеңес (фонарь, 15–20 см, QR-ды жаңарту)
@@ -217,6 +230,7 @@ export default function Scanner() {
       if (isApi && e.status >= 400 && e.status < 500) idem.current = null;
       void refresh();
       if (code === 'other_venue') return setStage({ k: 'other', qr: s.qr, info: s.info, alt: null });
+      if (code === 'branch_closed' && isApi) return closedFail(e, true);
       if (!isApi) return fail(t('Байланыс үзілді'), t('Бірлік жұмсалған болуы мүмкін — пакетіңізді жаңартып тексеріңіз. Қайталап көрсеңіз, екі рет шегерілмейді.'));
       fail(t('Төлем өтпеді'), `${t(actionError(code))}. ${t('Бірлік жұмсалған жоқ.')}`);
     }, {
@@ -336,14 +350,17 @@ export default function Scanner() {
       ) : null}
       {/* Қате (v3-i: QR оқылмады — кеңестермен; басқалары — сол үлгіде, кеңессіз) */}
       <Sheet open={stage.k === 'error'} onClose={again} bg="dBg" corner={28}>
-        {stage.k === 'error' ? <FailBody title={stage.title} text={stage.text} icon={stage.icon} tone={stage.icon === 'info' ? 'info' : 'warning'} tips={stage.tips}
+        {stage.k === 'error' ? <FailBody title={stage.title} text={stage.text} icon={stage.icon} tone={stage.icon === 'info' ? 'info' : 'warning'} tips={stage.tips} hideCode={stage.hideCode}
           onScan={again} onCode={() => setStage({ k: 'code' })} /> : null}
       </Sheet>
       {/* 4 таңбалы код (v3-h) */}
       <Sheet open={stage.k === 'code'} onClose={again} bg="dBg" corner={28}>
         {stage.k === 'code' ? <CodeBody pack={chosen} onCode={async (code) => {
           try { const qr = await qrByCode(code); lock.current = false; await onQr(qr); return null; }
-          catch (e) { return t(actionError(e instanceof ApiError ? e.code : 'code_not_found')); }
+          catch (e) {
+            if (e instanceof ApiError && e.code === 'branch_closed') { closedFail(e); return null; }
+            return t(actionError(e instanceof ApiError ? e.code : 'code_not_found'));
+          }
         }} /> : null}
       </Sheet>
       {/* Пакетті ауыстыру: белсенді пакеттер (тек жоспарлы пакеттерсіз); таңдалғаны — бренд жұмсақ фоны + ✓ */}

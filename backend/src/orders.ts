@@ -107,12 +107,12 @@ export const isEverClosed = async (db: Q, id: string) => (await rows(db, sql`sel
 
 /** Тапсырыс/жоспар дәл қазір филиалдың жабық уақытына түсіп тұр ма (нақты кесте бойынша) */
 export async function isOrderClosedNow(db: Q, o: { id: string; type: string; scheduled_at: Date | null; pack_id: string; branch_id?: string }): Promise<boolean> {
-  const [x] = await rows<{ active: boolean; hours: unknown; is_247: boolean; closed_until: Date | null; closed_reason: string | null; holidays: unknown; details: unknown }>(db, sql`
-    select b.active, b.hours, b.is_247, b.closed_until, b.closed_reason, b.holidays, case when p.offer_snapshot ? 'portion' then p.offer_snapshot else f.details end as details
-    from app.orders o join app.branches b on b.id = o.branch_id join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
+  const [x] = await rows<{ active: boolean; venue_status: string; hours: unknown; is_247: boolean; closed_until: Date | null; closed_reason: string | null; holidays: unknown; details: unknown }>(db, sql`
+    select b.active, v.status as venue_status, b.hours, b.is_247, b.closed_until, b.closed_reason, b.holidays, case when p.offer_snapshot ? 'portion' then p.offer_snapshot else f.details end as details
+    from app.orders o join app.branches b on b.id = o.branch_id join app.venues v on v.id = b.venue_id join app.packs p on p.id = o.pack_id join app.offers f on f.id = p.offer_id
     where o.id = ${o.id} limit 1`);
   if (!x) return false;
-  if (!x.active) return true;
+  if (!x.active || x.venue_status === "closed") return true;
   const bt = { hours: x.hours, is247: x.is_247, closedUntil: x.closed_until ? new Date(x.closed_until) : null, closedReason: x.closed_reason, holidays: x.holidays };
   if (o.type === "plan" && o.scheduled_at) return !branchOpenFor(bt, new Date(o.scheduled_at), serviceMs(x.details));
   return !branchStatus(bt).open;
