@@ -360,7 +360,8 @@ export default function OfferScreen() {
                           {/* Таңдалған күй — тұтас қара, түнде ақ (4-нұсқа, 2026-12-25). Үш жол: саны, бір данасының бағасы, жеңілдігі (Патша, 2026-12-28) —
                               бұрын саны мен жеңілдік бір жолда тұрып, «20 дон…» деп қиылатын */}
                           <Text exact size={16} lineHeight={20} weight="bold" tracking={-1.2} color={on ? 'dOnAccent' : 'ink'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}>{`${x.units} ${words(x.units)}`}</Text>
-                          <Text exact size={12} lineHeight={17} tracking={-0.8} color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ marginTop: sc(3, k), opacity: on ? 0.85 : 1 }}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text>
+                          {/* Ұзын жазу («2 150 ₸ / порция») оң шегініске сәл кіреді: кішіреймейді де, қиылмайды да */}
+                          <View style={{ marginTop: sc(3, k), marginRight: -sc(7, k) }}><Text exact size={12} lineHeight={17} tracking={-0.8} color={on ? 'dOnAccent' : 'ink2'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1} style={{ opacity: on ? 0.85 : 1 }}>{`${money(Math.round(x.price / x.units))} / ${words(1)}`}</Text></View>
                           {dd > 0 ? <Text exact size={14} lineHeight={18} weight="semibold" tracking={0} color={on ? 'successOnAccent' : 'success'} maxFontSizeMultiplier={1.1} style={{ marginTop: sc(5, k) }}>{`−${dd}%`}</Text> : null}
                         </Pressable>
                       );
