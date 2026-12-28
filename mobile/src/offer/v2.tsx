@@ -109,7 +109,8 @@ export function Contents({ data, about }: { data: OfferContents; about?: ReactNo
   const bare = !data.yes.length && !data.no.length;
   const line = (s: string, ok: boolean, i: number) => (
     <View key={`${ok}${i}`} style={{ flexDirection: 'row', gap: z(10), alignItems: 'flex-start' }} accessible accessibilityLabel={ok ? s : `${t('Кірмейді')}: ${s}`} testID={ok ? 'contents-yes' : 'contents-no'}>
-      <View style={{ width: z(20), height: z(20), alignItems: 'center', justifyContent: 'center' }}><Icon name={ok ? 'gTick' : 'x'} size={z(ok ? 23 : 22)} color={ok ? 'success' : 'ink3'} strokePx={z(1.9)} /></View>
+      {/* Белгі 20-лық орыннан сәл үлкен; ішкі View-дің ені бекітулі — әйтпесе вебте 20-ға дейін қысылып, телефондағыдан кіші шығады */}
+      <View style={{ width: z(20), height: z(20), alignItems: 'center', justifyContent: 'center' }}><View style={{ width: z(23), height: z(23), alignItems: 'center', justifyContent: 'center' }}><Icon name={ok ? 'gTick' : 'x'} size={z(ok ? 23 : 22)} color={ok ? 'success' : 'ink3'} strokePx={z(1.9)} /></View></View>
       <Text exact size={15} lineHeight={20} tracking={0} color={ok ? 'ink' : 'ink2'} style={{ flex: 1 }}>{s}</Text>
     </View>
   );
