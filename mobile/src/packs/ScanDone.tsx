@@ -1,10 +1,9 @@
-// Duet 2 · 10 v2-c «Дайын!» — сканер сәтті алынды (Figma 900:4990, түнгі 900:5032; 15.12) және
-// Duet 2 · 28 v3-l «Қалай болды?» — толық бағалау парағы сол экранның үстінен (Figma 916:5975, түнгі 916:6058).
-// v2-c: фон var(--bg), 9 конфетти (accent / warning / success / info), белгі 104 (success + ақ ✓), «Дайын! 1 донер алынды» 26 Bold,
-// «Тойымды · Dämdi Doner» 15 ink2, «Кассирге дәлел» (surface, 1 px line, бұрыш 16, шегініс 16): «Кассирге көрсетіңіз» 12 Medium ink3,
-// секундпен жүретін сағат 34 Bold, жыпылықтаған жасыл нүкте 8 + «Растау № 4417 · сағат тірі жүріп тұр» 12 Medium ink2;
-// мөрлер (48: алынғаны — 2 px үзік ink3 жиек + күні 11 Semibold, қалғаны — 2 px line жиек + өнім суреті), «2 донер қалды · 24 күн» 15 Semibold,
-// үнем (successSoft, 13 Semibold success); төменде «Дайын» (accent 52) және «Мекемеге баға беру» 15 Semibold accentInk.
+// «Дайын!» — сканер сәтті алынды: «Билет» беті (Патша бекіткен, 2026-12-28; Figma «Medeo» 05-бет, 900:4990, түнгі 900:5032; бұрынғы v2-c сол фреймнің ішінде жасырулы) және
+// Duet 2 · 28 v3-l «Қалай болды?» — толық бағалау парағы сол экранның үстінен (Figma 916:5975, түнгі 916:6060).
+// Билет: белгі 76 («Гүл» → ✓), «Дайын! 1 донер алынды» 26 Bold, пакет · мекеме 15 ink2; карточка (dSurface, бұрыш TILE_R): «Кассирге көрсетіңіз» 14 + тірі нүкте,
+// сағат 60 Bold (секунды жасыл — жүріп тұрғаны бірден көрінеді), растау нөмірі 19 Bold, уақыты, мекенжайы; екі жағы ойылған үзік сызық — жарамды уақыттың өзі:
+// 5 минут бойы оңнан солға сөнеді, соңғы минутта сары-қоңыр, біткенде бәрі сұр (белгі де); астында гүл мөрлер (алынғаны) мен өнім суреті (қалғаны),
+// 6-дан көп бірлікте — «6 / 10» мен бөлінген жолақ; «3 донер қалды» 17 Bold, күні 15 ink2, үнем 13 Semibold success. Төменде «Дайын» мен «Мекемеге баға беру».
 // v3-l: парақ (var(--bg), бұрыш 28, шегініс 20, аралық 16): мекеме (accentSoft 44 + дүкен 22, 16 Semibold, 13 ink2),
 // «Қалай болды?» 24 Bold, 5 жұлдыз 40 (аралық 12; толғаны warning, бос — line), атауы 15 Semibold ink2, «Не ұнады?» 15 Semibold,
 // чиптер (таңдалғаны accentSoft + 1 px accent + ✓ 14, 14 Medium accentInk; қалғаны surface + 1 px line, ink), пікір өрісі (surface,
@@ -12,8 +11,8 @@
 import { Image } from 'expo-image';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,9 +24,10 @@ import { haptic } from '@/lib/haptics';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
-import { fonts } from '@/theme/tokens';
+import { fonts, TILE_R } from '@/theme/tokens';
 import { useToast } from '@/ui/Feedback';
 import { Flower } from '@/ui/Flower';
+import { FlowerStamp } from '@/ui/FlowerStamp';
 import { Icon } from '@/ui/Icon';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
@@ -41,13 +41,12 @@ import type { PackVM } from './view';
 const pad = (n: number) => String(n).padStart(2, '0');
 const almatyHms = (d: Date) => { const w = wall(d); return `${pad(w.getHours())}:${pad(w.getMinutes())}:${pad(w.getSeconds())}`; };
 const LIVE_MS = 5 * 60_000;
-/** Конфетти (Figma: x, y, өлшем, түс) — 393 × 852 жақтауда */
-const CONFETTI: [number, number, number, ColorName][] = [
-  [40, 140, 10, 'accent'], [330, 120, 8, 'warning'], [70, 300, 6, 'success'], [340, 330, 12, 'yellow'], [180, 96, 6, 'warning'],
-  [24, 220, 8, 'success'], [356, 200, 6, 'accent'], [260, 330, 8, 'warning'], [120, 350, 6, 'yellow'],
-];
-/** Мөрлер: 6-дан көп бірлікте қатар сыймайды — көрсетпейміз */
+/** Гүл мөрлер бір қатарға 6-ға дейін сыяды; одан көпте — сан мен бөлінген жолақ */
 const STAMPS_MAX = 6;
+/** Жолақ осыдан көп бірлікте бөлшектенбейді: бөліктері жіңішкеріп, көрінбей кетеді */
+const SEGMENTS_MAX = 24;
+/** Билеттің үзік сызығындағы сызықшалар саны */
+const DASHES = 44;
 
 /** Алынған бірліктердің күндері (ескісінен): пакет оқиғаларынан (units < 0 — жұмсалғаны) */
 export function usedDates(events: { units: number; at: string }[] | undefined, used: number): (string | null)[] {
@@ -103,78 +102,83 @@ export function ScanDone({ vm, out, venue, address }: { vm: PackVM; out: RedeemO
   const total = vm.pack.unitsTotal;
   const left = out.left;
   const used = Math.max(0, total - left);
-  const dates = usedDates(ev.data, used);
+  // Соңғы out.units — дәл қазір алынғаны; пакет оқиғалары әлі жаңармаса да олар «бүгін» болып, қатардың соңында тұрады
+  const nowFrom = Math.max(0, used - out.units);
+  const dates = usedDates(ev.data?.filter((e) => Date.parse(e.at) < usedAtMs - 2000), nowFrom);
   const today = wall(now).toDateString();
   const regUnit = raw?.regularUnitPrice ?? vm.pack.offer?.regularUnitPrice ?? 0;
   const per = regUnit > vm.unitPrice ? regUnit - vm.unitPrice : 0;
   const savedNow = per * out.units, savedAll = per * used;
   const branchAddr = out.confirm?.address ?? out.address ?? address ?? '';
+  const { height } = useWindowDimensions();
+  const compact = height / k < 780;
   const remSec = Math.ceil(leftMs / 1000);
   const remLabel = `${pad(Math.floor(remSec / 60))}:${pad(remSec % 60)}`;
-  const pct = Math.max(0, Math.min(1, leftMs / totalMs));
+  const lit = expired ? 0 : Math.ceil(DASHES * Math.max(0, Math.min(1, leftMs / totalMs)));
+  const tone: ColorName = expired ? 'ink3' : remSec <= 60 ? 'warning' : 'success';
+  const clock = almatyHms(now);
+  const day = (at: string | null) => {
+    if (!at) return '';
+    const w = wall(at);
+    return w.toDateString() === today ? t('бүгін') : `${pad(w.getDate())}.${pad(w.getMonth() + 1)}`;
+  };
   return (
     <TextScale.Provider value={k}>
-    <View style={{ flex: 1, backgroundColor: c.dBg }} testID="scan-paid" accessibilityLiveRegion="assertive">
-      {CONFETTI.map(([x, y, d, col], i) => (
-        <View key={i} pointerEvents="none" style={{ position: 'absolute', left: z(x), top: ins.top + z(y - 54), width: z(d), height: z(d), borderRadius: 999, backgroundColor: c[col] }} />
-      ))}
-      <View style={{ position: 'absolute', left: 0, right: 0, top: ins.top + z(88), paddingHorizontal: z(24), gap: z(12), alignItems: 'center' }}>
-        <Flower scene="accepted" tone="ok" size={z(112)} style={{ marginTop: z(-16) }} />
-        <Text exact size={26} weight="bold" tracking={0} align="center" accessibilityRole="header">{tt('Дайын! {0} {1} алынды', [out.units, vm.unitWord(out.units)])}</Text>
-        <Text exact size={15} tracking={0} color="ink2" align="center" numberOfLines={1}>{[vm.name, out.confirm?.venue || venue].filter(Boolean).join(' · ')}</Text>
-        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: z(5), padding: z(16), borderRadius: z(16), borderWidth: 1, borderColor: expired ? c.line : c.cellLine, backgroundColor: expired ? c.surface2 : c.dSurface }} testID="scan-proof">
-          <Text exact size={12} weight="medium" tracking={0} color="ink3">{expired ? t('Ескірді') : t('Кассирге көрсетіңіз')}</Text>
-          <Text exact size={34} weight="bold" tracking={0} color={expired ? 'ink3' : 'ink'} tabular testID="scan-clock">{almatyHms(now)}</Text>
-          <Text exact size={12} weight="medium" tracking={0} color="ink3" align="center" numberOfLines={1} testID="scan-meta">
-            {[tt('Қолданылды: {0}', [almatyHms(new Date(usedAtMs))]), branchAddr].filter(Boolean).join(' · ')}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: z(6) }}>
-            <Animated.View style={[{ width: z(8), height: z(8), borderRadius: 999, backgroundColor: expired ? c.ink3 : c.success }, dot]} />
-            <Text exact size={12} weight="medium" tracking={0} color={expired ? 'ink3' : 'ink2'} testID={expired ? 'scan-expired' : 'scan-live'}>
-              {expired
-                ? t('Бұл растау енді жарамсыз')
-                : out.receipt ? tt('Растау № {0} · сағат тірі жүріп тұр', [out.receipt.no]) : t('Сағат тірі жүріп тұр')}
-            </Text>
-          </View>
-          {expired ? null : (
-            <View style={{ alignSelf: 'stretch', gap: z(4), marginTop: z(4) }}>
-              <View style={{ height: z(4), borderRadius: 999, backgroundColor: c.off, overflow: 'hidden' }}>
-                <View style={{ height: '100%', width: `${Math.round(pct * 100)}%`, backgroundColor: remSec <= 60 ? c.warning : c.success, borderRadius: 999 }} />
-              </View>
-              <Text exact size={11} weight="semibold" tracking={0} color={remSec <= 60 ? 'warning' : 'ink3'} align="center" tabular testID="scan-timer">{tt('Жарамды: {0}', [remLabel])}</Text>
-            </View>
-          )}
+    <View style={{ flex: 1, backgroundColor: c.dBg }} testID="scan-paid">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: ins.top + z(8), paddingBottom: z(8), paddingHorizontal: z(16), gap: z(compact ? 14 : 22) }} alwaysBounceVertical={false} showsVerticalScrollIndicator={false}>
+        {/* Экран оқығыш тек осы тақырыпты өзі айтады: бүкіл бет «тірі» болса, сағатты секунд сайын оқып тұрар еді */}
+        <View accessibilityLiveRegion="assertive" style={{ alignItems: 'center', gap: z(4), paddingHorizontal: z(4) }}>
+          <Flower scene="accepted" tone="ok" disc={expired ? c.flowerOff : undefined} size={z(compact ? 56 : 76)} style={{ marginBottom: z(8) }} />
+          <Text exact size={26} weight="bold" tracking={0} align="center" accessibilityRole="header">{tt('Дайын! {0} {1} алынды', [out.units, vm.unitWord(out.units)])}</Text>
+          <Text exact size={15} tracking={0} color="ink2" align="center" numberOfLines={1}>{[vm.name, out.confirm?.venue || venue].filter(Boolean).join(' · ')}</Text>
         </View>
-        {total <= STAMPS_MAX ? (
-          <View style={{ flexDirection: 'row', gap: z(10), paddingTop: z(6), paddingHorizontal: z(24), alignSelf: 'stretch' }} testID="scan-stamps">
-            {Array.from({ length: total }, (_, i) => {
-              const at = i < used ? dates[i] : undefined;
-              const atW = at ? wall(at) : null;
-              return (
-                <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                  {i < used ? (
-                    <View style={[s.stamp, { width: z(48), height: z(48), borderColor: c.ink3, borderStyle: 'dashed' }]}>
-                      {/* «сегодня» 11-мен дөңгелектен шығып кетеді */}
-                      <Text exact size={(!atW || atW.toDateString() === today) && t('бүгін').length > 6 ? 10 : 11} weight="semibold" tracking={0} color="ink3" numberOfLines={1}>{atW ? (atW.toDateString() === today ? t('бүгін') : `${pad(atW.getDate())}.${pad(atW.getMonth() + 1)}`) : t('бүгін')}</Text>
-                    </View>
-                  ) : (
-                    <View style={[s.stamp, { width: z(48), height: z(48), borderColor: c.line, backgroundColor: c[photoBg[vm.kind]] }]}>
-                      {vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={vm.pack.id} /> : null}
-                    </View>
-                  )}
-                </View>
-              );
-            })}
+        <View testID="scan-proof" style={{ borderRadius: z(TILE_R), borderCurve: 'continuous', backgroundColor: c.dSurface }}>
+          <View style={{ paddingHorizontal: z(20), paddingTop: z(20), paddingBottom: z(14) }}>
+            <View style={s.between}>
+              <Text exact size={14} weight="medium" tracking={0} color="ink2" style={{ flexShrink: 1 }} testID={expired ? 'scan-expired' : undefined}>{expired ? t('Бұл растау енді жарамсыз') : t('Кассирге көрсетіңіз')}</Text>
+              {expired ? null : <Animated.View testID="scan-live" accessible accessibilityLabel={t('Сағат тірі жүріп тұр')} style={[{ width: z(9), height: z(9), borderRadius: 999, backgroundColor: c[tone] }, dot]} />}
+            </View>
+            <Text exact size={expired ? 44 : 60} weight="bold" tracking={-2.5} tabular numberOfLines={1} maxFontSizeMultiplier={1.15} color={expired ? 'ink3' : 'ink'} style={{ marginTop: z(4) }} testID="scan-clock">
+              {clock.slice(0, 5)}<Text exact size={expired ? 44 : 60} weight="bold" tracking={-2.5} tabular maxFontSizeMultiplier={1.15} color={tone}>{clock.slice(5)}</Text>
+            </Text>
+            <View style={{ gap: z(11), marginTop: z(12) }}>
+              {out.receipt ? <Row label={t('Растау нөмірі')} value={out.receipt.no} strong testID="scan-no" /> : null}
+              <Row label={t('Қолданылды')} value={almatyHms(new Date(usedAtMs))} testID="scan-used" />
+              {branchAddr ? <Row label={t('Мекенжай')} value={branchAddr} testID="scan-address" /> : null}
+            </View>
           </View>
-        ) : null}
-        <Text exact size={15} weight="semibold" tracking={0} align="center">{`${tt('{0} {1} қалды', [left, vm.unitWord(left)])} · ${tt('{0} күн', [daysLeft(vm.pack.validUntil)])}`}</Text>
-        {savedNow > 0 ? (
-          <View style={{ backgroundColor: c.successSoft, borderRadius: 999, paddingHorizontal: z(14), paddingVertical: z(8) }} testID="scan-saved">
-            <Text exact size={13} weight="semibold" tracking={0} color="success">{tt('Бүгін {0} үнемдедіңіз · барлығы {1}', [money(savedNow), money(savedAll)])}</Text>
+          <Perforation lit={lit} tone={tone} label={expired ? t('Ескірді') : tt('Жарамды: {0}', [remLabel])} calm={!expired && remSec > 60} />
+          <View style={{ paddingHorizontal: z(20), paddingTop: z(16), paddingBottom: z(20), gap: z(14) }}>
+            {total <= STAMPS_MAX ? (
+              <View style={{ flexDirection: 'row' }} testID="scan-stamps">
+                {Array.from({ length: total }, (_, i) => {
+                  const fresh = i >= nowFrom && i < used;
+                  return (
+                    <View key={i} style={{ flex: 1, alignItems: 'center', gap: z(7) }}>
+                      {i < used ? (
+                        <FlowerStamp testID={fresh ? 'scan-stamp-new' : 'scan-stamp'} size={z(50)} color="success" rotate={fresh ? -9 : 7} faded={!fresh} press={fresh ? i - nowFrom : undefined} />
+                      ) : (
+                        <View style={[s.stamp, { width: z(50), height: z(50), borderColor: c.line, backgroundColor: c[photoBg[vm.kind]] }]}>
+                          {vm.photo ? <Image source={{ uri: vm.photo }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={vm.pack.id} /> : null}
+                        </View>
+                      )}
+                      <Text exact size={11} weight="semibold" tracking={0} color={fresh ? 'success' : 'ink3'} numberOfLines={1}>{fresh ? t('бүгін') : i < used ? day(dates[i]) : ''}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : <UnitsBar total={total} left={left} fresh={used - nowFrom} />}
+            <View style={{ gap: z(7) }}>
+              <View style={s.between}>
+                <Text exact size={17} weight="bold" tracking={0} style={{ flexShrink: 1 }}>{tt('{0} {1} қалды', [left, vm.unitWord(left)])}</Text>
+                <Text exact size={15} weight="medium" tracking={0} color="ink2">{tt('{0} күн', [daysLeft(vm.pack.validUntil)])}</Text>
+              </View>
+              {savedNow > 0 ? <Text exact size={13} weight="semibold" tracking={0} color="success" testID="scan-saved">{tt('Бүгін {0} үнемдедіңіз · барлығы {1}', [money(savedNow), money(savedAll)])}</Text> : null}
+            </View>
           </View>
-        ) : null}
-      </View>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(ins.bottom, z(20)), paddingHorizontal: z(16), gap: z(14), alignItems: 'center' }}>
+        </View>
+      </ScrollView>
+      <View style={{ paddingTop: z(12), paddingBottom: Math.max(ins.bottom, z(20)), paddingHorizontal: z(16), gap: z(14), alignItems: 'center' }}>
         <View style={{ alignSelf: 'stretch' }}><BigButton testID="paid-done" title={t('Дайын')} onPress={() => router.back()} /></View>
         {rated ? null : (
           <Pressable testID="paid-rate" accessibilityRole="button" hitSlop={8} onPress={() => setRate(true)}>
@@ -187,6 +191,58 @@ export function ScanDone({ vm, out, venue, address }: { vm: PackVM; out: RedeemO
       </Sheet>
     </View>
     </TextScale.Provider>
+  );
+}
+
+/** Билеттегі жол: нөмір толық көрінеді (атауы қысқарады), мекенжай ұзын болса өзі қысқарады */
+function Row({ label, value, strong, testID }: { label: string; value: string; strong?: boolean; testID: string }) {
+  return (
+    <View style={s.between}>
+      <Text exact size={14} tracking={0} color="ink2" numberOfLines={1} style={{ flexShrink: strong ? 1 : 0 }}>{label}</Text>
+      <Text exact size={strong ? 19 : 14} weight={strong ? 'bold' : 'semibold'} tracking={0} tabular numberOfLines={1} align="right" style={{ flexShrink: strong ? 0 : 1 }} testID={testID}>{value}</Text>
+    </View>
+  );
+}
+
+/** Билеттің жыртылатын жері: екі ойық пен үзік сызық. Сызық — жарамды уақыт: жанып тұрған сызықшалар (lit) азая береді */
+const Perforation = memo(function Perforation({ lit, tone, label, calm }: { lit: number; tone: ColorName; label: string; calm: boolean }) {
+  const { c } = useTheme();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  const notch = { position: 'absolute' as const, top: z(2), width: z(24), height: z(24), borderRadius: 999, backgroundColor: c.dBg };
+  return (
+    <View style={{ height: z(28), justifyContent: 'center' }} testID="scan-perforation" accessibilityValue={{ min: 0, max: DASHES, now: lit }}>
+      <View style={[notch, { left: z(-12) }]} />
+      <View style={[notch, { right: z(-12) }]} />
+      <View style={{ position: 'absolute', left: z(22), right: z(22), flexDirection: 'row', gap: z(3) }}>
+        {Array.from({ length: DASHES }, (_, i) => <View key={i} style={{ flex: 1, height: 2, borderRadius: 2, backgroundColor: i < lit ? c[tone] : c.off }} />)}
+      </View>
+      <View style={{ alignSelf: 'center', paddingHorizontal: z(10), backgroundColor: c.dSurface }}>
+        <Text exact size={13} weight="semibold" tracking={0} tabular color={calm ? 'ink2' : tone} testID="scan-timer">{label}</Text>
+      </View>
+    </View>
+  );
+});
+
+/** 6-дан көп бірлік: «6 / 10» және жолақ — бұрын алынғаны сұр, қазіргісі жасыл, қалғаны қара */
+function UnitsBar({ total, left, fresh }: { total: number; left: number; fresh: number }) {
+  const { c } = useTheme();
+  const k = usePageScale();
+  const z = (n: number) => sc(n, k);
+  const before = Math.max(0, total - left - fresh);
+  const parts = total <= SEGMENTS_MAX
+    ? Array.from({ length: total }, (_, i) => ({ n: 1, col: i < before ? c.off : i < before + fresh ? c.success : c.ink }))
+    : [{ n: before, col: c.off }, { n: fresh, col: c.success }, { n: left, col: c.ink }].filter((p) => p.n > 0);
+  return (
+    <View style={{ gap: z(10) }} testID="scan-units">
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: z(6) }}>
+        <Text exact size={34} weight="bold" tracking={0} tabular>{left}</Text>
+        <Text exact size={20} weight="bold" tracking={0} tabular color="ink3">{`/ ${total}`}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: z(4) }}>
+        {parts.map((p, i) => <View key={i} style={{ flex: p.n, height: z(8), borderRadius: 999, backgroundColor: p.col }} />)}
+      </View>
+    </View>
   );
 }
 
@@ -270,5 +326,6 @@ export function RateBody({ vm, venue, at, onClose, onDone }: { vm: PackVM; venue
 }
 
 const s = StyleSheet.create({
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   stamp: { borderRadius: 999, borderWidth: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

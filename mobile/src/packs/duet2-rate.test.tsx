@@ -1,6 +1,6 @@
-// Duet 2 · 10 v2-c «Дайын!» (Figma 900:4990) және 28 v3-l бағалау (Figma 916:5975)
+// Duet 2 · 28 v3-l бағалау (Figma 916:5975). «Дайын!» («Билет») бетінің өз тесті — scan-ticket.test.tsx
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -37,20 +37,6 @@ const wrap = (ui: ReactElement, lang: Lang = 'kk') => render(
 describe('Duet 2 · «Дайын!» және бағалау', () => {
   it('жұмсалған бірліктердің күндері ескісінен, белгісізі бос', () => {
     expect(usedDates([{ units: -1, at: '2026-12-10T09:00:00Z' }, { units: 4, at: '2026-12-01T00:00:00Z' }], 2)).toEqual([null, '2026-12-10T09:00:00Z']);
-  });
-
-  it('v2-c: тірі сағат, растау нөмірі, мөрлер, үнемделген ақша', async () => {
-    jest.useFakeTimers();
-    await wrap(<ScanDone vm={vm} out={{ repeated: false, left: 2, units: 1, receipt: { id: 'r', no: '48213' } }} venue="Dämdi Doner" />);
-    expect(screen.getByText('Дайын! 1 донер алынды')).toBeTruthy();
-    expect(screen.getByText('Кассирге көрсетіңіз')).toBeTruthy();
-    expect(screen.getByText('Растау № 48213 · сағат тірі жүріп тұр')).toBeTruthy();
-    expect(screen.getByTestId('scan-stamps')).toBeTruthy();
-    expect(screen.getByTestId('scan-saved')).toBeTruthy();
-    const before = screen.getByTestId('scan-clock').props.children;
-    await act(async () => { jest.advanceTimersByTime(1000); });
-    expect(screen.getByTestId('scan-clock').props.children).not.toBe(before);
-    jest.useRealTimers();
   });
 
   it('v3-l: жұлдыз → «Жақсы», 3 жұлдызда «Не ұнамады?», жіберуде белгі мен пікір кетеді', async () => {

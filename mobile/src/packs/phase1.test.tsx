@@ -162,7 +162,7 @@ describe('1-кезең (46-құжат)', () => {
         }}
       />,
     );
-    expect(screen.getByTestId('scan-meta').props.children).toContain('Ерубаев 12');
+    expect(screen.getByTestId('scan-address')).toHaveTextContent('Ерубаев 12');
     expect(screen.getByTestId('scan-timer')).toBeTruthy();
     expect(screen.getByTestId('scan-live')).toBeTruthy();
     jest.setSystemTime(baseNow + 5 * 60_000 + 1000);

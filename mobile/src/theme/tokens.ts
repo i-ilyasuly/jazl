@@ -61,7 +61,7 @@ export function snapSize(n: number): number {
   return n;
 }
 /** Figma-да қолданылатын өлшемдер (типтер үшін; көрсетілгенде snapSize арқылы шкалаға түседі) */
-export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 56, 64] as const;
+export const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 56, 60, 64] as const;
 export type FontSize = (typeof fontSizes)[number];
 /** Duet қаріп рөлдері (Figma «Duet/*» мәтін стильдері).
  *  size/lineHeight — нүкте, tracking — % (Figma letterSpacing), weight — Inter салмағы. Мәтін өлшемі қолмен емес, рөлмен беріледі. */

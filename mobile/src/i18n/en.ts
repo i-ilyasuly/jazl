@@ -170,7 +170,6 @@ export const EN: Record<string, string> = {
   'Чекті көру': 'View receipt',
   'Ескірді': 'Expired',
   'Төленді · кассирге көрсетіңіз': 'Paid · show to the cashier',
-  'Қолданылды: {0}': 'Used: {0}',
   'Бұл растау енді жарамсыз': 'This confirmation is no longer valid',
   'Экран жарамды: {0}': 'Screen valid: {0}',
   'Пакетте қалды: {0} / {1} {2}. Кассир уақыттың жүріп тұрғанын және мекеме атауын көреді — бұл скриншот емес екенінің белгісі.': 'Left in pack: {0} / {1} {2}. The cashier sees the live clock and the place name, which shows this isn\'t a screenshot.',
@@ -1313,7 +1312,8 @@ export const EN: Record<string, string> = {
   // Duet 2 · 10 v2-c «Дайын!» және 28 v3-l бағалау
   'Дайын! {0} {1} алынды': 'Done! {0}\u00a0{1} received',
   'Кассирге көрсетіңіз': 'Show to the cashier',
-  'Растау № {0} · сағат тірі жүріп тұр': 'Confirmation #{0} · live clock',
+  'Растау нөмірі': 'Confirmation number',
+  'Қолданылды': 'Used at',
   'Сағат тірі жүріп тұр': 'Live clock',
   '{0} {1} қалды': '{0} {1} left',
   'Бүгін {0} үнемдедіңіз · барлығы {1}': 'Saved {0} today · {1} total',

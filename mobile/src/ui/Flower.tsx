@@ -40,16 +40,16 @@ const CUT: Record<FlowerScene, { intro: number; end: number; still: number; once
 };
 const END: Partial<Record<`${FlowerKind}_${FlowerScene}`, number>> = { metal_daily: 91 };
 
-interface Props { scene: FlowerScene; size: number; kind?: FlowerKind; tone?: 'dark' | 'ok'; style?: StyleProp<ViewStyle>; /** дөңгелексіз, гүл бүкіл өлшемді алады (ашылу экраны) */ bare?: boolean; /** бірінші кадрда күтіп тұрсын (FlowerPlayer) */ hold?: boolean; onReady?: () => void; onEnd?: () => void }
+interface Props { scene: FlowerScene; size: number; kind?: FlowerKind; tone?: 'dark' | 'ok'; /** дөңгелектің түсі (tone орнына). useTheme-ді мұнда шақырмаймыз: гүл ашылу экранында, ThemeProvider-ден тыс та тұрады */ disc?: string; style?: StyleProp<ViewStyle>; /** дөңгелексіз, гүл бүкіл өлшемді алады (ашылу экраны) */ bare?: boolean; /** бірінші кадрда күтіп тұрсын (FlowerPlayer) */ hold?: boolean; onReady?: () => void; onEnd?: () => void }
 
-export const Flower = memo(function Flower({ scene, size, kind = FLOWER_KIND, tone = 'dark', style, bare = false, hold, onReady, onEnd }: Props) {
+export const Flower = memo(function Flower({ scene, size, kind = FLOWER_KIND, tone = 'dark', disc, style, bare = false, hold, onReady, onEnd }: Props) {
   const reduce = useReducedMotion();
   const cut = CUT[scene];
   const end = END[`${kind}_${scene}`] ?? cut.end;
   return (
     <View
       testID={`flower-scene-${scene}`}
-      style={[s.disc, { width: size, height: size, borderRadius: bare ? 0 : size / 2, backgroundColor: bare ? undefined : tone === 'ok' ? fixed.flowerOk : fixed.flowerBg }, style]}
+      style={[s.disc, { width: size, height: size, borderRadius: bare ? 0 : size / 2, backgroundColor: bare ? undefined : disc ? disc : tone === 'ok' ? fixed.flowerOk : fixed.flowerBg }, style]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"

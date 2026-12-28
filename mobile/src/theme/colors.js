@@ -51,6 +51,7 @@ const theme = {
     cell: CELL, cellLine: EDGE, inset: INNER, picked: WHITE, paper: WHITE,
     rail: LINE, // қадамдарды қосатын сызық, қазір толып жатқан шкаланың ізі
     off: OFF,
+    flowerOff: '#6A6A70', // «Гүл» белгісінің дөңгелегі: растаудың уақыты біткенде (ink3)
     success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: RED.main, dangerSoft: RED.soft,
     accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
@@ -102,7 +103,7 @@ const theme = {
     bg: NIGHT.page, surface: NIGHT.card, ink: '#F4F4F5', ink2: '#B8B8BE', ink3: '#94949B', line: NIGHT.line, fill: NIGHT.inset, // ink…line — Duet (бұрын #F2F2F2 / #B4B4B8 / #A0A0A5 / #2C2C2E)
     // Duet · Тақырып (түнгі), 4-нұсқа: беті көмір сұры, карточкасы сәл ашығырақ
     dBg: NIGHT.page, dSurface: NIGHT.card, sheet: NIGHT.sheet, surface2: NIGHT.inset, elevated: NIGHT.float, panel: NIGHT.card, well: NIGHT.tile, thumb: '#46464C',
-    cell: NIGHT.float, cellLine: NIGHT.line, inset: NIGHT.page, picked: BRAND.nightSoft, paper: NIGHT.page, rail: NIGHT.tile, off: NIGHT.line,
+    cell: NIGHT.float, cellLine: NIGHT.line, inset: NIGHT.page, picked: BRAND.nightSoft, paper: NIGHT.page, rail: NIGHT.tile, off: NIGHT.line, flowerOff: NIGHT.line,
     success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: RED.night, dangerSoft: RED.nightSoft,
     accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, 
     successOnAccent: '#0F7A3D',
