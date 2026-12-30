@@ -11,7 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutUp, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NetworkError } from '@/api';
@@ -35,7 +35,7 @@ import { BellBadge } from '@/ui/BellBadge';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
-import { searchHint } from '@/ui/searchHint';
+import { useRotatingSearchHint } from '@/ui/searchHint';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { OfflineState } from '@/ui/Offline';
@@ -74,11 +74,18 @@ export default function Home() {
   const pickSort = (k: SortKey) => { if (k === 'near' && perm !== 'granted' && !asked) router.push('/location'); startTransition(() => { setSort(k); setCount(PAGE); }); };
   const [count, setCount] = useState(PAGE);
   const unread = useUnread();
+  const [focused, setFocused] = useState(true);
+  const { hint, index: hintIdx, moved: hintMoved } = useRotatingSearchHint(focused);
   // Басты бетке оралғанда (сатып алудан, пакет бетінен) пакеттер жаңарады
   const refetchPacks = packsQ.refetch;
   const retryAll = useCallback(() => { void refetch(); if (status === 'signedIn') void refetchPacks(); }, [refetch, refetchPacks, status]);
   // Бетке оралғанда — өту анимациясы біткен соң ғана (артқа сырғу кезінде қайта салу кадр тастамасын)
-  useFocusEffect(useCallback(() => { if (status !== 'signedIn') return; const id = setTimeout(() => void refetchPacks(), 400); return () => clearTimeout(id); }, [status, refetchPacks]));
+  useFocusEffect(useCallback(() => {
+    setFocused(true);
+    if (status !== 'signedIn') return () => { setFocused(false); };
+    const id = setTimeout(() => void refetchPacks(), 400);
+    return () => { setFocused(false); clearTimeout(id); };
+  }, [status, refetchPacks]));
 
   const counts = useMemo(() => {
     const r: Record<Kind, number> = { food: 0, coffee: 0, hair: 0 };
@@ -180,8 +187,17 @@ export default function Home() {
             style={[s.search, { height: sc(SEARCH_FIELD.height, k), borderRadius: sc(SEARCH_FIELD.borderRadius, k), gap: sc(SEARCH_FIELD.gap, k), paddingHorizontal: sc(SEARCH_FIELD.paddingHorizontal, k), backgroundColor: c.dSurface }]}>
             {/* Figma: icon/search мөлдірлігі 50% */}
             <View style={{ opacity: 0.5 }}><Icon name="search" size={sc(20, k)} color="ink" /></View>
-            {/* B (Патша, 2026-12-11): кеңес сұр (ink2, 5,1:1) — енгізілген сөз деп ойламайды; бір ашылуға бір кеңес, ауыспайды (WCAG 2.2.2) */}
-            <Text exact size={SEARCH_TEXT} color="ink2" numberOfLines={1} style={{ flex: 1 }}>{t(searchHint())}</Text>
+            {/* Іздеу кеңесі (Патша, 2026-12-30): 3,2 с сайын жұмсақ төменнен жоғары ауысып отырады; сұр түс (ink2) */}
+            <View style={s.hintBox}>
+              <Animated.View
+                key={hintIdx}
+                entering={reduce || !hintMoved ? undefined : FadeInDown.duration(260)}
+                exiting={reduce ? undefined : FadeOutUp.duration(200)}
+                style={s.hintRow}
+              >
+                <Text testID="home-search-hint" exact size={SEARCH_TEXT} color="ink2" numberOfLines={1}>{t(hint)}</Text>
+              </Animated.View>
+            </View>
           </Pressable>
           <Pressable testID="home-bell" accessibilityLabel={unread ? `${t('Хабарламалар')}: ${unread}` : t('Хабарламалар')} onPress={() => { if (requireAuth('/notifications')) router.push('/notifications'); }}
             style={[s.bell, { width: sc(48, k), height: sc(48, k), borderRadius: sc(24, k), backgroundColor: c.cell, borderColor: c.cellLine }]}>
@@ -203,6 +219,8 @@ const s = StyleSheet.create({
   fade: { position: 'absolute', top: 0, left: 0, right: 0 },
   // Бірыңғай өріс (48, толық дөңгелек) және қоңырау да 48 — бір қолмен, бас бармақпен қатесіз басылады (Android 48 dp, ≈7,6 мм)
   search: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  hintBox: { flex: 1, height: '100%', justifyContent: 'center', overflow: 'hidden' },
+  hintRow: { position: 'absolute', left: 0, right: 0 },
   // Қоңырау: Duet 04 «Батырма» — cell дөңгелек, іздеу өрісімен бір реңк (түнде жиегі бар); көлеңкесіз
   bell: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

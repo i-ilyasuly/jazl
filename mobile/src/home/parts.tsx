@@ -181,11 +181,11 @@ export function Banners({ k }: { k: number }) {
   const [seen, setSeen] = useState(true); // Басты бет экранда
   useFocusEffect(useCallback(() => { setSeen(true); return () => setSeen(false); }, []));
   const giftsOn = useFeature('gifts');
-  const save = { title: t('Бірден алсаңыз, арзанырақ'), sub: t('Қолданбаған пакетті 14 күн ішінде қайтара аласыз'), cta: t('Ұсыныстарды көру') };
+  const save = { title: t('Бірден алсаңыз, арзанырақ'), sub: t('Қолданбаған пакетті 14 күн ішінде қайтара аласыз') };
   const how = { title: t('Қалай жұмыс істейді?'), steps: [t('Пакет аласыз'), t('Сканерлейсіз'), t('Қалғаны сізде')] };
   const gift = { title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу') };
   const slides: Slide[] = [
-    { key: 'save', label: `${save.title}. ${save.sub}. ${save.cta}`, bg: c.steel, body: <SaveSlide {...save} k={k} fs={fs} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'save', label: `${save.title}. ${save.sub}`, bg: c.steel, body: <SaveSlide {...save} k={k} fs={fs} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
     { key: 'how', label: `${how.title} ${how.steps.join('. ')}`, bg: c.banner, body: <HowSlide {...how} k={k} />, go: () => router.push('/how') },
     ...(giftsOn ? [{ key: 'gift', label: `${gift.title}. ${gift.cta}`, bg: c.success, body: <GiftSlide {...gift} k={k} />, go: () => router.push('/gift') } satisfies Slide] : []),
   ];
@@ -238,18 +238,17 @@ function Cta({ label, bg, ink, k }: { label: string; bg: string; ink: string; k:
 }
 
 // Қаріп үлкейсе, қосымша жол да кеңейеді: қайтару ережесі екі жолға толық сыяды, «…» болып кесілмейді.
-// «Болат»: ою суретінің сол жағы мен үсті фонға сіңіріліп салынған (b_steel_*.webp), сондықтан мәтін оюдың үстінде де оқылады
+// «Болат»: ою суретінің сол жағы мен үсті фонға сіңіріліп салынған (b_steel_*.webp), сондықтан мәтін оюдың үстінде де оқылады.
+// Батырмасы жоқ (Патша, 2026-12-30): ұсыныстар дәл астында тұр.
 const STEEL = { light: require('../../assets/tiles/b_steel_light.webp'), dark: require('../../assets/tiles/b_steel_dark.webp') };
-function SaveSlide({ title, sub, cta, k, fs }: { title: string; sub: string; cta: string; k: number; fs: number }) {
+function SaveSlide({ title, sub, k, fs }: { title: string; sub: string; k: number; fs: number }) {
   const { c, scheme } = useTheme();
   return (
     <>
       <Image source={scheme === 'dark' ? STEEL.dark : STEEL.light} style={[s.steel, { width: sc(208, k) }]} contentFit="cover" />
-      <View style={{ flex: 1, paddingHorizontal: sc(18, k), paddingTop: sc(14, k), paddingBottom: sc(12, k) }}>
+      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: sc(18, k), paddingVertical: sc(14, k) }}>
         <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color="ink">{title}</Text>
-        <Text exact size={13} lineHeight={16} numberOfLines={2} color="steelSub" style={{ width: sc(Math.min(206 * fs, 284), k), marginTop: sc(3, k) }}>{sub}</Text>
-        <View style={{ flex: 1 }} />
-        <Cta label={cta} bg={c.accent} ink={c.dOnAccent} k={k} />
+        <Text exact size={13} lineHeight={16} numberOfLines={2} color="steelSub" style={{ width: sc(Math.min(206 * fs, 284), k), marginTop: sc(6, k) }}>{sub}</Text>
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, tileShape(k), { borderWidth: 1, borderColor: c.steelEdge }]} />
     </>
