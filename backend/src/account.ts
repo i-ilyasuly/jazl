@@ -208,7 +208,7 @@ export async function deleteAccount(db: Db, userId: string, opts: { cfg?: Config
     cancelledOrderIds = cancelled.map((x) => x.id);
     if (cancelledOrderIds.length) {
       const idsSql = sql.raw(`'{${cancelledOrderIds.filter((id) => /^[0-9a-f-]{36}$/.test(id)).join(",")}}'::uuid[]`);
-      await tx.execute(sql`update app.receipts set internal = jsonb_set(internal, '{status,current}', '"cancelled"'::jsonb, true) where kind = 'order' and (internal->>'orderId')::uuid = any(${idsSql})`);
+      await tx.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Бас тартылды"'::jsonb), internal = jsonb_set(internal, '{status,current}', '"cancelled"'::jsonb, true) where kind = 'order' and (internal->>'orderId')::uuid = any(${idsSql})`);
     }
     // Ашық мекеме өтінімдері мен жеке құжаттарын тазалау (#26)
     const openApps = await rows<{ id: string }>(tx, sql`select id from app.venue_applications where user_id = ${userId} and status in ('draft', 'review', 'need_info') for update`);

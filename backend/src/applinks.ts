@@ -63,12 +63,14 @@ export function appLinkRoutes(cfg: Config, db: Db) {
     const min = p ? minOf(cfg, p) : undefined;
     const v = c.req.query("version");
     // Дерекқор жауап бермесе де баптау келуі керек: қосымша мүмкіндіктер онда өшірулі деп беріледі
-    const features = await getSettings(db).then((s) => s.features).catch(() => featuresOf(null));
+    const settings = await getSettings(db).catch(() => null);
+    const features = settings?.features ?? featuresOf(null);
     return c.json({
       ok: true,
       minVersion: { ios: cfg.APP_MIN_VERSION_IOS ?? null, android: cfg.APP_MIN_VERSION_ANDROID ?? null },
       /** Қосымша мүмкіндіктер (Басқару қосады): сыйлау, бонус, мерзім ұзарту. Қосымша мәнді алмаса — өшірулі деп санайды */
       features,
+      complaintHours: settings?.complaintHours ?? 24,
       updateRequired: Boolean(min && v && cmpVersion(v, min) < 0),
       storeUrls: { ios: cfg.APP_STORE_URL ?? null, android: cfg.PLAY_STORE_URL ?? null },
       auth: { phone: false, apple: p === "ios" && Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),

@@ -26,6 +26,24 @@ function View({ o, reload }: { o: OfferFull; reload: () => void }) {
   const { busy, run } = useAction();
   const approve = () => run(async () => { await Adm.approveOffer(o.id); await reload(); nav("/offers"); }, L("Ұсыныс бекітілді", "Предложение одобрено"));
   const fails = o.checks.filter((c) => c.s === "fail").length;
+  const sizes = o.sizes?.length ? o.sizes : o.client?.sizes?.length ? o.client.sizes : [{ units: o.units, price: o.price }];
+  const det = (o.client?.details ?? {}) as Record<string, unknown>;
+  const rules = (o.client?.rules ?? {}) as {
+    offPeak?: { days?: number[]; from?: string; to?: string; pct?: number } | null;
+    planOnly?: boolean; preorder?: boolean; extend?: boolean;
+    branches?: string[] | null; monthlyLimit?: number | null; perUserLimit?: number | null; saleUntil?: string | null;
+  };
+  const choices = Array.isArray(det.choices) ? det.choices as { title?: string; titleRu?: string; items?: string[] }[] : [];
+  const str = (k: string) => (typeof det[k] === "string" && (det[k] as string).trim() ? (det[k] as string).trim() : null);
+  const strList = (k: string) => {
+    const v = det[k];
+    if (Array.isArray(v)) return v.map((x) => String(x).trim()).filter(Boolean).join(", ");
+    return typeof v === "string" && v.trim() ? v.trim() : null;
+  };
+  const branchNames = rules.branches?.length
+    ? rules.branches.map((bid) => o.venueBranches?.find((b) => b.id === bid)?.address ?? bid).join(" · ")
+    : L("Барлық филиалда", "Во всех филиалах");
+  const discOf = (units: number, price: number) => (o.regularUnitPrice > 0 && units > 0 ? Math.round((1 - price / (units * o.regularUnitPrice)) * 100) : 0);
   return (
     <>
       <div className="phead">
@@ -45,10 +63,43 @@ function View({ o, reload }: { o: OfferFull; reload: () => void }) {
             <div><span className="t-label">{L("Бірлік", "Единица")}</span><span className="t-num">{money(o.unitPrice)}</span><span className="t-cap c3">{o.units} {o.unitName}</span></div>
             <div><span className="t-label">{L("Сатылды", "Продано")}</span><span className="t-num">{num(o.sold)}</span></div>
           </div>
+          {sizes.length > 1 && (
+            <Card pad={false} title={L("Барлық өлшемдер", "Все объёмы")}>
+              <div style={{ overflowX: "auto" }}><table className="table">
+                <thead><tr><th>{L("Бірлік", "Единиц")}</th><th className="num">{L("Баға", "Цена")}</th><th className="num">{L("Бөлек", "Отдельно")}</th><th className="num">{L("1 бірлік", "За 1 ед.")}</th><th className="num">{L("Жеңілдік", "Скидка")}</th></tr></thead>
+                <tbody>{sizes.map((sz) => {
+                  const d = discOf(sz.units, sz.price);
+                  return <tr key={sz.units}><td>{sz.units} {o.unitName}</td><td className="num">{money(sz.price)}</td><td className="num c3">{money(sz.units * o.regularUnitPrice)}</td><td className="num">{money(Math.round(sz.price / Math.max(1, sz.units)))}</td><td className={`num ${d < 10 ? "cr" : "cg"}`}>{d}%</td></tr>;
+                })}</tbody>
+              </table></div>
+            </Card>
+          )}
           <Card title={L("Клиент көретін мәтін", "Что увидит клиент")}>
+            {(o.client?.titleRu || o.client?.titleEn) && (
+              <div className="kv">
+                {o.client?.titleRu && <><span>{L("Атауы (RU)", "Название (RU)")}</span><span>{o.client.titleRu}</span></>}
+                {o.client?.titleEn && <><span>{L("Атауы (EN)", "Название (EN)")}</span><span>{o.client.titleEn}</span></>}
+              </div>
+            )}
             <div className="t-s" style={{ whiteSpace: "pre-wrap" }}>{o.about || <span className="c3">{L("Сипаттама жоқ", "Нет описания")}</span>}</div>
+            {str("aboutRu") && <div className="t-s c2" style={{ whiteSpace: "pre-wrap" }}><b>RU:</b> {str("aboutRu")}</div>}
+            {str("aboutEn") && <div className="t-s c2" style={{ whiteSpace: "pre-wrap" }}><b>EN:</b> {str("aboutEn")}</div>}
             {!!o.photosList?.length && <div className="row wrap" style={{ gap: 8 }}>{o.photosList.map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="" style={{ width: 120, height: 90, objectFit: "cover", borderRadius: 10, border: "1px solid var(--border)" }} /></a>)}</div>}
-            <div className="kv"><span>{L("Мерзімі", "Срок")}</span><span>{o.validDays} {L("күн", "дн.")}</span><span>{L("Бөлек бірлік бағасы", "Цена единицы отдельно")}</span><span>{money(o.regularUnitPrice)}</span></div>
+            <div className="kv">
+              <span>{L("Мерзімі", "Срок")}</span><span>{o.validDays} {L("күн", "дн.")}</span>
+              <span>{L("Бөлек бірлік бағасы", "Цена единицы отдельно")}</span><span>{money(o.regularUnitPrice)}</span>
+              {str("composition") && <><span>{L("Не кіреді", "Что входит")}</span><span>{str("composition")}{str("compositionRu") ? ` · RU: ${str("compositionRu")}` : ""}{str("compositionEn") ? ` · EN: ${str("compositionEn")}` : ""}</span></>}
+              {strList("excludes") && <><span>{L("Не кірмейді", "Что не входит")}</span><span>{strList("excludes")}{strList("excludesRu") ? ` · RU: ${strList("excludesRu")}` : ""}{strList("excludesEn") ? ` · EN: ${strList("excludesEn")}` : ""}</span></>}
+              {str("bonus") && <><span>{L("Сыйлық", "Подарок")}</span><span>{str("bonus")}{str("bonusRu") ? ` · RU: ${str("bonusRu")}` : ""}{str("bonusEn") ? ` · EN: ${str("bonusEn")}` : ""}</span></>}
+              {str("perk") && <><span>{L("Артықшылық", "Привилегия")}</span><span>{str("perk")}{str("perkRu") ? ` · RU: ${str("perkRu")}` : ""}{str("perkEn") ? ` · EN: ${str("perkEn")}` : ""}</span></>}
+              {choices.length > 0 && <><span>{L("Таңдаулар", "Выборы")}</span><span>{choices.map((ch) => `${ch.title ?? ""}: ${(ch.items ?? []).join(", ")}`).join(" | ")}</span></>}
+              <span>{L("Филиалдар", "Филиалы")}</span><span>{branchNames}</span>
+              {rules.planOnly && <><span>{L("Тек жоспар", "Только по записи")}</span><span>{L("Иә", "Да")}</span></>}
+              {rules.offPeak?.pct && <><span>{L("Бос сағат", "Тихие часы")}</span><span>−{rules.offPeak.pct}% · {rules.offPeak.from ?? ""}–{rules.offPeak.to ?? ""}</span></>}
+              {(rules.monthlyLimit || o.client?.limit?.monthly) && <><span>{L("Айлық шек", "Лимит в месяц")}</span><span>{rules.monthlyLimit ?? o.client?.limit?.monthly}</span></>}
+              {(rules.perUserLimit || o.client?.limit?.perUser) && <><span>{L("Бір адамға", "На одного")}</span><span>{rules.perUserLimit ?? o.client?.limit?.perUser}</span></>}
+              {(rules.saleUntil || o.client?.saleUntil) && <><span>{L("Сатылым соңы", "Окончание продаж")}</span><span>{rules.saleUntil ?? o.client?.saleUntil}</span></>}
+            </div>
           </Card>
         </div>
         <Card title={L("Тексеру парағы", "Чек-лист")} extra={<span className={`t-cap ${fails ? "cr" : "cg"}`}>{fails ? L(`${fails} сәйкессіздік`, `${fails} несоответствий`) : L("бәрі дұрыс", "всё верно")}</span>}>

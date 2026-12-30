@@ -24,7 +24,20 @@ export interface Sticker { id: string; address: string; active: boolean; code: s
 export interface Application { id: string; status: string; name: string; kind: string; kindName: string; legal_name: string | null; submitted_at: string | null; decided_at: string | null; note: string | null; form: string }
 export interface AppFull { id: string; status: string; note: string | null; submittedAt: string | null; venueId: string | null; data: Record<string, unknown> & { name?: string; kindName: string; bank: string | null; posName: string | null }; docs: { id: string; kind: string; file_name: string; mime: string; size: number }[]; admission: { ok: boolean; checks: { key: string; label: string; ok: boolean; value?: unknown }[] } }
 export interface OfferRow { id: string; title: string; units: number; unitName: string; price: number; regular: number; discount: number; unitPrice: number; status: string; venue: string; venueId: string; kind: string; sold: number; isNew: boolean; reviewNote: { text: string; field: string } | null; photos: number; validDays: number; createdAt: string }
-export interface OfferFull extends OfferRow { about: string; photosList: string[] | null; regularUnitPrice: number; kindName: string; checks: { t: string; sub: string; s: "ok" | "check" | "fail" }[] }
+export interface OfferFull extends OfferRow {
+  about: string; photosList: string[] | null; regularUnitPrice: number; kindName: string;
+  sizes?: { units: number; price: number }[] | null;
+  venueBranches?: { id: string; address: string; active: boolean }[];
+  client?: {
+    title: string; titleRu: string | null; titleEn: string | null;
+    details: Record<string, unknown> | null;
+    rules: Record<string, unknown> | null;
+    sizes: { units: number; price: number }[] | null;
+    limit: { monthly: number | null; left?: number | null; perUser: number | null } | null;
+    saleUntil: string | null;
+  };
+  checks: { t: string; sub: string; s: "ok" | "check" | "fail" }[];
+}
 export interface PackRow { id: string; ref: string; title: string; kind: string; left: number; total: number; validUntil: string; status: string; customer: string; venue: string; daysLeft: number }
 export interface PackFull { id: string; ref: string; title: string; unitName: string; units: number; left: number; total: number; validUntil: string; status: string; userId?: string; hasPin?: boolean; customer: string; venue: string; venueId: string; unitPrice: number; pricePaid: number; createdAt: string; method: string | null;
   timeline: { type: string; at: string; units: number; redemptionId: string | null; cancelled: boolean; address: string | null; cashier: string | null; venueAmount: number | null; fee: number | null; days: number | null }[] }
@@ -37,9 +50,9 @@ export interface ComplaintRow { id: string; no: number; status: string; reason: 
 export interface ComplaintFull { id: string; no: number; status: string; reason: string; text: string | null; reply: string | null; byAdmin: boolean; at: string; decidedAt: string | null; customer: string; userId: string; clientPacks: number; firstComplaint: boolean; packId: string; offer: string; venue: string; venueId: string; usedAt: string | null; units: number; cashier: string | null; amount: number }
 /** Қосымша мүмкіндіктер (settings.features): бес қосқыш, PIN-мен ауысады. Мән келмесе — өшірулі */
 export type FeatureKey = "gifts" | "bonus" | "extendPaid" | "extendFree" | "installment";
-export interface Settings { features?: Record<FeatureKey, boolean>; maintenance: boolean; maintenanceText: string; moderation: boolean; graceDays: number; complaintHours: number; maxDiscount: number; refusedPauseAt: number; [k: string]: unknown }
+export interface Settings { features?: Record<FeatureKey, boolean>; maintenance: boolean; maintenanceText: string; moderation: boolean; graceDays: number; complaintHours: number; maxDiscount: number; offPeakMaxDiscount?: number; refusedPauseAt: number; [k: string]: unknown }
 export type Prefs = Record<"complaint" | "payFail" | "pos" | "priceDrop" | "application" | "moderation" | "daily" | "weekly" | "quiet", boolean>;
-export interface LogRow { id: string; action: string; target: string; at: string; author: string }
+export interface LogRow { id: string; action: string; target: string; at: string; author: string; venueId?: string | null }
 export interface FinEntry { id: string; kind: "marketing" | "cost" | "cash"; category: string; amount: number; day: string; note: string | null; at: string }
 export interface AppError { msg: string; n: number; users: number; last_at: string; route: string | null; ver: string | null; platform: string | null }
 
@@ -106,7 +119,7 @@ export const Adm = {
 
   photoReviews: (tab: string) => A<{ counts: { pending: number }; photos: PhotoReview[] }>(`/photo-reviews?tab=${tab}`),
   decidePhoto: (id: string, action: "approve" | "remove") => post<{ ok: true }>(`/photo-reviews/${id}/decide`, { action }),
-  complaints: (tab: string, venue = "") => A<{ counts: { new: number; review: number; avgMin: number | null; repeat: number }; complaints: ComplaintRow[] }>(`/complaints?tab=${tab}&venue=${venue}`),
+  complaints: (tab: string, venue = "") => A<{ counts: { new: number; review: number; avgMin: number | null; repeat: number }; complaintHours?: number; complaints: ComplaintRow[] }>(`/complaints?tab=${tab}&venue=${venue}`),
   complaint: (id: string) => A<{ complaint: ComplaintFull }>(`/complaints/${id}`).then((r) => r.complaint),
   decide: (id: string, side: "client" | "venue" | "partial", reply: string) => post<{ ok: true; returned: number }>(`/complaints/${id}/decide`, { side, reply }),
 
@@ -115,6 +128,6 @@ export const Adm = {
   setFeature: (key: FeatureKey, on: boolean, pin: string) => post<{ ok: true; features: Record<FeatureKey, boolean> }>("/features", { key, on, pin }),
   prefs: () => A<{ prefs: Prefs }>("/prefs").then((r) => r.prefs),
   savePrefs: (p: Prefs) => put("/prefs", p),
-  log: () => A<{ log: LogRow[] }>("/log").then((r) => r.log),
+  log: (venue = "") => A<{ log: LogRow[] }>(venue ? `/log?venue=${encodeURIComponent(venue)}` : "/log").then((r) => r.log),
   pinChange: (pin: string, oldPin?: string) => post<{ ok: true; token?: string; webToken?: string }>("/pin/change", oldPin ? { pin, oldPin } : { pin }),
 };

@@ -63,8 +63,9 @@ export async function receiptPdf(r: PublicReceipt): Promise<Buffer> {
   // Мәртебе белгісі
   const st = r.status.toUpperCase(); doc.font("B").fontSize(9);
   const sw = doc.widthOfString(st, { characterSpacing: 1.2 }) + 22;
-  doc.roundedRect((W - sw) / 2, y, sw, 20, 10).fill(isRefund ? C.amberBg : C.greenBg);
-  doc.fillColor(isRefund ? C.amber : C.green).text(st, (W - sw) / 2, y + 6, { width: sw, align: "center", characterSpacing: 1.2 }); y += 34;
+  const badStatus = isRefund || /^(бас тартылды|келмеді|орындалмады|қайтарылды)/i.test(r.status.trim());
+  doc.roundedRect((W - sw) / 2, y, sw, 20, 10).fill(badStatus ? C.amberBg : C.greenBg);
+  doc.fillColor(badStatus ? C.amber : C.green).text(st, (W - sw) / 2, y + 6, { width: sw, align: "center", characterSpacing: 1.2 }); y += 34;
 
   const section = (t: string) => { y += 6; doc.font("S").fontSize(8).fillColor(C.sub).text(t.toUpperCase(), x + 16, y, { characterSpacing: 1.2 }); y += 16; };
   const row = (k: string, v: string, mono = false) => {

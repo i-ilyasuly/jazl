@@ -2,7 +2,7 @@
 // Қадамдар: 1) iikoWeb-тегі API кілті → 2) ұйым, «Medeo» төлем түрі, мәзір → 3) әр филиалға касса тобы, әр ұсынысқа тағам → 4) қосу.
 import { useEffect, useState } from "react";
 import { Link2, RefreshCw, Unplug } from "lucide-react";
-import { useL } from "../i18n";
+import { offerStatusText, useL } from "../i18n";
 import { Card, Chip, Field, Load, PageHead, Skeleton, Toggle, useAction } from "../ui";
 import { useCurrent, useData, V, when, type IikoCatalog, type IikoState } from "../venue";
 
@@ -72,7 +72,7 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
     <div className="col" style={{ gap: 16 }}>
       <Card title={L("2-қадам: ұйым, төлем түрі, мәзір", "Шаг 2: организация, тип оплаты, меню")} extra={s.enabled ? <Chip tone="green" dot>{L("Қосулы", "Включено")}</Chip> : <Chip dot>{L("Өшірулі", "Выключено")}</Chip>}>
         <div className="grid g2" style={{ gap: 12 }}>
-          <Field label={L("Ұйым", "Организация")}><select value={org} onChange={(e) => setOrg(e.target.value)}>{(cat?.organizations ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
+          <Field label={L("Ұйым", "Организация")}><select value={org} onChange={(e) => { setOrg(e.target.value); setPt(""); setMenu(""); setTg({}); setProd({}); }}>{(cat?.organizations ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field>
           <Field label={L("Төлем түрі", "Тип оплаты")} hint={ptProblem === "payment_type_fiscal"
               ? <span className="cr">{L("«Является фискальным» белгісі тұр: клиентке екі чек шығады. iikoOffice-те алып тастаңыз.", "Стоит «Является фискальным»: гость получит два чека. Снимите отметку в iikoOffice.")}</span>
               : ptProblem === "payment_type_internal"
@@ -92,7 +92,7 @@ function Setup({ vid, s, reload }: { vid: string; s: IikoState; reload: () => Pr
       <Card title={L("4-қадам: ұсыныс → iiko тағамы", "Шаг 4: предложение → блюдо iiko")}>
         {!menu && <div className="t-s c3">{L("Тағамдар көрінуі үшін жоғарыда мәзірді таңдаңыз.", "Чтобы увидеть блюда, выберите меню выше.")}</div>}
         {s.offers.map((o) => (
-          <div key={o.id} className="row t-s" style={{ gap: 8 }}><span className="grow">{o.title}{o.status !== "active" && <span className="c3"> · {o.status}</span>}</span>
+          <div key={o.id} className="row t-s" style={{ gap: 8 }}><span className="grow">{o.title}{o.status !== "active" && <span className="c3"> · {offerStatusText(o.status, L)}</span>}</span>
             <select value={prod[o.id] ?? ""} onChange={(e) => setProd({ ...prod, [o.id]: e.target.value })} aria-label={o.title}>
               <option value="">—</option>
               {prod[o.id] && !products.some((p) => p.v === prod[o.id]) && <option value={prod[o.id]}>{L("Бұрын таңдалған", "Выбрано ранее")}</option>}

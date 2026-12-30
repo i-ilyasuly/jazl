@@ -67,14 +67,16 @@ export const roleName = (r: Role) => (r === "owner" ? L("Иесі", "Владе�
 
 // ── Мен қай мекеменің қызметкерімін ──
 let staff: StaffOf[] | null = null;
+let complaintHours = 24;
 let pickId: string | null = (() => { try { return localStorage.getItem("medeo_panel_venue"); } catch { return null; } })();
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useStaffList = () => useSyncExternalStore(sub, () => staff);
+export const useComplaintHours = () => useSyncExternalStore(sub, () => complaintHours);
 export const usePickId = () => useSyncExternalStore(sub, () => pickId);
 export function pickVenue(id: string | null) { pickId = id; try { if (id) localStorage.setItem("medeo_panel_venue", id); else localStorage.removeItem("medeo_panel_venue"); } catch { /* */ } emit(); }
-export async function loadStaff() { const r = await api<{ staff: StaffOf[] }>("/v1/venue/me"); staff = r.staff; emit(); return r.staff; }
+export async function loadStaff() { const r = await api<{ staff: StaffOf[]; complaintHours?: number }>("/v1/venue/me"); staff = r.staff; if (typeof r.complaintHours === "number" && r.complaintHours > 0) complaintHours = r.complaintHours; emit(); return r.staff; }
 export function resetStaff() { staff = null; emit(); }
 export const activeOf = (list: StaffOf[] | null) => list?.filter((x) => x.status === "active") ?? [];
 export function useCurrent(): StaffOf | null {

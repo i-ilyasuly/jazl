@@ -193,7 +193,7 @@ d("D-кезең (47-құжат) интеграциялық регрессиял�
     const mAll = await (await get("/v1/catalog/map?minLat=49.5&maxLat=50.1&minLng=72.8&maxLng=73.4")).json();
     const pin = mAll.pins.find((x: { branchId: string }) => x.branchId === bId);
     expect(pin).toBeTruthy();
-    expect(pin.open).toBeNull();
+    expect(pin.open).toBe(false);
 
     const mOpen = await (await get("/v1/catalog/map?minLat=49.5&maxLat=50.1&minLng=72.8&maxLng=73.4&openNow=1")).json();
     expect(mOpen.pins.some((x: { branchId: string }) => x.branchId === bId)).toBe(false);

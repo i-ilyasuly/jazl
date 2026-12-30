@@ -117,7 +117,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         fee: feeInfo(x.v, st), reliability: x.v.reliabilityN >= st.reliabilityMinN ? x.v.reliability : null, reliabilityN: x.v.reliabilityN },
         role: x.s.role, status: x.s.status, branchId: x.s.branchId, branches: x.s.branchId ? brs.filter((b) => b.id === x.s.branchId) : brs };
     }));
-    return c.json({ ok: true, staff: out });
+    return c.json({ ok: true, complaintHours: st.complaintHours, staff: out });
   });
 
   // Кассир 6 таңбалы кодты енгізеді → «Сұраныс жіберілді», иесі «Команда» бетінде растайды
@@ -146,6 +146,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!(await guard(c, venueId, ["owner"]))) return deny(c);
     const b = z.object({ role: z.enum(["manager", "cashier"]).default("cashier"), branchId: z.string().uuid().optional() }).strict().safeParse(await c.req.json().catch(() => ({})));
     if (!b.success) return c.json({ ok: false, error: "bad_request" }, 400);
+    if (b.data.branchId) {
+      const [br] = await db.select({ id: branches.id }).from(branches).where(and(eq(branches.id, b.data.branchId), eq(branches.venueId, venueId), eq(branches.active, true))).limit(1);
+      if (!br) return c.json({ ok: false, error: "not_found" }, 404);
+    }
     await db.delete(staffInvites).where(eq(staffInvites.venueId, venueId));
     let code = "";
     for (let i = 0; i < 8; i++) {
@@ -169,20 +173,30 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         role: x.s.role, status: x.s.status, branch: x.b?.address ?? null, branchId: x.s.branchId, since: x.s.createdAt, lastSeen: x.u.lastSeenAt })) });
   });
 
-  // Кассир профилі: филиал, бүгінгі төлемдер, қосылған күні, соңғы күндер
+  // Кассир профилі: филиал, бүгінгі төлемдер, қосылған күні, соңғы күндер (SQL агрегациясы — 500 шегі кеспейді, AUD-033)
   r.get("/venue/:venueId/staff/:userId", async (c) => {
     const venueId = c.req.param("venueId"); const uid = c.req.param("userId");
     if (!(await guard(c, venueId, ["owner", "manager"]))) return deny(c);
     const [x] = await db.select({ s: venueStaff, u: users, b: branches }).from(venueStaff).innerJoin(users, eq(venueStaff.userId, users.id)).leftJoin(branches, eq(venueStaff.branchId, branches.id))
       .where(and(eq(venueStaff.venueId, venueId), eq(venueStaff.userId, uid))).limit(1);
     if (!x) return c.json({ ok: false, error: "not_found" }, 404);
-    const mine = (await uses(venueId, sql`${DAY} - interval '30 days'`)).filter((u) => u.cashier_id === uid && !u.cancelled_at);
-    const dayKey = (d: Date) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
-    const days = new Map<string, { count: number; amount: number }>();
-    for (const u of mine) { const k = dayKey(u.at); const d = days.get(k) ?? { count: 0, amount: 0 }; d.count++; d.amount += payout(u); days.set(k, d); }
-    const today = days.get(dayKey(new Date())) ?? { count: 0, amount: 0 };
+    const agg = (await db.execute(sql`
+      select to_char(at at time zone 'Asia/Almaty', 'YYYY-MM-DD') as day, count(*)::int as count, coalesce(sum(round(amount * (100 - fee_pct) / 100.0)), 0)::int as amount
+      from (
+        select r.created_at as at, r.amount::int as amount, r.fee_pct::int as fee_pct
+          from app.redemptions r join app.branches b on b.id = r.branch_id
+         where b.venue_id = ${venueId} and r.cashier_id = ${uid} and r.cancelled_at is null and r.created_at >= ${DAY} - interval '30 days'
+        union all
+        select coalesce(od.done_at, od.scheduled_at, od.created_at) as at, od.amount::int as amount, od.fee_pct::int as fee_pct
+          from app.orders od join app.branches b on b.id = od.branch_id
+         where b.venue_id = ${venueId} and od.done_by = ${uid} and od.status in ('done','missed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${DAY} - interval '30 days'
+      ) u
+      group by 1 order by 1 desc`)).rows as { day: string; count: number; amount: number }[];
+    const todayKey = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
+    const todayRow = agg.find((d) => d.day === todayKey);
+    const today = todayRow ? { count: todayRow.count, amount: todayRow.amount } : { count: 0, amount: 0 };
     return c.json({ ok: true, staff: { userId: x.u.id, name: short(x.u.firstName, x.u.lastName), username: x.u.username, photoUrl: x.u.photoUrl, role: x.s.role, status: x.s.status,
-      branch: x.b?.address ?? null, branchId: x.s.branchId, since: x.s.createdAt, today, days: [...days.entries()].filter(([k]) => k !== dayKey(new Date())).slice(0, 7).map(([date, v]) => ({ date, ...v })) } });
+      branch: x.b?.address ?? null, branchId: x.s.branchId, since: x.s.createdAt, today, days: agg.filter((d) => d.day !== todayKey).slice(0, 7).map((d) => ({ date: d.day, count: d.count, amount: d.amount })) } });
   });
 
   const owner = async (c: Context<Env>) => {
@@ -248,31 +262,56 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
   r.get("/venue/:venueId/dashboard", async (c) => {
     const venueId = c.req.param("venueId");
     const me = await guard(c, venueId); if (!me) return deny(c);
-    const branchId = me.branchId ?? c.req.query("branch") ?? null;
-    const all = (await uses(venueId, sql`${DAY} - interval '6 days'`, branchId)).filter((u) => !u.cancelled_at);
+    const rawBranch = c.req.query("branch");
+    if (!me.branchId && rawBranch && !isUuid(rawBranch)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const branchId = me.branchId ?? (rawBranch || null);
+    const brF = branchId ? sql`and b.id = ${branchId}` : sql``;
+    const isCashier = me.role === "cashier";
+    const meId = c.get("user").id;
     const dayKey = (d: Date) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
     const keys = Array.from({ length: 7 }, (_, i) => dayKey(new Date(Date.now() - (6 - i) * 86400_000)));
-    const series = keys.map((k) => all.filter((u) => dayKey(u.at) === k).length);
-    const sum = (k: string, rows = all) => rows.filter((u) => dayKey(u.at) === k).reduce((s, u) => s + payout(u), 0);
-    const mine = me.role === "cashier" ? all.filter((u) => u.cashier_id === c.get("user").id) : all;
-    const act = (await db.execute(sql`select count(*)::int as packs, coalesce(sum(p.units_left), 0)::int as units from app.packs p join app.offers o on o.id = p.offer_id
-      where o.venue_id = ${venueId} and p.status = 'active' and p.valid_until > now()`)).rows[0] as { packs: number; units: number };
-    const brF = branchId ? sql`and b.id = ${branchId}` : sql``;
-    // Жетістіктер (Figma 13): барлық уақыттағы қолданулар (тек нақты орындалған/келмеген тапсырыстар, #33.1) және рекорд күн
-    const totals = (await db.execute(sql`select
+    // 7 күндік серия, бүгінгі/кешегі түсім мен кассир санағы тікелей SQL-мен (500 шегі кеспейді, AUD-033)
+    const [dayRows, recentRows, actRes, totalsRes] = await Promise.all([
+      db.execute(sql`
+        select to_char(at at time zone 'Asia/Almaty', 'YYYY-MM-DD') as day,
+          count(*)::int as n,
+          coalesce(sum(round(amount * (100 - fee_pct) / 100.0)), 0)::int as revenue,
+          count(*) filter (where cashier_id = ${meId})::int as my_n,
+          coalesce(sum(round(amount * (100 - fee_pct) / 100.0)) filter (where cashier_id = ${meId}), 0)::int as my_revenue
+        from (
+          select r.created_at as at, r.amount::int as amount, r.fee_pct::int as fee_pct, r.cashier_id
+            from app.redemptions r join app.branches b on b.id = r.branch_id
+           where b.venue_id = ${venueId} and r.cancelled_at is null and r.created_at >= ${DAY} - interval '6 days' ${brF}
+          union all
+          select coalesce(od.done_at, od.scheduled_at, od.created_at) as at, od.amount::int as amount, od.fee_pct::int as fee_pct, od.done_by as cashier_id
+            from app.orders od join app.branches b on b.id = od.branch_id
+           where b.venue_id = ${venueId} and od.status in ('done','missed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${DAY} - interval '6 days' ${brF}
+        ) u
+        group by 1`),
+      uses(venueId, sql`${DAY} - interval '6 days'`, branchId, 30, isCashier ? meId : null),
+      db.execute(sql`select count(*)::int as packs, coalesce(sum(p.units_left), 0)::int as units from app.packs p join app.offers o on o.id = p.offer_id
+        where o.venue_id = ${venueId} and p.status = 'active' and p.valid_until > now()`),
+      // Жетістіктер (Figma 13): барлық уақыттағы қолданулар (тек нақты орындалған/келмеген тапсырыстар, #33.1) және рекорд күн
+      db.execute(sql`select
         ((select count(*) from app.redemptions r join app.branches b on b.id = r.branch_id where b.venue_id = ${venueId} and r.cancelled_at is null ${brF})
          + (select count(*) from app.orders o join app.branches b on b.id = o.branch_id where b.venue_id = ${venueId} and o.status in ('done','missed') ${brF}))::int as total,
         coalesce((select max(n) from (select count(*) as n from app.redemptions r join app.branches b on b.id = r.branch_id
           where b.venue_id = ${venueId} and r.cancelled_at is null and r.created_at < ${DAY} ${brF} group by date_trunc('day', r.created_at at time zone 'Asia/Almaty')) d), 0)::int as record,
         (select count(*) from app.offers where venue_id = ${venueId} and status in ('active','review'))::int as offers,
         (select count(*) from app.venue_staff where venue_id = ${venueId} and role = 'cashier' and status = 'active')::int as cashiers,
-        (select count(*) from app.complaints where venue_id = ${venueId} and status = 'new')::int as complaints`)).rows[0] as { total: number; record: number; offers: number; cashiers: number; complaints: number };
-    const isCashier = me.role === "cashier";
+        (select count(*) from app.complaints where venue_id = ${venueId} and status = 'new')::int as complaints`),
+    ]);
+    const byDay = new Map((dayRows.rows as { day: string; n: number; revenue: number; my_n: number; my_revenue: number }[]).map((r) => [r.day, r]));
+    const series = keys.map((k) => byDay.get(k)?.n ?? 0);
+    const todayRec = byDay.get(keys[6]);
+    const yestRec = byDay.get(keys[5]);
+    const act = actRes.rows[0] as { packs: number; units: number };
+    const totals = totalsRes.rows[0] as { total: number; record: number; offers: number; cashiers: number; complaints: number };
     return c.json({ ok: true, dashboard: { ...totals,
       today: series[6], yesterday: series[5], series,
-      ...(isCashier ? {} : { revenueToday: sum(keys[6]), revenueYesterday: sum(keys[5]), cashierRevenue: sum(keys[6], mine) }),
-      cashierToday: mine.filter((u) => dayKey(u.at) === keys[6]).length,
-      activePacks: act.packs, unitsLeft: act.units, recent: (isCashier ? mine : all).slice(0, 5).map((x) => useDto(x, venueId, isCashier)) } });
+      ...(isCashier ? {} : { revenueToday: todayRec?.revenue ?? 0, revenueYesterday: yestRec?.revenue ?? 0, cashierRevenue: todayRec?.revenue ?? 0 }),
+      cashierToday: isCashier ? (todayRec?.my_n ?? 0) : (todayRec?.n ?? 0),
+      activePacks: act.packs, unitsLeft: act.units, recent: recentRows.filter((u) => !u.cancelled_at).slice(0, 5).map((x) => useDto(x, venueId, isCashier)) } });
   });
 
   // ── 08 · Қолдану тарихы ──────────────────────────────────────
@@ -280,7 +319,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const venueId = c.req.param("venueId");
     const me = await guard(c, venueId); if (!me) return deny(c);
     const days = Math.min(30, Math.max(1, Number(c.req.query("days") ?? 1)));
-    const branchId = me.branchId ?? c.req.query("branch") ?? null;
+    const rawBranch = c.req.query("branch");
+    if (!me.branchId && rawBranch && !isUuid(rawBranch)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const branchId = me.branchId ?? (rawBranch || null);
     const isCashier = me.role === "cashier";
     const cashierId = isCashier ? c.get("user").id : null;
     const since = sql`${DAY} - (${days - 1} * interval '1 day')`;
@@ -469,11 +510,12 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const max = (await getSettings(db)).offPeakMaxDiscount;
     return sizes.some((x) => offPeakPrice(x.price, w.pct) < Math.ceil((x.units * regular * (100 - max)) / 100)) ? max : 0;
   };
-  /** Көп филиал: ұсыныстың «тек осы филиалдарда» тізімінде тек осы мекеменің белсенді филиалдары қалады; бос болса — барлық филиал (null) */
-  const ownBranches = async (venueId: string, ids: string[] | null) => {
-    if (!ids?.length) return null;
+  /** Көп филиал: null — барлық филиал; массив берілсе кемі 1 белсенді өз филиалы болуы керек (бос массив null-ге айналмайды, AUD-034) */
+  const ownBranches = async (venueId: string, ids: string[] | null): Promise<string[] | null | "empty"> => {
+    if (ids === null) return null;
+    if (!ids.length) return "empty";
     const ok = (await db.select({ id: branches.id }).from(branches).where(and(eq(branches.venueId, venueId), eq(branches.active, true), inArray(branches.id, ids)))).map((x) => x.id);
-    return ok.length ? ok : null;
+    return ok.length ? ok : "empty";
   };
   const slugOf = (t: string) => {
     const map: Record<string, string> = { а: "a", ә: "a", б: "b", в: "v", г: "g", ғ: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "i", к: "k", қ: "q", л: "l", м: "m", н: "n", ң: "n", о: "o", ө: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ұ: "u", ү: "u", ф: "f", х: "h", һ: "h", ц: "c", ч: "ch", ш: "sh", щ: "sh", ъ: "", ы: "y", і: "i", ь: "", э: "e", ю: "yu", я: "ya" };
@@ -500,9 +542,11 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     // Пакет атауы — бренд, аударылмайды (Патша, 2026-11-25): орысшасы міндетті емес, жоқ болса клиент орысша да осы атауды көреді
     if (d.publish && ((d.bonus && !d.bonusRu) || (d.perk && !d.perkRu))) return c.json({ ok: false, error: "extras_ru_required" }, 400);
     if (d.rules.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
+    const brs = await ownBranches(venueId, d.rules.branches);
+    if (brs === "empty") return c.json({ ok: false, error: "branch_required" }, 400);
     const [v] = await db.select().from(venues).where(eq(venues.id, venueId)).limit(1);
     const [o] = await db.insert(offers).values({ venueId, slug: slugOf(d.title), title: `${d.title} · ${sizes[0].units} дана`, titleRu: d.titleRu ?? null, titleEn: d.titleEn || null, kind: v.kind, unitName: "дана", units: sizes[0].units, price: sizes[0].price,
-      regularUnitPrice: d.regularUnitPrice, validDays: d.validDays, sizes: sizes.length > 1 ? sizes : null, details: { about: d.about, aboutRu: d.aboutRu ?? null, ...extraDetails(d) }, photos: d.photos, category: d.category || null, rules: { carry: true, extend: true, ...d.rules, branches: await ownBranches(venueId, d.rules.branches) },
+      regularUnitPrice: d.regularUnitPrice, validDays: d.validDays, sizes: sizes.length > 1 ? sizes : null, details: { about: d.about, aboutRu: d.aboutRu ?? null, ...extraDetails(d) }, photos: d.photos, category: d.category || null, rules: { carry: true, extend: true, ...d.rules, branches: brs },
       status: d.publish ? await statusAfterPublish() : "draft" }).returning();
     if (o.status === "review") await notify?.adminModeration(o.id);
     return c.json({ ok: true, offer: { id: o.id, status: o.status } });
@@ -530,17 +574,27 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     // Бос сағат шегі әрқашан (жарияланған ұсыныста да): бағасы сақталған көлемдермен тексеріледі
     { const real = keepSizes ? ((cur.sizes as { units: number; price: number }[] | null) ?? [{ units: cur.units, price: cur.price }]) : sizes;
       const max = d.publish || !draft ? await bigOffPeak(real, keepSizes ? cur.regularUnitPrice : d.regularUnitPrice, d.rules.offPeak) : 0; if (max) return c.json({ ok: false, error: "big_off_peak", max }, 409); }
+    const cd = (cur.details ?? {}) as { aboutRu?: string; composition?: string; compositionRu?: string; excludes?: string; excludesRu?: string; bonus?: string; bonusRu?: string; perk?: string; perkRu?: string };
+    const compVal = d.composition !== undefined ? d.composition : cd.composition;
+    const compRuVal = d.compositionRu !== undefined ? d.compositionRu : cd.compositionRu;
+    const exclVal = d.excludes !== undefined ? d.excludes : cd.excludes;
+    const exclRuVal = d.excludesRu !== undefined ? d.excludesRu : cd.excludesRu;
+    const bonusVal = d.bonus !== undefined ? d.bonus : cd.bonus;
+    const bonusRuVal = d.bonusRu !== undefined ? d.bonusRu : cd.bonusRu;
+    const perkVal = d.perk !== undefined ? d.perk : cd.perk;
+    const perkRuVal = d.perkRu !== undefined ? d.perkRu : cd.perkRu;
     if (d.publish && draft && !(d.titleRu ?? cur.titleRu)) return c.json({ ok: false, error: "title_ru_required" }, 400);
-    if (d.publish && draft && d.about && !(d.aboutRu ?? (cur.details as { aboutRu?: string } | null)?.aboutRu)) return c.json({ ok: false, error: "about_ru_required" }, 400);
-    if (d.composition && !(d.compositionRu ?? (cur.details as { compositionRu?: string } | null)?.compositionRu) && (d.publish || !draft)) return c.json({ ok: false, error: "composition_ru_required" }, 400);
-    if (d.excludes && !(d.excludesRu ?? (cur.details as { excludesRu?: string } | null)?.excludesRu) && (d.publish || !draft)) return c.json({ ok: false, error: "excludes_ru_required" }, 400);
-    { const cd = (cur.details ?? {}) as { bonusRu?: string; perkRu?: string };
-      if ((d.publish || !draft) && ((d.bonus && !(d.bonusRu ?? cd.bonusRu)) || (d.perk && !(d.perkRu ?? cd.perkRu)))) return c.json({ ok: false, error: "extras_ru_required" }, 400); }
+    if (d.publish && draft && d.about && !(d.aboutRu ?? cd.aboutRu)) return c.json({ ok: false, error: "about_ru_required" }, 400);
+    if ((d.publish || !draft) && compVal && !compRuVal) return c.json({ ok: false, error: "composition_ru_required" }, 400);
+    if ((d.publish || !draft) && exclVal && !exclRuVal) return c.json({ ok: false, error: "excludes_ru_required" }, 400);
+    if ((d.publish || !draft) && ((bonusVal && !bonusRuVal) || (perkVal && !perkRuVal))) return c.json({ ok: false, error: "extras_ru_required" }, 400);
     if (d.rules.saleUntil && d.rules.saleUntil !== (cur.rules as { saleUntil?: string } | null)?.saleUntil && d.rules.saleUntil < new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" })) return c.json({ ok: false, error: "sale_until_past" }, 400);
+    const brs = await ownBranches(venueId, d.rules.branches);
+    if (brs === "empty") return c.json({ ok: false, error: "branch_required" }, 400);
     const next = d.publish && draft ? await statusAfterPublish() : cur.status;
     const unitName = cur.unitName || "дана";
     await db.update(offers).set({ title: `${d.title} · ${(keepSizes ? cur.units : sizes[0].units)} ${unitName}`, titleRu: d.titleRu ?? cur.titleRu, titleEn: d.titleEn === undefined ? cur.titleEn : d.titleEn || null, validDays: d.validDays, details: { ...(cur.details as object ?? {}), about: d.about, ...(d.aboutRu !== undefined ? { aboutRu: d.aboutRu } : {}), ...extraDetails(d) },
-      category: d.category === undefined ? cur.category : d.category || null, rules: { ...keptRules(cur.rules), ...d.rules, branches: await ownBranches(venueId, d.rules.branches) }, photos: d.photos, regularUnitPrice: keepSizes ? cur.regularUnitPrice : d.regularUnitPrice,
+      category: d.category === undefined ? cur.category : d.category || null, rules: { ...keptRules(cur.rules), ...d.rules, branches: brs }, photos: d.photos, regularUnitPrice: keepSizes ? cur.regularUnitPrice : d.regularUnitPrice,
       ...(keepSizes ? {} : { units: sizes[0].units, price: sizes[0].price, sizes: sizes.length > 1 ? sizes : null }),
       ...(d.publish && draft ? { status: next, reviewNote: null } : {}) }).where(eq(offers.id, cur.id)); // түзетіп қайта жіберсе — ескерту өшеді
     if (d.publish && draft && next === "review") await notify?.adminModeration(cur.id);
@@ -654,12 +708,21 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const venueId = c.req.param("venueId");
     if (!(await guard(c, venueId, ["owner", "manager"]))) return deny(c);
     const list = await db.select().from(branches).where(and(eq(branches.venueId, venueId), eq(branches.active, true))).orderBy(asc(branches.createdAt));
-    const today = await uses(venueId, DAY);
+    const todayRows = (await db.execute(sql`
+      select branch_id, count(*)::int as n from (
+        select r.branch_id from app.redemptions r join app.branches b on b.id = r.branch_id
+         where b.venue_id = ${venueId} and r.cancelled_at is null and r.created_at >= ${DAY}
+        union all
+        select od.branch_id from app.orders od join app.branches b on b.id = od.branch_id
+         where b.venue_id = ${venueId} and od.status in ('done','missed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${DAY}
+      ) u group by 1`)).rows as { branch_id: string; n: number }[];
+    const todayByBr = new Map(todayRows.map((x) => [x.branch_id, x.n]));
+    const todayTotal = todayRows.reduce((a, x) => a + x.n, 0);
     const staffN = (await db.execute(sql`select branch_id, count(*)::int as n from app.venue_staff where venue_id = ${venueId} and role = 'cashier' and status = 'active' group by 1`)).rows as { branch_id: string | null; n: number }[];
     const allCashiers = staffN.filter((x) => !x.branch_id).reduce((a, x) => a + x.n, 0);
-    return c.json({ ok: true, today: today.filter((u) => !u.cancelled_at).length, branches: list.map((b) => ({
+    return c.json({ ok: true, today: todayTotal, branches: list.map((b) => ({
       id: b.id, address: b.address, lat: b.lat, lng: b.lng, is247: b.is247, hours: b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil, closedReason: b.closedReason, slotCapacity: b.slotCapacity, status: branchStatus(b),
-      today: today.filter((u) => u.branch_id === b.id && !u.cancelled_at).length, cashiers: (staffN.find((x) => x.branch_id === b.id)?.n ?? 0) + allCashiers })) });
+      today: todayByBr.get(b.id) ?? 0, cashiers: (staffN.find((x) => x.branch_id === b.id)?.n ?? 0) + allCashiers })) });
   });
   r.post("/venue/:venueId/branches", async (c) => {
     const venueId = c.req.param("venueId");
@@ -707,11 +770,11 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const br = await branchOf(venueId, c.req.param("id")); if (!br) return c.json({ ok: false, error: "not_found" }, 404);
     const n = (await db.execute(sql`select count(*)::int as n from app.branches where venue_id = ${venueId} and active`)).rows[0] as { n: number };
     if (n.n <= 1) return c.json({ ok: false, error: "last_branch" }, 409);
-    // Осы филиалға ғана байланған белсенді ұсыныс бар ма (A нұсқасы, #32.3)
+    // Осы филиалға ғана байланған белсенді / тоқтатылған / тексерудегі ұсыныс бар ма (A нұсқасы, #32.3, AUD-034)
     const activeIds = new Set(((await db.execute(sql`select id from app.branches where venue_id = ${venueId} and active and id <> ${br.id}`)).rows as { id: string }[]).map((r) => r.id));
     const vOffers = (await db.execute(sql`select id, title, status, rules from app.offers where venue_id = ${venueId}`)).rows as { id: string; title: string; status: string; rules: unknown }[];
     const exclusive = vOffers.filter((o) => {
-      if (o.status !== "active") return false;
+      if (!["active", "paused", "review"].includes(o.status)) return false;
       const bs = (o.rules as { branches?: string[] | null } | null)?.branches;
       return Array.isArray(bs) && bs.includes(br.id) && !bs.some((id) => activeIds.has(id));
     });
@@ -795,17 +858,28 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const venueId = c.req.param("venueId");
     if (!(await guard(c, venueId, ["owner"]))) return deny(c);
     const period = c.req.query("period") === "month" ? "month" : c.req.query("period") === "all" ? "all" : "week";
-    const rows = (await uses(venueId, period === "all" ? sql`${DAY} - interval '365 days'` : sql`${DAY} - interval '29 days'`, null, 20000)).filter((u) => !u.cancelled_at);
     const dayKey = (d: Date) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" });
-    const byDay = new Map<string, { count: number; amount: number }>();
-    for (const u of rows) { const k = dayKey(u.at); const d = byDay.get(k) ?? { count: 0, amount: 0 }; d.count++; d.amount += payout(u); byDay.set(k, d); }
+    const since = period === "all" ? sql`${DAY} - interval '365 days'` : sql`${DAY} - interval '29 days'`;
+    const dayAgg = (await db.execute(sql`
+      select to_char(at at time zone 'Asia/Almaty', 'YYYY-MM-DD') as day, count(*)::int as count, coalesce(sum(round(amount * (100 - fee_pct) / 100.0)), 0)::int as amount
+      from (
+        select r.created_at as at, r.amount::int as amount, r.fee_pct::int as fee_pct
+          from app.redemptions r join app.branches b on b.id = r.branch_id
+         where b.venue_id = ${venueId} and r.cancelled_at is null and r.created_at >= ${since}
+        union all
+        select coalesce(od.done_at, od.scheduled_at, od.created_at) as at, od.amount::int as amount, od.fee_pct::int as fee_pct
+          from app.orders od join app.branches b on b.id = od.branch_id
+         where b.venue_id = ${venueId} and od.status in ('done','missed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${since}
+      ) u group by 1`)).rows as { day: string; count: number; amount: number }[];
+    const byDay = new Map<string, { count: number; amount: number }>(dayAgg.map((x) => [x.day, { count: x.count, amount: x.amount }]));
     const now = Date.now();
     let bars: { label: string; amount: number }[];
     if (period === "week") bars = Array.from({ length: 7 }, (_, i) => { const d = new Date(now - (6 - i) * 86400_000); return { label: d.toLocaleDateString("sv-SE", { timeZone: "Asia/Almaty" }), amount: byDay.get(dayKey(d))?.amount ?? 0 }; });
     else if (period === "month") bars = Array.from({ length: 4 }, (_, i) => { let s = 0; for (let k = 0; k < 7; k++) s += byDay.get(dayKey(new Date(now - ((3 - i) * 7 + (6 - k)) * 86400_000)))?.amount ?? 0; return { label: `${i + 1}-апта`, amount: s }; });
     else { const m = new Map<string, number>(); for (const [k, v] of byDay) m.set(k.slice(0, 7), (m.get(k.slice(0, 7)) ?? 0) + v.amount);
       const [cy, cm] = dayKey(new Date()).split("-").map(Number);
-      bars = Array.from({ length: 6 }, (_, i) => { const k = new Date(Date.UTC(cy, cm - 1 - (5 - i), 15)).toISOString().slice(0, 7); return { label: k, amount: m.get(k) ?? 0 }; }); }
+      // AUD-030: period=all соңғы 12 айды толық көрсетеді (бұрын 6 ай ғана қосылатын)
+      bars = Array.from({ length: 12 }, (_, i) => { const k = new Date(Date.UTC(cy, cm - 1 - (11 - i), 15)).toISOString().slice(0, 7); return { label: k, amount: m.get(k) ?? 0 }; }); }
     // Күн күйі — нақты аударым тіркелгенде ғана «Аударылды» (бұрын бәрі қатаң «Түсті» еді — мекемені адастыратын)
     const pays = await payoutsOf(db, venueId, 200);
     // Бірнеше алушы (франшиза): күн «аударылды» — филиалы бар әр алушыға сол күн аударылғанда ғана
@@ -818,9 +892,10 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     // Өткен кезең (салыстыру үшін): апта — алдыңғы 7 күн, ай — алдыңғы 28 күн (графиктегі 4 аптамен бірдей ұзындық)
     const len = period === "week" ? 7 : 28, day0 = almatyDayStart();
     const prev = period === "all" ? null : await accrued(db, venueId, new Date(day0 - (2 * len - 1) * 86400_000), new Date(day0 - (len - 1) * 86400_000));
-    const total = bars.reduce((s, b) => s + b.amount, 0);
+    const money = await balance(db, venueId);
+    const total = period === "all" ? money.earned : bars.reduce((s, b) => s + b.amount, 0);
     return c.json({ ok: true, report: { today: byDay.get(dayKey(new Date()))?.amount ?? 0, total, prevTotal: prev, bars, days, feePct: feeFor(db, venueId, cfg.MEDEO_FEE_PCT),
-      testMode: cfg.PAYMENTS_MODE === "test", money: await balance(db, venueId), payouts: pays.slice(0, 5), payees } });
+      testMode: cfg.PAYMENTS_MODE === "test", money, payouts: pays.slice(0, 5), payees } });
   });
 
   // ── 09б · Талдау (тек иесі, Патша 2026-11-23): «Medeo маған не берді» — клиенттер, алдын ала ақша, ұсыныстар, жүктеме ──
@@ -878,7 +953,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const venueId = c.req.param("venueId");
     const me = await guard(c, venueId, ["owner", "manager"]); if (!me) return deny(c);
     const days = Math.min(92, Math.max(1, Number(c.req.query("days") ?? 30)));
-    const rows = await uses(venueId, sql`${DAY} - (${days - 1} * interval '1 day')`, me.branchId ?? c.req.query("branch") ?? null, 20000);
+    const rawBranch = c.req.query("branch");
+    if (!me.branchId && rawBranch && !isUuid(rawBranch)) return c.json({ ok: false, error: "bad_request" }, 400);
+    const rows = await uses(venueId, sql`${DAY} - (${days - 1} * interval '1 day')`, me.branchId ?? (rawBranch || null), 20000);
     // Мәтін = + - @ (не таб/CR) белгісінен басталса, Excel оны формула ретінде орындайды (CSV injection) — алдына ' қоямыз. Сандар өзгермейді.
     const esc = (v: unknown) => { let t = v == null ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",;\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const at = (d: Date) => new Date(d).toLocaleString("sv-SE", { timeZone: "Asia/Almaty" }).slice(0, 16);
@@ -913,7 +990,7 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const len = period === "week" ? 7 : period === "month" ? 30 : 365;
     const from = sql`${DAY} - (${len - 1} * interval '1 day')`, prevFrom = sql`${DAY} - (${2 * len - 1} * interval '1 day')`;
     const fee = feeFor(db, venueId, cfg.MEDEO_FEE_PCT);
-    const sold = sql.raw(`p.status <> 'pending_payment' and p.source <> 'carry' and p.price_paid > 0`);
+    const sold = sql.raw(`p.status not in ('pending_payment','refunded') and p.source <> 'carry' and p.price_paid > 0`);
     const left = leftValueSql("p");
     const one = async <T>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows[0] as T;
     const all = async <T>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
@@ -955,8 +1032,9 @@ export function venueRoutes(cfg: Config, db: Db, notify?: Notifier) {
         coalesce(sum(p.units_total) filter (where ${sold}), 0)::int as units_sold,
         coalesce(sum(p.units_total - p.units_left) filter (where ${sold}), 0)::int as units_used,
         count(distinct p.user_id) filter (where ${sold})::int as buyers,
-        (select count(*) from (select p2.user_id from app.packs p2 where p2.offer_id = o.id and p2.status <> 'pending_payment' and p2.source <> 'carry' and p2.price_paid > 0 group by p2.user_id having count(*) >= 2) q)::int as repeaters,
-        (select count(*) from app.redemptions r join app.packs p3 on p3.id = r.pack_id where p3.offer_id = o.id and r.cancelled_at is null and r.created_at >= ${from})::int as uses
+        (select count(*) from (select p2.user_id from app.packs p2 where p2.offer_id = o.id and p2.status not in ('pending_payment','refunded') and p2.source <> 'carry' and p2.price_paid > 0 group by p2.user_id having count(*) >= 2) q)::int as repeaters,
+        ((select count(*) from app.redemptions r join app.packs p3 on p3.id = r.pack_id where p3.offer_id = o.id and r.cancelled_at is null and r.created_at >= ${from})
+         + (select count(*) from app.orders od join app.packs p4 on p4.id = od.pack_id where p4.offer_id = o.id and od.status in ('done','missed') and coalesce(od.done_at, od.scheduled_at, od.created_at) >= ${from}))::int as uses
       from app.offers o left join app.packs p on p.offer_id = o.id
       where o.venue_id = ${venueId} and o.status in ('active','paused','ended')
       group by o.id, o.title, o.title_ru order by prepaid desc, packs desc limit 30`);

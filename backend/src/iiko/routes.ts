@@ -10,6 +10,7 @@ import type { Db } from "../db/client.js";
 import { branches, iikoOrders, offers, venueIiko, venueStaff } from "../db/schema.js";
 import type { Notifier } from "../notify.js";
 import { safeEqual, signKey } from "../secret.js";
+import { isUuid } from "../validate.js";
 import { IikoRejected, IikoTemporary, iikoClient, paymentTypeProblem, sealKey } from "./client.js";
 import { clientFor, iikoEnabled, iikoWebhook, kickIiko, newWebhookToken, resealVenueKey } from "./index.js";
 
@@ -27,6 +28,7 @@ const Settings = z.object({
 export function iikoRoutes(cfg: Config, db: Db, opts: { fetch?: typeof fetch; notify?: Notifier } = {}) {
   const r = new Hono<Env>();
   const owner = async (c: Context<Env>, venueId: string) => {
+    if (!isUuid(venueId)) return false;
     const [me] = await db.select({ role: venueStaff.role, status: venueStaff.status }).from(venueStaff).where(and(eq(venueStaff.userId, c.get("user").id), eq(venueStaff.venueId, venueId))).limit(1);
     return me?.status === "active" && me.role === "owner";
   };

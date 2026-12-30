@@ -18,6 +18,8 @@ export type AppConfig = {
   support: { telegram: string };
   /** Қосымша мүмкіндіктер (ескі серверде жоқ) — lib/features.tsx */
   features?: Partial<Features>;
+  /** Шағымға мекеме жауап беру мерзімі (сағат; әдепкі 24) */
+  complaintHours?: number;
 };
 
 const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
@@ -30,7 +32,7 @@ export async function primeAppConfig(): Promise<void> {
   try {
     const parsed = JSON.parse(raw) as Partial<AppConfig>;
     if (parsed && parsed.auth && parsed.storeUrls && parsed.support) {
-      cachedCfg = { updateRequired: false, storeUrls: parsed.storeUrls, auth: parsed.auth, support: parsed.support };
+      cachedCfg = { updateRequired: false, storeUrls: parsed.storeUrls, auth: parsed.auth, support: parsed.support, ...(typeof parsed.complaintHours === 'number' ? { complaintHours: parsed.complaintHours } : null) };
     }
   } catch { /* бұзылған жазба — серверден алынады */ }
 }
@@ -41,7 +43,7 @@ export function useAppConfig() {
     placeholderData: () => cachedCfg,
     queryFn: async () => {
       const r = await api.get<AppConfig>(`/v1/app/config?platform=${platform}&version=${encodeURIComponent(APP_VERSION)}`, { auth: false });
-      const snap = { storeUrls: r.storeUrls, auth: r.auth, support: r.support };
+      const snap = { storeUrls: r.storeUrls, auth: r.auth, support: r.support, ...(typeof r.complaintHours === 'number' ? { complaintHours: r.complaintHours } : null) };
       cachedCfg = { updateRequired: false, ...snap };
       void prefs.set('authCfg', JSON.stringify(snap));
       return r;

@@ -37,7 +37,7 @@ export type Pack = {
   /** Бос сағатпен алынған пакет: тек осы терезеде, тек жоспармен (сатып алғандағы шарт) */ offPeak?: OffPeak | null;
   /** Пакеттің өз ұсыныс/мекеме дерегі (паузадағы не жабылған ұсыныстар үшін) */ offer?: PackOfferMeta;
 };
-export type PackEvent = { id: string; type: string; units: number; at: string; price: number | null; days: number | null; orderNo: number | null; scheduledAt: string | null; via: string | null };
+export type PackEvent = { id: string; type: string; units: number; at: string; price: number | null; days: number | null; orderNo: number | null; scheduledAt: string | null; via: string | null; ref?: string | null; redemptionId?: string | null; orderId?: string | null };
 export type Order = {
   id: string; no: number; type: 'now' | 'plan'; packId: string; branchId: string; scheduledAt: string | null; code: string; courier: boolean;
   status: 'sent' | 'accepted' | 'ready' | 'done' | 'missed' | 'cancelled' | 'failed'; createdAt: string;
@@ -45,7 +45,7 @@ export type Order = {
   /** Мекеме жоспарланған уақытты жауып тастады: 2 сағат ережесінсіз тегін ауыстыруға не бас тартуға болады */ closed?: boolean;
 };
 export type HistoryItem = { id: string; type: 'qr' | 'order'; at: string; units: number; title: string; venue: string; kind: string; address: string; saved: number; cancelled: boolean; receiptNo: string | null; packId?: string; offerSlug?: string };
-export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; orderOpen?: boolean; durationMin?: number; kind: string; until: string | null; today: string | null; hours: unknown;
+export type Branch = { id: string; address: string; lat: number | null; lng: number | null; phone: string | null; open: boolean; orderOpen?: boolean; venueClosed?: boolean; durationMin?: number; kind: string; until: string | null; reason?: string | null; today: string | null; hours: unknown;
   /** Жоспарлауға: мереке күндері, уақытша жабық болса — қашанға дейін, орын қалмаған уақыттар (ISO) */ holidays?: Holiday[] | null; closedUntil?: string | null; busy?: string[] | null };
 
 export const SOON_DAYS = 3;

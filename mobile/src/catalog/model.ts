@@ -10,7 +10,7 @@
 //   Сервердегі /v1/catalog/search пакет атауы мен кілт сөздерді іздемейді — сондықтан клиентте (каталог шағын, пилотқа жеткілікті).
 import { byLang, content, currentLang, decimal, plural, pluralEn, translate, type Lang } from '@/i18n';
 import { cityKey } from '@/onboarding/cities';
-import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, PRODUCTS, UNIT_EN, UNIT_RU, WEEKDAY_EN } from './dict';
+import { DOW_KK, DOW_RU, KIND_WORDS, LETTERS, LOC_DIGIT, LOC_TENS, MON_S_EN, MON_S_KK, MON_S_RU, PRODUCTS, UNIT_EN, UNIT_RU, WEEKDAY_EN } from './dict';
 import type { Catalog, Day, Hours, Kind, OfferDetails, Seg, SrvBranch, SrvOffer, SrvVenue } from './types';
 
 export type LatLng = { lat: number; lng: number };
@@ -113,6 +113,8 @@ function nearestIn(list: SrvBranch[], here: LatLng | null): { branch: SrvBranch 
 // Жұмыс уақыты — Алматы уақытымен (UTC+5, packs/time.ts пен backend hours.ts-пен бірдей).
 const KZ_MS = 300 * 60_000;
 const pad2 = (n: number) => String(n).padStart(2, '0');
+const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isHm = (t: unknown): t is string => typeof t === 'string' && HM_RE.test(t);
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const inRange = (min: number, open: string, close: string) => { const a = toMin(open), b = toMin(close); return b > a ? min >= a && min < b : min >= a || min < b; };
 export function almaty(now: Date) {
@@ -128,7 +130,7 @@ const isBranch = (x: SrvBranch | Hours): x is SrvBranch => Boolean(x && typeof x
 export const isOfferSaleExpired = (o: Pick<SrvOffer, 'saleUntil'>, now = new Date()) => Boolean(o.saleUntil && o.saleUntil < almaty(now).date);
 export const isOfferSoldOut = (o: Pick<SrvOffer, 'limit'>) => o.limit?.monthly != null && (o.limit.left ?? 0) <= 0;
 
-export type BranchOpenStatus = { open: boolean | null; reason?: 'closed_until' | 'holiday' | '247' | 'schedule'; until?: string | null; closes?: string | null };
+export type BranchOpenStatus = { open: boolean | null; reason?: 'closed_until' | 'holiday' | '247' | 'schedule' | 'unknown'; until?: string | null; closes?: string | null };
 export function branchOpenStatus(b: SrvBranch, now = new Date()): BranchOpenStatus {
   if (b.closedUntil && new Date(b.closedUntil).getTime() > now.getTime()) {
     return { open: false, reason: 'closed_until', until: b.closedUntil };
@@ -137,32 +139,32 @@ export function branchOpenStatus(b: SrvBranch, now = new Date()): BranchOpenStat
   const yDate = almaty(new Date(now.getTime() - 86_400_000)).date;
   const hols = Array.isArray(b.holidays) ? b.holidays : [];
   const yHol = hols.find((x) => x.from <= yDate && yDate <= x.to);
-  if (yHol && !yHol.closed && yHol.open && yHol.close && toMin(yHol.close) <= toMin(yHol.open) && p.min < toMin(yHol.close)) {
+  if (yHol && !yHol.closed && isHm(yHol.open) && isHm(yHol.close) && toMin(yHol.close) <= toMin(yHol.open) && p.min < toMin(yHol.close)) {
     return { open: true, reason: 'holiday', closes: yHol.close };
   }
   const tHol = hols.find((x) => x.from <= p.date && p.date <= x.to);
   if (tHol) {
-    if (tHol.closed || !tHol.open || !tHol.close) return { open: false, reason: 'holiday' };
+    if (tHol.closed || !isHm(tHol.open) || !isHm(tHol.close)) return { open: false, reason: 'holiday' };
     const open = inRange(p.min, tHol.open, tHol.close) && !(toMin(tHol.close) <= toMin(tHol.open) && p.min < toMin(tHol.close));
     return { open, reason: 'holiday', closes: open ? tHol.close : null };
   }
   if (b.is247) return { open: true, reason: '247', closes: null };
   const h = b.hours;
-  if (!h) return { open: null };
+  if (!h) return { open: false, reason: 'unknown' };
   if (Array.isArray(h.days) && h.days.length === 7) {
     const d: Day = h.days[p.dow], y: Day = h.days[(p.dow + 6) % 7];
-    if (!yHol && y.on && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return { open: true, reason: 'schedule', closes: y.close };
-    const open = d.on && inRange(p.min, d.open, d.close) && !(toMin(d.close) <= toMin(d.open) && p.min < toMin(d.close));
+    if (!yHol && y?.on && isHm(y.open) && isHm(y.close) && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return { open: true, reason: 'schedule', closes: y.close };
+    const open = Boolean(d?.on && isHm(d.open) && isHm(d.close)) && inRange(p.min, d.open, d.close) && !(toMin(d.close) <= toMin(d.open) && p.min < toMin(d.close));
     return { open, reason: 'schedule', closes: open ? d.close : null };
   }
-  if (Array.isArray(h.daily) && h.daily.length === 2 && h.daily[0] && h.daily[1]) {
+  if (Array.isArray(h.daily) && h.daily.length === 2 && isHm(h.daily[0]) && isHm(h.daily[1])) {
     if (!yHol && toMin(h.daily[1]) <= toMin(h.daily[0]) && p.min < toMin(h.daily[1])) {
       return { open: true, reason: 'schedule', closes: h.daily[1] };
     }
     const open = inRange(p.min, h.daily[0], h.daily[1]) && !(toMin(h.daily[1]) <= toMin(h.daily[0]) && p.min < toMin(h.daily[1]));
     return { open, reason: 'schedule', closes: open ? h.daily[1] : null };
   }
-  return { open: null };
+  return { open: false, reason: 'unknown' };
 }
 
 export function isOpen(target: SrvBranch | Hours, now = new Date()): boolean | null {
@@ -172,10 +174,10 @@ export function isOpen(target: SrvBranch | Hours, now = new Date()): boolean | n
   const p = almaty(now);
   if (Array.isArray(h.days) && h.days.length === 7) {
     const d: Day = h.days[p.dow], y: Day = h.days[(p.dow + 6) % 7];
-    if (y.on && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return true;
-    return d.on && inRange(p.min, d.open, d.close) && !(toMin(d.close) <= toMin(d.open) && p.min < toMin(d.close));
+    if (y?.on && isHm(y.open) && isHm(y.close) && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return true;
+    return Boolean(d?.on && isHm(d.open) && isHm(d.close)) && inRange(p.min, d.open, d.close) && !(toMin(d.close) <= toMin(d.open) && p.min < toMin(d.close));
   }
-  if (Array.isArray(h.daily)) return inRange(p.min, h.daily[0], h.daily[1]);
+  if (Array.isArray(h.daily) && h.daily.length === 2 && isHm(h.daily[0]) && isHm(h.daily[1])) return inRange(p.min, h.daily[0], h.daily[1]);
   return null;
 }
 
@@ -306,7 +308,7 @@ export function nextOpen(target: SrvBranch | Hours, now = new Date()): { inDays:
     const dp = k === 0 ? p : almaty(new Date(now.getTime() + k * 86_400_000));
     const hol = hols.find((x) => x.from <= dp.date && dp.date <= x.to);
     if (hol) {
-      if (hol.closed || !hol.open || !hol.close) continue;
+      if (hol.closed || !isHm(hol.open) || !isHm(hol.close)) continue;
       if (k === 0 && toMin(hol.open) <= p.min) continue;
       return { inDays: k, dow: dp.dow, time: hol.open };
     }
@@ -314,10 +316,10 @@ export function nextOpen(target: SrvBranch | Hours, now = new Date()): { inDays:
     if (!h) return null;
     if (Array.isArray(h.days) && h.days.length === 7) {
       const d = h.days[dp.dow];
-      if (!d.on || (k === 0 && toMin(d.open) <= p.min)) continue;
+      if (!d?.on || !isHm(d.open) || !isHm(d.close) || (k === 0 && toMin(d.open) <= p.min)) continue;
       return { inDays: k, dow: dp.dow, time: d.open };
     }
-    if (Array.isArray(h.daily)) {
+    if (Array.isArray(h.daily) && h.daily.length === 2 && isHm(h.daily[0]) && isHm(h.daily[1])) {
       if (k === 0 && toMin(h.daily[0]) <= p.min) continue;
       return { inDays: k, dow: dp.dow, time: h.daily[0] };
     }
@@ -340,10 +342,10 @@ export function closesAt(target: SrvBranch | Hours, now = new Date()): string | 
   const p = almaty(now);
   if (Array.isArray(h.days) && h.days.length === 7) {
     const d: Day = h.days[p.dow], y: Day = h.days[(p.dow + 6) % 7];
-    if (y.on && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return y.close;
-    return d.close;
+    if (y?.on && isHm(y.open) && isHm(y.close) && toMin(y.close) <= toMin(y.open) && p.min < toMin(y.close)) return y.close;
+    return isHm(d?.close) ? d.close : null;
   }
-  if (Array.isArray(h.daily)) return h.daily[1];
+  if (Array.isArray(h.daily) && h.daily.length === 2 && isHm(h.daily[1])) return h.daily[1];
   return null;
 }
 // Барыс септігі жатыстан: -да → -ға, -де → -ге, -та → -қа, -те → -ке (22:00-ге, 10:00-ға, 14:40-қа)
@@ -355,6 +357,24 @@ export function timeUntilText(time: string, lang: Lang): string {
 /** «10:00-да ашылады» / «откроется в 10:00» / «opens at 10:00» (дұрыс қазақ жатыс септігі) */
 export function timeOpenText(time: string, lang: Lang): string {
   return byLang(lang, { kk: `${time}-${locSuffix(time)} ашылады`, ru: `откроется в ${time}`, en: `opens at ${time}` });
+}
+/** Сервердің until мәнін («10:00» не «2026-12-29 10:00») үш тілде адам оқитын түрге келтіреді */
+export function formatClosedUntil(until: string, lang: Lang): string {
+  if (isHm(until)) return timeOpenText(until, lang);
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(until);
+  if (m) {
+    const mon = Math.max(0, Math.min(11, Number(m[2]) - 1));
+    const day = Number(m[3]);
+    const hm = m[4];
+    if (isHm(hm)) {
+      return byLang(lang, {
+        kk: `${day} ${MON_S_KK[mon]}, ${timeUntilText(hm, 'kk')}`,
+        ru: `до ${day} ${MON_S_RU[mon]}, ${hm}`,
+        en: `until ${MON_S_EN[mon]} ${day}, ${hm}`,
+      });
+    }
+  }
+  return translate(lang, '{0} дейін', [until]);
 }
 /** Duet 2 · 05 v2-a «Орын»: «бүгін 22:00-ге дейін» / «сегодня до 22:00» / «today until 22:00» / «24/7» */
 export function untilText(target: SrvBranch | Hours, lang: Lang, now = new Date()): string | null {

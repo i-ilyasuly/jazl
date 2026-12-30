@@ -97,7 +97,7 @@ describe('Duet 2 · 05 v2-a ұсыныс беті', () => {
     expect(statusLine(b({}), 'ru', night)).toEqual({ open: false, label: 'Закрыто,', rest: 'откроется завтра в 10:00' });
     expect(statusLine(b({}), 'en', night)).toEqual({ open: false, label: 'Closed,', rest: 'opens tomorrow at 10:00' });
     expect(statusLine(b({ closedUntil: '2026-12-17T12:00:00Z' }), 'ru', NOW)).toEqual({ open: false, label: 'Закрыто до 17:00', rest: null });
-    expect(statusLine(b({ hours: null }), 'kk', NOW)).toBeNull();
+    expect(statusLine(b({ hours: null }), 'kk', NOW)).toEqual({ open: false, label: 'Жабық', rest: null });
   });
 
   it('бірінші экрандағы екі дерек: мерзімі және 14 күндік қайтару; екіншісі толық ережені ашады', async () => {

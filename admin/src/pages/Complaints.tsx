@@ -1,7 +1,7 @@
 // Шағымдар кезегі (Figma 44:3): жаңа (мекеме жауабын күтуде) · қайта қарау (мекеме қайтармаған) · шешілген. Мерзімге дейінгі сағат.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useL } from "../i18n";
+import { reasonText, useL } from "../i18n";
 import { Adm } from "../adm";
 import { mask, num, useData, when } from "../data";
 import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../ui";
@@ -11,9 +11,10 @@ export default function Complaints() {
   const [tab, setTab] = useState("new");
   const q = useData(`complaints:${tab}:`, () => Adm.complaints(tab));
   const c = q.data?.counts;
+  const hrs = q.data?.complaintHours ?? 24;
   return (
     <>
-      <PageHead title={L("Шағым және пікір", "Жалобы и отзывы")} sub={L("Мекеме 24 сағатта жауап береді. Қайтармаса — Medeo қайта қарайды.", "Заведение отвечает за 24 часа. Если отказало — Medeo пересматривает.")} />
+      <PageHead title={L("Шағым және пікір", "Жалобы и отзывы")} sub={L(`Мекеме ${hrs} сағатта жауап береді. Қайтармаса — Medeo қайта қарайды.`, `Заведение отвечает за ${hrs} часов. Если отказало — Medeo пересматривает.`)} />
       <div className="card stats">
         <div><span className="t-label">{L("Жаңа", "Новые")}</span><span className={`t-num ${c?.new ? "cr" : ""}`}>{num(c?.new)}</span></div>
         <div><span className="t-label">{L("Қайта қарау", "На пересмотр")}</span><span className="t-num">{num(c?.review)}</span></div>
@@ -28,7 +29,7 @@ export default function Complaints() {
             <tbody>{d.complaints.map((x) => (
               <tr key={x.id} className="click" onClick={() => nav(`/complaints/${x.id}`)}>
                 <td className="t-mono">{x.no}</td>
-                <td><div className="t-strong">{x.reason}</div><div className="t-cap c3">{x.offer}</div></td>
+                <td><div className="t-strong">{reasonText(x.reason, L)}</div><div className="t-cap c3">{x.offer}</div></td>
                 <td className="hide-m">{mask(x.customer)}</td>
                 <td className="hide-m c2 t-s">{x.venue}</td>
                 <td className="num">{tab === "new" ? <Chip tone={x.hoursLeft <= 4 ? "red" : x.hoursLeft <= 12 ? "amber" : "blue"} dot>{x.hoursLeft > 0 ? L(`${x.hoursLeft} сағ`, `${x.hoursLeft} ч`) : L("өтті", "истёк")}</Chip> : <span className="c2 t-s">{when(x.at)}</span>}</td>

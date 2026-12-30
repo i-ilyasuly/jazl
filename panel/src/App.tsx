@@ -81,7 +81,7 @@ function Gate() {
   return (
     <>
       {sys?.kind === "offline" && <div className="banner red" style={{ position: "fixed", top: 12, left: "50%", transform: "translateX(-50%)", zIndex: 60 }}><WifiOff size={16} /><span className="t-s">{L("Желі жоқ. Қосылғанда дерек өзі жаңарады.", "Нет сети. Данные обновятся при подключении.")}</span></div>}
-      <Shell>
+      <Shell key={cur?.venue.id ?? urlVenue ?? "none"}>
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
             <Route path="/" element={<Home />} />

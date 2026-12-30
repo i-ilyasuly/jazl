@@ -11,6 +11,7 @@ import { CARRY_DAYS } from "../rebuy.js";
 import { leftValueSql } from "../value.js";
 import { pruneUnusedPackRating } from "../venueScore.js";
 import { complaints, offers, packEvents, packs, redemptions, venueStaff } from "../db/schema.js";
+import { onPackChanged } from "../bot/packCard.js";
 import { isUuid } from "../validate.js";
 
 const short = (f: string, l: string | null) => (l ? `${f} ${l.slice(0, 1)}.` : f);
@@ -83,7 +84,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
     }
     await notify?.complaint(out.id, s.complaintHours);
     await notify?.adminComplaint(out.id, s.complaintHours);
-    return c.json({ ok: true, complaint: { id: out.id, status: out.complaintStatus }, extended: out.extended, venuePaused: out.paused });
+    return c.json({ ok: true, complaint: { id: out.id, status: out.complaintStatus }, extended: out.extended, venuePaused: out.paused, complaintHours: s.complaintHours });
   });
 
   // Мекеме: шағымдар тізімі
@@ -99,7 +100,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
       from app.complaints c join app.users u on u.id = c.user_id join app.packs p on p.id = c.pack_id join app.offers o on o.id = p.offer_id
       left join app.redemptions r on r.id = c.redemption_id left join app.orders od on od.id = c.order_id where c.venue_id = ${venueId} order by (c.status = 'new') desc, c.created_at desc limit 100`)).rows as {
         id: string; status: string; text: string; reason: string | null; reply: string | null; created_at: Date; decided_at: Date | null; first_name: string; last_name: string | null; title: string; used_at: Date | null; used_units: number | null; unit_price: number }[];
-    return c.json({ ok: true, complaints: rows.map((x) => ({ id: x.id, status: x.status, text: x.text, reason: x.reason, reply: x.reply, at: x.created_at, decidedAt: x.decided_at,
+    return c.json({ ok: true, complaintHours: s.complaintHours, complaints: rows.map((x) => ({ id: x.id, status: x.status, text: x.text, reason: x.reason, reply: x.reply, at: x.created_at, decidedAt: x.decided_at,
       customer: short(x.first_name, x.last_name), offer: x.title.split(" · ")[0], usedAt: x.used_at, units: x.used_units ?? 1, amount: x.unit_price * (x.used_units ?? 1),
       dueAt: new Date(new Date(x.created_at).getTime() + s.complaintHours * 3600_000) })) });
   });
@@ -116,6 +117,7 @@ export function complaintRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const out = await decideComplaint(db, cid, b.data.action, b.data.reply, staff.id, venueId);
     if (out.status !== 200) return c.json({ ok: false, error: out.error }, out.status);
     await notify?.complaintDone(cid, out.returned);
+    if (out.returned > 0 && out.packId) void onPackChanged(out.packId);
     return c.json({ ok: true, returned: out.returned });
   });
 
@@ -165,19 +167,20 @@ export async function decideComplaint(db: Db, id: string, action: "refund" | "re
     if (action === "refund") {
       const pk = (await tx.execute(sql`select id, status, units_left, units_total, valid_until, renewed_to from app.packs where id = ${x.pack_id} for update`)).rows[0] as { id: string; status: string; units_left: number; units_total: number; valid_until: Date; renewed_to: string | null } | undefined;
       if (!pk) return { status: 404 as const, error: "not_found" };
+      if (pk.status === "refunding") return { status: 409 as const, error: "pack_refunding" };
       if (["refunded", "pending_payment", "gifted"].includes(pk.status) || pk.renewed_to != null) return { status: 409 as const, error: "pack_closed" };
       if (x.redemption_id) {
         const rd = (await tx.execute(sql`select id, units, cancelled_at from app.redemptions where id = ${x.redemption_id} for update`)).rows[0] as { id: string; units: number; cancelled_at: Date | null } | undefined;
         if (!rd || rd.cancelled_at) return { status: 409 as const, error: "no_redemption" };
         returned = rd.units;
         await tx.update(redemptions).set({ cancelledAt: new Date(), cancelledBy: by }).where(eq(redemptions.id, rd.id));
-        await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${by}::text, 'via', 'complaint')) where internal->>'redemptionId' = ${rd.id}`);
+        await tx.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Бас тартылды"'::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${by}::text, 'via', 'complaint')) where internal->>'redemptionId' = ${rd.id}`);
       } else if (x.order_id) {
         const od = (await tx.execute(sql`select id, status from app.orders where id = ${x.order_id} for update`)).rows[0] as { id: string; status: string } | undefined;
         if (!od || !["done", "missed"].includes(od.status)) return { status: 409 as const, error: "no_redemption" };
         returned = 1;
         await tx.execute(sql`update app.orders set status = 'failed' where id = ${od.id}`);
-        await tx.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${by}::text, 'via', 'complaint')) where internal->>'orderId' = ${od.id}`);
+        await tx.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Бас тартылды"'::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', '"cancelled"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','cancelled','at', now(), 'by', ${by}::text, 'via', 'complaint')) where internal->>'orderId' = ${od.id}`);
       } else {
         return { status: 409 as const, error: "no_redemption" };
       }
@@ -186,10 +189,10 @@ export async function decideComplaint(db: Db, id: string, action: "refund" | "re
           status = case when status in ('used','expired') or valid_until <= now() then 'active' else status end,
           valid_until = case when status = 'expired' or valid_until <= now() then greatest(valid_until, now()) + interval '7 days' else valid_until end
         where id = ${x.pack_id}`);
-      await tx.insert(packEvents).values({ packId: x.pack_id, type: "complaint_refund", unitsDelta: returned, meta: { complaintId: x.id, by: by, ...(x.order_id ? { orderId: x.order_id } : {}) } });
+      await tx.insert(packEvents).values({ packId: x.pack_id, type: "complaint_refund", unitsDelta: returned, meta: { complaintId: x.id, by: by, ...(x.redemption_id ? { redemptionId: x.redemption_id } : {}), ...(x.order_id ? { orderId: x.order_id } : {}) } });
       await pruneUnusedPackRating(tx, x.pack_id);
     }
     await tx.update(complaints).set({ status: action === "refund" ? "refunded" : "rejected", reply: reply || null, decidedBy: by, decidedAt: new Date() }).where(eq(complaints.id, x.id));
-    return { status: 200 as const, returned };
+    return { status: 200 as const, returned, packId: x.pack_id };
   });
 }

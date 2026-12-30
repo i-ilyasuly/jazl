@@ -104,6 +104,18 @@ it('оқиға тізімінде қазіргі алу бар болса, ол 
   expect(screen.getAllByTestId('scan-stamp', { includeHiddenElements: true })).toHaveLength(1);
 });
 
+it('AUD-022: жойылған/қайтарылған қолдану мөр күнін бұзбайды', async () => {
+  (mockEvents as unknown[]) = [
+    { type: 'redeem', units: -1, at: '2026-12-21T07:00:00Z', redemptionId: 'r1' },
+    { type: 'cancel', units: 1, at: '2026-12-21T07:05:00Z', redemptionId: 'r1' },
+    { type: 'redeem', units: -1, at: '2026-12-24T07:00:00Z', redemptionId: 'r2' },
+  ];
+  await show(vm(5, 3), out(3));
+  const row = within(screen.getByTestId('scan-stamps'));
+  expect(row.queryByText('21.12')).toBeNull();
+  expect(row.getAllByText(/^(24\.12|бүгін)$/).map((x) => x.props.children)).toEqual(['24.12', 'бүгін']);
+});
+
 it('6-дан көп бірлікте мөр орнына «6 / 10» мен жолақ', async () => {
   await show(vm(10, 6), out(6, 2));
   expect(screen.queryByTestId('scan-stamps')).toBeNull();

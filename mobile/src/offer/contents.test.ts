@@ -51,4 +51,8 @@ describe('«Пакетке не кіреді» мәтіні', () => {
     expect(own(old, 'coffee', 'ru').no).toEqual(['Сироп и добавки не входят']);
     expect(own(old, 'coffee', 'en').no).toEqual(['Syrup not included']);
   });
+
+  it('AUD-042: excludes ішіндегі регистрі бөлек қайталанулар алынып тасталады', () => {
+    expect(own({ excludes: 'Сироп кірмейді\nсироп кірмейді\nСИРОП КІРМЕЙДІ' }).no).toEqual(['Сироп кірмейді']);
+  });
 });

@@ -18,7 +18,7 @@ const HOLDS = sql`p.status <> 'refunded' and p.source <> 'carry' and p.created_a
 const SELLABLE = sql`f.status = 'active'
   and (f.rules->>'saleUntil' is null or (f.rules->>'saleUntil')::date >= (now() at time zone 'Asia/Almaty')::date)
   and (case when jsonb_typeof(f.rules->'monthlyLimit') = 'number' and (f.rules->>'monthlyLimit')::int > 0
-       then (select count(*) from app.packs p where p.offer_id = f.id and ${HOLDS}) < (f.rules->>'monthlyLimit')::int
+       then (select count(*) from app.packs p where p.offer_id = f.id and ${HOLDS}) + coalesce(case when v.demo and jsonb_typeof(f.details->'demo'->'month') = 'number' then (f.details->'demo'->>'month')::int end, 0) < (f.rules->>'monthlyLimit')::int
        else true end)`;
 const BRANCH_ALLOWED = sql`(case when jsonb_typeof(f.rules->'branches') = 'array' and jsonb_array_length(f.rules->'branches') > 0
   then ((f.rules->'branches') @> to_jsonb(b.id::text)
@@ -111,7 +111,7 @@ export function searchRoutes(db: Db) {
     const mapped = pins.map((p) => {
       const st = branchDisplayStatus({ hours: p.hours, is247: p.is_247, closedUntil: p.closed_until ? new Date(p.closed_until) : null, closedReason: p.closed_reason, holidays: p.holidays }, now);
       return {
-        open: st.kind === "unknown" ? null : st.open,
+        open: st.open,
         branchId: p.branch_id, lat: p.lat, lng: p.lng, address: p.address,
         venue: { slug: p.slug, name: p.name, kind: p.kind, logoUrl: p.logo_url }, offers: p.offers, fromPrice: p.from_price, maxDiscount: p.max_discount,
       };

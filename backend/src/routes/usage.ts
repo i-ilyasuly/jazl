@@ -341,7 +341,8 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
         // Филиал сол уақытта жабық болса не қызмет/дайындау уақыты жабылғанға дейін сыймаса — тапсырыс жіберілмейді (#13)
         if (!branchOpenFor(br, refAt, durMs)) {
           const bs = branchStatus(br, refAt);
-          throw new UseError("branch_closed", 409, { address: br.address, until: bs.until, kind: bs.kind });
+          if (bs.open) throw new UseError("branch_closed", 409, { address: br.address, until: null, kind: bs.kind, reason: "closing_soon" });
+          throw new UseError("branch_closed", 409, { address: br.address, until: bs.until, kind: bs.kind, reason: bs.reason ?? null });
         }
         await lockVenue(tx, v.id);
         if (at) {
@@ -396,12 +397,12 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const nowDurMs = orderDurMs("now", row.details);
     const durationMin = Math.round(durMs / 60_000);
     const now = new Date();
-    const busy = await Promise.all(bs.map(async (b) => { const cap = capacityOf(b, row.kind); return cap === null ? [] : busySlots(await bookingsOf(db, b.id, move), cap, durMs); }));
     const venueClosed = row.venue_status === "closed";
-    return c.json({ ok: true, branches: bs.map((b, i) => {
-      if (venueClosed) return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: false, orderOpen: false, durationMin, kind: "closed", until: null, reason: null, today: null, hours: null, holidays: [], closedUntil: null, busy: busy[i] };
+    const busy = venueClosed ? bs.map(() => [] as string[]) : await Promise.all(bs.map(async (b) => { const cap = capacityOf(b, row.kind); return cap === null ? [] : busySlots(await bookingsOf(db, b.id, move), cap, durMs); }));
+    return c.json({ ok: true, venueClosed, branches: bs.map((b, i) => {
+      if (venueClosed) return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: false, orderOpen: false, venueClosed: true, durationMin, kind: "closed", until: null, reason: null, today: null, hours: null, holidays: [], closedUntil: null, busy: [] };
       const st = branchStatus(b, now);
-      return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, orderOpen: st.open && branchOpenFor(b, now, nowDurMs), durationMin, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b, now), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil && b.closedUntil.getTime() > Date.now() ? b.closedUntil : null, busy: busy[i] };
+      return { id: b.id, address: b.address, lat: b.lat, lng: b.lng, phone: b.phone, courier: b.allowsCourier, open: st.open, orderOpen: st.open && branchOpenFor(b, now, nowDurMs), venueClosed: false, durationMin, kind: st.kind, until: st.until, reason: st.reason ?? null, today: todayHours(b, now), hours: b.is247 ? "247" : b.hours, holidays: b.holidays ?? [], closedUntil: b.closedUntil && b.closedUntil.getTime() > Date.now() ? b.closedUntil : null, busy: busy[i] };
     }) });
   });
 
@@ -514,7 +515,7 @@ export function usageRoutes(cfg: Config, db: Db, notify?: Notifier) {
     // Клиент дәл осы сәтте бас тартса (бірлігі қайтып кетсе) — берілмейді
     const [up] = await db.update(orders).set({ status: "done", doneAt: new Date(), doneBy: staff.id }).where(and(eq(orders.id, row.o.id), inArray(orders.status, [...LIVE]))).returning({ id: orders.id });
     if (!up) return c.json({ ok: false, error: "code_not_found" }, 404);
-    await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', ${staff.id}::text)) where internal->>'orderId' = ${row.o.id}`);
+    await db.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Берілді"'::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', ${staff.id}::text)) where internal->>'orderId' = ${row.o.id}`);
     return c.json({ ok: true, order: { no: row.o.no, title: row.off.title, customer: row.u.firstName, type: row.o.type } });
   });
 

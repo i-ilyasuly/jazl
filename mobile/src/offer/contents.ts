@@ -25,7 +25,13 @@ export function offerContents({ details, kind, units, word, lang }: { details: O
   const comp = lines(content(lang, d.composition, d.compositionRu, d.compositionEn));
   const all = comp.length ? comp : (x.includes ?? []).map(flat);
   const yes = all.filter((s) => !isExcluded(s));
-  const no = [...all.filter(isExcluded), ...lines(x.excludes)];
+  const seenNo = new Set<string>();
+  const no = [...all.filter(isExcluded), ...lines(x.excludes)].filter((s) => {
+    const k = s.toLowerCase();
+    if (seenNo.has(k)) return false;
+    seenNo.add(k);
+    return true;
+  });
 
   let title = `${units} ${word}`;
   const p = d.portion;

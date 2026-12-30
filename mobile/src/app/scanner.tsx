@@ -24,7 +24,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { api, ApiError } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
-import { timeOpenText } from '@/catalog/model';
+import { formatClosedUntil } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { goBack } from '@/lib/nav';
@@ -125,10 +125,12 @@ export default function Scanner() {
   const closedFail = (e: ApiError, refundNote = false) => {
     const venue = typeof e.data?.venue === 'string' ? e.data.venue : null;
     const until = typeof e.data?.until === 'string' ? e.data.until : null;
+    const reason = typeof e.data?.reason === 'string' ? e.data.reason : null;
     const parts: string[] = [];
     if (venue) parts.push(venue);
-    if (until && /^\d{2}:\d{2}$/.test(until)) parts.push(timeOpenText(until, lang));
-    else if (until) parts.push(tt('{0} дейін жабық', [until]));
+    if (until) parts.push(formatClosedUntil(until, lang));
+    if (reason === 'closing_soon') parts.push(t('Жабылуға аз қалды'));
+    else if (reason) parts.push(reason);
     if (refundNote) parts.push(t('Бірлік жұмсалған жоқ.'));
     const msg = parts.length ? parts.join(' · ') : t('Мекеменің жұмыс уақытында қайталап көріңіз');
     fail(t('Мекеме қазір жабық'), msg, 'clock', false, true);

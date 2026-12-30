@@ -44,5 +44,22 @@ describe('жоспарлау уақыттары', () => {
     expect(slotsFor({ hours: null }, day('2027-01-15'), FAR, NOW)).toEqual([]);
     expect(rangeText({ hours: null }, day('2027-01-15'))).toBeNull();
     expect(slotsFor({ hours: {} }, day('2027-01-15'), FAR, NOW)).toEqual([]);
+    expect(slotsFor({ hours: { daily: ['25:99', '26:00'] } }, day('2027-01-15'), FAR, NOW)).toEqual([]);
+    expect(rangeText({ hours: { daily: ['9:00', '22:00'] } }, day('2027-01-15'))).toBeNull();
+  });
+  it('AUD-021: 24/7 + offPeak → бос сағат терезесіндегі слоттар шығады', () => {
+    const offPeak = { days: [5], from: '14:00', to: '16:00' };
+    expect(ok(R({ hours: '247', offPeak }), '2027-01-15')).toEqual(['14:00', '14:30', '15:00', '15:30']);
+  });
+  it('AUD-021: түнгі филиал (18:00–02:00) → түн ортасынан кейінгі 00:00..01:30 слоттары шығады және кешегі мерекені ескереді', () => {
+    const night = { hours: { daily: ['18:00', '02:00'] as [string, string] } };
+    const times = ok(night, '2027-01-15');
+    expect(times.slice(0, 4)).toEqual(['00:00', '00:30', '01:00', '01:30']);
+    expect(times).toContain('18:00');
+    expect(times).toContain('23:30');
+    // Кешегі (2027-01-14) мерекеде жабық болса — түн ортасынан кейінгі құйрық болмайды
+    const h = [{ name: 'Мереке', from: '2027-01-14', to: '2027-01-14', closed: true }];
+    expect(ok({ ...night, holidays: h }, '2027-01-15')).not.toContain('00:00');
+    expect(ok({ ...night, holidays: h }, '2027-01-15')).toContain('18:00');
   });
 });

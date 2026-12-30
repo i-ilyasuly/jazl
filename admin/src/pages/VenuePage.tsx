@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Ban, Lock, Pause, Play, Plus, Send, ExternalLink, Trash2 } from "lucide-react";
-import { useL } from "../i18n";
+import { reasonText, staffStatusText, useL } from "../i18n";
 import { ApiError } from "../api";
 import { Adm, type PayGroup, type Payee, type VenueFull } from "../adm";
 import { ago, dayMonth, kindL, dropCache, money, num, short, useData, when } from "../data";
@@ -145,8 +145,13 @@ function CapCard({ v, onChange }: { v: VenueFull; onChange: () => void }) {
   const [cap, setCap] = useState(v.capCustom && v.liabilityCap != null ? String(v.liabilityCap) : "");
   const p = v.liabilityCap ? Math.round((v.outstanding / v.liabilityCap) * 100) : 0;
   const n = (s: string) => (s.trim() ? Math.max(0, Math.round(Number(s.replace(/\s/g, "")))) : null);
+  const openEdit = () => {
+    setRev(v.monthlyRevenue != null ? String(v.monthlyRevenue) : "");
+    setCap(v.capCustom && v.liabilityCap != null ? String(v.liabilityCap) : "");
+    setEdit(true);
+  };
   return (
-    <Card title={L("Міндеттеме шегі", "Лимит обязательств")} extra={<button className="btn ghost s" onClick={() => setEdit(true)}><Lock size={12} />{L("Өзгерту", "Изменить")}</button>}>
+    <Card title={L("Міндеттеме шегі", "Лимит обязательств")} extra={<button className="btn ghost s" onClick={openEdit}><Lock size={12} />{L("Өзгерту", "Изменить")}</button>}>
       <div className="row" style={{ alignItems: "baseline" }}><span className="t-num">{short(v.outstanding)}</span><span className="t-cap c3">/ {v.liabilityCap ? short(v.liabilityCap) : "∞"} · {p}%</span></div>
       <Meter value={v.outstanding} max={v.liabilityCap ?? 0} />
       <div className="t-cap c3">{L("Қолданылмаған бірліктер сомасы. 100%-ға жеткенде жаңа пакет сатылмайды.", "Сумма неиспользованных единиц. При 100% новые пакеты не продаются.")}{v.monthlyRevenue ? ` ${L("Айлық табыс", "Месячная выручка")}: ${money(v.monthlyRevenue)}.` : ""}</div>
@@ -174,10 +179,8 @@ function Notes({ vid }: { vid: string }) {
 
 function Recent({ vid }: { vid: string }) {
   const L = useL();
-  const q = useData("log", Adm.log);
-  const v = useData(`venue:${vid}`, () => Adm.venue(vid));
-  const name = v.data?.name ?? "";
-  const rows = (q.data ?? []).filter((x) => name && x.target.includes(name)).slice(0, 6);
+  const q = useData(`log:${vid}`, () => Adm.log(vid));
+  const rows = (q.data ?? []).slice(0, 6);
   return (
     <Card pad={false} title={L("Соңғы әрекеттер", "Последние действия")} extra={<Link to="/log" className="btn ghost s">{L("Журнал", "Журнал")}</Link>}>
       {!q.data ? <Skeleton rows={3} /> : rows.length ? rows.map((x) => <div key={x.id} className="li"><span className="t-mono c3" style={{ width: 70 }}>{ago(x.at)}</span><div className="grow t-s">{x.action}<div className="t-cap c3">{x.author}</div></div></div>) : <div className="t-s c3" style={{ padding: 20 }}>{L("Әрекет жоқ.", "Действий нет.")}</div>}
@@ -298,7 +301,7 @@ function ComplaintsTab({ vid }: { vid: string }) {
   const q = useData(`complaints:${tab}:v:${vid}`, () => Adm.complaints(tab, vid));
   return (
     <Card pad={false} title={L("Шағымдар", "Жалобы")} extra={<Seg value={tab} onChange={setTab} items={[["new", L("Жаңа", "Новые")], ["review", L("Қайта қарау", "Пересмотр")], ["done", L("Шешілген", "Решены")]]} />}>
-      <Load q={q} skeleton={<Skeleton rows={4} />}>{(d) => d.complaints.length ? <table className="table"><tbody>{d.complaints.map((c) => <tr key={c.id} className="click" onClick={() => nav(`/complaints/${c.id}`)}><td className="t-mono">№{c.no}</td><td><div className="t-strong">{c.reason}</div><div className="t-cap c3">{c.offer}</div></td><td className="num c2">{when(c.at)}</td></tr>)}</tbody></table> : <Empty title={L("Шағым жоқ", "Жалоб нет")} />}</Load>
+      <Load q={q} skeleton={<Skeleton rows={4} />}>{(d) => d.complaints.length ? <table className="table"><tbody>{d.complaints.map((c) => <tr key={c.id} className="click" onClick={() => nav(`/complaints/${c.id}`)}><td className="t-mono">№{c.no}</td><td><div className="t-strong">{reasonText(c.reason, L)}</div><div className="t-cap c3">{c.offer}</div></td><td className="num c2">{when(c.at)}</td></tr>)}</tbody></table> : <Empty title={L("Шағым жоқ", "Жалоб нет")} />}</Load>
     </Card>
   );
 }
@@ -310,8 +313,11 @@ function TeamTab({ vid }: { vid: string }) {
   const role: Record<string, string> = { owner: L("Иесі", "Владелец"), manager: L("Басқарушы", "Менеджер"), cashier: L("Кассир", "Кассир") };
   return (
     <div className="grid g2">
-      <Card pad={false} title={L("Команда", "Команда")}><Load q={t} skeleton={<Skeleton rows={3} />}>{(rows) => rows.length ? rows.map((m, i) => <div key={i} className="li"><div className="avatar av-blue">{m.first_name[0]}</div><div className="grow"><div className="t-s t-strong">{m.first_name} {m.last_name ?? ""}</div><div className="t-cap c3">{m.username ? "@" + m.username : "—"}</div></div><Chip tone={m.role === "owner" ? "purple" : undefined}>{role[m.role] ?? m.role}</Chip>{m.status !== "active" && <Chip tone="amber">{m.status}</Chip>}</div>) : <Empty title={L("Қызметкер жоқ", "Нет сотрудников")} />}</Load></Card>
-      <Card pad={false} title={L("Филиалдар", "Филиалы")}><Load q={b} skeleton={<Skeleton rows={3} />}>{(rows) => rows.map((x) => <div key={x.id} className="li"><div className="grow t-s">{x.address}</div>{x.is_247 && <Chip tone="blue">24/7</Chip>}{x.closed_until && <Chip tone="amber">{L("жабық", "закрыт")} · {dayMonth(x.closed_until)}</Chip>}<Chip tone={x.active ? "green" : undefined} dot>{x.active ? L("белсенді", "активен") : L("өшірулі", "выкл.")}</Chip></div>)}</Load></Card>
+      <Card pad={false} title={L("Команда", "Команда")}><Load q={t} skeleton={<Skeleton rows={3} />}>{(rows) => rows.length ? rows.map((m, i) => <div key={i} className="li"><div className="avatar av-blue">{m.first_name[0]}</div><div className="grow"><div className="t-s t-strong">{m.first_name} {m.last_name ?? ""}</div><div className="t-cap c3">{m.username ? "@" + m.username : "—"}</div></div><Chip tone={m.role === "owner" ? "purple" : undefined}>{role[m.role] ?? m.role}</Chip>{m.status !== "active" && <Chip tone="amber">{staffStatusText(m.status, L)}</Chip>}</div>) : <Empty title={L("Қызметкер жоқ", "Нет сотрудников")} />}</Load></Card>
+      <Card pad={false} title={L("Филиалдар", "Филиалы")}><Load q={b} skeleton={<Skeleton rows={3} />}>{(rows) => rows.map((x) => {
+        const closedNow = !!x.closed_until && new Date(x.closed_until).getTime() > Date.now();
+        return <div key={x.id} className="li"><div className="grow t-s">{x.address}</div>{x.is_247 && <Chip tone="blue">24/7</Chip>}{closedNow && <Chip tone="amber">{L("жабық", "закрыт")} · {dayMonth(x.closed_until!)}</Chip>}<Chip tone={x.active ? "green" : undefined} dot>{x.active ? L("белсенді", "активен") : L("өшірулі", "выкл.")}</Chip></div>;
+      })}</Load></Card>
     </div>
   );
 }

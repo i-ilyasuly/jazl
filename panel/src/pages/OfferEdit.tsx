@@ -93,7 +93,8 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
   const problems = useMemo(() => {
     const p: string[] = [];
     if (f.title.trim().length < 2) p.push(L("Атауын жазыңыз", "Укажите название"));
-    if (f.title.length > 32) p.push(errText("title_long"));
+    if (f.title.trim().length > 32 || f.titleRu.trim().length > 32 || f.titleEn.trim().length > 32) p.push(errText("title_long"));
+    if (f.rules.branches && f.rules.branches.length === 0) p.push(errText("branch_required"));
     if (!f.regularUnitPrice) p.push(L("Бір бірліктің әдеттегі бағасын жазыңыз", "Укажите обычную цену за единицу"));
     if (f.sizes.some((s) => s.units < MIN_UNITS || s.price < 100)) p.push(L(`Әр көлем кемінде ${MIN_UNITS} бірлік, бағасы кемінде 100 ₸`, `Каждый объём — от ${MIN_UNITS} ед., цена от 100 ₸`));
     if (f.validDays < 7 || f.validDays > 365) p.push(L("Жарамдылық мерзімі 7–365 күн болуы керек", "Срок действия должен быть 7–365 дней"));
@@ -310,7 +311,14 @@ function Editor({ vid, offer, reload }: { vid: string; offer?: OfferFull; reload
             {cur.branches.length > 1 && (
               <div className="setting" style={{ alignItems: "flex-start" }}><div className="grow col" style={{ gap: 8 }}><div className="t-s t-strong">{L("Филиалдар", "Филиалы")}</div>
                 <label className="row t-s"><input type="checkbox" checked={!f.rules.branches} onChange={(e) => rule("branches", e.target.checked ? null : cur.branches.map((b) => b.id))} />{L("Барлық филиалда", "Во всех филиалах")}</label>
-                {f.rules.branches && cur.branches.map((b) => <label key={b.id} className="row t-s"><input type="checkbox" checked={f.rules.branches!.includes(b.id)} onChange={(e) => rule("branches", e.target.checked ? [...f.rules.branches!, b.id] : f.rules.branches!.filter((x) => x !== b.id))} />{b.address}</label>)}
+                {f.rules.branches && cur.branches.map((b) => {
+                  const checked = f.rules.branches!.includes(b.id);
+                  const lastOne = checked && f.rules.branches!.length === 1;
+                  return <label key={b.id} className="row t-s"><input type="checkbox" checked={checked} disabled={lastOne} onChange={(e) => {
+                    const next = e.target.checked ? [...f.rules.branches!, b.id] : f.rules.branches!.filter((x) => x !== b.id);
+                    if (next.length > 0) rule("branches", next);
+                  }} />{b.address}</label>;
+                })}
               </div></div>
             )}
           </Card>

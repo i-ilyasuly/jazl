@@ -44,7 +44,7 @@ describe('D-кезең: #21, #22, #23', () => {
     };
     const night = new Date('2026-03-21T20:00:00Z'); // 2026-03-22 01:00 Almaty
     expect(branchOpenStatus(hol, night)).toMatchObject({ open: true, reason: 'holiday', closes: '02:00' });
-    expect(branchOpenStatus(branchNoSchedule, night)).toEqual({ open: null });
+    expect(branchOpenStatus(branchNoSchedule, night)).toEqual({ open: false, reason: 'unknown' });
   });
 
   it('#22: buildOfferVM open/courier өрістерін тек рұқсат етілген филиалдардан санайды, km == null қашықтыққа өтпейді', () => {

@@ -40,7 +40,7 @@ d("C мекеме бөлімі", () => {
   afterAll(async () => { await dbh?.pool.end(); });
 
   it("клиент: /venue/me бос; мекеме маршруттары — 403", async () => {
-    expect(await json(get("/v1/venue/me", 700))).toEqual({ ok: true, staff: [] });
+    expect(await json(get("/v1/venue/me", 700))).toEqual({ ok: true, complaintHours: 24, staff: [] });
     expect((await get(`/v1/venue/${venueId}/dashboard`, 700)).status).toBe(403);
     expect((await post(`/v1/venue/${venueId}/invites`, {}, 700)).status).toBe(403);
   });

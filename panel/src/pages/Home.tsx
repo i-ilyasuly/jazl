@@ -4,13 +4,14 @@ import { ArrowRight, ClipboardList, MessageSquareWarning, QrCode, Star, Tag } fr
 import { useL } from "../i18n";
 import { Bars, Card, Chip, Delta, Empty, Load, PageHead, PageSkeleton } from "../ui";
 import { usePulse } from "../shell/Shell";
-import { dayKey, dayMonth, hm, money, num, pct, useCurrent, useData, V, type Use } from "../venue";
+import { dayKey, dayMonth, hm, money, num, pct, useComplaintHours, useCurrent, useData, V, type Use } from "../venue";
 import { me } from "../api";
 
 export function Home() {
   const L = useL();
   const cur = useCurrent()!;
   const vid = cur.venue.id;
+  const complaintHours = useComplaintHours();
   const q = useData(`dash:${vid}`, () => V.dashboard(vid));
   const counts = usePulse(vid);
   const u = me();
@@ -51,7 +52,7 @@ export function Home() {
               {!cashier && (
                 <Card title={L("Назар аударыңыз", "Требует внимания")} pad={false}>
                   <Attention to="/orders" icon={<ClipboardList size={16} />} n={counts?.ordersOpen ?? 0} kk="ашық тапсырыс" ru="открытых заказов" tone="blue" />
-                  <Attention to="/complaints" icon={<MessageSquareWarning size={16} />} n={counts?.complaintsNew ?? d.complaints ?? 0} kk="жаңа шағым · 24 сағатта жауап" ru="новых жалоб · ответ за 24 ч" tone="red" />
+                  <Attention to="/complaints" icon={<MessageSquareWarning size={16} />} n={counts?.complaintsNew ?? d.complaints ?? 0} kk={`жаңа шағым · ${complaintHours} сағатта жауап`} ru={`новых жалоб · ответ за ${complaintHours} ч`} tone="red" />
                   <Attention to="/reviews" icon={<Star size={16} />} n={counts?.reviewsUnanswered ?? 0} kk="жауапсыз пікір" ru="отзывов без ответа" tone="amber" />
                 </Card>
               )}

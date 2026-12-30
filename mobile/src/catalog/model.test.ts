@@ -75,7 +75,7 @@ describe('каталог моделі', () => {
     const o = buildOffers(cat, 'kk', null);
     const noon = new Date('2026-11-30T07:00:00Z'); // Алматы 12:00
     const v = buildVenues(cat, o, null, noon);
-    expect(v.find((x) => x.slug === 'qala')).toMatchObject({ offers: 1, fromPrice: 10000, open: null });
+    expect(v.find((x) => x.slug === 'qala')).toMatchObject({ offers: 1, fromPrice: 10000, open: false });
     expect(v.find((x) => x.slug === 'damdi')!.open).toBe(true);
     expect(isOpen({ daily: ['09:00', '22:00'] }, new Date('2026-11-30T18:00:00Z'))).toBe(false); // 23:00
     expect(isOpen({ days: Array(7).fill({ on: true, open: '22:00', close: '02:00' }) }, new Date('2026-11-30T19:30:00Z'))).toBe(true); // 00:30

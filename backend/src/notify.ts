@@ -351,7 +351,7 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
     orderReady: (orderId: string) => safe("orderReady", async () => {
       const [o] = await rows<{ tg: string; uid?: string; no: string; code: string; name: string; pack_id: string }>(sql`
         select u.telegram_id as tg, u.id as uid, o.no, o.code, v.name, o.pack_id from app.orders o join app.users u on u.id = o.user_id join app.branches b on b.id = o.branch_id join app.venues v on v.id = b.venue_id where o.id = ${orderId}`);
-      if (o) await send({ chatId: Number(o.tg), userId: o.uid, text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`, `🍽 Order #${o.no} is ready at ${o.name}. Tell the cashier your code: ${o.code}.`), button: { text: L("Пакетті ашу", "Открыть пакет", "Open pack"), start: `or_${orderId}` } });
+      if (o) await send({ chatId: Number(o.tg), userId: o.uid, text: L(`🍽 Тапсырыс № ${o.no} дайын — ${o.name}. Кассаға кодыңызды айтыңыз: ${o.code}.`, `🍽 Заказ № ${o.no} готов — ${o.name}. Назовите на кассе код: ${o.code}.`, `🍽 Order #${o.no} is ready at ${o.name}. Tell the cashier your code: ${o.code}.`), button: { text: L("Кодты көру", "Показать код", "Show code"), start: `or_${orderId}` } });
     }),
 
     /** Жіберушіге: алушы сыйлыққа «Рақмет» айтты (Duet 2 · 18, алушы беті) */
@@ -547,13 +547,14 @@ export function makeNotifier(db: Db, rawSend: Sender, opts: { adminIds?: string;
             `🔥 Лимит этого месяца по «${head(o.title)}» (${max}) распродан. Продажи откроются 1-го числа следующего месяца. Если увеличите лимит сейчас — ожидающим клиентам сразу придёт уведомление.`), button: { text: L("Лимитті өзгерту", "Изменить лимит"), start: "v_offers" } });
           out.soldOut++;
         }
-        const waits = await rows<{ user_id: string; tg: string; uid?: string; offer_id: string; slug: string; title: string; title_ru: string | null; title_en: string | null; rules: unknown }>(sql`select w.user_id, u.telegram_id as tg, u.id as uid, o.id as offer_id, o.slug, o.title, o.title_ru, o.title_en, o.rules
+        const waits = await rows<{ user_id: string; tg: string; uid?: string; offer_id: string; slug: string; title: string; title_ru: string | null; title_en: string | null; rules: unknown; demo_month: number }>(sql`select w.user_id, u.telegram_id as tg, u.id as uid, o.id as offer_id, o.slug, o.title, o.title_ru, o.title_en, o.rules,
+            coalesce(case when v.demo and jsonb_typeof(o.details->'demo'->'month') = 'number' then (o.details->'demo'->>'month')::int end, 0) as demo_month
           from app.offer_waits w join app.users u on u.id = w.user_id join app.offers o on o.id = w.offer_id join app.venues v on v.id = o.venue_id
           where o.status = 'active' and v.status = 'active' limit 500`);
         const wSold = await soldThisMonth(db, [...new Set(waits.map((w) => w.offer_id))]);
         for (const w of waits) {
           const max = limitsOf(w.rules).monthlyLimit;
-          if (max && (wSold.get(w.offer_id) ?? 0) >= max) continue; // әлі таусылған
+          if (max && (wSold.get(w.offer_id) ?? 0) + w.demo_month >= max) continue; // әлі таусылған
           const del = await rows(sql`delete from app.offer_waits where user_id = ${w.user_id} and offer_id = ${w.offer_id} returning user_id`);
           if (!del.length) continue;
           await send({ chatId: Number(w.tg), userId: w.uid, text: L(`🔔 «${head(w.title)}» қайта сатылымда! Орын шектеулі — үлгеріп алыңыз.`, `🔔 «${w.title_ru ?? head(w.title)}» снова в продаже! Мест немного — успейте.`, `🔔 “${titleEn(w.title, w.title_ru, w.title_en)}” is back on sale! Spots are limited, so don't wait.`),

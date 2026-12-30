@@ -40,15 +40,37 @@ export function Login() {
     tokenRef.current = step.token;
     let stop = false;
     const loop = async () => {
+      let delay = 2000;
+      let fails = 0;
       while (!stop && tokenRef.current === step.token) {
-        await new Promise((r) => setTimeout(r, 2000));
+        if (Date.now() > step.exp) {
+          setErr(L("Сілтеменің мерзімі өтті. Қайта басыңыз.", "Ссылка истекла. Нажмите ещё раз."));
+          setStep({ s: "idle" });
+          return;
+        }
+        await new Promise((r) => setTimeout(r, delay));
         if (stop) return;
+        if (Date.now() > step.exp) {
+          setErr(L("Сілтеменің мерзімі өтті. Қайта басыңыз.", "Ссылка истекла. Нажмите ещё раз."));
+          setStep({ s: "idle" });
+          return;
+        }
         try {
           const { status, j } = await call<{ user: User; session: Tokens }>("/v1/auth/telegram/link/poll", { token: step.token, client });
-          if (status === 202) continue;
+          if (status === 202) { fails = 0; delay = 2000; continue; }
           if (status === 410) { setErr(L("Сілтеменің мерзімі өтті. Қайта басыңыз.", "Ссылка истекла. Нажмите ещё раз.")); setStep({ s: "idle" }); return; }
+          if (status === 429) { delay = Math.min(16_000, delay * 2); continue; }
+          if (status === 401 || status === 403) { setErr(errText(j.error ?? "forbidden")); setStep({ s: "idle" }); return; }
           if (j.ok && j.session) { signIn(j.session, j.user); return; }
-        } catch { /* желі — қайталаймыз */ }
+          fails++;
+        } catch {
+          fails++;
+        }
+        if (fails >= 5) {
+          setErr(L("Сервермен байланыс үзілді. Қайта көріңіз.", "Связь с сервером прервалась. Попробуйте снова."));
+          setStep({ s: "idle" });
+          return;
+        }
       }
     };
     void loop();

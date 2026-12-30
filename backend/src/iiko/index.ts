@@ -159,7 +159,7 @@ async function syncOrderStatus(db: Db, row: { id: string; kind: string; ref_id: 
   } else if (st === "Closed" || st === "Delivered") {
     // Кассир iiko-да тапсырысты жапты — клиент алды: Medeo-да да «берілді» (кодты қайта енгізу керек емес)
     const up = (await db.execute(sql`update app.orders set status = 'done', done_at = now() where id = ${row.ref_id} and status in ('sent','accepted','ready') returning id`)).rows;
-    if (up.length) await db.execute(sql`update app.receipts set internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', 'iiko')) where internal->>'orderId' = ${row.ref_id}`);
+    if (up.length) await db.execute(sql`update app.receipts set public = jsonb_set(public, '{status}', '"Берілді"'::jsonb), internal = jsonb_set(jsonb_set(internal, '{status,current}', '"done"'), '{status,history}', (internal->'status'->'history') || jsonb_build_object('status','done','at', now(), 'by', 'iiko')) where internal->>'orderId' = ${row.ref_id}`);
   }
   return null;
 }

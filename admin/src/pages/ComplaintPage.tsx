@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { useL } from "../i18n";
+import { reasonText, useL } from "../i18n";
 import { Adm, type ComplaintFull } from "../adm";
 import { dropCache, mask, money, useData, when } from "../data";
 import { Card, Chip, Field, Load, Modal, PageSkeleton, useAction } from "../ui";
@@ -27,7 +27,7 @@ function View({ c, reload }: { c: ComplaintFull; reload: () => void }) {
   const s = st[c.status] ?? [c.status, undefined];
   return (
     <>
-      <div className="phead"><div className="ttl"><div className="row wrap"><h1 className="t-page">{L("Шағым", "Жалоба")} №{c.no}</h1><Chip tone={s[1]} dot>{s[0]}</Chip></div><div className="c2">{c.reason} · {when(c.at)}</div></div></div>
+      <div className="phead"><div className="ttl"><div className="row wrap"><h1 className="t-page">{L("Шағым", "Жалоба")} №{c.no}</h1><Chip tone={s[1]} dot>{s[0]}</Chip></div><div className="c2">{reasonText(c.reason, L)} · {when(c.at)}</div></div></div>
       <div className="grid side-r-wide">
         <div className="col" style={{ gap: 20 }}>
           <Card title={L("Клиенттің сөзі", "Слова клиента")}><div className="t-s" style={{ whiteSpace: "pre-wrap" }}>{c.text || <span className="c3">{L("Мәтін жоқ", "Без текста")}</span>}</div></Card>

@@ -1,20 +1,21 @@
 // Шағымдар (Figma 22): 24 сағатта шешу — бірлікті қайтару не себебін жазып бас тарту.
 import { useState } from "react";
 import { Clock, ShieldCheck } from "lucide-react";
-import { useL } from "../i18n";
+import { reasonText, useL } from "../i18n";
 import { Avatar, Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useFocus } from "../ui";
-import { money, useCurrent, useData, V, when, type Complaint } from "../venue";
+import { money, useComplaintHours, useCurrent, useData, V, when, type Complaint } from "../venue";
 
 export default function Complaints() {
   const L = useL();
   const vid = useCurrent()!.venue.id;
+  const complaintHours = useComplaintHours();
   const q = useData(`compl:${vid}`, () => V.complaints(vid));
   const [f, setF] = useState<"new" | "done">("new");
   const focus = useFocus("c");
   const [act, setAct] = useState<{ c: Complaint; a: "refund" | "reject" } | null>(null);
   return (
     <>
-      <PageHead title={L("Шағымдар", "Жалобы")} sub={L("Жаңа шағымға 24 сағат ішінде жауап беріңіз — әйтпесе Medeo өзі шешеді.", "Ответьте на новую жалобу в течение 24 часов — иначе решение примет Medeo.")} />
+      <PageHead title={L("Шағымдар", "Жалобы")} sub={L(`Жаңа шағымға ${complaintHours} сағат ішінде жауап беріңіз — әйтпесе Medeo өзі шешеді.`, `Ответьте на новую жалобу в течение ${complaintHours} часов — иначе решение примет Medeo.`)} />
       <Load q={q} skeleton={<div className="card"><Skeleton rows={6} /></div>}>{(all) => {
         const neu = all.filter((c) => c.status === "new");
         const rows = f === "new" ? neu : all.filter((c) => c.status !== "new");
@@ -27,7 +28,7 @@ export default function Complaints() {
                 <div key={c.id} className="li" {...focus(c.id, { alignItems: "flex-start" })}>
                   <Avatar name={c.customer} tone={toneOf(c.customer)} />
                   <div className="grow col" style={{ gap: 6 }}>
-                    <div className="row wrap"><b className="t-s">{c.customer}</b><span className="t-cap c3">{when(c.at)}</span><Chip>{c.offer}</Chip>{c.reason && <Chip tone="amber">{c.reason}</Chip>}</div>
+                    <div className="row wrap"><b className="t-s">{c.customer}</b><span className="t-cap c3">{when(c.at)}</span><Chip>{c.offer}</Chip>{c.reason && <Chip tone="amber">{reasonText(c.reason, L)}</Chip>}</div>
                     <div className="t-s">{c.text}</div>
                     <div className="t-cap c3">{c.usedAt ? L(`Қолданылған: ${when(c.usedAt)} · ${c.units} бірлік · ${money(c.amount)}`, `Использовано: ${when(c.usedAt)} · ${c.units} ед. · ${money(c.amount)}`) : `${c.units} ${L("бірлік", "ед.")} · ${money(c.amount)}`}</div>
                     {c.reply && <div className="t-s" style={{ background: "var(--bg-subtle)", borderRadius: 10, padding: "8px 12px" }}>{c.reply}</div>}

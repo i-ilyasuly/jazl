@@ -1591,4 +1591,9 @@ export const EN: Record<string, string> = {
   'ОФД-да тексеру': 'Verify on OFD',
   '{0} дейін жабық': 'Closed until {0}',
   'Мекеменің жұмыс уақытында қайталап көріңіз': 'Please try again during opening hours',
+  'Мекеме жабылған — қолдауға хабарласыңыз': 'Venue is closed — please contact support',
+  'Мекеме жабылған': 'Venue is closed',
+  'Жабылуға аз қалды': 'Closing soon',
+  'Шағым жіберілді. Мекеме {0} сағатта жауап береді': 'Report sent. The venue will reply within {0} hours',
+  'Не болғанын жазыңыз. Мекеме {0} сағатта жауап береді; шешілмесе — Medeo қарайды.': 'Tell us what happened. The venue will reply within {0} hours; otherwise Medeo will step in.',
 };

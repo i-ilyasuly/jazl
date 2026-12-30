@@ -48,11 +48,31 @@ const SEGMENTS_MAX = 24;
 /** Билеттің үзік сызығындағы сызықшалар саны */
 const DASHES = 44;
 
-/** Алынған бірліктердің күндері (ескісінен): пакет оқиғаларынан (units < 0 — жұмсалғаны) */
-export function usedDates(events: { units: number; at: string }[] | undefined, used: number): (string | null)[] {
+const CANCEL_TYPES = new Set(['use_cancelled', 'cancel', 'complaint_refund', 'order_cancelled', 'admin_refund_use']);
+/** Алынған бірліктердің күндері (ескісінен): болдырылған/қайтарылған қолданулар алынып тасталады */
+export function usedDates(
+  events: { type?: string; units: number; at: string; ref?: string | null; redemptionId?: string | null; orderId?: string | null }[] | undefined,
+  used: number,
+): (string | null)[] {
+  const sorted = [...(events ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const keyOf = (e: { ref?: string | null; redemptionId?: string | null; orderId?: string | null }) =>
+    e.ref ?? (e.redemptionId ? `r:${e.redemptionId}` : e.orderId ? `o:${e.orderId}` : null);
+  const cancelled = new Set<string>();
+  for (const e of sorted) {
+    if (e.units > 0 && (!e.type || CANCEL_TYPES.has(e.type))) {
+      const k = keyOf(e);
+      if (k) cancelled.add(k);
+    }
+  }
   const out: string[] = [];
-  for (const e of [...(events ?? [])].filter((x) => x.units < 0).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
-    for (let i = 0; i < -e.units; i++) out.push(e.at);
+  for (const e of sorted) {
+    const k = keyOf(e);
+    if (e.units < 0) {
+      if (k && cancelled.has(k)) continue;
+      for (let i = 0; i < -e.units; i++) out.push(e.at);
+    } else if (e.units > 0 && (!e.type || CANCEL_TYPES.has(e.type)) && !k) {
+      for (let i = 0; i < e.units && out.length > 0; i++) out.pop();
+    }
   }
   const tail = out.slice(-used);
   return [...Array<null>(Math.max(0, used - tail.length)).fill(null), ...tail];

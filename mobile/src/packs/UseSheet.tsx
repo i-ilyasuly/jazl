@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { timeOpenText } from '@/catalog/model';
+import { formatClosedUntil } from '@/catalog/model';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
@@ -20,7 +20,7 @@ import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale, useScaled } from '@/ui/scale';
 import { Sheet } from '@/ui/Sheet';
 import { Text } from '@/ui/Text';
-import { usePackBranches } from './api';
+import { usePackBranches, type Branch } from './api';
 import type { PackVM } from './view';
 
 type Way = 'scan' | 'plan' | 'order';
@@ -49,6 +49,15 @@ export function useUse() {
 const KIND_ICON = { food: 'burger', coffee: 'cup', hair: 'scissors' } as const;
 const WAY_ICON: Record<Way, IconName> = { scan: 'qr', plan: 'calendar', order: 'bag' };
 
+/** Бірнеше жабық филиалдың ішінен ең ерте ашылатынын таңдайды */
+function earliestClosed(list: Branch[] | undefined): Branch | null {
+  if (!list?.length) return null;
+  const withUntil = list.filter((b) => Boolean(b.until));
+  if (!withUntil.length) return list.find((b) => Boolean(b.reason)) ?? null;
+  const rank = (u: string) => (/^\d{2}:\d{2}$/.test(u) ? `0_${u}` : `1_${u}`);
+  return [...withUntil].sort((a, b) => rank(a.until!).localeCompare(rank(b.until!)))[0] ?? null;
+}
+
 export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => void }) {
   const { c } = useTheme();
   const { t, tt, lang } = useT();
@@ -56,10 +65,13 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
   const s = useScaled(base);
   const brQ = usePackBranches(vm?.pack.id);
   const ways = vm ? waysOf(vm) : [];
+  const allVenueClosed = Boolean(brQ.data && brQ.data.length > 0 && brQ.data.every((b) => b.venueClosed));
   const allClosed = Boolean(brQ.data && brQ.data.length > 0 && brQ.data.every((b) => !b.open));
-  const nextUntil = brQ.data?.find((b) => b.until)?.until ?? null;
+  const bestClosed = earliestClosed(brQ.data);
+  const nextUntil = bestClosed?.until ?? null;
+  const closedReason = bestClosed?.reason ?? null;
   const [pick, setPick] = useState<Way | null>(null);
-  const fallbackWay = allClosed && ways.includes('plan') ? 'plan' : ways[0];
+  const fallbackWay = allClosed && !allVenueClosed && ways.includes('plan') ? 'plan' : ways[0];
   const sel = pick && ways.includes(pick) ? pick : fallbackWay;
   const close = () => { setPick(null); onClose(); };
   if (!vm) return <Sheet open={false} onClose={close}>{null}</Sheet>;
@@ -92,12 +104,12 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
     ],
   };
   const cta: Record<Way, string> = { scan: t('QR-ды сканерлеу'), plan: t('Уақытты таңдау'), order: t('Тапсырыс беру') };
-  const closedNote = nextUntil && /^\d{2}:\d{2}$/.test(nextUntil)
-    ? `${t('Мекеме қазір жабық')} · ${timeOpenText(nextUntil, lang)}`
-    : nextUntil
-      ? `${t('Мекеме қазір жабық')} · ${tt('{0} дейін', [nextUntil])}`
-      : t('Мекеме қазір жабық');
-  const blocked = allClosed && sel !== 'plan';
+  const closedParts = [t('Мекеме қазір жабық')];
+  if (nextUntil) closedParts.push(formatClosedUntil(nextUntil, lang));
+  if (closedReason && closedReason !== 'closing_soon') closedParts.push(closedReason);
+  const closedNote = allVenueClosed ? t('Мекеме жабылған — қолдауға хабарласыңыз') : closedParts.join(' · ');
+  const loadingBranches = Boolean(brQ.isLoading);
+  const blocked = allVenueClosed || (allClosed && sel !== 'plan');
 
   return (
     <Sheet open onClose={close}>
@@ -154,7 +166,7 @@ export function UseSheet({ vm, onClose }: { vm: PackVM | null; onClose: () => vo
           ))}
         </View>
 
-        <Button testID="use-continue" title={blocked ? t('Мекеме қазір жабық') : cta[sel]} disabled={blocked} onPress={() => { const id = p.id; close(); go(sel, id); }} />
+        <Button testID="use-continue" title={allVenueClosed ? t('Мекеме жабылған') : blocked ? t('Мекеме қазір жабық') : cta[sel]} loading={loadingBranches} disabled={blocked || loadingBranches} onPress={() => { const id = p.id; close(); go(sel, id); }} />
       </View>
     </Sheet>
   );

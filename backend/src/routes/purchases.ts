@@ -200,7 +200,15 @@ export function purchaseRoutes(cfg: Config, db: Db) {
     const [p] = await db.select({ id: packs.id }).from(packs).where(and(eq(packs.id, id), eq(packs.userId, c.get("user").id))).limit(1);
     if (!p) return c.json({ ok: false, error: "not_found" }, 404);
     const ev = await db.select().from(packEvents).where(eq(packEvents.packId, id)).orderBy(desc(packEvents.createdAt)).limit(60);
-    const pick = (m: unknown) => { const x = (m ?? {}) as Record<string, unknown>; return { price: typeof x.price === "number" ? x.price : null, days: typeof x.days === "number" ? x.days : null, orderNo: typeof x.orderNo === "number" ? x.orderNo : null, scheduledAt: typeof x.scheduledAt === "string" ? x.scheduledAt : null, via: typeof x.via === "string" ? x.via : null }; };
+    const refs = new Map<string, string>();
+    const refOf = (x: Record<string, unknown>) => {
+      const k = typeof x.redemptionId === "string" ? `r:${x.redemptionId}` : typeof x.orderId === "string" ? `o:${x.orderId}` : null;
+      if (!k) return null;
+      let v = refs.get(k);
+      if (!v) { v = `${k[0]}${refs.size + 1}`; refs.set(k, v); }
+      return v;
+    };
+    const pick = (m: unknown) => { const x = (m ?? {}) as Record<string, unknown>; return { price: typeof x.price === "number" ? x.price : null, days: typeof x.days === "number" ? x.days : null, orderNo: typeof x.orderNo === "number" ? x.orderNo : null, scheduledAt: typeof x.scheduledAt === "string" ? x.scheduledAt : null, via: typeof x.via === "string" ? x.via : null, ref: refOf(x) }; };
     return c.json({ ok: true, events: ev.map((e) => ({ id: e.id, type: e.type, units: e.unitsDelta, at: e.createdAt, ...pick(e.meta) })) });
   });
 

@@ -115,4 +115,39 @@ describe('жабық филиал UX', () => {
     expect(screen.getByText(/09:00/)).toBeTruthy();
     expect(screen.queryByTestId('msg-second')).toBeNull();
   });
+
+  it('AUD-020: мекеме тоқтатылғанда (venueClosed) Жоспарлау да өшірулі болады', async () => {
+    mockGet.mockResolvedValue({
+      branches: [{ id: 'b1', address: 'Ерубаев 12', lat: null, lng: null, phone: null, open: false, orderOpen: false, venueClosed: true, kind: 'closed', until: null, today: '09:00–22:00', hours: { daily: ['09:00', '22:00'] } }],
+    });
+    const vm = {
+      pack: { id: 'p1', offerSlug: 'doner', unitsLeft: 3, unitsTotal: 4, validUntil: new Date(Date.now() + 10 * 86_400_000).toISOString(), status: 'active' },
+      name: 'Тойымды', venueName: 'Dämdi Doner', kind: 'food', planOnly: false, preorder: true, photo: null,
+      unitWord: () => 'донер',
+    } as unknown as PackVM;
+
+    wrap(<UseSheet vm={vm} onClose={jest.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('use-closed')).toBeTruthy());
+    expect(screen.getByText(/Мекеме жабылған — қолдауға хабарласыңыз/)).toBeTruthy();
+    expect(screen.getByTestId('use-continue').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('way-plan'));
+    await waitFor(() => expect(screen.getByTestId('use-continue').props.accessibilityState?.disabled).toBe(true));
+  });
+
+  it('AUD-025: Scanner closing_soon кезінде жабылуға жақын екенін көрсетеді', async () => {
+    const { ApiError } = jest.requireMock('@/api') as { ApiError: new (s: number, c: string, d?: Record<string, unknown>) => Error };
+    mockParams.value = { qr: 'MDB1:11111111-1111-1111-1111-111111111111' };
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/v1/packs') return { packs: [{ id: 'p1', offerSlug: 'doner', unitsTotal: 4, unitsLeft: 3, pricePaid: 6000, validUntil: new Date(Date.now() + 10 * 86_400_000).toISOString(), status: 'active', source: 'purchase', createdAt: new Date().toISOString() }] };
+      if (url === '/v1/orders') return { orders: [] };
+      return {};
+    });
+    mockPost.mockRejectedValueOnce(new ApiError(409, 'branch_closed', { venue: 'Dämdi Doner', until: null, reason: 'closing_soon' }));
+
+    wrap(<Scanner />);
+
+    await waitFor(() => expect(screen.getByTestId('scan-msg')).toBeTruthy());
+    expect(screen.getByText(/Жабылуға аз қалды/)).toBeTruthy();
+  });
 });

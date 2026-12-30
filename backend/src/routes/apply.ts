@@ -160,7 +160,9 @@ export function applyRoutes(cfg: Config, db: Db, notify?: Notifier) {
     const docs = (await docsOf(a.id)).map((x) => x.kind);
     const m = missing(a.data as AppData, docs);
     if (m.length) return c.json({ ok: false, error: "incomplete", missing: m }, 409);
-    const [x] = await db.update(venueApplications).set({ status: "review", submittedAt: new Date(), note: null }).where(eq(venueApplications.id, a.id)).returning();
+    const [x] = await db.update(venueApplications).set({ status: "review", submittedAt: new Date(), note: null })
+      .where(and(eq(venueApplications.id, a.id), inArray(venueApplications.status, ["draft", "need_info"]))).returning();
+    if (!x) return c.json({ ok: false, error: "no_application" }, 409);
     await notify?.adminApplication(a.id);
     return c.json({ ok: true, application: await view(x) });
   });
@@ -170,7 +172,12 @@ export function applyRoutes(cfg: Config, db: Db, notify?: Notifier) {
     if (!devToolsFor(cfg, c.get("user").telegramId)) return c.json({ ok: false, error: "disabled" }, 404);
     const a = await current(c.get("user").id);
     if (!a || a.status !== "review") return c.json({ ok: false, error: "not_in_review" }, 409);
-    const venueId = await approve(db, a);
+    let venueId: string;
+    try { venueId = await approve(db, a); }
+    catch (e) {
+      if (e instanceof Error && (e.message === "not_in_review" || e.message === "applicant_deleted")) return c.json({ ok: false, error: e.message }, 409);
+      throw e;
+    }
     await notify?.application(a.id);
     return c.json({ ok: true, venueId });
   });
@@ -184,18 +191,19 @@ const translit = (t: string) => {
 
 /** Мақұлдау: мекеме (белсенді), филиалдар (күн сайынғы кесте), иесі ретінде өтінім берушінің өзі */
 export async function approve(db: Db, a: typeof venueApplications.$inferSelect) {
-  const d = a.data as AppData;
   return db.transaction(async (tx) => {
-    const [applicant] = (await tx.execute(sql`select id, deleted_at from app.users where id = ${a.userId} for update`)).rows as { id: string; deleted_at: Date | null }[];
+    const [locked] = (await tx.execute(sql`select id, status, data, user_id from app.venue_applications where id = ${a.id} for update`)).rows as { id: string; status: string; data: unknown; user_id: string }[];
+    if (!locked || locked.status !== "review") throw new Error("not_in_review");
+    const d = locked.data as AppData;
+    const [applicant] = (await tx.execute(sql`select id, deleted_at from app.users where id = ${locked.user_id} for update`)).rows as { id: string; deleted_at: Date | null }[];
     if (!applicant || applicant.deleted_at) throw new Error("applicant_deleted");
     const [v] = await tx.insert(venues).values({ slug: `${translit(d.name ?? "venue")}-${randomInt(1000, 10000)}`, name: d.name!, kind: d.kind!, city: d.city || "karaganda", about: d.about ?? null,
       logoUrl: d.logoUrl ?? null, coverUrl: d.coverUrl ?? null, gallery: d.gallery ?? [], status: "active", monthlyRevenue: d.monthlyRevenue ?? null }).returning();
     // Негізгі ақша алушы (0034) — өтінімдегі заңды тұлға; франшиза филиалдарына Басқару кейін бөлек алушы қосады
     const [pe] = await tx.insert(venuePayees).values({ venueId: v.id, legalName: d.legalName || d.name!, bin: d.bin || null, iban: d.iban ? d.iban.replace(/\s/g, "").toUpperCase() : null, bank: d.iban ? bankOf(d.iban)?.[0] ?? null : null, isMain: true }).returning({ id: venuePayees.id });
     for (const b of d.branches ?? []) await tx.insert(branches).values({ venueId: v.id, address: b.address, payeeId: pe.id, hours: { days: Array.from({ length: 7 }, () => ({ on: true, open: b.open, close: b.close })) } });
-    await tx.insert(venueStaff).values({ venueId: v.id, userId: a.userId, role: "owner" }).onConflictDoNothing();
-    await tx.update(venueApplications).set({ status: "approved", venueId: v.id, decidedAt: new Date() }).where(eq(venueApplications.id, a.id));
-    await tx.execute(sql`select 1`);
+    await tx.insert(venueStaff).values({ venueId: v.id, userId: locked.user_id, role: "owner" }).onConflictDoNothing();
+    await tx.update(venueApplications).set({ status: "approved", venueId: v.id, decidedAt: new Date() }).where(eq(venueApplications.id, locked.id));
     return v.id;
   });
 }

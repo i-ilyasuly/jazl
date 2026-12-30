@@ -159,7 +159,7 @@ d("Бот хабарламалары", () => {
     await post(`/v1/venue/orders/${o.order.id}/status`, { status: "ready" }, CASH);
     const m = to(RU).at(-1)!;
     expect(m.text).toMatch(/^🍽 Заказ № \d+ готов/);
-    expect(m.button?.text).toBe("Открыть пакет");
+    expect(m.button?.text).toBe("Показать код");
     // Мекеме иесі орыс тілін таңдаса — жаңа тапсырыс туралы хабар орысша
     await dbh.pool.query("update app.users set lang = 'ru' where telegram_id = $1", [OWNER]);
     await json(post("/v1/orders", { packId: p, type: "now", idempotencyKey: key() }, RU));

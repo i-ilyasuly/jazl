@@ -119,7 +119,7 @@ d("Medeo Басқару", () => {
     const q = await json(get("/v1/admin/offers?tab=queue"));
     expect(q.offers.find((x: { id: string }) => x.id === o.offer.id)).toMatchObject({ discount: 20, isNew: true, venue: "Dämdi Doner" });
     const one = (await json(get(`/v1/admin/offers/${o.offer.id}`))).offer;
-    expect(one.checks.map((x: { s: string }) => x.s)).toEqual(["ok", "check", "fail", "ok", "ok"]); // фото жоқ
+    expect(one.checks.map((x: { s: string }) => x.s)).toEqual(["ok", "ok", "check", "fail", "ok", "ok"]); // фото жоқ
     // «Клиент көретін көрініс»: клиент каталогындағы пішін (карточка мен бет сонымен салынады)
     expect(one.client).toMatchObject({ kind: "food", unitName: "дана", status: "active", photos: [] });
     expect(one.client.title).toMatch(/ · \d+ дана$/); expect(typeof one.client.validDays).toBe("number");

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { api, ApiError } from '@/api';
+import { useAppConfig } from '@/auth/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { byLang, money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
@@ -587,13 +588,16 @@ function Complain({ open, packId, onClose }: { open: boolean; packId: string; on
   const k = usePageScale();
   const toast = useToast();
   const refresh = useRefreshPacks();
+  const cfgQ = useAppConfig();
+  const hours = cfgQ.data?.complaintHours ?? 24;
   const [reason, setReason] = useState<(typeof REASONS)[number][0]>('refused');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
     try {
-      const r = await api.post<{ extended?: number }>('/v1/complaints', { packId, reason, text: text.trim() });
+      const r = await api.post<{ extended?: number; complaintHours?: number }>('/v1/complaints', { packId, reason, text: text.trim() });
+      const h = r.complaintHours ?? hours;
       setText('');
       setReason('refused');
       void refresh();
@@ -601,7 +605,7 @@ function Complain({ open, packId, onClose }: { open: boolean; packId: string; on
       haptic.success();
       toast(r.extended && r.extended > 0
         ? tt('Шағым жіберілді. Пакет мерзімі +{0} күнге ұзартылды', [r.extended])
-        : t('Шағым жіберілді. Мекеме 24 сағатта жауап береді'));
+        : tt('Шағым жіберілді. Мекеме {0} сағатта жауап береді', [h]));
     } catch (e) {
       haptic.error();
       toast(t(e instanceof ApiError && e.code === 'already_open' ? 'Бұл пакет бойынша шағым қаралуда' : e instanceof ApiError && e.code === 'pack_not_paid' ? 'Бұл пакет төленбеген' : 'Жіберілмеді. Қайталап көріңіз'), 'error');
@@ -611,7 +615,7 @@ function Complain({ open, packId, onClose }: { open: boolean; packId: string; on
     <Sheet open={open} onClose={() => { if (!busy) onClose(); }}>
       <View style={{ gap: sc(12, k) }} testID="complain-sheet">
         <Text type="h2">{t('Мәселе туралы жазу')}</Text>
-        <Text type="body" color="ink2">{t('Не болғанын жазыңыз. Мекеме 24 сағатта жауап береді; шешілмесе — Medeo қарайды.')}</Text>
+        <Text type="body" color="ink2">{tt('Не болғанын жазыңыз. Мекеме {0} сағатта жауап береді; шешілмесе — Medeo қарайды.', [hours])}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sc(8, k) }}>
           {REASONS.map(([key, label]) => {
             const on = reason === key;

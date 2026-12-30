@@ -25,7 +25,12 @@ export default function Analytics() {
           </div>
           <div className="grid g2">
             <Card title={L("Сағат бойынша жүктеме", "Нагрузка по часам")} extra={<span className="t-cap c3">{num(d.load.total)} {L("қолдану", "использований")}</span>}>
-              <Bars values={d.load.hours.slice(7, 24)} hiLast={false} labels={d.load.hours.slice(7, 24).map((_, i) => ((i + 7) % 3 === 0 ? String(i + 7) : ""))} height={140} />
+              {(() => {
+                const hasNight = d.load.hours.slice(0, 7).some((n) => n > 0);
+                const start = hasNight ? 0 : 7;
+                const vals = d.load.hours.slice(start, 24);
+                return <Bars values={vals} hiLast={false} labels={vals.map((_, i) => ((i + start) % 3 === 0 ? String(i + start) : ""))} height={140} />;
+              })()}
             </Card>
             <Card title={L("Апта күндері", "Дни недели")}>
               <Bars values={d.load.weekdays} hiLast={false} labels={wk} height={140} />

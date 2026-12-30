@@ -89,7 +89,7 @@ export function shareRoutes(cfg: Config, db: Db) {
   const SELLABLE = sql`f.status = 'active'
     and (f.rules->>'saleUntil' is null or (f.rules->>'saleUntil')::date >= (now() at time zone 'Asia/Almaty')::date)
     and (case when jsonb_typeof(f.rules->'monthlyLimit') = 'number' and (f.rules->>'monthlyLimit')::int > 0
-         then (select count(*) from app.packs p where p.offer_id = f.id and ${HOLDS}) < (f.rules->>'monthlyLimit')::int
+         then (select count(*) from app.packs p where p.offer_id = f.id and ${HOLDS}) + coalesce(case when v.demo and jsonb_typeof(f.details->'demo'->'month') = 'number' then (f.details->'demo'->>'month')::int end, 0) < (f.rules->>'monthlyLimit')::int
          else true end)`;
 
   r.get("/o/:slug", async (c) => {

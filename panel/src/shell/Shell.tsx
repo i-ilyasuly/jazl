@@ -12,20 +12,22 @@ import { allItems, HELP, NAV, TABS, type NavItem } from "./nav";
 export function usePulse(vid: string | undefined) {
   const L = useL();
   const toast = useToast();
-  const since = useRef<string | null>(null);
-  const q = useData<Pulse>(vid ? `pulse:${vid}` : null, () => V.pulse(vid!, since.current));
+  const since = useRef<{ vid: string | undefined; at: string | null }>({ vid, at: null });
+  const curSince = since.current.vid === vid ? since.current.at : null;
+  const q = useData<Pulse>(vid ? `pulse:${vid}` : null, () => V.pulse(vid!, curSince));
   useEffect(() => {
-    since.current = null;
+    since.current = { vid, at: null };
   }, [vid]);
   useEffect(() => {
     if (!q.data) return;
+    const prevAt = since.current.vid === vid ? since.current.at : null;
     const fresh = q.data.newOrders ?? [];
-    if (since.current && fresh.length) {
+    if (prevAt && fresh.length) {
       toast(fresh.length === 1
         ? L(`🛒 Жаңа тапсырыс №${fresh[0].no}: ${fresh[0].title.split(" · ")[0]}`, `🛒 Новый заказ №${fresh[0].no}: ${fresh[0].title.split(" · ")[0]}`)
         : L(`🛒 Жаңа тапсырыстар: ${fresh.length}`, `🛒 Новых заказов: ${fresh.length}`));
     }
-    since.current = q.data.now;
+    since.current = { vid, at: q.data.now };
   }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!vid) return; const t = setInterval(() => void q.reload(), 30_000); return () => clearInterval(t); }, [vid, q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   return q.data?.counts;
