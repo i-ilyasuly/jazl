@@ -6,7 +6,7 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { loadConfig } from "../src/config.js";
-import { cmpVersion, payReturnUrl } from "../src/applinks.js";
+import { appLinkRoutes, cmpVersion, payReturnUrl } from "../src/applinks.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -24,6 +24,18 @@ describe("applinks: таза функциялар", () => {
     expect(payReturnUrl(cfg, ID, "https://api.example")).toBe(`https://api.example/r/pay/${ID}`);
     const cfg2 = loadConfig({ DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test", PUBLIC_URL: "https://api.medeo.kz/" });
     expect(payReturnUrl(cfg2, ID, "https://other")).toBe(`https://api.medeo.kz/r/pay/${ID}`);
+  });
+  it("iOS Telegram OIDC: TELEGRAM_LOGIN_IOS=1 қойылғанда ғана қосылады", async () => {
+    const fakeDb = {} as ReturnType<typeof createDb>["db"];
+    const baseEnv = { DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test", TELEGRAM_LOGIN_CLIENT_ID: "2029949726", TELEGRAM_LOGIN_REDIRECT: "https://app2029949726-login.tg.dev/tglogin" };
+    const off = appLinkRoutes(loadConfig(baseEnv), fakeDb);
+    const offIos = await (await off.request("/v1/app/config?platform=ios")).json();
+    const offAnd = await (await off.request("/v1/app/config?platform=android")).json();
+    expect(offIos.auth.telegramLogin).toBeNull();
+    expect(offAnd.auth.telegramLogin).toEqual({ clientId: "2029949726", redirectUri: "https://app2029949726-login.tg.dev/tglogin" });
+    const on = appLinkRoutes(loadConfig({ ...baseEnv, TELEGRAM_LOGIN_IOS: "1" }), fakeDb);
+    const onIos = await (await on.request("/v1/app/config?platform=ios")).json();
+    expect(onIos.auth.telegramLogin).toEqual({ clientId: "2029949726", redirectUri: "https://app2029949726-login.tg.dev/tglogin" });
   });
 });
 

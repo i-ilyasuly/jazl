@@ -73,6 +73,11 @@ export const googleSignIn = (g: GoogleToken) => enter<SignedIn>('/v1/auth/google
 /** Google-ды кірген аккаунтқа байлау: басқа аккаунтта болса — 409 identity_in_use */
 export const linkGoogle = (g: GoogleToken) => api.post<{ ok: true }>('/v1/me/identities/google', g);
 
+export type AppleToken = { idToken: string; nonce: string; firstName?: string; lastName?: string };
+export const appleSignIn = (a: AppleToken) => enter<SignedIn>('/v1/auth/apple', { ...a });
+/** Apple-ды кірген аккаунтқа байлау: басқа аккаунтта болса — 409 identity_in_use */
+export const linkApple = (a: AppleToken) => api.post<{ ok: true }>('/v1/me/identities/apple', a);
+
 export const telegramOidc = (idToken: string, nonce?: string) => enter<SignedIn>('/v1/auth/telegram/oidc', { idToken, ...(nonce ? { nonce } : {}) });
 export const linkTelegramOidc = (idToken: string, nonce?: string) => api.post<{ ok: true }>('/v1/me/identities/telegram/oidc', { idToken, ...(nonce ? { nonce } : {}) });
 export const pinResetTelegramOidc = (idToken: string, nonce?: string) => api.post<{ ok: true }>('/v1/me/pin/reset', { method: 'telegram_oidc', idToken, ...(nonce ? { nonce } : {}) });

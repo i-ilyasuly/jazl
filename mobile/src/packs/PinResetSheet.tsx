@@ -6,6 +6,7 @@ import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import { api, ApiError } from '@/api';
 import { otpError, telegramLinkStart, useAppConfig } from '@/auth/api';
+import { appleError, useApple } from '@/auth/apple';
 import { useAuth } from '@/auth/AuthProvider';
 import { googleError, useGoogle } from '@/auth/google';
 import { useTelegram } from '@/auth/telegramLogin';
@@ -62,6 +63,7 @@ export function PinResetSheet({ open, onClose, onReset }: { open: boolean; onClo
   const z = (n: number) => sc(n, k);
   const toast = useToast();
   const { updateMe } = useAuth();
+  const apple = useApple();
   const google = useGoogle();
   const tg = useTelegram();
   const supportUrl = useAppConfig().data?.support?.telegram ?? SUPPORT_BOT;
@@ -186,8 +188,25 @@ export function PinResetSheet({ open, onClose, onReset }: { open: boolean; onClo
     } finally { setBusy(false); }
   };
 
+  const runApple = async () => {
+    if (busy || apple.busy) return;
+    setErr(null);
+    try {
+      const a = await apple.verify();
+      if (!a) return;
+      setBusy(true);
+      await api.post('/v1/me/pin/reset', { method: 'apple', idToken: a.idToken, nonce: a.nonce });
+      await finish();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'wrong_account') setErr(errText(e));
+      else { const m = appleError(e, false); setErr(m.vals ? tt(m.key, m.vals) : t(m.key)); }
+      haptic.error();
+    } finally { setBusy(false); }
+  };
+
   const m = opts?.methods;
   const canTg = Boolean(m?.telegram);
+  const canApple = Boolean(m?.apple && apple.ready);
   const canGoogle = Boolean(m?.google && google.ready);
 
   return (
@@ -212,6 +231,7 @@ export function PinResetSheet({ open, onClose, onReset }: { open: boolean; onClo
         ) : (
           <View style={{ gap: z(10) }}>
             {canTg ? <OptionRow testID="pin-reset-opt-tg" icon="gChat" title={t('Telegram арқылы')} sub={tg.official ? t('Telegram аккаунтыңызды растау') : t('Ботта аккаунтыңызды растау')} disabled={busy || tg.busy} z={z} onPress={() => void startTelegram()} /> : null}
+            {canApple ? <OptionRow testID="pin-reset-opt-apple" icon="gShield" title={t('Apple арқылы')} sub={t('Байланған Apple аккаунтын растау')} disabled={busy || apple.busy} z={z} onPress={() => void runApple()} /> : null}
             {canGoogle ? <OptionRow testID="pin-reset-opt-google" icon="gShield" title={t('Google арқылы')} sub={t('Байланған Google аккаунтын растау')} disabled={busy || google.busy} z={z} onPress={() => void runGoogle()} /> : null}
             <OptionRow testID="pin-reset-opt-support" icon="info" title={t('Қолдау қызметіне жазу')} sub={t('Өзге тәсіл қолжетімсіз болса, көмектесеміз')} disabled={busy} z={z} onPress={() => { const u = isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT; void Linking.openURL(u).catch(() => undefined); }} />
           </View>

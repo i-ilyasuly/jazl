@@ -15,7 +15,8 @@ import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useShared
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppConfig } from '@/auth/api';
-import { GoogleLogo, TelegramBig } from '@/auth/brand';
+import { useApple } from '@/auth/apple';
+import { AppleLogo, GoogleLogo, TelegramBig } from '@/auth/brand';
 import { useGoogle } from '@/auth/google';
 import { useTelegram } from '@/auth/telegramLogin';
 import { RestingFlower } from '@/brand/Logo';
@@ -83,6 +84,7 @@ export function Stage({ id, first = 0, next, onDone, onGuest }: Props) {
 
   // ── Кіру ──
   const auth = useAppConfig().data?.auth;
+  const apple = useApple();
   const google = useGoogle();
   const tg = useTelegram();
   useEffect(() => { void prefs.get('city').then((v) => { if (!v) void prefs.set('city', CITIES.find((x) => x.open)!.key); }); }, []); // кіргенде аккаунтқа жазылады
@@ -148,8 +150,14 @@ export function Stage({ id, first = 0, next, onDone, onGuest }: Props) {
   const link = (key: 'terms' | 'privacy', label: string) => <Text key={key} type="micro" color="ink" accessibilityRole="link" testID={`${id}-${key}`} onPress={() => void openLegal(lang, key)}>{label}</Text>;
 
   const telegram = auth?.telegram !== false;
-  const primary = google.ready ? 'google' : telegram ? 'telegram' : null;
-  const tgPill = <Pill id={`${id}-telegram`} big={primary === 'telegram'} label={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login(next)} />;
+  const primary = apple.ready ? 'apple' : google.ready ? 'google' : telegram ? 'telegram' : null;
+  const applePill = <Pill key="apple" id={`${id}-apple`} big={primary === 'apple'} label={t('Apple арқылы кіру')} logo={<AppleLogo size={z(20)} color={primary === 'apple' ? fixed.black : fixed.white} />} busy={apple.busy} onPress={() => void apple.login(onDone)} />;
+  const googlePill = <Pill key="google" id={`${id}-google`} big={primary === 'google'} label={t('Google арқылы кіру')} logo={<GoogleLogo size={z(20)} />} busy={google.busy} onPress={() => void google.login(onDone)} />;
+  const tgPill = <Pill key="telegram" id={`${id}-telegram`} big={primary === 'telegram'} label={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login(next)} />;
+  const secondary = [
+    ...(primary !== 'google' && google.ready ? [googlePill] : []),
+    ...(primary !== 'telegram' && telegram ? [tgPill] : []),
+  ];
 
   return (
     <TextScale.Provider value={k}>
@@ -192,11 +200,10 @@ export function Stage({ id, first = 0, next, onDone, onGuest }: Props) {
           <View style={{ height: z(18) }} />
           <Segments at={slide} of={SHOW.length} ms={auto ? SHOW[slide] : 0} play={turn} />
           <View style={{ height: z(26) }} />
-          {primary === 'google' ? <Pill id={`${id}-google`} big label={t('Google арқылы кіру')} logo={<GoogleLogo size={z(20)} />} busy={google.busy} onPress={() => void google.login(onDone)} />
-            : primary === 'telegram' ? tgPill : null}
-          {primary === 'google' && telegram ? (
-            <View style={{ flexDirection: 'row', marginTop: z(10) }}>
-              {tgPill}
+          {primary === 'apple' ? applePill : primary === 'google' ? googlePill : primary === 'telegram' ? tgPill : null}
+          {secondary.length ? (
+            <View style={{ flexDirection: 'row', gap: z(10), marginTop: z(10) }}>
+              {secondary}
             </View>
           ) : null}
           <Text type="micro" color="ink3" align="center" style={{ marginTop: z(10) }}>

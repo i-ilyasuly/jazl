@@ -13,6 +13,7 @@ import { AccessibilityInfo, Keyboard, Platform, StyleSheet, TextInput, View } fr
 
 import { api } from '@/api';
 import { useAppConfig } from '@/auth/api';
+import { useApple } from '@/auth/apple';
 import { useAuth } from '@/auth/AuthProvider';
 import { useGoogle } from '@/auth/google';
 import { MergeSheet, type MergeInfo } from '@/auth/MergeSheet';
@@ -58,8 +59,10 @@ export default function ProfileEdit() {
   const hasTg = Boolean(user?.telegram) || (ids.data ?? []).some((x) => x.provider === 'telegram');
   const onLinked = useCallback(() => { void updateMe({}).catch(() => undefined); void qc.invalidateQueries({ queryKey: ['identities'] }); }, [updateMe, qc]);
   const tg = useLinkTelegram(onLinked);
+  const apple = useApple();
   const google = useGoogle();
   const official = useTelegram();
+  const hasApple = (ids.data ?? []).some((x) => x.provider === 'apple');
   const hasGoogle = (ids.data ?? []).some((x) => x.provider === 'google');
   useEffect(() => {
     if (tg.state === 'done') toast(t('Telegram байланды'));
@@ -152,6 +155,12 @@ export default function ProfileEdit() {
             <Sep />
           </>
         ) : null}
+        {apple.ready && !hasApple && ids.data ? (
+          <>
+            {unlinked('Apple', 'link-apple', () => void apple.link(onLinked, setMerge))}
+            <Sep />
+          </>
+        ) : null}
         {google.ready && !hasGoogle && ids.data ? (
           <>
             {unlinked('Google', 'link-google', () => void google.link(onLinked, setMerge))}
@@ -169,7 +178,7 @@ export default function ProfileEdit() {
         <Pressable testID="profile-support" accessibilityRole="link" scaleTo={0.99} onPress={() => { const u = isSafeUrl(supportUrl) ? supportUrl : SUPPORT_BOT; void WebBrowser.openBrowserAsync(u).catch(() => undefined); }} style={{ alignSelf: 'flex-start' }}>
           <Text type="caption" color="accentInk" style={{ textDecorationLine: 'underline' }}>{t('Нөмірді ауыстыру керек пе? Қолдауға жазыңыз')}</Text>
         </Pressable>
-      ) : (!hasTg || (google.ready && !hasGoogle)) ? (
+      ) : (!hasTg || (apple.ready && !hasApple) || (google.ready && !hasGoogle)) ? (
         <Text type="caption" color="ink2">{t('Екінші кіру тәсілін байласаңыз — аккаунтыңызға кез келген құрылғыдан оңай кіресіз.')}</Text>
       ) : null}
       <MergeSheet info={activeMerge} onClose={() => { setMerge(null); if (tg.state === 'in_use') tg.reset(); }} onMerged={onLinked} />

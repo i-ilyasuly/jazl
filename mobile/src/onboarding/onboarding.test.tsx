@@ -9,14 +9,15 @@ import { LangProvider } from '@/i18n';
 import { prefs } from '@/lib/prefs';
 import { DarkScope, ThemeProvider } from '@/theme/ThemeProvider';
 
-const mockPush = jest.fn(), mockReplace = jest.fn(), mockFinish = jest.fn(async () => undefined), mockHide = jest.fn(), mockLegal = jest.fn(), mockGoogle = jest.fn(), mockAfter = jest.fn(), mockBack = jest.fn();
-const mockState = { status: 'guest', google: true, auth: { apple: true, telegram: true } };
+const mockPush = jest.fn(), mockReplace = jest.fn(), mockFinish = jest.fn(async () => undefined), mockHide = jest.fn(), mockLegal = jest.fn(), mockGoogle = jest.fn(), mockApple = jest.fn(), mockAfter = jest.fn(), mockBack = jest.fn();
+const mockState = { status: 'guest', apple: false, google: true, auth: { apple: true, telegram: true } };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return { router: { push: (...a: unknown[]) => mockPush(...a), replace: (...a: unknown[]) => mockReplace(...a) }, useFocusEffect: (f: () => void) => useEffect(f, [f]), useLocalSearchParams: () => ({ next: '/packs' }) };
 });
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: mockState.status, finishOnboarding: mockFinish }) }));
 jest.mock('@/auth/api', () => ({ useAppConfig: () => ({ data: { auth: mockState.auth } }) }));
+jest.mock('@/auth/apple', () => ({ useApple: () => ({ ready: mockState.apple, busy: false, login: (...a: unknown[]) => mockApple(...a) }) }));
 jest.mock('@/auth/google', () => ({ useGoogle: () => ({ ready: mockState.google, busy: false, login: (...a: unknown[]) => mockGoogle(...a) }) }));
 jest.mock('@/auth/flow', () => ({ afterSignIn: (...a: unknown[]) => mockAfter(...a) }));
 jest.mock('@/lib/nav', () => ({ goBack: () => mockBack() }));
@@ -32,7 +33,7 @@ const open = (page = <Welcome />) => render(
 );
 const hidden = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true });
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
-beforeEach(async () => { jest.useFakeTimers(); jest.clearAllMocks(); Object.assign(mockState, { status: 'guest', google: true, auth: { apple: true, telegram: true } }); await prefs.remove('city'); });
+beforeEach(async () => { jest.useFakeTimers(); jest.clearAllMocks(); Object.assign(mockState, { status: 'guest', apple: false, google: true, auth: { apple: true, telegram: true } }); await prefs.remove('city'); });
 afterEach(() => { jest.useRealTimers(); });
 
 describe('Сәлемдесу', () => {
@@ -71,8 +72,20 @@ describe('Сәлемдесу', () => {
     expect(mockFinish).toHaveBeenCalledTimes(1); expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
+  it('iOS-та Apple қосулы болса — Apple үлкен батырма, астында Telegram', async () => {
+    Object.assign(mockState, { apple: true, google: false, auth: { apple: true, telegram: true } });
+    await open();
+    expect(screen.getByText('Apple арқылы кіру')).toBeTruthy();
+    expect(screen.getByText('Telegram арқылы кіру')).toBeTruthy();
+    expect(hidden('welcome-google')).toBeNull();
+    await fireEvent.press(screen.getByTestId('welcome-apple'));
+    await act(async () => { mockApple.mock.calls[0][0](); });
+    expect(mockFinish).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
   it('Google қосылмаған телефонда — Telegram үлкен батырма, телефон мен Apple stub жоқ', async () => {
-    Object.assign(mockState, { google: false, auth: { apple: false, telegram: true } });
+    Object.assign(mockState, { apple: false, google: false, auth: { apple: false, telegram: true } });
     await open();
     expect(screen.getByText('Telegram арқылы кіру')).toBeTruthy();
     expect(hidden('welcome-google')).toBeNull(); expect(hidden('welcome-apple')).toBeNull();

@@ -76,8 +76,9 @@ export function appLinkRoutes(cfg: Config, db: Db) {
       auth: { phone: false, apple: p === "ios" && Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),
         /** Бірінші ID — Web клиенті: қосымша Google терезесін сонымен ашады (құпия емес) */
         googleClientId: cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean)[0] ?? null, telegram: true,
-        /** Telegram-ның ресми кіруі: әзірге тек Android (iOS қосымшасы BotFather-де тіркелмеген). null — бот арқылы растау */
-        telegramLogin: p === "android" && cfg.TELEGRAM_LOGIN_CLIENT_ID && cfg.TELEGRAM_LOGIN_REDIRECT ? { clientId: cfg.TELEGRAM_LOGIN_CLIENT_ID, redirectUri: cfg.TELEGRAM_LOGIN_REDIRECT } : null,
+        /** Telegram-ның ресми кіруі: Android-та әрқашан, iOS-та TELEGRAM_LOGIN_IOS=1 қойылғанда (BotFather-де iOS тіркелген соң). null — бот арқылы растау */
+        telegramLogin: (p === "android" || (p === "ios" && (cfg.TELEGRAM_LOGIN_IOS === "1" || cfg.TELEGRAM_LOGIN_IOS === "true"))) && cfg.TELEGRAM_LOGIN_CLIENT_ID && cfg.TELEGRAM_LOGIN_REDIRECT
+          ? { clientId: cfg.TELEGRAM_LOGIN_CLIENT_ID, redirectUri: cfg.TELEGRAM_LOGIN_REDIRECT } : null,
         /** Ескі APK-лармен үйлесімділік үшін бос массив (телефон/SMS кіруі толық алынып тасталған) */
         otpChannels: [] },
       support: { telegram: cfg.SUPPORT_USERNAME ? `https://t.me/${cfg.SUPPORT_USERNAME}` : `${botUrl(cfg)}?start=support` },

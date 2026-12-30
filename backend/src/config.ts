@@ -104,6 +104,8 @@ const Env = z.object({
    *  Біреуі жоқ болса — қосымша бот арқылы растауды қолдана береді. */
   TELEGRAM_LOGIN_CLIENT_ID: z.string().regex(/^\d{3,20}$/).optional(),
   TELEGRAM_LOGIN_REDIRECT: z.string().regex(/^https:\/\/app[\w-]+-login\.tg\.dev\/tglogin$/).optional(),
+  /** iOS қосымшасы BotFather-де тіркелген соң "1" қойылады — iOS-та да ресми Telegram OIDC қосылады */
+  TELEGRAM_LOGIN_IOS: z.enum(["0", "1", "true", "false"]).optional(),
   /** Expo push (src/push.ts): «Enhanced push security» қосылса — Expo access token (Secret Manager). Жоқ болса да жұмыс істейді. */
   EXPO_ACCESS_TOKEN: z.string().min(20).optional(),
   // ── Нативті қосымша сілтемелері мен нұсқасы (N3, src/applinks.ts) ──

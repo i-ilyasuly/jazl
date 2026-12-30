@@ -34,7 +34,11 @@ const appLinks = API_HOST ? [{
 
 module.exports = ({ config }) => {
   const key = process.env.GOOGLE_MAPS_API_KEY;
-  const domains = [...new Set([...(config.ios?.associatedDomains ?? []), ...(API_HOST ? [`applinks:${API_HOST}`] : [])])];
+  const domains = [...new Set([
+    ...(config.ios?.associatedDomains ?? []),
+    ...(API_HOST ? [`applinks:${API_HOST}`] : []),
+    ...(TG_LOGIN_HOST ? [`applinks:${TG_LOGIN_HOST}`] : []),
+  ])];
   return {
     ...config,
     plugins: withColors(withArchs(config.plugins)),

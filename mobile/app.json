@@ -14,9 +14,34 @@
       },
       "bundleIdentifier": "medeo.app",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CADisableMinimumFrameDurationOnPhone": true
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "LSApplicationQueriesSchemes": [
+          "tg",
+          "kaspi",
+          "homebank",
+          "whatsapp"
+        ]
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -85,14 +110,7 @@
           "faceIDPermission": "Medeo бірлікті жұмсауды Face ID арқылы растайды."
         }
       ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Medeo галереядағы QR суретін оқу үшін фотоларға қол жеткізеді.",
-          "cameraPermission": "Medeo кассадағы QR-ды сканерлеу үшін камераны пайдаланады.",
-          "microphonePermission": false
-        }
-      ],
+      "expo-apple-authentication",
       [
         "expo-notifications",
         {
