@@ -34,13 +34,21 @@ const appLinks = API_HOST ? [{
 
 module.exports = ({ config }) => {
   const key = process.env.GOOGLE_MAPS_API_KEY;
+  const iosGoogleId = process.env.GOOGLE_IOS_CLIENT_ID?.trim();
+  const iosGoogleScheme = iosGoogleId && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(iosGoogleId)
+    ? iosGoogleId.split('.').reverse().join('.') : null;
   const domains = [...new Set([
     ...(config.ios?.associatedDomains ?? []),
     ...(API_HOST ? [`applinks:${API_HOST}`] : []),
     ...(TG_LOGIN_HOST ? [`applinks:${TG_LOGIN_HOST}`] : []),
   ])];
+  const baseScheme = config.scheme;
+  const scheme = iosGoogleScheme
+    ? [...new Set([...(Array.isArray(baseScheme) ? baseScheme : baseScheme ? [baseScheme] : []), iosGoogleScheme])]
+    : baseScheme;
   return {
     ...config,
+    scheme,
     plugins: withColors(withArchs(config.plugins)),
     ios: { ...config.ios, associatedDomains: domains },
     android: { ...config.android, intentFilters: [...(config.android?.intentFilters ?? []), ...tgLinks, ...appLinks], adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: logo.bg }, ...(key ? { config: { ...(config.android?.config ?? {}), googleMaps: { apiKey: key } } } : {}) },

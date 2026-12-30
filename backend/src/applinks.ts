@@ -73,9 +73,12 @@ export function appLinkRoutes(cfg: Config, db: Db) {
       complaintHours: settings?.complaintHours ?? 24,
       updateRequired: Boolean(min && v && cmpVersion(v, min) < 0),
       storeUrls: { ios: cfg.APP_STORE_URL ?? null, android: cfg.PLAY_STORE_URL ?? null },
-      auth: { phone: false, apple: p === "ios" && Boolean(cfg.APPLE_CLIENT_IDS.trim()), google: Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),
-        /** Бірінші ID — Web клиенті: қосымша Google терезесін сонымен ашады (құпия емес) */
-        googleClientId: cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean)[0] ?? null, telegram: true,
+      auth: { phone: false, apple: p === "ios" && Boolean(cfg.APPLE_CLIENT_IDS.trim()),
+        google: p === "ios" ? Boolean(cfg.GOOGLE_IOS_CLIENT_ID) : Boolean(cfg.GOOGLE_CLIENT_IDS.trim()),
+        /** Бірінші ID — Web клиенті: Android қосымшасы Google терезесін сонымен ашады (құпия емес) */
+        googleClientId: cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean)[0] ?? null,
+        /** iOS Google OAuth клиент ID-і: iOS қосымшасы PKCE терезесін сонымен ашады (құпия емес) */
+        googleIosClientId: cfg.GOOGLE_IOS_CLIENT_ID ?? null, telegram: true,
         /** Telegram-ның ресми кіруі: Android-та әрқашан, iOS-та TELEGRAM_LOGIN_IOS=1 қойылғанда (BotFather-де iOS тіркелген соң). null — бот арқылы растау */
         telegramLogin: (p === "android" || (p === "ios" && (cfg.TELEGRAM_LOGIN_IOS === "1" || cfg.TELEGRAM_LOGIN_IOS === "true"))) && cfg.TELEGRAM_LOGIN_CLIENT_ID && cfg.TELEGRAM_LOGIN_REDIRECT
           ? { clientId: cfg.TELEGRAM_LOGIN_CLIENT_ID, redirectUri: cfg.TELEGRAM_LOGIN_REDIRECT } : null,

@@ -37,6 +37,17 @@ describe("applinks: таза функциялар", () => {
     const onIos = await (await on.request("/v1/app/config?platform=ios")).json();
     expect(onIos.auth.telegramLogin).toEqual({ clientId: "2029949726", redirectUri: "https://app2029949726-login.tg.dev/tglogin" });
   });
+  it("iOS Google Sign-In: GOOGLE_IOS_CLIENT_ID берілгенде ғана iOS-та қосылады", async () => {
+    const fakeDb = {} as ReturnType<typeof createDb>["db"];
+    const webOnly = appLinkRoutes(loadConfig({ DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test", GOOGLE_CLIENT_IDS: "web.apps.googleusercontent.com" }), fakeDb);
+    const iosOff = await (await webOnly.request("/v1/app/config?platform=ios")).json();
+    const andOn = await (await webOnly.request("/v1/app/config?platform=android")).json();
+    expect(iosOff.auth).toMatchObject({ google: false, googleIosClientId: null });
+    expect(andOn.auth).toMatchObject({ google: true, googleClientId: "web.apps.googleusercontent.com" });
+    const withIos = appLinkRoutes(loadConfig({ DATABASE_URL: "x", BOT_TOKEN: TOKEN, NODE_ENV: "test", GOOGLE_CLIENT_IDS: "web.apps.googleusercontent.com", GOOGLE_IOS_CLIENT_ID: "123-ios.apps.googleusercontent.com" }), fakeDb);
+    const iosOn = await (await withIos.request("/v1/app/config?platform=ios")).json();
+    expect(iosOn.auth).toMatchObject({ google: true, googleIosClientId: "123-ios.apps.googleusercontent.com" });
+  });
 });
 
 d("applinks: маршруттар", () => {

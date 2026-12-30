@@ -14,7 +14,7 @@ export type TgLoginConfig = { clientId: string; redirectUri: string };
 export type AppConfig = {
   updateRequired: boolean;
   storeUrls: { ios: string | null; android: string | null };
-  auth: { apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Google терезесі токенді соған арнап береді */ googleClientId?: string | null; telegram: boolean; /** Telegram-ның ресми кіруі қосулы болса (src/auth/telegramLogin.ts); әйтпесе бот арқылы растау */ telegramLogin?: TgLoginConfig | null };
+  auth: { apple: boolean; google: boolean; /** Web клиент ID (құпия емес): Android Google терезесі токенді соған арнап береді */ googleClientId?: string | null; /** iOS клиент ID (құпия емес): iOS Google PKCE кіруіне */ googleIosClientId?: string | null; telegram: boolean; /** Telegram-ның ресми кіруі қосулы болса (src/auth/telegramLogin.ts); әйтпесе бот арқылы растау */ telegramLogin?: TgLoginConfig | null };
   support: { telegram: string };
   /** Қосымша мүмкіндіктер (ескі серверде жоқ) — lib/features.tsx */
   features?: Partial<Features>;

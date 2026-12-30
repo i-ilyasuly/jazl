@@ -97,8 +97,10 @@ const Env = z.object({
   AUTH_REFRESH_DAYS: z.coerce.number().int().min(1).max(365).default(60),
   /** Apple арқылы кіру: рұқсат етілген aud мәндері (iOS bundle ID, Service ID), үтірмен. Бос болса — Apple кіруі өшірулі. */
   APPLE_CLIENT_IDS: z.string().default(""),
-  /** Google арқылы кіру: OAuth клиент ID-лері, үтірмен; БІРІНШІСІ — Web клиенті (оны қосымша /v1/app/config-тен алады). Бос болса — Google кіруі өшірулі. */
+  /** Google арқылы кіру: OAuth клиент ID-лері, үтірмен; БІРІНШІСІ — Web клиенті (оны Android қосымшасы /v1/app/config-тен алады). Бос болса — Android-та Google кіруі өшірулі. */
   GOOGLE_CLIENT_IDS: z.string().default(""),
+  /** iOS Google OAuth клиент ID-і (<id>.apps.googleusercontent.com): Google Cloud Console → iOS клиенті (bundle ID medeo.app). Бос болса — iOS-та Google батырмасы шықпайды. */
+  GOOGLE_IOS_CLIENT_ID: z.string().regex(/^[\w.-]+\.apps\.googleusercontent\.com$/).optional(),
   /** Telegram-ның ресми кіруі («Log In With Telegram», OpenID Connect): BotFather → бот → Login Widget. CLIENT_ID — сондағы Client ID,
    *  REDIRECT — BotFather берген App Link (https://app…-login.tg.dev/tglogin). Екеуі де құпия емес; Client Secret керек емес (PKCE).
    *  Біреуі жоқ болса — қосымша бот арқылы растауды қолдана береді. */

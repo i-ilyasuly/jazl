@@ -151,9 +151,10 @@ export function Stage({ id, first = 0, next, onDone, onGuest }: Props) {
 
   const telegram = auth?.telegram !== false;
   const primary = apple.ready ? 'apple' : google.ready ? 'google' : telegram ? 'telegram' : null;
+  const compact = primary === 'apple' && google.ready && telegram;
   const applePill = <Pill key="apple" id={`${id}-apple`} big={primary === 'apple'} label={t('Apple арқылы кіру')} logo={<AppleLogo size={z(20)} color={primary === 'apple' ? fixed.black : fixed.white} />} busy={apple.busy} onPress={() => void apple.login(onDone)} />;
-  const googlePill = <Pill key="google" id={`${id}-google`} big={primary === 'google'} label={t('Google арқылы кіру')} logo={<GoogleLogo size={z(20)} />} busy={google.busy} onPress={() => void google.login(onDone)} />;
-  const tgPill = <Pill key="telegram" id={`${id}-telegram`} big={primary === 'telegram'} label={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login(next)} />;
+  const googlePill = <Pill key="google" id={`${id}-google`} big={primary === 'google'} label={compact ? 'Google' : t('Google арқылы кіру')} a11y={t('Google арқылы кіру')} logo={<GoogleLogo size={z(20)} />} busy={google.busy} onPress={() => void google.login(onDone)} />;
+  const tgPill = <Pill key="telegram" id={`${id}-telegram`} big={primary === 'telegram'} label={compact ? 'Telegram' : t('Telegram арқылы кіру')} a11y={t('Telegram арқылы кіру')} logo={<TelegramBig size={z(20)} />} busy={tg.busy} onPress={() => void tg.login(next)} />;
   const secondary = [
     ...(primary !== 'google' && google.ready ? [googlePill] : []),
     ...(primary !== 'telegram' && telegram ? [tgPill] : []),

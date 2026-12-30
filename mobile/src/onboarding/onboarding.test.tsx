@@ -84,6 +84,17 @@ describe('Сәлемдесу', () => {
     expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
+  it('iOS-та Apple + Google + Telegram үшеуі де қосулы — Apple үлкен, төменде Google мен Telegram қатар', async () => {
+    Object.assign(mockState, { apple: true, google: true, auth: { apple: true, google: true, telegram: true } });
+    await open();
+    expect(screen.getByText('Apple арқылы кіру')).toBeTruthy();
+    expect(screen.getByText('Google')).toBeTruthy();
+    expect(screen.getByText('Telegram')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('welcome-google'));
+    await act(async () => { mockGoogle.mock.calls[0][0](); });
+    expect(mockFinish).toHaveBeenCalledTimes(1);
+  });
+
   it('Google қосылмаған телефонда — Telegram үлкен батырма, телефон мен Apple stub жоқ', async () => {
     Object.assign(mockState, { apple: false, google: false, auth: { apple: false, telegram: true } });
     await open();

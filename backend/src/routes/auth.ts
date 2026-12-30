@@ -31,7 +31,7 @@ export function authRoutes(cfg: Config, db: Db, deps: AuthDeps = {}) {
   const r = new Hono<Env>();
   const keyFor: KeyFor = jwksCache(deps.jwks);
   const appleIds = cfg.APPLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
-  const googleIds = cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
+  const googleIds = [...new Set([...cfg.GOOGLE_CLIENT_IDS.split(",").map((s) => s.trim()).filter(Boolean), ...(cfg.GOOGLE_IOS_CLIENT_ID ? [cfg.GOOGLE_IOS_CLIENT_ID] : [])])];
   const body = async <T extends z.ZodTypeAny>(c: Context<Env>, s: T) => s.safeParse(await c.req.json().catch(() => null));
   const bad = (c: Context<Env>, error = "bad_request") => c.json({ ok: false, error }, 400);
 
