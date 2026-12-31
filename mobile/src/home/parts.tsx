@@ -9,15 +9,19 @@
 //   (Body strong), оң жағында атауы (Caption) мен мерзімі (Micro). Сақина түсі қалған уақытқа қарай (Патша, 2026-12-25): 7 күннен көп — жасыл,
 //   4–7 күн — сары, ≤ 3 күн — қызыл (чип те dangerSoft, «N күн қалды» dDanger). Жұмсалған бөлігі — line. Мерзімі жақыны бірінші. Басқанда — пакет беті.
 // • Banners — ауыспалы блок: 320×120 слайдтар (Патша, 2026-11-30: үстінен сығылды, 156 → 120), бұрышы санат ұяшығымен бірдей, 18 (tileShape), 8 с сайын ауысады (Reduce Motion — ауыспайды), астында нүктелер.
-//   Мазмұны (Патша, 2026-12-27): 1) «Болат» — жарық түскен ою (дүкен суреттерінің стилі): жарық режимде ақ, түнгі режимде қара, жіңішке жиегімен → іздеу, үнемі көбі алдымен;
+//   Мазмұны (Патша, 2026-12-27 / 2026-12-31): 1) «Болат» — ақырын ирелеңдеп қозғалатын жіксіз ою, үстінде мәтінді қамтитын түссіз әйнек карточка
+//   (физикалық сыну мен шағылыс; жарық режимде ақ, түнгі режимде қара) → іздеу, үнемі көбі алдымен;
 //   2) «Қалай жұмыс істейді?» — үш қадам, үшіншісі PackRings сақинасының өзі → /how; 3) «Сыйлық» — тек gifts қосулы болса: success, мәтіні dOnAccent, түймесі ақ.
 //   Пайыз қолмен жазылмайды: жеңілдік әр карточкада нақты тұр. Жүйелік қаріп үлкейсе, слайд та биіктейді (мәтіндер бір-біріне шықпайды).
 // • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
+import { BlurTargetView, BlurView } from 'expo-blur';
+import { GlassView } from 'expo-glass-effect';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { FlatList, PixelRatio, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { photoBg } from '@/catalog/OfferCard';
@@ -27,14 +31,14 @@ import { money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { daysLeft, RING_CARD, ringTone, SOON_DAYS, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import type { ColorName } from '@/theme/tokens';
+import { alpha, fixed, TILE_R, type ColorName } from '@/theme/tokens';
+import { hasLiquidGlass, useReduceTransparency } from '@/ui/Glass';
 import { Icon } from '@/ui/Icon';
 import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
 import { Strike } from '@/ui/Strike';
-import { fixed, TILE_R } from '@/theme/tokens';
 
 // Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
@@ -185,7 +189,7 @@ export function Banners({ k }: { k: number }) {
   const how = { title: t('Қалай жұмыс істейді?'), steps: [t('Пакет аласыз'), t('Сканерлейсіз'), t('Қалғаны сізде')] };
   const gift = { title: t('Досыңызға пакет сыйлаңыз'), cta: t('Сыйлық жіберу') };
   const slides: Slide[] = [
-    { key: 'save', label: `${save.title}. ${save.sub}`, bg: c.steel, body: <SaveSlide {...save} k={k} fs={fs} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
+    { key: 'save', label: `${save.title}. ${save.sub}`, bg: c.steel, body: <SaveSlide {...save} k={k} fs={fs} w={W} h={H} active={!reduce && seen && i === 0} />, go: () => router.push({ pathname: '/search', params: { sort: 'best' } }) },
     { key: 'how', label: `${how.title} ${how.steps.join('. ')}`, bg: c.banner, body: <HowSlide {...how} k={k} />, go: () => router.push('/how') },
     ...(giftsOn ? [{ key: 'gift', label: `${gift.title}. ${gift.cta}`, bg: c.success, body: <GiftSlide {...gift} k={k} />, go: () => router.push('/gift') } satisfies Slide] : []),
   ];
@@ -193,7 +197,7 @@ export function Banners({ k }: { k: number }) {
   // сондықтан слайдтар әрқашан бір бағытта (солға) жылжиды, кері «лақтырылмайды». 8 с сайын.
   // Саусақпен сырғытып жатқанда өзі ауыспайды, жібергеннен кейін 8 с қайта саналады; басқа бетке өткенде тоқтап, қайтқанда жалғасады (2026-12-28).
   const N = slides.length, STEP = W + G;
-  const data = [...slides, { ...slides[0], key: 'loop' }];
+  const data = [...slides, { ...slides[0], key: 'loop', body: <SaveSlide {...save} k={k} fs={fs} w={W} h={H} active={!reduce && seen && i >= N - 1} /> }];
   useEffect(() => {
     if (reduce || hold || !seen) return;
     let back: ReturnType<typeof setTimeout> | undefined;
@@ -237,19 +241,216 @@ function Cta({ label, bg, ink, k }: { label: string; bg: string; ink: string; k:
   );
 }
 
-// Қаріп үлкейсе, қосымша жол да кеңейеді: қайтару ережесі екі жолға толық сыяды, «…» болып кесілмейді.
-// «Болат»: ою суретінің сол жағы мен үсті фонға сіңіріліп салынған (b_steel_*.webp), сондықтан мәтін оюдың үстінде де оқылады.
-// Батырмасы жоқ (Патша, 2026-12-30): ұсыныстар дәл астында тұр.
+// «Болат» (Патша, 2026-12-31):
+// • Артында — жіксіз «Қос өрім» оюы екі қабатта ақырын ирелеңдеп жылжиды (UI-ағында, Reduce Motion / басқа бетте тоқтайды).
+// • Мәтіннің астында — карточка ішіндегі концентрлі түссіз әйнек карточка: iOS 26-да нативті Liquid Glass (clear), Android пен ескі iOS-та
+//   тірі бұлдыр + оптикалық сыну қабаты + ою толқынымен бірге жүгіретін шағылыс пен қырлы жиек. Батырмасыз (ұсыныстар астында тұр).
 const STEEL = { light: require('../../assets/tiles/b_steel_light.webp'), dark: require('../../assets/tiles/b_steel_dark.webp') };
-function SaveSlide({ title, sub, k, fs }: { title: string; sub: string; k: number; fs: number }) {
+const STEEL_RATIO = 340 / 278; // жіксіз ою бөлігінің нақты арақатынасы (b_steel_*.webp)
+const STEEL_TILES = [0, 1, 2, 3] as const;
+const GLASS_GLAZE_AT = [0, 0.55, 1] as const;
+const H_START = { x: 0, y: 0.5 }, H_END = { x: 1, y: 0.5 };
+const DIAG_START = { x: 0, y: 0 }, DIAG_END = { x: 1, y: 0.35 };
+const GLASS_GLAZE = {
+  light: [alpha(fixed.white, 0.34), alpha(fixed.white, 0.12), alpha(fixed.white, 0.2)] as const,
+  dark: [alpha(fixed.white, 0.11), alpha(fixed.white, 0.02), alpha(fixed.white, 0.06)] as const,
+};
+const GLASS_SHEEN = {
+  light: ['transparent', alpha(fixed.white, 0.42), 'transparent'] as const,
+  dark: ['transparent', alpha(fixed.white, 0.16), 'transparent'] as const,
+  liquidLight: ['transparent', alpha(fixed.white, 0.22), 'transparent'] as const,
+  liquidDark: ['transparent', alpha(fixed.white, 0.09), 'transparent'] as const,
+};
+const GLASS_RIM_GLINT = {
+  light: ['transparent', alpha(fixed.white, 0.95), 'transparent'] as const,
+  dark: ['transparent', alpha(fixed.white, 0.52), 'transparent'] as const,
+};
+
+function OrnamentStrip({ source, tileW, tileH, blurRadius }: { source: number; tileW: number; tileH: number; blurRadius?: number }) {
+  return (
+    <View style={[s.strip, { width: tileW * STEEL_TILES.length, height: tileH }]}>
+      {STEEL_TILES.map((n) => <Image key={n} source={source} contentFit="fill" blurRadius={blurRadius} style={{ width: tileW, height: tileH }} />)}
+    </View>
+  );
+}
+
+function SaveSlide({ title, sub, k, fs, w, h, active }: { title: string; sub: string; k: number; fs: number; w: number; h: number; active: boolean }) {
   const { c, scheme } = useTheme();
+  const dark = scheme === 'dark';
+  const solid = useReduceTransparency();
+  const bgRef = useRef<ComponentRef<typeof View>>(null);
+  const art = dark ? STEEL.dark : STEEL.light;
+
+  const tileH = PixelRatio.roundToNearestPixel(Math.max(h, sc(SLIDE_H, k)) * 1.18);
+  const tileW = PixelRatio.roundToNearestPixel(tileH * STEEL_RATIO);
+  const tileTop = (h - tileH) / 2;
+
+  // Концентрлі ішкі әйнек карточка: үсті/солы/асты — 7 pt жиек, оң жағында ою анық көрінетін терезе (қаріп 1,4× болса — кеңейеді)
+  const inset = sc(7, k);
+  const rightInset = sc(fs > 1.2 ? 10 : 38, k);
+  const innerR = (TILE_R - 7) * k;
+  const glassW = Math.max(w - inset - rightInset, sc(180, k));
+  const swayY = sc(6, k), backSwayY = sc(7, k), refrX = sc(7, k), refrDrift = sc(3.5, k), refrY = sc(3.5, k);
+
+  // Біртұтас 36 с цикл (UI-ағында, Reduce Motion — тыныш кадр): алдыңғы ою 18 с, артқы ою 36 с, толқын мен шағылыс 7,2 с (5 толық тербеліс)
+  const clock = useSharedValue(0.08);
+  useEffect(() => {
+    if (!active) { cancelAnimation(clock); return; }
+    clock.set(0);
+    clock.set(withRepeat(withTiming(1, { duration: 36_000, easing: Easing.linear }), -1, false));
+    return () => cancelAnimation(clock);
+  }, [active, clock]);
+
+  const frontStyle = useAnimatedStyle(() => {
+    const p = clock.get();
+    const t = p * 5 * Math.PI * 2;
+    return {
+      transform: [
+        { translateX: -((p * 2) % 1) * tileW },
+        { translateY: Math.sin(t) * swayY },
+        { rotate: `${Math.sin(t + 0.55) * 2.6}deg` },
+        { skewY: `${Math.cos(t) * 3.6}deg` },
+        { scaleY: 1 + Math.sin(t * 2) * 0.03 },
+      ],
+    };
+  });
+  const backStyle = useAnimatedStyle(() => {
+    const p = clock.get();
+    const t = p * 5 * Math.PI * 2;
+    return {
+      transform: [
+        { translateX: -p * tileW },
+        { translateY: Math.sin(t + Math.PI) * backSwayY },
+        { rotate: `${Math.sin(t + Math.PI + 0.7) * 3.1}deg` },
+        { skewY: `${Math.cos(t + Math.PI) * 4.0}deg` },
+        { scale: 1.09 + Math.cos(t) * 0.025 },
+      ],
+    };
+  });
+  // Әйнек ішіндегі оптикалық сыну (Снелл заңының әсері): ою сәл үлкейіп (1,09×) әрі толқынмен бірге ығысып сынады
+  const refractedStyle = useAnimatedStyle(() => {
+    const p = clock.get();
+    const t = p * 5 * Math.PI * 2;
+    return {
+      transform: [
+        { translateX: -((p * 2) % 1) * tileW + refrX + Math.cos(t) * refrDrift },
+        { translateY: Math.sin(t) * swayY - refrY },
+        { rotate: `${Math.sin(t + 0.55) * 2.9}deg` },
+        { skewY: `${Math.cos(t) * 4.4}deg` },
+        { scale: 1.09 },
+      ],
+    };
+  });
+  // Әйнек беті мен қырлы жиегіндегі ою қозғалысына ілесіп жүгіретін физикалық жарық шағылысы
+  const sheenStyle = useAnimatedStyle(() => {
+    const t = clock.get() * 5 * Math.PI * 2;
+    return { opacity: 0.72 + 0.28 * Math.cos(t), transform: [{ translateX: Math.sin(t) * glassW * 0.36 }, { skewX: '-24deg' }] };
+  });
+  const topGlintStyle = useAnimatedStyle(() => {
+    const t = clock.get() * 5 * Math.PI * 2;
+    return { opacity: 0.65 + 0.35 * Math.sin(t + 0.6), transform: [{ translateX: Math.sin(t) * glassW * 0.28 }] };
+  });
+  const botGlintStyle = useAnimatedStyle(() => {
+    const t = clock.get() * 5 * Math.PI * 2;
+    return { opacity: 0.55 + 0.35 * Math.cos(t), transform: [{ translateX: -Math.sin(t) * glassW * 0.24 }] };
+  });
+
+  const rimStyle = solid
+    ? { borderWidth: 1, borderColor: c.line }
+    : dark
+      ? { borderWidth: 1, borderTopColor: alpha(fixed.white, 0.36), borderLeftColor: alpha(fixed.white, 0.24), borderRightColor: alpha(fixed.white, 0.12), borderBottomColor: alpha(fixed.white, 0.16) }
+      : { borderWidth: 1, borderTopColor: alpha(fixed.white, 0.94), borderLeftColor: alpha(fixed.white, 0.84), borderRightColor: alpha(fixed.glassShadow, 0.1), borderBottomColor: alpha(fixed.glassShadow, 0.14) };
+  const darkTextShadow = dark ? { textShadowColor: alpha(fixed.black, 0.55), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 } : undefined;
+  const sheenColors = hasLiquidGlass ? (dark ? GLASS_SHEEN.liquidDark : GLASS_SHEEN.liquidLight) : dark ? GLASS_SHEEN.dark : GLASS_SHEEN.light;
+
   return (
     <>
-      <Image source={scheme === 'dark' ? STEEL.dark : STEEL.light} style={[s.steel, { width: sc(208, k) }]} contentFit="cover" />
-      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: sc(18, k), paddingVertical: sc(14, k) }}>
-        <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color="ink">{title}</Text>
-        <Text exact size={13} lineHeight={16} numberOfLines={2} color="steelSub" style={{ width: sc(Math.min(206 * fs, 284), k), marginTop: sc(6, k) }}>{sub}</Text>
+      <BlurTargetView ref={bgRef} testID="save-ornament" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.steel, overflow: 'hidden' }]}>
+        <Animated.View style={[s.ribbon, { left: -tileW * 0.72, top: tileTop, opacity: dark ? 0.34 : 0.24 }, backStyle]}>
+          <OrnamentStrip source={art} tileW={tileW} tileH={tileH} />
+        </Animated.View>
+        <Animated.View style={[s.ribbon, { left: -tileW * 0.45, top: tileTop, opacity: dark ? 1 : 0.96 }, frontStyle]}>
+          <OrnamentStrip source={art} tileW={tileW} tileH={tileH} />
+        </Animated.View>
+      </BlurTargetView>
+
+      {/* Мәтінді қамтитын түссіз әйнек карточка — BlurTargetView-ге іргелес (dimezisBlurView талабы) */}
+      <View
+        testID="save-glass"
+        style={[
+          s.saveGlassWrap,
+          {
+            left: inset, top: inset, bottom: inset, right: rightInset,
+            borderRadius: innerR, borderCurve: 'continuous',
+            boxShadow: solid ? undefined : `0 ${sc(3, k)}px ${sc(12, k)}px ${alpha(fixed.glassShadow, dark ? 0.45 : 0.09)}`,
+          },
+        ]}
+      >
+        <View style={[StyleSheet.absoluteFill, { borderRadius: innerR, borderCurve: 'continuous', overflow: 'hidden' }]}>
+          {solid ? (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.steel }]} />
+          ) : hasLiquidGlass ? (
+            <GlassView glassEffectStyle="clear" colorScheme={scheme} style={[StyleSheet.absoluteFill, { borderRadius: innerR }]} />
+          ) : Platform.OS === 'android' ? (
+            <BlurView
+              blurTarget={bgRef} blurMethod="dimezisBlurView"
+              intensity={dark ? 16 : 18} blurReductionFactor={2}
+              tint={dark ? 'systemChromeMaterialDark' : 'default'}
+              style={[StyleSheet.absoluteFill, { borderRadius: innerR, borderCurve: 'continuous' }]}
+            />
+          ) : Platform.OS === 'ios' ? (
+            <BlurView
+              intensity={dark ? 18 : 20}
+              tint={dark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
+              style={[StyleSheet.absoluteFill, { borderRadius: innerR, borderCurve: 'continuous' }]}
+            />
+          ) : (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: alpha(dark ? fixed.black : fixed.white, dark ? 0.34 : 0.46) }]} />
+          )}
+
+          {/* Android / ескі iOS / веб: оюдың әйнек ішінде сәл үлкейіп сынуы (физикалық линза әсері) */}
+          {!solid && !hasLiquidGlass ? (
+            <View pointerEvents="none" style={{ position: 'absolute', left: -inset, top: -inset, width: w, height: h }}>
+              <Animated.View style={[s.ribbon, { left: -tileW * 0.45, top: tileTop, opacity: dark ? 0.24 : 0.16 }, refractedStyle]}>
+                <OrnamentStrip source={art} tileW={tileW} tileH={tileH} blurRadius={3} />
+              </Animated.View>
+            </View>
+          ) : null}
+
+          {!solid && dark && !hasLiquidGlass ? (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: alpha(fixed.black, 0.22) }]} />
+          ) : null}
+
+          {!solid && !hasLiquidGlass ? (
+            <LinearGradient pointerEvents="none" colors={dark ? GLASS_GLAZE.dark : GLASS_GLAZE.light} locations={GLASS_GLAZE_AT} style={StyleSheet.absoluteFill} />
+          ) : null}
+
+          {/* Ою толқынына ілескен қиғаш әйнек шағылысы мен жоғарғы/төменгі қыр жарығы */}
+          {!solid ? (
+            <>
+              <Animated.View pointerEvents="none" style={[s.glassSheen, { left: glassW * 0.2, width: glassW * 0.52 }, sheenStyle]}>
+                <LinearGradient colors={sheenColors} start={DIAG_START} end={DIAG_END} style={StyleSheet.absoluteFill} />
+              </Animated.View>
+              <Animated.View pointerEvents="none" style={[s.rimGlintTop, { left: glassW * 0.18, width: glassW * 0.54 }, topGlintStyle]}>
+                <LinearGradient colors={dark ? GLASS_RIM_GLINT.dark : GLASS_RIM_GLINT.light} start={H_START} end={H_END} style={StyleSheet.absoluteFill} />
+              </Animated.View>
+              <Animated.View pointerEvents="none" style={[s.rimGlintBot, { left: glassW * 0.28, width: glassW * 0.46 }, botGlintStyle]}>
+                <LinearGradient colors={dark ? GLASS_RIM_GLINT.dark : GLASS_RIM_GLINT.light} start={H_START} end={H_END} style={StyleSheet.absoluteFill} />
+              </Animated.View>
+            </>
+          ) : null}
+
+          {!hasLiquidGlass ? (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: innerR, borderCurve: 'continuous' }, rimStyle]} />
+          ) : null}
+
+          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: sc(14, k), paddingVertical: sc(10, k) }}>
+            <Text exact size={17} weight="bold" lineHeight={21} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} color="ink" style={darkTextShadow}>{title}</Text>
+            <Text exact size={13} lineHeight={16} numberOfLines={2} color="steelSub" style={[{ marginTop: sc(5, k) }, darkTextShadow]}>{sub}</Text>
+          </View>
+        </View>
       </View>
+
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, tileShape(k), { borderWidth: 1, borderColor: c.steelEdge }]} />
     </>
   );
@@ -368,7 +569,12 @@ const s = StyleSheet.create({
   packsHead: { flexDirection: 'row', alignItems: 'center' },
   slide: { overflow: 'hidden' },
   slideCta: { alignSelf: 'flex-start', justifyContent: 'center' },
-  steel: { position: 'absolute', right: 0, top: 0, bottom: 0 },
+  strip: { flexDirection: 'row' },
+  ribbon: { position: 'absolute' },
+  saveGlassWrap: { position: 'absolute' },
+  glassSheen: { position: 'absolute', top: -12, bottom: -12 },
+  rimGlintTop: { position: 'absolute', top: 0, height: 1.5 },
+  rimGlintBot: { position: 'absolute', bottom: 0, height: 1 },
   dots: { flexDirection: 'row', justifyContent: 'center' },
   week: { borderRadius: 16, overflow: 'hidden' },
   weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },

@@ -49,6 +49,10 @@ it('карточканың бұрышы жоғарыдағы санат ұяшы
     const r = await render(<ThemeProvider><LangProvider initial="kk"><CategoryShelf k={k} counts={{ food: 1, coffee: 1, hair: 1 }} onPick={jest.fn()} /><Banners k={k} /></LangProvider></ThemeProvider>);
     const shape = (id: string) => { const x = StyleSheet.flatten(screen.getByTestId(id).props.style); return [x.borderRadius, x.borderCurve]; };
     for (const id of ['cat-tile-coffee', 'cat-tile-hair', 'cat-tile-food', 'banner-save', 'banner-how']) expect(shape(id)).toEqual([18 * k, 'continuous']);
+    // Ішкі түссіз әйнек карточкасы сыртқы карточкамен концентрлі (18 − 7 = 11 × k)
+    const glass = StyleSheet.flatten(screen.getAllByTestId('save-glass')[0].props.style);
+    expect([glass.borderRadius, glass.borderCurve]).toEqual([11 * k, 'continuous']);
+    expect(screen.getAllByTestId('save-ornament').length).toBeGreaterThan(0);
     await r.unmount();
   }
 });
@@ -61,11 +65,14 @@ it('басқанда: Болат — үнемі көбі алдымен тұрғ
   expect(router.push).toHaveBeenLastCalledWith('/how');
 });
 
-it('жүйелік қаріп үлкен болса, слайд биіктейді — мәтіндер бір-біріне шықпайды', async () => {
+it('жүйелік қаріп үлкен болса, слайд биіктейді және ішкі әйнек кеңейеді — мәтіндер кесілмейді', async () => {
+  const normal = await show();
+  expect(StyleSheet.flatten(screen.getAllByTestId('save-glass')[0].props.style)).toMatchObject({ left: 7, top: 7, bottom: 7, right: 38 });
+  await normal.unmount();
+
   mockFont = 1.4; await show();
   for (const k of keys()) expect(StyleSheet.flatten(screen.getByTestId(k).props.style).height).toBe(148);
-  // қайтару туралы жол да кеңейеді (206 → 284): 1,4 есе қаріпте үш тілде де екі жолға сыяды, кесілмейді
-  expect(StyleSheet.flatten(screen.getAllByText('Қолданбаған пакетті 14 күн ішінде қайтара аласыз')[0].props.style).width).toBe(284);
+  expect(StyleSheet.flatten(screen.getAllByTestId('save-glass')[0].props.style)).toMatchObject({ left: 7, top: 7, bottom: 7, right: 10 });
 });
 
 it('сыйлау қосылса, «Сыйлық» үшінші болып шығады', async () => {
