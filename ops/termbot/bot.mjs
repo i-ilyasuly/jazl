@@ -83,37 +83,7 @@ git fetch -q origin main && git log --oneline -3 origin/main` },
   apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (Cloud Build, кэшпен) → APK файлы чатқа келеді", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh` },
   apklast: { title: "📦 APK күйі", style: "success", desc: "Жүріп жатқан жинауды күту не соңғы дайын APK файлын жіберу", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh last` },
   // Halal Damu (бөлек жоба momyn-t1): сервер деплойы және APK жинауы
-  halaldeploy: { title: "🕌 Деплой", style: "success", desc: "Halal Damu сынақ серверін деплой жасау (halal-mobile-api-test, momyn-t1)", limitMs: 15 * 60_000, cmd: `set -euo pipefail
-P=momyn-t1; TRIGGER=halal-mobile-api-test-deploy; BRANCH=claude/gracious-lovelace-bvwbi6
-API_URL=https://halal-mobile-api-test-aemuxkh4bq-uc.a.run.app
-echo "▶ Halal Damu API деплойы · $TRIGGER ($BRANCH)"
-if OUT=$(gcloud builds triggers run "$TRIGGER" --project="$P" --branch="$BRANCH" --format="value(metadata.build.id)" --quiet 2>&1); then
-  BID=$(printf '%s\\n' "$OUT" | grep -Eo '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -n 1 || true)
-  [ -n "$BID" ] || { sleep 2; BID=$(gcloud builds list --project="$P" --filter="substitutions.TRIGGER_NAME=$TRIGGER" --limit=1 --format="value(id)" --quiet 2>/dev/null || true); }
-  [ -n "$BID" ] || { echo "❌ Build ID табылмады: $OUT"; exit 1; }
-  echo "▶ Cloud Build іске қосылды: $BID"
-  ST=""
-  for _ in $(seq 1 120); do
-    ST=$(gcloud builds describe "$BID" --project="$P" --format="value(status)" --quiet 2>/dev/null || echo UNKNOWN)
-    case "$ST" in
-      SUCCESS) echo "✅ Cloud Build сәтті аяқталды ($BID)"; break ;;
-      FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED) echo "❌ Сәтсіз ($ST): $BID"; gcloud builds log "$BID" --project="$P" --quiet 2>/dev/null | tail -n 30 || true; exit 1 ;;
-    esac
-    sleep 5
-  done
-  [ "$ST" = SUCCESS ] || { echo "❌ Күту уақыты бітті ($ST): $BID"; exit 1; }
-else
-  echo "ℹ️ Триггер рұқсаты жетпеді — Cloud Build submit арқылы деплой жасалуда…"
-  WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
-  git clone -q --depth 1 --branch "$BRANCH" https://github.com/i-ilyasuly/halaldamubot.git "$WORK/src"
-  SHA=$(git -C "$WORK/src" rev-parse --short=7 HEAD)
-  echo "▶ Коммит $SHA → halal-mobile-api-test (us-central1)"
-  printf 'steps:\\n- name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim\\n  entrypoint: gcloud\\n  args: [functions,deploy,halal-mobile-api-test,--gen2,--project=momyn-t1,--region=us-central1,--runtime=python311,--source=.,--entry-point=mobile_api,--trigger-http,--quiet]\\noptions:\\n  logging: CLOUD_LOGGING_ONLY\\n' > "$WORK/cb.yaml"
-  gcloud builds submit "$WORK/src" --project="$P" --config="$WORK/cb.yaml" --quiet --suppress-logs
-  echo "✅ Деплой сәтті аяқталды ($SHA)"
-fi
-echo "▶ Тексеру ($API_URL/v1/health):"
-curl -sf "$API_URL/v1/health" && echo ""` },
+  halaldeploy: { title: "🕌 Деплой", style: "success", desc: "Halal Damu сынақ серверін деплой жасау (halal-mobile-api-test, momyn-t1)", limitMs: 15 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-deploy.sh` },
   halalapk: { title: "🕌 Halal APK", style: "primary", desc: "Halal Damu Android жинауы (momyn-t1) → APK чатқа келеді", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-apk.sh` },
   halallast: { title: "🕌 APK күйі", style: "success", desc: "Halal Damu-дың соңғы дайын APK файлы", limitMs: 10 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-apk.sh last` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
@@ -230,7 +200,7 @@ async function run(chat, thread, cmd, from) {
     j.done = Date.now(); j.code = code ?? -1;
     while (j.busy) await sleep(100);
     console.log(JSON.stringify({ audit: "done", id: j.id, code: j.code, ms: j.done - j.started }));
-    const effect = j.code === 0 && (/medeo-api --image/.test(j.cmd) || /halal-mobile-api-test-deploy/.test(j.cmd)) ? { message_effect_id: "5046509860389126442" } : {}; // 🎉 сәтті орнату
+    const effect = j.code === 0 && (/medeo-api --image/.test(j.cmd) || /halal-deploy\.sh/.test(j.cmd)) ? { message_effect_id: "5046509860389126442" } : {}; // 🎉 сәтті орнату
     let sent = null;
     if (j.rich) {
       sent = await api("sendRichMessage", { ...target(j), rich_message: { html: finalHtml(j), skip_entity_detection: true }, ...effect,
