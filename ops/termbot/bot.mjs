@@ -74,8 +74,6 @@ gcloud run jobs execute medeo-migrate --region ${REGION} --wait --quiet
 echo "▶ medeo-api"
 gcloud run deploy medeo-api --image "$IMG" --region ${REGION} --quiet
 gcloud run services describe medeo-api --region ${REGION} --format='value(status.latestReadyRevisionName)'` },
-  tick: { title: "⏱ Кезек", style: "success", desc: "cron/tick қазір іске қосу", cmd: `URL=$(gcloud run services describe medeo-api --region ${REGION} --format='value(status.url)')
-curl -s -X POST "$URL/cron/tick" -H "X-Cron-Key: $(gcloud secrets versions access latest --secret medeo-cron-key)" | jq .` },
   fiscal: { title: "🧾 Чектер", desc: "re:Kassa логы (3 сағат)", cmd: `gcloud logging read 'resource.labels.service_name="medeo-api" AND textPayload:"fiscal"' --freshness=3h --limit=30 --format='value(timestamp,textPayload)'` },
   widget: { title: "🧩 Виджет", desc: "Telegram виджеті ашық па (сынақ виджеті + жауап)", cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/widget-probe.sh` },
   logs: { title: "📜 Лог", desc: "medeo-api соңғы жазбалары (1 сағат)", cmd: `gcloud logging read 'resource.labels.service_name="medeo-api" AND textPayload!=""' --freshness=1h --limit=40 --format='value(timestamp,textPayload)'` },
@@ -84,7 +82,38 @@ git fetch -q origin main && git log --oneline -3 origin/main` },
   // Google Cloud Build арқылы APK жинау (дайын бейне + кэш + тұрақты қолтаңба) → дайын APK тікелей чатқа келеді
   apk: { title: "📦 APK", style: "primary", desc: "Medeo Android жинауы (Cloud Build, кэшпен) → APK файлы чатқа келеді", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh` },
   apklast: { title: "📦 APK күйі", style: "success", desc: "Жүріп жатқан жинауды күту не соңғы дайын APK файлын жіберу", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/apk-cloud.sh last` },
-  // Halal Damu (бөлек жоба momyn-t1): скрипт halaldamubot репосынан кодты алып, Cloud Build-та жинайды
+  // Halal Damu (бөлек жоба momyn-t1): сервер деплойы және APK жинауы
+  halaldeploy: { title: "🕌 Деплой", style: "success", desc: "Halal Damu сынақ серверін деплой жасау (halal-mobile-api-test, momyn-t1)", limitMs: 15 * 60_000, cmd: `set -euo pipefail
+P=momyn-t1; TRIGGER=halal-mobile-api-test-deploy; BRANCH=claude/gracious-lovelace-bvwbi6
+API_URL=https://halal-mobile-api-test-aemuxkh4bq-uc.a.run.app
+echo "▶ Halal Damu API деплойы · $TRIGGER ($BRANCH)"
+if OUT=$(gcloud builds triggers run "$TRIGGER" --project="$P" --branch="$BRANCH" --format="value(metadata.build.id)" --quiet 2>&1); then
+  BID=$(printf '%s\\n' "$OUT" | grep -Eo '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -n 1 || true)
+  [ -n "$BID" ] || { sleep 2; BID=$(gcloud builds list --project="$P" --filter="substitutions.TRIGGER_NAME=$TRIGGER" --limit=1 --format="value(id)" --quiet 2>/dev/null || true); }
+  [ -n "$BID" ] || { echo "❌ Build ID табылмады: $OUT"; exit 1; }
+  echo "▶ Cloud Build іске қосылды: $BID"
+  ST=""
+  for _ in $(seq 1 120); do
+    ST=$(gcloud builds describe "$BID" --project="$P" --format="value(status)" --quiet 2>/dev/null || echo UNKNOWN)
+    case "$ST" in
+      SUCCESS) echo "✅ Cloud Build сәтті аяқталды ($BID)"; break ;;
+      FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED) echo "❌ Сәтсіз ($ST): $BID"; gcloud builds log "$BID" --project="$P" --quiet 2>/dev/null | tail -n 30 || true; exit 1 ;;
+    esac
+    sleep 5
+  done
+  [ "$ST" = SUCCESS ] || { echo "❌ Күту уақыты бітті ($ST): $BID"; exit 1; }
+else
+  echo "ℹ️ Триггер рұқсаты жетпеді — Cloud Build submit арқылы деплой жасалуда…"
+  WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+  git clone -q --depth 1 --branch "$BRANCH" https://github.com/i-ilyasuly/halaldamubot.git "$WORK/src"
+  SHA=$(git -C "$WORK/src" rev-parse --short=7 HEAD)
+  echo "▶ Коммит $SHA → halal-mobile-api-test (us-central1)"
+  printf 'steps:\\n- name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim\\n  entrypoint: gcloud\\n  args: [functions,deploy,halal-mobile-api-test,--gen2,--project=momyn-t1,--region=us-central1,--runtime=python311,--source=.,--entry-point=mobile_api,--trigger-http,--quiet]\\noptions:\\n  logging: CLOUD_LOGGING_ONLY\\n' > "$WORK/cb.yaml"
+  gcloud builds submit "$WORK/src" --project="$P" --config="$WORK/cb.yaml" --quiet --suppress-logs
+  echo "✅ Деплой сәтті аяқталды ($SHA)"
+fi
+echo "▶ Тексеру ($API_URL/v1/health):"
+curl -sf "$API_URL/v1/health" && echo ""` },
   halalapk: { title: "🕌 Halal APK", style: "primary", desc: "Halal Damu Android жинауы (momyn-t1) → APK чатқа келеді", limitMs: 50 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-apk.sh` },
   halallast: { title: "🕌 APK күйі", style: "success", desc: "Halal Damu-дың соңғы дайын APK файлы", limitMs: 10 * 60_000, cmd: `git fetch -q origin main && git reset -q --hard origin/main && bash ops/halal-apk.sh last` },
   pull: { title: "⬇️ Pull", desc: "репоны main-ге жаңарту", cmd: `git fetch -q origin main && git reset -q --hard origin/main && git log --oneline -1` },
@@ -94,7 +123,7 @@ gcloud run deploy medeo-termbot --source ops/termbot --region ${REGION} --memory
 };
 const BY_TITLE = Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [p.title, k]));
 const kb = (k) => ({ text: PRESETS[k].title, ...(PRESETS[k].style ? { style: PRESETS[k].style } : {}) });
-const KEYBOARD = { keyboard: [[kb("deploy"), kb("tick"), kb("fiscal")], [kb("logs"), kb("status"), kb("pull")], [kb("apk"), kb("apklast")], [kb("halalapk"), kb("halallast")]],
+const KEYBOARD = { keyboard: [[kb("deploy"), kb("fiscal")], [kb("logs"), kb("status"), kb("pull")], [kb("apk"), kb("apklast")], [kb("halaldeploy"), kb("halalapk"), kb("halallast")]],
   is_persistent: true, resize_keyboard: true, input_field_placeholder: "Команда жаз — bash орындайды" };
 
 // Анық жою командалары — бір рет растау
@@ -201,7 +230,7 @@ async function run(chat, thread, cmd, from) {
     j.done = Date.now(); j.code = code ?? -1;
     while (j.busy) await sleep(100);
     console.log(JSON.stringify({ audit: "done", id: j.id, code: j.code, ms: j.done - j.started }));
-    const effect = j.code === 0 && /medeo-api --image/.test(j.cmd) ? { message_effect_id: "5046509860389126442" } : {}; // 🎉 сәтті орнату
+    const effect = j.code === 0 && (/medeo-api --image/.test(j.cmd) || /halal-mobile-api-test-deploy/.test(j.cmd)) ? { message_effect_id: "5046509860389126442" } : {}; // 🎉 сәтті орнату
     let sent = null;
     if (j.rich) {
       sent = await api("sendRichMessage", { ...target(j), rich_message: { html: finalHtml(j), skip_entity_detection: true }, ...effect,
