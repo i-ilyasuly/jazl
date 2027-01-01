@@ -193,10 +193,17 @@ function PhotoBottom({ o, shown, sc, both, style }: { o: OfferVM; shown: BadgeKe
   );
 }
 
-// inVenue — мекеме бетінде: мекеме атауының орнына «30 күн жарамды», филиал шегі мен «N адам алды»; мекеме рейтингі беттің өзінде тұр, қайталанбайды.
-// top — «Ең көп алынады» белгісі, branches — пакет жарамды филиал саны (бәрінде жарамды болса — null).
-type InVenue = { top: boolean; branches: number | null };
-export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, preview }: { o: OfferVM; variant?: 'row' | 'large'; inVenue?: InVenue; preview?: boolean }) {
+export type OfferCardVariant = 'row' | 'large';
+/** Барлық экрандағы жазылым карточкасының бірыңғай өлшемдері (Figma 393 × k): экран жиегінен 8 (карточка ені 377), карточкалар арасы 12. */
+export const OFFER_CARD_INSET = 8;
+export const OFFER_CARD_GAP = 12;
+/** Ұсыныстар таспасының бірыңғай ырғағы (Басты бет пен Санат): әр 3-карточка үлкен (0, 3, 6 …), қалғаны — көлденең. */
+export const offerCardVariant = (index: number): OfferCardVariant => (index % 3 === 0 ? 'large' : 'row');
+
+// Барлық бетте бірдей стандартты жазылым карточкасы (Патша, 2027-01-01): мекеме беті, іздеу, таңдаулы, «басқа пакеттер» —
+// бәрі дәл осы карточканы қолданады; осында өзгертсек, бүкіл қосымшада бірден жаңарады.
+// hideVenueLink — тек ұзақ басқандағы мәзірден «Мекеме беті» тармағын жасырады (мекеме бетінің өзінде тұрғанда); сыртқы түрін өзгертпейді.
+export const OfferCard = memo(function OfferCard({ o, variant = 'row', hideVenueLink, preview }: { o: OfferVM; variant?: OfferCardVariant; hideVenueLink?: boolean; preview?: boolean }) {
   const { c, scheme } = useTheme();
   const { t, tt } = useT();
   const S = useS();
@@ -215,26 +222,24 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
   const onLong = preview ? undefined : () => {
     haptic.light(); // iOS мәзіріндегідей жұмсақ «тық» (бұрын medium — тым қатты)
     const fav = Boolean(qc.getQueryData<Set<string>>(['favorites'])?.has(o.slug)); // карточка ♥ күйіне жазылмаймыз — тізім қайта салынбасын
-    menu(box.current, <OfferCard o={o} variant={variant} inVenue={inVenue} preview />, [
+    menu(box.current, <OfferCard o={o} variant={variant} hideVenueLink={hideVenueLink} preview />, [
       { label: t('Ашу'), icon: 'arrow', onPress: () => open(o), testID: 'ctx-open' },
       { label: fav ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу'), icon: fav ? 'heartFill' : 'heart', onPress: () => toggle(o.slug, !fav), testID: 'ctx-fav' },
       { label: t('Бөлісу'), icon: 'share', onPress: () => { void Share.share({ message: `${o.name} — ${o.venueName}, ${money(o.price)}\n${API_BASE}/o/${o.slug}` }).catch(() => undefined); }, testID: 'ctx-share' },
-      ...(inVenue ? [] : [{ label: t('Мекеме беті'), icon: 'store' as const, onPress: () => router.push({ pathname: '/venue/[slug]', params: { slug: o.venueSlug } }), testID: 'ctx-venue' }]),
+      ...(hideVenueLink ? [] : [{ label: t('Мекеме беті'), icon: 'store' as const, onPress: () => router.push({ pathname: '/venue/[slug]', params: { slug: o.venueSlug } }), testID: 'ctx-venue' }]),
     ]);
   };
-  const limit = inVenue?.branches ? (inVenue.branches === 1 ? t('Тек 1 филиалда') : tt('{0} филиалда', [inVenue.branches])) : null;
-  const bought = inVenue ? [limit, o.sold > 0 ? tt('{0} адам алды', [o.sold]) : null].filter(Boolean).join(' · ') : '';
-  const where = inVenue ? tt('{0} күн жарамды', [o.validDays]) : [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
-  const label = [o.name, o.product, where, bought, money(o.price)].filter(Boolean).join('. ');
+  const where = [o.venueName, o.km !== null ? fmtKm(o.km) : null].filter(Boolean).join(' · ');
+  const label = [o.name, o.product, where, money(o.price)].filter(Boolean).join('. ');
   const large = variant === 'large';
-  const pk = pickBadges(inVenue ? { ...o, rating: null, active: 0 } : o, large ? BUDGET.large : BUDGET.row);
+  const pk = pickBadges(o, large ? BUDGET.large : BUDGET.row);
   const has = (k: BadgeKey) => pk.shown.includes(k);
   const instOn = useFeature('installment'); // «0·0·N» — бөліп төлеу қосулы болса ғана
   const instMonths = instOn && o.installment?.length ? Math.max(...o.installment) : 0;
   const rating = has('rating') && o.rating != null ? <View style={large ? S.photoTLL : S.photoTL}><RatingPill value={o.rating} /></View> : null;
   const unit = tt('{0} / {1}', [money(o.unitPrice), o.unitWord]);
   const pressProps = {
-    testID: preview ? undefined : `${inVenue ? 'venue-offer' : 'offer'}-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
+    testID: preview ? undefined : `offer-${o.slug}`, accessibilityLabel: label, accessibilityActions: [{ name: 'longpress', label: t('Мәзір') }],
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => { if (e.nativeEvent.actionName === 'longpress') onLong?.(); },
     onPressIn: () => prefetchOffer(qc, o.slug), onPress: go, onLongPress: onLong, delayLongPress: 350, scaleTo: 0.98,
   };
@@ -286,14 +291,13 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
         </Photo>
         <View style={S.rowBody}>
           <View style={S.rowTop}>
-            {inVenue?.top ? <View style={S.tagTop}><SoftGlass hue="plain" style={S.tag} radius={S.tagR}><Text size={12} weight="semibold" style={S.f12}>{t('Ең көп алынады')}</Text></SoftGlass></View> : null}
             <View style={S.titleLine}>
               {title(15)}
               <Heart o={o} />
             </View>
             <Text size={13} color="ink2" numberOfLines={1} style={S.f13}>{o.product}</Text>
             <Text size={13} color="ink3" numberOfLines={1} style={S.f13}>{where}</Text>
-            {bought ? <Text size={12} weight="medium" color="ink3" numberOfLines={2} style={S.f12}>{bought}</Text> : <PlainLine o={o} keys={pk.plain} />}
+            <PlainLine o={o} keys={pk.plain} />
           </View>
           <View style={S.rowBottom}>
             <View style={S.rowPrices}>
@@ -316,6 +320,25 @@ export const OfferCard = memo(function OfferCard({ o, variant = 'row', inVenue, 
     </View>
   );
 });
+
+/** Бірыңғай жазылым карточкаларының тізімі (Патша, 2027-01-01): аралығы барлық жерде OFFER_CARD_GAP (12 × k).
+ *  bleed — ата-аналық беттің шегінісі 16 не 20 болса, карточканы экран жиегінен 8-ге (OFFER_CARD_INSET) дәл теңестіру үшін сыртқа шығару. */
+export function OfferCardList({ offers, variant = 'row', bleed = 0, hideVenueLink, testID }: {
+  offers: OfferVM[];
+  variant?: OfferCardVariant | 'feed';
+  bleed?: number;
+  hideVenueLink?: boolean;
+  testID?: string;
+}) {
+  const k = useCardScale();
+  return (
+    <View testID={testID} style={{ gap: z(OFFER_CARD_GAP, k), marginHorizontal: bleed ? -z(bleed, k) : undefined }}>
+      {offers.map((o, i) => (
+        <OfferCard key={o.slug} o={o} variant={variant === 'feed' ? offerCardVariant(i) : variant} hideVenueLink={hideVenueLink} />
+      ))}
+    </View>
+  );
+}
 
 const z = (n: number, k: number) => Math.round(n * k * 2) / 2;
 function makeStyles(k: number) {
@@ -353,7 +376,6 @@ function makeStyles(k: number) {
     photoBottom: { position: 'absolute', left: z(8, k), bottom: z(8, k), flexDirection: 'row', alignItems: 'center', gap: z(6, k) },
     // Белгілер (бұрышы — tagR/chipR, түсі мен жиегі — ui/GlassBadge): ақ бөлікте 3/8 («0·0·N» 3/7), толық дөңгелек; фотода 4/9/4/7, бұрыш 12; жиегі (RIM) осы шегіністің ішінде
     tag: { paddingHorizontal: z(8, k) - RIM, paddingVertical: z(3, k) - RIM },
-    tagTop: { alignSelf: 'flex-start' },
     pill: { paddingHorizontal: z(7, k) - RIM, paddingVertical: z(3, k) - RIM },
     chip: { flexDirection: 'row', alignItems: 'center', gap: z(4, k), paddingLeft: z(7, k) - RIM, paddingRight: z(9, k) - RIM, paddingVertical: z(4, k) - RIM },
   });

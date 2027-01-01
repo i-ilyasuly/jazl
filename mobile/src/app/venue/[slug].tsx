@@ -3,8 +3,8 @@
 //  • Ақпарат: логотип 52 (бұрыш 13, surface жиегі 3,25) · H2 атауы · «Санат · Қала» Caption ink2; «★ 4,8 (23) · 1,2 км · Ашық 22:00-ге дейін».
 //  • 3 әрекет (капсула 36, surface2): Бағыт · Қоңырау · Жазылу (жазылғанда — бренд жұмсақ фоны + бренд түсі).
 //  • Қойындылар: «Ұсыныстар · N» · «Туралы» · «Пікірлер · N» (белсендісі — Body strong + 2 px accent сызық; асты 1 px line).
-//  • Ұсыныстар: басты беттегі OfferCard (inVenue): фотосы шетіне дейін, [«Ең көп алынады»] · атауы + ♥ · өнім · «30 күн жарамды» · «N адам алды» ·
-//    баға, −N%, бір бірлік; астында «Пакет екі филиалда да жарамды · Филиалдар ›» (accentSoft).
+//  • Ұсыныстар: барлық беттегі бірыңғай OfferCard (OfferCardList, экран жиегінен 8 × k);
+//    астында «Пакет екі филиалда да жарамды · Филиалдар ›» (dSurface).
 //  • Төменгі панель (elevated, үсті line): «6 000 ₸-ден» + «3 пакет · −25%-ға дейін» · «Пакет таңдау» (48).
 // Figma-да салынбағаны (ұқсастығымен): «Туралы» (сипаттама, кесте, мекенжай + карта, филиалдар, мәселе туралы жазу), «Пікірлер» (рейтинг + тізім).
 // Жоғарғы ♥ (мекемені таңдаулыға қосу) — серверде мекеме таңдаулысы жоқ, сондықтан әзірге қойылмады. «Жазылу» — бұрынғы «Хабарла»
@@ -21,8 +21,8 @@ import { api, API_BASE } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useAppConfig } from '@/auth/api';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
-import { almaty, branchOpenStatus, closedText, fmtKm, isOpen, timeUntilText, type OfferVM } from '@/catalog/model';
-import { OfferCard, photoBg } from '@/catalog/OfferCard';
+import { almaty, branchOpenStatus, closedText, fmtKm, isOpen, timeUntilText } from '@/catalog/model';
+import { OFFER_CARD_INSET, OfferCardList, photoBg } from '@/catalog/OfferCard';
 import type { SrvBranch } from '@/catalog/types';
 import { KIND_LABEL } from '@/home/parts';
 import { content, decimal, money, useT } from '@/i18n';
@@ -228,7 +228,7 @@ export default function VenueScreen() {
 
           {tab === 'offers' ? (
             <>
-              <View style={{ gap: sc(12, k) }}>{offers.map((o) => <OfferCard key={o.slug} o={o} inVenue={{ top: o.slug === top, branches: limited(o, v.branches.length) }} />)}</View>
+              <OfferCardList offers={offers} bleed={16 - OFFER_CARD_INSET} hideVenueLink testID="venue-offers" />
               {v.branches.length > 1 && offers.length > 0 && offers.every((o) => !o.branches?.length || o.branches.length >= v.branches.length) ? (
                 <Pressable testID="venue-branches" onPress={() => setTab('about')} accessibilityRole="button" scaleTo={0.98} style={[S.note, { backgroundColor: c.dSurface }]}>
                   <Text type="caption" style={{ flex: 1 }}>{v.branches.length === 2 ? t('Пакет екі филиалда да жарамды') : tt('Пакет барлық {0} филиалда жарамды', [v.branches.length])}</Text>
@@ -317,9 +317,6 @@ export default function VenueScreen() {
   );
 }
 
-/** Пакет мекеменің барлық филиалында жарамды емес болса — нешеуінде жарамды екені */
-const limited = (o: OfferVM, total: number) => (o.branches?.length && total > 1 && o.branches.length < total ? o.branches.length : null);
-
 function StarRow({ value, size }: { value: number; size: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 2 }} accessibilityLabel={`${value} / 5`}>
@@ -338,7 +335,6 @@ const base = StyleSheet.create({
   action: { flex: 1, height: 36, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingLeft: 12, paddingRight: 14 },
   tabs: { flexDirection: 'row', borderBottomWidth: 1 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4 },
-  pill: { alignSelf: 'flex-start', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 },
   note: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
   map: { height: 140, borderRadius: 16, overflow: 'hidden' },
   road: { position: 'absolute', left: 0, right: 0, backgroundColor: fixed.white },

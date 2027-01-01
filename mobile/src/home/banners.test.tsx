@@ -92,7 +92,7 @@ it('орысша мен ағылшынша толық аударылған', asy
 
 describe('өзі ауысуы: 8 секунд сайын', () => {
   let to: jest.SpyInstance;
-  beforeEach(() => { jest.useFakeTimers(); to = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined); });
+  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] }); to = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined); });
   afterEach(() => { to.mockRestore(); jest.useRealTimers(); });
   const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 

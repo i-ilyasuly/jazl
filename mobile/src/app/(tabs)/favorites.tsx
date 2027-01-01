@@ -18,9 +18,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { inCity, isOfferSaleExpired, isOfferSoldOut, nameOf } from '@/catalog/model';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCatalog, useCatalogModel } from '@/catalog/api';
-import { useFavorites as useFavSet, useToggleFavorite } from '@/catalog/favorites';
+import { useToggleFavorite } from '@/catalog/favorites';
 import type { OfferVM } from '@/catalog/model';
-import { OfferCard, photoBg } from '@/catalog/OfferCard';
+import { OFFER_CARD_GAP, OFFER_CARD_INSET, OfferCard, OfferCardList, photoBg } from '@/catalog/OfferCard';
 import { money, useT } from '@/i18n';
 import { useCity } from '@/location/city';
 import { useFavorites } from '@/profile/api';
@@ -28,7 +28,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Chip, Segmented } from '@/ui/Controls';
 import { Skeleton } from '@/ui/Feedback';
-import { HeartPop } from '@/ui/HeartPop';
 import { Icon } from '@/ui/Icon';
 import { FadeSwap } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';
@@ -50,7 +49,6 @@ export default function Favorites() {
   const { status, requireAuth } = useAuth();
   const [city] = useCity();
   const q = useFavorites();
-  const favSet = useFavSet();
   const toggleFav = useToggleFavorite();
   const cat = useCatalog();
   const { model } = useCatalogModel();
@@ -105,9 +103,9 @@ export default function Favorites() {
             {guest ? t('Ұнаған ұсыныстарды сақтау үшін кіріңіз') : t('Жүрекшені басыңыз: ұнаған ұсыныстар осында сақталады, қайта іздемейсіз.')}
           </Text>
           {picks.length ? (
-            <View style={{ marginTop: z(42), gap: z(10) }}>
+            <View style={{ marginTop: z(42), gap: z(12) }}>
               <Text type="h3" accessibilityRole="header">{t('Сізге ұнауы мүмкін')}</Text>
-              {picks.map((o) => <Pick key={o.slug} o={o} on={favSet.has(o.slug)} onHeart={() => toggleFav(o.slug, !favSet.has(o.slug))} />)}
+              <OfferCardList offers={picks} bleed={16 - OFFER_CARD_INSET} testID="fav-picks" />
             </View>
           ) : null}
           <View style={{ marginTop: z(picks.length ? 16 : 32) }}>
@@ -138,7 +136,7 @@ export default function Favorites() {
                 </View>
               </>
             ) : (
-              <View style={S.list}>
+              <View style={S.endedList}>
                 {ended.map((x) => {
                   const raw = cat.data?.offers.find((o) => o.slug === x.slug);
                   const soldOut = Boolean(raw && raw.status === 'active' && !isOfferSaleExpired(raw) && isOfferSoldOut(raw));
@@ -182,44 +180,16 @@ function SavedArt() {
   );
 }
 
-// «Сізге ұнауы мүмкін» жолы: $surface, бұрыш 16, шегініс 10; фото 56 (бұрыш 12); атауы мен бағасы Body strong, «4 донер · Мекеме» Caption ink2;
-// оң жақта 40-тық $elevated дөңгелек, ішінде жүрек (ink2, 45%; таңдалса — қызыл).
-function Pick({ o, on, onHeart }: { o: OfferVM; on: boolean; onHeart: () => void }) {
-  const { c } = useTheme();
-  const { t } = useT();
-  const S = useScaled(base);
-  const k = usePageScale();
-  return (
-    <Pressable testID={`fav-pick-${o.slug}`} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} scaleTo={0.98}
-      accessibilityRole="button" accessibilityLabel={`${o.name}, ${o.unitsText}, ${o.venueName}, ${money(o.price)}`} style={[S.pick, { backgroundColor: c.dSurface }]}>
-      <View style={[S.pickPic, { backgroundColor: c[photoBg[o.kind]] }]}>{o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
-      <View style={S.pickText}>
-        <Text type="bodyStrong" numberOfLines={1}>{o.name}</Text>
-        <Text type="caption" color="ink2" numberOfLines={1}>{`${o.unitsText} · ${o.venueName}`}</Text>
-        <Text type="bodyStrong" numberOfLines={1}>{money(o.price)}</Text>
-      </View>
-      <Pressable testID={`fav-pick-heart-${o.slug}`} accessibilityRole="button" accessibilityState={{ selected: on }}
-        accessibilityLabel={on ? t('Таңдаулылардан алып тастау') : t('Таңдаулыларға қосу')} feedback="selection" hitSlop={4} onPress={onHeart}
-        style={[S.save, { backgroundColor: c.surface2 }]}>
-        <HeartPop on={on} size={sc(22, k)} offColor="ink2" offOpacity={0.45} />
-      </Pressable>
-    </Pressable>
-  );
-}
-
 const base = StyleSheet.create({
   head: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 14 },
-  list: { paddingHorizontal: 16, gap: 12, marginTop: 16 },
+  list: { paddingHorizontal: OFFER_CARD_INSET, gap: OFFER_CARD_GAP, marginTop: 16 },
+  endedList: { paddingHorizontal: 16, gap: 12, marginTop: 16 },
   ended: { borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   pic: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', opacity: 0.6 },
   blank: { paddingHorizontal: 16, paddingTop: 48 },
   art: { width: 160, height: 110, alignSelf: 'center' },
   artCard: { position: 'absolute', width: 84, height: 96, borderRadius: 16, borderWidth: 1 },
   artDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  pick: { borderRadius: 16, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pickPic: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden' },
-  pickText: { flex: 1, minWidth: 0, gap: 2 },
-  save: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

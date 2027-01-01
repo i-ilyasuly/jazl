@@ -23,7 +23,7 @@ import { cityLabel } from '@/onboarding/cities';
 import { useCatalogModel } from '@/catalog/api';
 import { SORT_LABEL, SortSheet } from '@/catalog/Filters';
 import { inCity, sortOffers, spacePromos, type OfferVM, type SortKey } from '@/catalog/model';
-import { OfferCard } from '@/catalog/OfferCard';
+import { OFFER_CARD_GAP, OFFER_CARD_INSET, OfferCard, offerCardVariant } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
 import { Banners, CategoryShelf, PackRings, SectionHead } from '@/home/parts';
 import { useT } from '@/i18n';
@@ -158,7 +158,7 @@ export default function Home() {
         renderItem={({ item, index }) => (
           <Animated.View entering={reduce || entranceDone || index >= PAGE ? undefined : FadeInDown.duration(220).delay(Math.min(index, 6) * 30)}>
             {/* Сынақ (Патша, 2026-12-01): әр 3-карточка үлкен нұсқасында */}
-            <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />
+            <OfferCard o={item} variant={offerCardVariant(index)} />
           </Animated.View>
         )}
         ItemSeparatorComponent={Sep}
@@ -172,7 +172,7 @@ export default function Home() {
         onScroll={fab.onScroll}
         scrollEventThrottle={32}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); void packsQ.refetch(); }} tintColor={c.ink3} />}
-        contentContainerStyle={{ paddingTop: ins.top + sc(6 + 48 + 18, k), /* Figma 1г: өрістен кейін 18 */ paddingHorizontal: sc(8, k), paddingBottom: ins.bottom + 110 }}
+        contentContainerStyle={{ paddingTop: ins.top + sc(6 + 48 + 18, k), /* Figma 1г: өрістен кейін 18 */ paddingHorizontal: sc(OFFER_CARD_INSET, k), paddingBottom: ins.bottom + 110 }}
       />
       {/* «Картада» — таб-бардың үстінде, оң жақта (Навигация 4-раунд: Карта табының орнына) */}
       {model ? <MapFab k={k} bottom={tabBarSpace(ins.bottom) + 12} testID="home-map" hide={fab.hide} /> : null}
@@ -210,8 +210,8 @@ export default function Home() {
   );
 }
 
-// Карточкалар арасы 8 × k (бет масштабы контекстен)
-function Sep() { const k = useContext(TextScale); return <View style={{ height: sc(12, k) }} />; }
+// Карточкалар арасы OFFER_CARD_GAP × k (бет масштабы контекстен)
+function Sep() { const k = useContext(TextScale); return <View style={{ height: sc(OFFER_CARD_GAP, k) }} />; }
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', gap: 12, alignItems: 'center' },

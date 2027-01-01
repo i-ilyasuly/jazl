@@ -13,7 +13,7 @@ import { useCatalogModel } from '@/catalog/api';
 import { SUB_KEYS } from '@/catalog/dict';
 import { useFavorites } from '@/catalog/favorites';
 import { inCity, sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
-import { OfferCard } from '@/catalog/OfferCard';
+import { OFFER_CARD_GAP, OFFER_CARD_INSET, OfferCard, offerCardVariant, useCardScale } from '@/catalog/OfferCard';
 import { MapFab, useFabScroll } from '@/ui/MapFab';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
@@ -118,7 +118,7 @@ export default function CategoryScreen() {
         data={list}
         keyExtractor={(o) => o.slug}
         ListHeaderComponent={header}
-        renderItem={({ item, index }) => <OfferCard o={item} variant={index % 3 === 0 ? 'large' : 'row'} />}
+        renderItem={({ item, index }) => <OfferCard o={item} variant={offerCardVariant(index)} />}
         ItemSeparatorComponent={Sep}
         initialNumToRender={6}
         maxToRenderPerBatch={4}
@@ -132,7 +132,7 @@ export default function CategoryScreen() {
           </View>
         ) : undefined}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: ins.bottom + 100 }}
+        contentContainerStyle={{ paddingHorizontal: OFFER_CARD_INSET, paddingBottom: ins.bottom + 100 }}
       />
       <MapFab bottom={ins.bottom + 24} testID="cat-map" hide={fab.hide} />
       <FilterSheet open={sheet} value={f} onClose={() => setSheet(false)} onApply={(x) => { setF(x); setSheet(false); }} countFor={(x) => base.filter((o) => pass(o, x)).length} />
@@ -191,7 +191,7 @@ function FilterSheet({ open, value, onClose, onApply, countFor }: { open: boolea
   );
 }
 
-const Sep = () => <View style={{ height: 12 }} />;
+const Sep = () => { const k = useCardScale(); return <View style={{ height: Math.round(OFFER_CARD_GAP * k) }} />; };
 
 const s = StyleSheet.create({
   search: SEARCH_FIELD,

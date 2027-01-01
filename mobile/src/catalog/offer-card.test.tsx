@@ -13,7 +13,7 @@ import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { allOff, allOn } from '@/lib/features.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { TILE_R } from '@/theme/tokens';
-import { OfferCard } from './OfferCard';
+import { OFFER_CARD_GAP, OFFER_CARD_INSET, OfferCard, OfferCardList } from './OfferCard';
 import type { OfferVM } from './model';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useFocusEffect: jest.fn() }));
@@ -74,23 +74,49 @@ describe('Жазылым карточкасы · ағылшынша', () => {
   }
 });
 
-// Патша, 2026-12-26: мекеме бетінде де сол карточка. Мекеме атауы мен рейтингі беттің өзінде тұр — карточкада қайталанбайды;
-// филиал шегі мен «Ең көп алынады» жоғалмауы керек.
-describe('Жазылым карточкасы · мекеме бетінде', () => {
-  it('мекеме атауының орнына мерзімі, «Ең көп алынады», филиал шегі мен «48 адам алды»; рейтинг пен ескі баға жоқ', async () => {
-    await wrap(<OfferCard o={{ ...o, rating: 4.9, reviews: 50 }} inVenue={{ top: true, branches: 1 }} />);
-    expect(screen.getByTestId('venue-offer-doner')).toBeTruthy();
-    expect(screen.getByText('Ең көп алынады')).toBeTruthy();
-    expect(screen.getByText('30 күн жарамды')).toBeTruthy();
-    expect(screen.getByText('Тек 1 филиалда · 48 адам алды')).toBeTruthy();
-    for (const gone of ['Dämdi Doner', '4,9', '8 000 ₸']) expect(screen.queryByText(gone)).toBeNull();
-  });
-  it('басты бетте бұл жазулар жоқ, мекеме атауы мен рейтинг бар', async () => {
-    await wrap(<OfferCard o={{ ...o, rating: 4.9, reviews: 50 }} />);
+// Патша, 2027-01-01: барлық бетте (Басты бет, Санат, Мекеме, Іздеу, Таңдаулы, «Басқа пакеттер») жазылым карточкасы ДӘЛ БІРДЕЙ.
+// Бір жерден (OfferCard.tsx) өзгертсек, бүкіл қосымшада бірден жаңарады.
+describe('Жазылым карточкасы · барлық жерде бір стандарт', () => {
+  it('мекеме бетіндегі карточка (hideVenueLink) ұсыныстар бетіндегі карточкадан еш айырмашылығы жоқ', async () => {
+    const rich = { ...o, rating: 4.9, reviews: 50 };
+    const feed = await wrap(<OfferCard o={rich} />);
+    const feedJson = JSON.stringify(feed.toJSON());
+    await feed.unmount();
+
+    const venue = await wrap(<OfferCard o={rich} hideVenueLink />);
+    expect(JSON.stringify(venue.toJSON())).toBe(feedJson);
+    expect(screen.getByTestId('offer-doner')).toBeTruthy();
+    expect(screen.getByText('4,9')).toBeTruthy();
+    expect(screen.getByText('48')).toBeTruthy();
+    expect(screen.getByText('Dämdi Doner · 1,2 км')).toBeTruthy();
     expect(screen.queryByText('Ең көп алынады')).toBeNull();
     expect(screen.queryByText('30 күн жарамды')).toBeNull();
-    expect(screen.getByText('4,9')).toBeTruthy();
-    expect(screen.getByText('Dämdi Doner · 1,2 км')).toBeTruthy();
+  });
+
+  it('OfferCardList: бірыңғай аралық (OFFER_CARD_GAP) пен шегініс (bleed) береді', async () => {
+    await wrap(<OfferCardList offers={[o, { ...o, slug: 'latte' }]} bleed={16 - OFFER_CARD_INSET} testID="std-list" />);
+    expect(StyleSheet.flatten(screen.getByTestId('std-list').props.style)).toMatchObject({ gap: OFFER_CARD_GAP, marginHorizontal: -8 });
+    expect(screen.getByTestId('offer-doner')).toBeTruthy();
+    expect(screen.getByTestId('offer-latte')).toBeTruthy();
+  });
+
+  it('барлық бет жазылым карточкасын тек catalog/OfferCard арқылы салады (қолдан жазылған бөлек карточка жоқ)', () => {
+    const screens = [
+      'app/(tabs)/index.tsx',
+      'app/category/[kind].tsx',
+      'app/venue/[slug].tsx',
+      'app/search.tsx',
+      'app/(tabs)/favorites.tsx',
+      'offer/v2.tsx',
+    ];
+    for (const rel of screens) {
+      const src = readFileSync(join(__dirname, '..', rel), 'utf8');
+      expect(src).toMatch(/from '@\/catalog\/OfferCard'/);
+      expect(src).toMatch(/<OfferCard(List)?\b/);
+    }
+    expect(readFileSync(join(__dirname, '..', 'app', 'venue', '[slug].tsx'), 'utf8')).not.toContain('inVenue');
+    expect(readFileSync(join(__dirname, '..', 'offer', 'v2.tsx'), 'utf8')).not.toContain('mini-');
+    expect(readFileSync(join(__dirname, '..', 'app', '(tabs)', 'favorites.tsx'), 'utf8')).not.toContain('fav-pick-');
   });
 });
 
@@ -160,9 +186,5 @@ describe('Жазылым карточкасы · әйнек белгілер', (
     expect(tree).not.toMatch(/GlassView|GlassEffect|BlurView|ExpoBlur/);
     expect(tree).not.toContain('inset ');
     expect(readFileSync(join(__dirname, '..', 'ui', 'GlassBadge.tsx'), 'utf8')).not.toMatch(/from 'expo-(glass-effect|blur)'/);
-  });
-  it('мекеме бетінде «Ең көп алынады» — бейтарап ақ әйнек', async () => {
-    await wrap(<OfferCard o={o} inVenue={{ top: true, branches: 1 }} />);
-    expect(screen.getByTestId('glass-plain')).toBeTruthy();
   });
 });

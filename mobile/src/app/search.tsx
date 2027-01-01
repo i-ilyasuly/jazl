@@ -24,7 +24,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useCatalogModel } from '@/catalog/api';
 import { DEAL_MIN, NO_FILTER, SearchChip, SORT_LABEL, SortFilterSheet, distLabel, type SearchFilter } from '@/catalog/Filters';
 import { inCity, score, sortOffers, type OfferVM, type SortKey } from '@/catalog/model';
-import { OfferCard } from '@/catalog/OfferCard';
+import { OFFER_CARD_INSET, OfferCardList } from '@/catalog/OfferCard';
 import { maskPii, track } from '@/lib/track';
 import type { Kind } from '@/catalog/types';
 import { KIND_LABEL, TILE_ART } from '@/home/parts';
@@ -222,11 +222,11 @@ export default function Search() {
             {results.length ? (
               <View style={[S.page, { gap: z(12), marginTop: z(18) }]}>
                 <Text exact size={13} weight="medium" color="ink2" testID="search-count">{query ? tt('{0} ұсыныс · «{1}»', [results.length, query]) : tt('{0} ұсыныс', [results.length])}</Text>
-                {results.map((o) => <OfferCard key={o.slug} o={o} />)}
+                <OfferCardList offers={results} bleed={16 - OFFER_CARD_INSET} />
                 {others.length ? (
                   <>
                     <H>{t('Басқа ұсыныстар')}</H>
-                    {others.map((o) => <OfferCard key={o.slug} o={o} />)}
+                    <OfferCardList offers={others} bleed={16 - OFFER_CARD_INSET} />
                   </>
                 ) : null}
               </View>

@@ -3,14 +3,12 @@
 // «<мекеме>-нің басқа пакеттері» → «Сұрағыңыз бар ма?». Әр бөлім: жоғары шегінісі 20, тақырып 20 bold, аралық 12.
 // Карточкалар: ақ, жиексіз, бұрышы 18 (жазылым карточкасымен бірдей, TILE_R), шегінісі 16. Өлшемдер 393 ені бойынша × k.
 // Алынғаны: 1-2-3-4-5 тақталары (басылатын сияқты көрінетін), салынған карта, жасыл үнем карточкасы (үнем төлеу батырмасының үстінде тұр).
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { photoBg } from '@/catalog/OfferCard';
+import { OFFER_CARD_INSET, OfferCardList } from '@/catalog/OfferCard';
 import { fmtKm, type OfferVM } from '@/catalog/model';
-import { money, useT } from '@/i18n';
+import { useT } from '@/i18n';
 import type { OfferContents } from '@/offer/contents';
 import { useTheme } from '@/theme/ThemeProvider';
 import { cardShadow, TILE_R } from '@/theme/tokens';
@@ -214,34 +212,9 @@ export function Accordion({ items, open, onOpen }: { items: { title: string; bod
   );
 }
 
-/** «<мекеме>-нің басқа пакеттері»: 200 ені, жазылым карточкасының шағын түрі — ақ, бұрышы 18, фото 120 шетіне дейін, астыңғы бұрыштары тік;
- *  атауы 15 semibold, бағасы 15 bold + жеңілдік (successSoft, 12). Тауар аты алынды: сыймай, «Латте +…» болып қиылатын (Патша, 2026-12-28). */
+/** «<мекеме>-нің басқа пакеттері»: барлық беттегі бірыңғай OfferCard (OfferCardList, экран жиегінен 8 × k). */
 export function VenuePacks({ list }: { list: OfferVM[] }) {
-  const { c, scheme } = useTheme();
-  const z = useZ();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -z(20), marginTop: -z(12), marginBottom: -z(24) }} contentContainerStyle={{ gap: z(12), paddingHorizontal: z(20), paddingTop: z(12), paddingBottom: z(24) }}>
-      {list.map((o) => (
-        <Pressable key={o.slug} testID={`mini-${o.slug}`} accessibilityLabel={`${o.name}. ${money(o.price)}`} scaleTo={0.98}
-          onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} style={{ width: z(200), borderRadius: z(TILE_R), backgroundColor: c.dSurface, boxShadow: cardShadow(scheme) }}>
-          <View style={{ height: z(120), borderTopLeftRadius: z(TILE_R), borderTopRightRadius: z(TILE_R), overflow: 'hidden', backgroundColor: c[photoBg[o.kind]] }}>
-            {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
-          </View>
-          <View style={{ paddingHorizontal: z(12), paddingTop: z(10), paddingBottom: z(12), gap: z(3) }}>
-            <Text exact size={15} weight="semibold" tracking={0} numberOfLines={1}>{o.name}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: z(6) }}>
-              <Text exact size={15} lineHeight={20} weight="bold" tracking={0} numberOfLines={1} style={{ flexShrink: 1 }}>{money(o.price)}</Text>
-              {o.discount > 0 ? (
-                <View style={{ backgroundColor: c.successSoft, borderRadius: z(8), paddingHorizontal: z(6), paddingVertical: z(2) }}>
-                  <Text exact size={12} weight="semibold" tracking={0} color="success">{`−${o.discount}%`}</Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
+  return <OfferCardList offers={list} bleed={20 - OFFER_CARD_INSET} testID="offer-more-list" />;
 }
 
 /** «Сұрағыңыз бар ма?» (900:4723): ақ, r18, биіктігі 64; 15 semibold + 13 ink2, «›» 20 semibold ink3 */

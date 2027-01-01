@@ -13,7 +13,6 @@
 //   (физикалық сыну мен шағылыс; жарық режимде ақ, түнгі режимде қара) → іздеу, үнемі көбі алдымен;
 //   2) «Қалай жұмыс істейді?» — үш қадам, үшіншісі PackRings сақинасының өзі → /how; 3) «Сыйлық» — тек gifts қосулы болса: success, мәтіні dOnAccent, түймесі ақ.
 //   Пайыз қолмен жазылмайды: жеңілдік әр карточкада нақты тұр. Жүйелік қаріп үлкейсе, слайд та биіктейді (мәтіндер бір-біріне шықпайды).
-// • WeekCard — «Апта ұсынысы» (жарнама орны, ТОП): фото 150 + атауы, мекеме · км · саны, баға.
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { GlassView } from 'expo-glass-effect';
 import { Image } from 'expo-image';
@@ -24,10 +23,8 @@ import { FlatList, PixelRatio, Platform, ScrollView, StyleSheet, View, useWindow
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import { photoBg } from '@/catalog/OfferCard';
-import { fmtKm, type OfferVM } from '@/catalog/model';
 import type { Kind } from '@/catalog/types';
-import { money, useT } from '@/i18n';
+import { useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { daysLeft, RING_CARD, ringTone, SOON_DAYS, type Pack } from '@/packs/api';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -38,7 +35,6 @@ import type { IconName } from '@/ui/icon-data';
 import { Pressable } from '@/ui/Pressable';
 import { sc } from '@/ui/scale';
 import { Text } from '@/ui/Text';
-import { Strike } from '@/ui/Strike';
 
 // Плитка суреттері (Патша, 2026-12-01: «алыптар не істесе соны істе» — Glovo/Wolt/Яндекс сияқты жылтыр 3D иллюстрациялар, мөлдір фон)
 export const TILE_ART: Record<Kind, number> = {
@@ -504,39 +500,6 @@ function Dots({ k }: { k: number }) {
   return <>{DOTS.map(([x, y, d, o], j) => <View key={j} style={{ position: 'absolute', left: sc(x, k), top: sc(Math.round((y * SLIDE_H) / 156), k), width: sc(d, k), height: sc(d, k), borderRadius: sc(d, k), backgroundColor: fixed.white, opacity: o }} />)}</>;
 }
 
-export function WeekCard({ o }: { o: OfferVM }) {
-  const { c } = useTheme();
-  const { t } = useT();
-  const where = [o.venueName, o.km !== null ? fmtKm(o.km) : null, o.qty].filter(Boolean).join(' · ');
-  const title = `${o.name} · ${o.base.charAt(0).toLowerCase()}${o.base.slice(1)}`;
-  return (
-    <Pressable testID="week-offer" accessibilityLabel={`${title}. ${where}. ${money(o.price)}`} onPress={() => router.push({ pathname: '/offer/[slug]', params: { slug: o.slug } })} scaleTo={0.98}
-      style={[s.week, { backgroundColor: c.surface }]}>
-      <View style={{ height: 150, backgroundColor: c[photoBg[o.kind]] }}>
-        {o.photo ? <Image source={{ uri: o.photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={180} /> : null}
-      </View>
-      <View style={s.weekText}>
-        <View style={{ flex: 1, gap: 3 }}>
-          {o.promo ? (
-            // Figma «Жарнама орны»: белгі 11 Bold, шегініс 2/8, бұрыш 8, биіктігі 17 (карточкадағыдан кішірек); фоны ашық, жазуы қою — карточкадағы белгідей
-            <View style={{ flexDirection: 'row' }}>
-              <View style={[s.weekTag, { backgroundColor: o.promo === 'top' ? c.promoTopSoft : c.orangeSoft }]}>
-                <Text size={11} weight="bold" lineHeight={13} style={{ color: o.promo === 'top' ? c.promoTop : c.orangeInk }}>{o.promo === 'top' ? t('ТОП') : t('Ыстық')}</Text>
-              </View>
-            </View>
-          ) : null}
-          <Text size={16} weight="semibold" numberOfLines={1}>{title}</Text>
-          <Text size={13} color="ink2" numberOfLines={1}>{where}</Text>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 2 }}>
-          <Text size={17} weight="semibold">{money(o.price)}</Text>
-          {o.oldPrice > o.price ? <Strike size={12}>{money(o.oldPrice)}</Strike> : null}
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
 /** Тақырыптың оң жағындағы сүзгі белгішесі (Figma 02 «1б», Патша 2026-12-11): 36 дөңгелек, белгіше 20, басу аймағы 44.
  *  Әдепкі сұрыптау — ақ дөңгелек; басқа сұрыптау таңдалса — қара дөңгелек, ақ белгіше (чиптің таңдалған күйіндей). */
 export type HeadFilter = { on: boolean; onPress: () => void; label: string; testID?: string };
@@ -576,9 +539,6 @@ const s = StyleSheet.create({
   rimGlintTop: { position: 'absolute', top: 0, height: 1.5 },
   rimGlintBot: { position: 'absolute', bottom: 0, height: 1 },
   dots: { flexDirection: 'row', justifyContent: 'center' },
-  week: { borderRadius: 16, overflow: 'hidden' },
-  weekTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
-  weekText: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center' },
   headBtn: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 7 },
   filterBtn: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
