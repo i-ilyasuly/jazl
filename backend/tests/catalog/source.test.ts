@@ -30,7 +30,7 @@ describe("көздің пішіні", () => {
 });
 
 it("сервер беттеріндегі белгі — қазіргі түймедақ (panel/public/mark.svg-пен бірдей)", () => {
-  const file = readFileSync(new globalThis.URL("../../panel/public/mark.svg", import.meta.url), "utf8").replace(/<!--[\s\S]*?-->\n?/g, "").replace(/\n/g, "");
+  const file = readFileSync(new globalThis.URL("../../../panel/public/mark.svg", import.meta.url), "utf8").replace(/<!--[\s\S]*?-->\n?/g, "").replace(/\n/g, "");
   expect(MARK_SVG).toBe(file);
 });
 
