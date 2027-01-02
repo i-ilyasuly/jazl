@@ -1,9 +1,9 @@
 // Қызметкерлер (Figma 26): тізім, рөлі, филиалы, соңғы кіруі; иесі — шақыру, растау, филиалға бекіту, шығару.
 import { useEffect, useState } from "react";
 import { Copy, Link2, UserPlus } from "lucide-react";
-import { useL } from "../i18n";
-import { Avatar, Card, Chip, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useToast } from "../ui";
-import { ago, dayMonth, roleName, useCurrent, useData, V, type StaffRow } from "../venue";
+import { useL } from "../lib/i18n";
+import { Avatar, Card, Chip, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useToast } from "../components/ui";
+import { ago, dayMonth, roleName, useCurrent, useData, V, type StaffRow } from "../lib/venue";
 
 export default function Staff() {
   const L = useL();

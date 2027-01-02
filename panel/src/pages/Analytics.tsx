@@ -1,8 +1,8 @@
 // Аналитика (Figma 23, тек иесі): клиенттер, ақша, рейтинг, ұсыныстар, жүктеме (сағат пен апта күні).
 import { useState } from "react";
-import { useL } from "../i18n";
-import { Bars, Card, Delta, Load, PageHead, PageSkeleton, Seg } from "../ui";
-import { money, num, pct, useCurrent, useData, V, type Period } from "../venue";
+import { useL } from "../lib/i18n";
+import { Bars, Card, Delta, Load, PageHead, PageSkeleton, Seg } from "../components/ui";
+import { money, num, pct, useCurrent, useData, V, type Period } from "../lib/venue";
 
 export default function Analytics() {
   const L = useL();

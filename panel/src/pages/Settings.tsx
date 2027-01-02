@@ -1,10 +1,10 @@
 // Баптаулар (Figma 27): мекеме профилі (иесі), хабарландырулар (әр қызметкерге), тіл мен тақырып, мекемені уақытша тоқтату.
 import { useEffect, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
-import { useL, setLang, useLang } from "../i18n";
-import { setTheme, useTheme } from "../theme";
-import { Card, Field, Load, Modal, PageHead, Seg, Skeleton, Toggle, useAction } from "../ui";
-import { loadStaff, useCurrent, useData, V, type Prefs, type Profile } from "../venue";
+import { useL, setLang, useLang } from "../lib/i18n";
+import { setTheme, useTheme } from "../lib/theme";
+import { Card, Field, Load, Modal, PageHead, Seg, Skeleton, Toggle, useAction } from "../components/ui";
+import { loadStaff, useCurrent, useData, V, type Prefs, type Profile } from "../lib/venue";
 
 export default function Settings() {
   const L = useL();

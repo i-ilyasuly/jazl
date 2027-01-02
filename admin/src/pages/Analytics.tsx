@@ -1,11 +1,11 @@
 // Терең талдау (Figma 16): өсім, ұстау, юнит-экономика, пайдалану, төлемдер, воронка, пилот бағалары, қосымша қателері, касса бағдарламалары, қаржы жазбалары.
-import { channelName } from "../channels";
+import { channelName } from "../lib/channels";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useL } from "../i18n";
-import { Adm } from "../adm";
-import { dayKey, dayMonth, money, num, short, useData, useFeatureOn, when } from "../data";
-import { Card, Chip, Delta, Empty, Field, Load, Meter, PageHead, PageSkeleton, PinConfirm, Seg, Skeleton, useAction } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { dayKey, dayMonth, money, num, short, useData, useFeatureOn, when } from "../lib/data";
+import { Card, Chip, Delta, Empty, Field, Load, Meter, PageHead, PageSkeleton, PinConfirm, Seg, Skeleton, useAction } from "../components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;

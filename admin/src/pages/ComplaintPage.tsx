@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { reasonText, useL } from "../i18n";
-import { Adm, type ComplaintFull } from "../adm";
-import { dropCache, mask, money, useData, when } from "../data";
-import { Card, Chip, Field, Load, Modal, PageSkeleton, useAction } from "../ui";
+import { reasonText, useL } from "../lib/i18n";
+import { Adm, type ComplaintFull } from "../lib/adm";
+import { dropCache, mask, money, useData, when } from "../lib/data";
+import { Card, Chip, Field, Load, Modal, PageSkeleton, useAction } from "../components/ui";
 
 export default function ComplaintPage() {
   const L = useL(); const { id = "" } = useParams();

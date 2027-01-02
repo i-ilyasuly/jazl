@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Ban, Lock, Pause, Play, Plus, Send, ExternalLink, Trash2 } from "lucide-react";
-import { reasonText, staffStatusText, useL } from "../i18n";
-import { ApiError } from "../api";
-import { Adm, type PayGroup, type Payee, type VenueFull } from "../adm";
-import { ago, dayMonth, kindL, dropCache, money, num, short, useData, when } from "../data";
-import { Card, Chip, Delta, Empty, Field, Load, Meter, Modal, PageSkeleton, PinConfirm, Seg, Skeleton, Toggle, useAction, useToast } from "../ui";
+import { reasonText, staffStatusText, useL } from "../lib/i18n";
+import { ApiError } from "../lib/api";
+import { Adm, type PayGroup, type Payee, type VenueFull } from "../lib/adm";
+import { ago, dayMonth, kindL, dropCache, money, num, short, useData, when } from "../lib/data";
+import { Card, Chip, Delta, Empty, Field, Load, Meter, Modal, PageSkeleton, PinConfirm, Seg, Skeleton, Toggle, useAction, useToast } from "../components/ui";
 import { venueStatus } from "./Venues";
 import { offerChip } from "./Offers";
 

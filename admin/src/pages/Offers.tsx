@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
-import { useL } from "../i18n";
-import { Adm } from "../adm";
-import { ago, money, num, useData } from "../data";
-import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { ago, money, num, useData } from "../lib/data";
+import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../components/ui";
 
 export const offerChip = (s: string, L: (k: string, r: string) => string) => {
   const m: Record<string, [string, "green" | "amber" | "red" | "blue" | undefined]> = { active: [L("Сатылуда", "В продаже"), "green"], review: [L("Тексеруде", "На проверке"), "amber"], paused: [L("Тоқтатылған", "Остановлено"), "red"], ended: [L("Аяқталған", "Завершено"), undefined], draft: [L("Жоба", "Черновик"), "blue"] };

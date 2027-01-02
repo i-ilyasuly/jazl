@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Check, CircleHelp, Pause, Play, X } from "lucide-react";
-import { useL } from "../i18n";
-import { ApiError } from "../api";
-import { Adm, type OfferFull } from "../adm";
-import { dropCache, money, num, useData, when } from "../data";
-import { Card, Field, Load, Modal, PageSkeleton, PinConfirm, Toggle, useAction, useToast } from "../ui";
+import { useL } from "../lib/i18n";
+import { ApiError } from "../lib/api";
+import { Adm, type OfferFull } from "../lib/adm";
+import { dropCache, money, num, useData, when } from "../lib/data";
+import { Card, Field, Load, Modal, PageSkeleton, PinConfirm, Toggle, useAction, useToast } from "../components/ui";
 import { offerChip } from "./Offers";
 
 export default function OfferPage() {

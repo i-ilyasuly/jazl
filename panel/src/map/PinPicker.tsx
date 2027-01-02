@@ -5,8 +5,8 @@ import type { Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { MapPin } from "lucide-react";
-import { useL } from "../i18n";
-import { Modal } from "../ui";
+import { useL } from "../lib/i18n";
+import { Modal } from "../components/ui";
 
 const KARAGANDA: [number, number] = [73.095, 49.804];
 export type LngLat = { lng: number; lat: number };

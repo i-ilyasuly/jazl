@@ -2,9 +2,9 @@
 // Кіру, шақыру коды (Join), мекеме өтінімі (Apply) және күту күйлері осыны қолданады.
 import type { ReactNode } from "react";
 import { LogOut, Moon, Sun } from "lucide-react";
-import { session, signOut } from "../api";
-import { setLang, useL, useLang } from "../i18n";
-import { toggleTheme, useTheme } from "../theme";
+import { session, signOut } from "../lib/api";
+import { setLang, useL, useLang } from "../lib/i18n";
+import { toggleTheme, useTheme } from "../lib/theme";
 
 export function TopBar({ exit = true }: { exit?: boolean }) {
   const L = useL(); const lang = useLang(); const theme = useTheme();

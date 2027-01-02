@@ -5,18 +5,18 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 
 const st = vi.hoisted(() => ({ lang: "kk", data: {} as Record<string, unknown> }));
-vi.mock("./i18n", () => { const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk); return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c }; });
-vi.mock("./theme", () => ({ useTheme: () => "light", setTheme: () => {} }));
-vi.mock("./api", () => ({ ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), download: vi.fn(), errCode: () => "", errBody: () => ({}) }));
-vi.mock("./data", async (orig) => {
-  const real = await orig<typeof import("./data")>();
+vi.mock("../lib/i18n", () => { const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk); return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c }; });
+vi.mock("../lib/theme", () => ({ useTheme: () => "light", setTheme: () => {} }));
+vi.mock("../lib/api", () => ({ ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), download: vi.fn(), errCode: () => "", errBody: () => ({}) }));
+vi.mock("../lib/data", async (orig) => {
+  const real = await orig<typeof import("../lib/data")>();
   const useData = (key: string) => ({ data: st.data[key] ?? null, error: null, loading: false, reload: async () => {}, set: () => {} });
   return { ...real, useData, useFeatureOn: (k: string) => (useData("settings").data as { settings: { features?: Record<string, boolean> } } | null)?.settings.features?.[k] === true };
 });
-import Settings from "./pages/Settings";
-import PackPage from "./pages/PackPage";
-import Clients from "./pages/Clients";
-import Analytics from "./pages/Analytics";
+import Settings from "../pages/Settings";
+import PackPage from "../pages/PackPage";
+import Clients from "../pages/Clients";
+import Analytics from "../pages/Analytics";
 
 const WORDS = /сыйл|подар|бонус|bonus|gift/i;
 const settings = (features?: Record<string, boolean>) => ({ settings: { maintenance: false, maintenanceText: "Жұмыс", moderation: true, graceDays: 3, complaintHours: 24, maxDiscount: 50, refusedPauseAt: 5, ...(features ? { features } : {}) }, defaults: {}, feePct: 10, paymentsMode: "test" });

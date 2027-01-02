@@ -1,8 +1,8 @@
 // Ортақ бөлшектер: карточка, чип, сегмент, ауыстырғыш, терезе, тост, күйлер (бос, қате, жүктелу).
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Inbox, Lock, RefreshCw, ShieldCheck, X } from "lucide-react";
-import { ApiError, errBody, errCode } from "./api";
-import { errText, useL } from "./i18n";
+import { ApiError, errBody, errCode } from "../lib/api";
+import { errText, useL } from "../lib/i18n";
 
 export function Card({ title, extra, children, pad = true, className }: { title?: ReactNode; extra?: ReactNode; children: ReactNode; pad?: boolean; className?: string }) {
   return (

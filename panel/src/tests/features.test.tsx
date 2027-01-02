@@ -4,12 +4,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
 const st = vi.hoisted(() => ({ lang: "kk", data: {} as Record<string, unknown> }));
-vi.mock("./i18n", () => { const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk); return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c }; });
-vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null }));
-vi.mock("./venue", async (orig) => ({ ...(await orig<typeof import("./venue")>()),
+vi.mock("../lib/i18n", () => { const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk); return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c }; });
+vi.mock("../lib/api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null }));
+vi.mock("../lib/venue", async (orig) => ({ ...(await orig<typeof import("../lib/venue")>()),
   useCurrent: () => ({ role: "owner", venue: { id: "v1", name: "Arabica" }, branches: [] }),
   useData: (key: string) => ({ data: st.data[key] ?? null, error: null, loading: false, reload: async () => {}, set: () => {} }) }));
-import OfferEdit, { excludesBody } from "./pages/OfferEdit";
+import OfferEdit, { excludesBody } from "../pages/OfferEdit";
 
 const offer = { id: "o1", status: "active", title: "Латте", titleRu: "Латте", about: "", aboutRu: "", composition: "", compositionRu: "", packName: "", packNameRu: "", bonus: "Әр донерге тегін шай", bonusRu: "Чай к каждому донеру", perk: "", perkRu: "", keywords: [], photos: [], regularUnitPrice: 1000, validDays: 30,
   sizes: [{ units: 10, price: 8000, sold: 1 }], rules: { carry: false, extend: false, preorder: true, branches: null, installment: [12] }, soldMonth: 1, stats: { sold: 1, active: 1, used: 0, gross: 8000, revenue: 7200, series: [], growth: null } };

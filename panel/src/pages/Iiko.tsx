@@ -2,9 +2,9 @@
 // Қадамдар: 1) iikoWeb-тегі API кілті → 2) ұйым, «Medeo» төлем түрі, мәзір → 3) әр филиалға касса тобы, әр ұсынысқа тағам → 4) қосу.
 import { useEffect, useState } from "react";
 import { Link2, RefreshCw, Unplug } from "lucide-react";
-import { offerStatusText, useL } from "../i18n";
-import { Card, Chip, Field, Load, PageHead, Skeleton, Toggle, useAction } from "../ui";
-import { useCurrent, useData, V, when, type IikoCatalog, type IikoState } from "../venue";
+import { offerStatusText, useL } from "../lib/i18n";
+import { Card, Chip, Field, Load, PageHead, Skeleton, Toggle, useAction } from "../components/ui";
+import { useCurrent, useData, V, when, type IikoCatalog, type IikoState } from "../lib/venue";
 
 export default function Iiko() {
   const L = useL();

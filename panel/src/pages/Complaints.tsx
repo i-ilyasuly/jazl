@@ -1,9 +1,9 @@
 // Шағымдар (Figma 22): 24 сағатта шешу — бірлікті қайтару не себебін жазып бас тарту.
 import { useState } from "react";
 import { Clock, ShieldCheck } from "lucide-react";
-import { reasonText, useL } from "../i18n";
-import { Avatar, Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useFocus } from "../ui";
-import { money, useComplaintHours, useCurrent, useData, V, when, type Complaint } from "../venue";
+import { reasonText, useL } from "../lib/i18n";
+import { Avatar, Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, toneOf, useAction, useFocus } from "../components/ui";
+import { money, useComplaintHours, useCurrent, useData, V, when, type Complaint } from "../lib/venue";
 
 export default function Complaints() {
   const L = useL();

@@ -1,9 +1,9 @@
 // Тапсырыстар (Figma 21): жаңа → қабылданды → дайын → берілді (клиенттің 4 таңбалы кодымен). 15 с сайын жаңарады.
 import { useEffect, useState } from "react";
 import { Bike, CalendarClock, Check, KeyRound, PackageCheck, X } from "lucide-react";
-import { useL } from "../i18n";
-import { Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, useAction, useFocus } from "../ui";
-import { dayMonth, hm, isToday, useCurrent, useData, V, type VOrder } from "../venue";
+import { useL } from "../lib/i18n";
+import { Card, Chip, Empty, Load, Modal, PageHead, Seg, Skeleton, useAction, useFocus } from "../components/ui";
+import { dayMonth, hm, isToday, useCurrent, useData, V, type VOrder } from "../lib/venue";
 
 type F = "all" | "sent" | "accepted" | "ready";
 export default function Orders() {

@@ -1,8 +1,8 @@
 // E-кезең (47-құжат): panel регрессиялық тестілері (№33, №34.15)
 import fs from "node:fs";
 import { expect, it, vi } from "vitest";
-vi.mock("./i18n", () => ({ useL: () => (kk: string) => kk, errText: (c: string) => c }));
-import { discountPct } from "./pages/OfferEdit";
+vi.mock("../lib/i18n", () => ({ useL: () => (kk: string) => kk, errText: (c: string) => c }));
+import { discountPct } from "../pages/OfferEdit";
 
 it("№33: discountPct IEEE-754 қатесінсіз бүтін пайызды дәл есептейді", () => {
   expect(discountPct(9040, 10000)).toBe(9);

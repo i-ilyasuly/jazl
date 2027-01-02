@@ -6,7 +6,7 @@ it("AUD-029/034/042/043: i18n жаңа қате кодтары, шағым се�
   if (typeof globalThis.document === "undefined") {
     (globalThis as unknown as { document: { documentElement: { lang: string } } }).document = { documentElement: { lang: "kk" } };
   }
-  const { errText, offerStatusText, reasonText } = await import("./i18n");
+  const { errText, offerStatusText, reasonText } = await import("../lib/i18n");
   expect(errText("big_off_peak")).not.toContain("(big_off_peak)");
   expect(errText("branch_required")).not.toContain("(branch_required)");
   expect(errText("pack_refunding")).not.toContain("(pack_refunding)");

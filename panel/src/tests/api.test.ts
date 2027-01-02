@@ -1,6 +1,6 @@
 // Panel API: transient (502/429/network) refresh қателерінде кассирді шығармайды, тек 401/400 кезінде ғана signOut().
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, session, signIn, type Tokens } from "./api";
+import { api, session, signIn, type Tokens } from "../lib/api";
 
 const T: Tokens = {
   accessToken: "acc-1",

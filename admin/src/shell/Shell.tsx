@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Bell, ChevronRight, Eye, EyeOff, LogOut, Menu, Moon, Search, ShieldCheck, Sun, X } from "lucide-react";
-import { adminName, API_BASE, expOf, signOut } from "../api";
-import { setLang, useLang, useL } from "../i18n";
-import { toggleTheme, useTheme } from "../theme";
-import { getPrivacy, onPrivacy, setPrivacy, useData, num } from "../data";
-import { Adm, type Attention } from "../adm";
+import { adminName, API_BASE, expOf, signOut } from "../lib/api";
+import { setLang, useLang, useL } from "../lib/i18n";
+import { toggleTheme, useTheme } from "../lib/theme";
+import { getPrivacy, onPrivacy, setPrivacy, useData, num } from "../lib/data";
+import { Adm, type Attention } from "../lib/adm";
 import { allItems, NAV, TABS, type Badge, type NavItem } from "./nav";
 
 export const usePrivacy = () => useSyncExternalStore(onPrivacy, getPrivacy);

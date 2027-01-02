@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
-import { ApiError, errCode } from "../api";
-import { errText, useL } from "../i18n";
-import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Seg, Toggle, useAction, useToast } from "../ui";
-import { money, num, useCurrent, useData, V, type Choice, type OfferFull, type OfferRules } from "../venue";
-import { CATEGORIES } from "../categories";
+import { ApiError, errCode } from "../lib/api";
+import { errText, useL } from "../lib/i18n";
+import { Bars, Card, ErrorState, Field, Modal, PageHead, PageSkeleton, Seg, Toggle, useAction, useToast } from "../components/ui";
+import { money, num, useCurrent, useData, V, type Choice, type OfferFull, type OfferRules } from "../lib/venue";
+import { CATEGORIES } from "../lib/categories";
 import { offerChip } from "./Offers";
 
 const MIN_UNITS = 3;

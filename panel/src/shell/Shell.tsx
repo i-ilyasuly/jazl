@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Bell, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, Search, Sun, UserRound, X } from "lucide-react";
-import { me, signOut } from "../api";
-import { setLang, useLang, useL } from "../i18n";
-import { toggleTheme, useTheme } from "../theme";
-import { useToast } from "../ui";
-import { activeOf, pickVenue, roleName, useCurrent, useData, useStaffList, V, type InboxItem, type Pulse, type StaffOf } from "../venue";
+import { me, signOut } from "../lib/api";
+import { setLang, useLang, useL } from "../lib/i18n";
+import { toggleTheme, useTheme } from "../lib/theme";
+import { useToast } from "../components/ui";
+import { activeOf, pickVenue, roleName, useCurrent, useData, useStaffList, V, type InboxItem, type Pulse, type StaffOf } from "../lib/venue";
 import { allItems, HELP, NAV, TABS, type NavItem } from "./nav";
 
 export function usePulse(vid: string | undefined) {

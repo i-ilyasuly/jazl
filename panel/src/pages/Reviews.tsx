@@ -1,9 +1,9 @@
 // Пікірлер (Figma 22): орташа баға, жұлдыз бөлінісі, сүзгі, жауап беру.
 import { useState } from "react";
 import { MessageSquare, Star } from "lucide-react";
-import { useL } from "../i18n";
-import { Avatar, Card, Chip, Empty, Load, PageHead, Seg, Skeleton, Stars, toneOf, useAction } from "../ui";
-import { dayMonth, num, useCurrent, useData, V, type Review } from "../venue";
+import { useL } from "../lib/i18n";
+import { Avatar, Card, Chip, Empty, Load, PageHead, Seg, Skeleton, Stars, toneOf, useAction } from "../components/ui";
+import { dayMonth, num, useCurrent, useData, V, type Review } from "../lib/venue";
 
 export default function Reviews() {
   const L = useL();

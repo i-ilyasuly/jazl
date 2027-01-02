@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { UserPlus } from "lucide-react";
-import { errCode, me } from "../api";
+import { errCode, me } from "../lib/api";
 import { TopBar } from "../auth/Frame";
-import { errText, useL } from "../i18n";
-import { loadStaff, V } from "../venue";
+import { errText, useL } from "../lib/i18n";
+import { loadStaff, V } from "../lib/venue";
 
 export default function Join() {
   const L = useL(); const nav = useNavigate(); const u = me();

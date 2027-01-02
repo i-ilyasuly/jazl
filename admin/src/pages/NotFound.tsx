@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Compass } from "lucide-react";
-import { useL } from "../i18n";
-import { Empty } from "../ui";
+import { useL } from "../lib/i18n";
+import { Empty } from "../components/ui";
 
 export default function NotFound() {
   const L = useL();

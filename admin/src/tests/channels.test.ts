@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { channelName } from "./channels";
+import { channelName } from "../lib/channels";
 
 const kk = (a: string) => a, ru = (_: string, b: string) => b;
 it("арна атауы: жарнама, жапсырма (мекеме атымен), сілтемесіз", () => {

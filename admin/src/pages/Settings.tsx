@@ -1,11 +1,11 @@
 // Баптаулар (Figma 17): бизнес-ережелер және техникалық жұмыстар (PIN-мен), Басқару хабарландырулары, көрініс, PIN ауыстыру.
 import { useEffect, useState } from "react";
 import { Lock, Wrench } from "lucide-react";
-import { useL, setLang, useLang } from "../i18n";
-import { setTheme, useTheme } from "../theme";
-import { Adm, type FeatureKey, type Prefs, type Settings as S } from "../adm";
-import { dropCache, useData } from "../data";
-import { Card, Chip, Field, Load, PageHead, PinConfirm, Seg, Skeleton, Toggle, useAction, useToast } from "../ui";
+import { useL, setLang, useLang } from "../lib/i18n";
+import { setTheme, useTheme } from "../lib/theme";
+import { Adm, type FeatureKey, type Prefs, type Settings as S } from "../lib/adm";
+import { dropCache, useData } from "../lib/data";
+import { Card, Chip, Field, Load, PageHead, PinConfirm, Seg, Skeleton, Toggle, useAction, useToast } from "../components/ui";
 
 type Change = { key: string; value: boolean | number | string; title: string };
 /** Бес қосқыштың атауы мен түсініктемесі (Figma 48.1) */

@@ -5,17 +5,17 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
 const st = vi.hoisted(() => ({ lang: "kk", branches: [] as unknown[] }));
-vi.mock("./i18n", () => {
+vi.mock("../lib/i18n", () => {
   const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk);
   return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c };
 });
-vi.mock("./api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null }));
-vi.mock("./venue", async (orig) => ({
-  ...(await orig<typeof import("./venue")>()),
+vi.mock("../lib/api", () => ({ API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "", read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null }));
+vi.mock("../lib/venue", async (orig) => ({
+  ...(await orig<typeof import("../lib/venue")>()),
   useCurrent: () => ({ role: "owner", branchId: null, venue: { id: "v1", name: "Dämdi", kind: "food" }, branches: [] }),
   useData: () => ({ data: { branches: st.branches }, error: null, loading: false, reload: async () => {}, set: () => {} }),
 }));
-import Branches from "./pages/Branches";
+import Branches from "../pages/Branches";
 
 it("Branches: status.open=false болса «Жабық»/«Закрыт» белгісін және { daily } уақытын көрсетеді", () => {
   st.branches = [

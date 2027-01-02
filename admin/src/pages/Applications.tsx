@@ -1,10 +1,10 @@
 // Өтінімдер · KYC (Figma 34:3): тексеруде / түзетуде / қабылданбаған.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useL } from "../i18n";
-import { Adm } from "../adm";
-import { ago, dayMonth, useData } from "../data";
-import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { ago, dayMonth, useData } from "../lib/data";
+import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../components/ui";
 
 export default function Applications() {
   const L = useL(); const nav = useNavigate();

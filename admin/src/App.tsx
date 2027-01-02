@@ -1,13 +1,13 @@
 // Қақпа: сеанс жоқ → Кіру (бот + PIN); бар → Басқару қабығы. Ескі 4 таңбалы PIN болса — 6 таңбаға ауыстыру терезесі.
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { onAuth, onSys, session, signIn, sysState, errCode } from "./api";
-import { errText, useL } from "./i18n";
+import { onAuth, onSys, session, signIn, sysState, errCode } from "./lib/api";
+import { errText, useL } from "./lib/i18n";
 import { Login } from "./auth/Login";
 import { Shell } from "./shell/Shell";
-import { Modal, PageSkeleton, ToastHost, useToast } from "./ui";
-import { clearCache } from "./data";
-import { Adm } from "./adm";
+import { Modal, PageSkeleton, ToastHost, useToast } from "./components/ui";
+import { clearCache } from "./lib/data";
+import { Adm } from "./lib/adm";
 import Pulse from "./pages/Pulse";
 
 const Venues = lazy(() => import("./pages/Venues"));

@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, RotateCcw } from "lucide-react";
-import { useL, errText } from "../i18n";
-import { download, errCode } from "../api";
-import { Adm, type FailedRefund, type Period } from "../adm";
-import { dayKey, mask, money, num, short, useData, when } from "../data";
-import { Card, Chip, Delta, Empty, Load, PageHead, PinConfirm, Seg, Skeleton, useToast } from "../ui";
+import { useL, errText } from "../lib/i18n";
+import { download, errCode } from "../lib/api";
+import { Adm, type FailedRefund, type Period } from "../lib/adm";
+import { dayKey, mask, money, num, short, useData, when } from "../lib/data";
+import { Card, Chip, Delta, Empty, Load, PageHead, PinConfirm, Seg, Skeleton, useToast } from "../components/ui";
 
 type Tab = "payments" | "settlements" | "refunds" | "failed";
 export default function Money() {

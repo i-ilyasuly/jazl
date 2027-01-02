@@ -2,9 +2,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Pause, Play, Plus, Tag } from "lucide-react";
-import { useL } from "../i18n";
-import { Card, Chip, Empty, Load, PageHead, Seg, Skeleton, useAction } from "../ui";
-import { money, num, useCurrent, useData, V, type OfferStatus, type VOffer } from "../venue";
+import { useL } from "../lib/i18n";
+import { Card, Chip, Empty, Load, PageHead, Seg, Skeleton, useAction } from "../components/ui";
+import { money, num, useCurrent, useData, V, type OfferStatus, type VOffer } from "../lib/venue";
 
 export const offerChip = (s: OfferStatus, L: (a: string, b: string) => string) =>
   s === "active" ? <Chip tone="green" dot>{L("Сатылуда", "В продаже")}</Chip>

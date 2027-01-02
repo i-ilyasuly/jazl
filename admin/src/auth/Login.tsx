@@ -2,10 +2,10 @@
 // Тек ADMIN_IDS тізіміндегі аккаунт кіре алады. 3 қате PIN → 15 минут құлып. Токен 4 сағат, тек осы терезеде.
 import { useEffect, useRef, useState } from "react";
 import { Lock, Moon, Send, ShieldCheck, Sun } from "lucide-react";
-import { errBody, errCode, linkCheck, linkStart, signIn, type LinkStart } from "../api";
-import { errText, setLang, useLang, useL } from "../i18n";
-import { toggleTheme, useTheme } from "../theme";
-import { hm } from "../data";
+import { errBody, errCode, linkCheck, linkStart, signIn, type LinkStart } from "../lib/api";
+import { errText, setLang, useLang, useL } from "../lib/i18n";
+import { toggleTheme, useTheme } from "../lib/theme";
+import { hm } from "../lib/data";
 
 type Step = { s: "start" } | { s: "wait"; link: LinkStart; exp: number } | { s: "pin"; token: string; hasPin: boolean; pinLen: number; name: string; lockedUntil: string | null };
 

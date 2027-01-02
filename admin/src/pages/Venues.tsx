@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, Star } from "lucide-react";
-import { useL } from "../i18n";
-import { Adm, type VenueRow } from "../adm";
-import { ago, kindL, money, num, useData } from "../data";
-import { Card, Chip, Empty, Load, PageHead, Skeleton, type Tone } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm, type VenueRow } from "../lib/adm";
+import { ago, kindL, money, num, useData } from "../lib/data";
+import { Card, Chip, Empty, Load, PageHead, Skeleton, type Tone } from "../components/ui";
 
 export const venueStatus = (s: string, L: (k: string, r: string) => string): [string, Tone] =>
   s === "active" ? [L("Белсенді", "Активно"), "green"] : s === "paused" ? [L("Тоқтатылған", "Приостановлено"), "amber"] : [L("Жабылған", "Закрыто"), "red"];

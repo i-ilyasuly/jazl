@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Download, FileCheck2, Image, MessageSquareWarning, RotateCcw, ShoppingBag, Tag, UserPlus, Wallet, Wrench, Zap } from "lucide-react";
-import { useL } from "../i18n";
-import { download, errCode } from "../api";
-import { Adm, type Attention, type FeedItem, type Period } from "../adm";
-import { ago, dayMonth, hm, kindL, mask, money, num, short, useData } from "../data";
-import { Bars, Card, Chip, Empty, Load, Meter, PageHead, PageSkeleton, Seg, Skeleton, useToast, type Tone } from "../ui";
-import { errText } from "../i18n";
+import { useL } from "../lib/i18n";
+import { download, errCode } from "../lib/api";
+import { Adm, type Attention, type FeedItem, type Period } from "../lib/adm";
+import { ago, dayMonth, hm, kindL, mask, money, num, short, useData } from "../lib/data";
+import { Bars, Card, Chip, Empty, Load, Meter, PageHead, PageSkeleton, Seg, Skeleton, useToast, type Tone } from "../components/ui";
+import { errText } from "../lib/i18n";
 
 export default function Pulse() {
   const L = useL(); const toast = useToast();

@@ -3,13 +3,13 @@ import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 const st = vi.hoisted(() => ({ lang: "kk" }));
-vi.mock("../i18n", () => {
+vi.mock("../lib/i18n", () => {
   const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk);
   return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c };
 });
-vi.mock("../api", () => ({ ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), download: vi.fn(), errCode: () => "", errBody: () => ({}) }));
+vi.mock("../lib/api", () => ({ ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), download: vi.fn(), errCode: () => "", errBody: () => ({}) }));
 
-import { Failed } from "./Money";
+import { Failed } from "../pages/Money";
 
 it("№5: pending >15 мин жолында «Қайта жіберу» өшірулі емес және hasPendingPack барда «Пакетті босату» шығады", () => {
   st.lang = "kk";

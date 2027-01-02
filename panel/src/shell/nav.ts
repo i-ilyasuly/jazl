@@ -1,6 +1,6 @@
 // Бүйір мәзір (Figma 20 «Мекеме панелі»): топтар, белгішелер, кімге көрінеді (рөл — серверде де тексеріледі).
 import { BarChart3, Plug, ClipboardList, FileText, HelpCircle, History, Home, MessageSquareWarning, QrCode, Settings, Star, Store, Tag, Users, Wallet, type LucideIcon } from "lucide-react";
-import type { Role } from "../venue";
+import type { Role } from "../lib/venue";
 
 export interface NavItem { key: string; path: string; icon: LucideIcon; kk: string; ru: string; roles: Role[]; badge?: "orders" | "reviews" | "complaints" }
 export interface NavGroup { kk?: string; ru?: string; items: NavItem[] }

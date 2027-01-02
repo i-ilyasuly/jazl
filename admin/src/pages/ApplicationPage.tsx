@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Check, FileText, X } from "lucide-react";
-import { useL } from "../i18n";
-import { API_BASE, errCode } from "../api";
-import { errText } from "../i18n";
-import { Adm, type AppFull } from "../adm";
-import { dayMonth, dropCache, mask, money, useData, when } from "../data";
-import { Card, Chip, Field, Load, Modal, PageSkeleton, Seg, useAction, useToast } from "../ui";
+import { useL } from "../lib/i18n";
+import { API_BASE, errCode } from "../lib/api";
+import { errText } from "../lib/i18n";
+import { Adm, type AppFull } from "../lib/adm";
+import { dayMonth, dropCache, mask, money, useData, when } from "../lib/data";
+import { Card, Chip, Field, Load, Modal, PageSkeleton, Seg, useAction, useToast } from "../components/ui";
 
 export default function ApplicationPage() {
   const L = useL(); const { id = "" } = useParams();

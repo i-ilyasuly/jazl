@@ -1,10 +1,10 @@
 // Көмек: жиі қойылатын сұрақтар және байланыс.
-import { SUPPORT } from "../links";
+import { SUPPORT } from "../lib/links";
 import { useState } from "react";
 import { ChevronDown, Send } from "lucide-react";
-import { useL } from "../i18n";
-import { Card, PageHead } from "../ui";
-import { useComplaintHours } from "../venue";
+import { useL } from "../lib/i18n";
+import { Card, PageHead } from "../components/ui";
+import { useComplaintHours } from "../lib/venue";
 
 const makeFaq = (hrs: number): [string, string, string, string][] => [
   ["Клиент пакетті қалай қолданады?", "Как клиент использует пакет?", "Клиент қосымшада QR көрсетеді не тапсырыс береді. Кассир «Касса QR» бетінде QR жасайды, клиент оны сканерлейді — бірлік пакеттен есептен шығады.", "Клиент показывает QR в приложении или оформляет заказ. Кассир создаёт QR на странице «QR кассы», клиент сканирует его — единица списывается с пакета."],

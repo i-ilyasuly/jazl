@@ -2,10 +2,10 @@
 // Сурет бұған дейін де қолданылады (мекемеге кедергі жоқ). «Мақұлдау» — кезектен алады; «Алып тастау» — суретті ұсыныстардан да шығарады.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useL } from "../i18n";
-import { Adm } from "../adm";
-import { dropCache, useData, when } from "../data";
-import { Card, Chip, Empty, Load, PageHead, Skeleton, useAction } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { dropCache, useData, when } from "../lib/data";
+import { Card, Chip, Empty, Load, PageHead, Skeleton, useAction } from "../components/ui";
 
 export default function Photos() {
   const L = useL();

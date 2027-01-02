@@ -1,8 +1,8 @@
 // Мекеме панеліне кіру: тек Telegram бот арқылы растау (телефонмен кіру толық алынып тасталған).
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
-import { API_BASE, client, signIn, type Tokens, type User } from "../api";
-import { errText, useL } from "../i18n";
+import { API_BASE, client, signIn, type Tokens, type User } from "../lib/api";
+import { errText, useL } from "../lib/i18n";
 import { TopBar } from "./Frame";
 
 type Step = { s: "idle" } | { s: "tg"; token: string; url: string; exp: number };

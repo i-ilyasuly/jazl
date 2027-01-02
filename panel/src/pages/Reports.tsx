@@ -1,9 +1,9 @@
 // Есептер (Figma 24): қолдану тарихын Excel-ге (CSV) жүктеу; иесіне — кезең қорытындысы.
 import { useState } from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
-import { useL } from "../i18n";
-import { Card, PageHead, useAction } from "../ui";
-import { money, num, useCurrent, useData, V } from "../venue";
+import { useL } from "../lib/i18n";
+import { Card, PageHead, useAction } from "../components/ui";
+import { money, num, useCurrent, useData, V } from "../lib/venue";
 
 export default function Reports() {
   const L = useL();

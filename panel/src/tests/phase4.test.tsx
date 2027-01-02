@@ -5,22 +5,22 @@ import { expect, it, vi } from "vitest";
 import fs from "node:fs";
 
 const st = vi.hoisted(() => ({ lang: "kk", unread: 2, items: [] as unknown[] }));
-vi.mock("./i18n", () => {
+vi.mock("../lib/i18n", () => {
   const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk);
   return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c };
 });
-vi.mock("./theme", () => ({ useTheme: () => "light", toggleTheme: () => {} }));
-vi.mock("./api", () => ({
+vi.mock("../lib/theme", () => ({ useTheme: () => "light", toggleTheme: () => {} }));
+vi.mock("../lib/api", () => ({
   API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "",
   read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null, me: () => ({ firstName: "Асан", phone: "+77010000000" }),
   signOut: () => {},
 }));
-vi.mock("./ui", async (orig) => ({
-  ...(await orig<typeof import("./ui")>()),
+vi.mock("../components/ui", async (orig) => ({
+  ...(await orig<typeof import("../components/ui")>()),
   useToast: () => vi.fn(),
 }));
-vi.mock("./venue", async (orig) => ({
-  ...(await orig<typeof import("./venue")>()),
+vi.mock("../lib/venue", async (orig) => ({
+  ...(await orig<typeof import("../lib/venue")>()),
   useCurrent: () => ({ role: "owner", branchId: null, venue: { id: "v1", name: "Dämdi", city: "Қарағанды", branchesTotal: 1, logoUrl: null }, branches: [{ id: "b1", address: "Ерубаев 12" }] }),
   useStaffList: () => [{ role: "owner", status: "active", branchId: null, venue: { id: "v1", name: "Dämdi", city: "Қарағанды", branchesTotal: 1, logoUrl: null }, branches: [] }],
   useData: (k: string) => ({
@@ -31,7 +31,7 @@ vi.mock("./venue", async (orig) => ({
   }),
 }));
 
-import { Shell } from "./shell/Shell";
+import { Shell } from "../shell/Shell";
 
 it("#29: App.tsx reads ?v=<venueId> and Apply.tsx picks approved venue", () => {
   const appSrc = fs.readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

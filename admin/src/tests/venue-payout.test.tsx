@@ -2,21 +2,21 @@
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { VenueFull } from "../adm";
+import type { VenueFull } from "../lib/adm";
 
 const st = vi.hoisted(() => ({ lang: "kk", data: {} as Record<string, unknown> }));
-vi.mock("../i18n", () => {
+vi.mock("../lib/i18n", () => {
   const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk);
   return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c };
 });
-vi.mock("../api", () => ({ ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), download: vi.fn(), errCode: () => "", errBody: () => ({}) }));
-vi.mock("../data", async (orig) => {
-  const real = await orig<typeof import("../data")>();
+vi.mock("../lib/api", () => ({ ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), download: vi.fn(), errCode: () => "", errBody: () => ({}) }));
+vi.mock("../lib/data", async (orig) => {
+  const real = await orig<typeof import("../lib/data")>();
   const useData = (key: string) => ({ data: st.data[key] ?? null, error: null, loading: false, reload: async () => {}, set: () => {} });
   return { ...real, useData };
 });
 
-import { MoneyTab } from "./VenuePage";
+import { MoneyTab } from "../pages/VenuePage";
 
 const venue = { id: "v1", name: "Dämdi", kind: "coffee", kindName: "Кофе", city: "karaganda", status: "active" } as VenueFull;
 

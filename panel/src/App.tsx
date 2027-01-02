@@ -2,13 +2,13 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ChevronRight, Clock, Store, UserPlus, Wrench, WifiOff } from "lucide-react";
-import { errCode, me, onAuth, onSys, session, sysState } from "./api";
-import { errText, useL } from "./i18n";
+import { errCode, me, onAuth, onSys, session, sysState } from "./lib/api";
+import { errText, useL } from "./lib/i18n";
 import { Full, Out } from "./auth/Frame";
 import { Login } from "./auth/Login";
 import { Shell } from "./shell/Shell";
-import { ErrorState, PageSkeleton, ToastHost } from "./ui";
-import { activeOf, clearCache, loadStaff, pickVenue, resetStaff, roleName, useCurrent, useStaffList } from "./venue";
+import { ErrorState, PageSkeleton, ToastHost } from "./components/ui";
+import { activeOf, clearCache, loadStaff, pickVenue, resetStaff, roleName, useCurrent, useStaffList } from "./lib/venue";
 import { Home } from "./pages/Home";
 
 const Analytics = lazy(() => import("./pages/Analytics"));

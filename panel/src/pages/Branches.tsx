@@ -1,9 +1,9 @@
 // Филиалдар (Figma 25): тізім, бүгінгі қолдану, кассирлер, жұмыс уақыты (апта күндері / 24/7), мереке күндері, картадағы орны, уақытша жабу, қосу/өшіру.
 import { lazy, Suspense, useState } from "react";
 import { CalendarOff, MapPin, Plus, Store, X } from "lucide-react";
-import { useL } from "../i18n";
-import { Card, Chip, Empty, Field, Load, Modal, PageHead, Seg, Skeleton, Toggle, useAction, useToast } from "../ui";
-import { hm, isToday, dayMonth, num, useCurrent, useData, V, loadStaff, type Branch } from "../venue";
+import { useL } from "../lib/i18n";
+import { Card, Chip, Empty, Field, Load, Modal, PageHead, Seg, Skeleton, Toggle, useAction, useToast } from "../components/ui";
+import { hm, isToday, dayMonth, num, useCurrent, useData, V, loadStaff, type Branch } from "../lib/venue";
 
 const PinPicker = lazy(() => import("../map/PinPicker"));
 

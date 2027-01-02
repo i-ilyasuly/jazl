@@ -2,11 +2,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarPlus, Gift, KeyRound, Undo2 } from "lucide-react";
-import { useL } from "../i18n";
-import { ApiError } from "../api";
-import { Adm, type PackFull } from "../adm";
-import { dayMonth, dropCache, mask, money, useData, useFeatureOn, when } from "../data";
-import { Card, Chip, Field, Load, Meter, PageSkeleton, PinConfirm, useToast } from "../ui";
+import { useL } from "../lib/i18n";
+import { ApiError } from "../lib/api";
+import { Adm, type PackFull } from "../lib/adm";
+import { dayMonth, dropCache, mask, money, useData, useFeatureOn, when } from "../lib/data";
+import { Card, Chip, Field, Load, Meter, PageSkeleton, PinConfirm, useToast } from "../components/ui";
 
 export default function PackPage() {
   const L = useL(); const { id = "" } = useParams();

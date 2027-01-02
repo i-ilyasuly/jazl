@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Search } from "lucide-react";
-import { useL } from "../i18n";
-import { Adm } from "../adm";
-import { dayMonth, mask, useData, useFeatureOn } from "../data";
-import { Card, Chip, Empty, Load, Meter, PageHead, Skeleton } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { dayMonth, mask, useData, useFeatureOn } from "../lib/data";
+import { Card, Chip, Empty, Load, Meter, PageHead, Skeleton } from "../components/ui";
 
 export default function Clients() {
   const L = useL(); const nav = useNavigate();

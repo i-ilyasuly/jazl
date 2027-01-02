@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { CheckCircle2, Clock, Minus, Plus, QrCode, RotateCcw, X } from "lucide-react";
-import { ApiError } from "../api";
-import { useL } from "../i18n";
-import { Card, Empty, Load, PageHead, Skeleton, useAction } from "../ui";
-import { clearCache, dayMonth, hm, loadStaff, money, useCurrent, useData, V, type Paid, type QrState, type VOffer } from "../venue";
+import { ApiError } from "../lib/api";
+import { useL } from "../lib/i18n";
+import { Card, Empty, Load, PageHead, Skeleton, useAction } from "../components/ui";
+import { clearCache, dayMonth, hm, loadStaff, money, useCurrent, useData, V, type Paid, type QrState, type VOffer } from "../lib/venue";
 
 type Sess = { id: string; offer: VOffer; units: number; extra: number; branchId: string };
 

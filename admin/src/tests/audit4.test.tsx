@@ -1,17 +1,17 @@
 // Санат 3–4 (48-құжат): admin регрессиялық тесттері (AUD-026, AUD-031, AUD-032, AUD-042, AUD-043)
 import { expect, it } from "vitest";
-import offerPageSrc from "./OfferPage.tsx?raw";
-import settingsSrc from "./Settings.tsx?raw";
-import complaintsSrc from "./Complaints.tsx?raw";
-import complaintPageSrc from "./ComplaintPage.tsx?raw";
-import venuePageSrc from "./VenuePage.tsx?raw";
-import pulseSrc from "./Pulse.tsx?raw";
+import offerPageSrc from "../pages/OfferPage.tsx?raw";
+import settingsSrc from "../pages/Settings.tsx?raw";
+import complaintsSrc from "../pages/Complaints.tsx?raw";
+import complaintPageSrc from "../pages/ComplaintPage.tsx?raw";
+import venuePageSrc from "../pages/VenuePage.tsx?raw";
+import pulseSrc from "../pages/Pulse.tsx?raw";
 
 it("AUD-029/032/043: admin i18n жаңа қателер мен локализация хелперлерін қамтиды", async () => {
   if (typeof globalThis.document === "undefined") {
     (globalThis as unknown as { document: { documentElement: { lang: string } } }).document = { documentElement: { lang: "kk" } };
   }
-  const { errText, reasonText, staffStatusText } = await import("../i18n");
+  const { errText, reasonText, staffStatusText } = await import("../lib/i18n");
   expect(errText("main_required")).not.toContain("(main_required)");
   expect(errText("pack_refunding")).not.toContain("(pack_refunding)");
   expect(errText("not_paused")).not.toContain("(not_paused)");

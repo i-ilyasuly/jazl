@@ -1,10 +1,10 @@
 // Журнал (Figma 17 · journal): Басқарудағы әр өзгеріс — кім, не, қашан. Сүзгі мен іздеу.
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { useL } from "../i18n";
-import { Adm } from "../adm";
-import { dayKey, dayMonth, hm, useData } from "../data";
-import { Card, Empty, Load, PageHead, Skeleton } from "../ui";
+import { useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { dayKey, dayMonth, hm, useData } from "../lib/data";
+import { Card, Empty, Load, PageHead, Skeleton } from "../components/ui";
 
 export default function Log() {
   const L = useL();

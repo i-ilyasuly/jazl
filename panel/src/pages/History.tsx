@@ -1,9 +1,9 @@
 // Қолдану тарихы (Figma 21): кезең, филиал, қорытынды, кесте; QR қолдануды болдырмау; Excel (CSV) жүктеу.
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { useL } from "../i18n";
-import { Card, Empty, Load, Modal, PageHead, Seg, Skeleton, useAction } from "../ui";
-import { money, num, useCurrent, useData, V, type Use } from "../venue";
+import { useL } from "../lib/i18n";
+import { Card, Empty, Load, Modal, PageHead, Seg, Skeleton, useAction } from "../components/ui";
+import { money, num, useCurrent, useData, V, type Use } from "../lib/venue";
 import { UseTable } from "./Home";
 
 export default function History() {

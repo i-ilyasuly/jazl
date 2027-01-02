@@ -1,9 +1,9 @@
 // E-кезең (47-құжат): admin регрессиялық тестілері (№33, №34.15)
 import { expect, it } from "vitest";
-import pulseSrc from "./Pulse.tsx?raw";
-import venuePageSrc from "./VenuePage.tsx?raw";
-import settingsSrc from "./Settings.tsx?raw";
-import photosSrc from "./Photos.tsx?raw";
+import pulseSrc from "../pages/Pulse.tsx?raw";
+import venuePageSrc from "../pages/VenuePage.tsx?raw";
+import settingsSrc from "../pages/Settings.tsx?raw";
+import photosSrc from "../pages/Photos.tsx?raw";
 import shellSrc from "../shell/Shell.tsx?raw";
 
 it("№33 & №34.15: Pulse.tsx 20 мин шегін және photo review жолын көрсетеді", () => {
@@ -23,7 +23,7 @@ it("№33: VenuePage.tsx 100% шегін және иесіне ғана Telegram
 it("№33 & №34.15: Settings.tsx payFail қосқышын жасырады, Photos.tsx кэшті тазалайды, Shell.tsx чек № іздейді", () => {
   expect(settingsSrc).not.toContain('"payFail"');
 
-  expect(photosSrc).toContain('import { dropCache, useData, when } from "../data"');
+  expect(photosSrc).toContain('import { dropCache, useData, when } from "../lib/data"');
   expect(photosSrc).toContain('dropCache("photos:")');
   expect(photosSrc).toContain('dropCache("attention")');
   expect(photosSrc).toContain('dropCache("pulse:")');

@@ -1,10 +1,10 @@
 // Шағымдар кезегі (Figma 44:3): жаңа (мекеме жауабын күтуде) · қайта қарау (мекеме қайтармаған) · шешілген. Мерзімге дейінгі сағат.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { reasonText, useL } from "../i18n";
-import { Adm } from "../adm";
-import { mask, num, useData, when } from "../data";
-import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../ui";
+import { reasonText, useL } from "../lib/i18n";
+import { Adm } from "../lib/adm";
+import { mask, num, useData, when } from "../lib/data";
+import { Card, Chip, Empty, Load, PageHead, Skeleton } from "../components/ui";
 
 export default function Complaints() {
   const L = useL(); const nav = useNavigate();

@@ -1,9 +1,9 @@
 // Табыс және төлемдер (Figma 24, тек иесі): табылған, төленген, қалдық; күндер бойынша; төлемдер тарихы; бірнеше алушы.
 import { useState } from "react";
 import { Wallet } from "lucide-react";
-import { useL } from "../i18n";
-import { Bars, Card, Chip, Delta, Empty, Load, PageHead, PageSkeleton, Seg } from "../ui";
-import { dayMonth, money, num, pct, useCurrent, useData, V, type Period } from "../venue";
+import { useL } from "../lib/i18n";
+import { Bars, Card, Chip, Delta, Empty, Load, PageHead, PageSkeleton, Seg } from "../components/ui";
+import { dayMonth, money, num, pct, useCurrent, useData, V, type Period } from "../lib/venue";
 
 export default function Money() {
   const L = useL();

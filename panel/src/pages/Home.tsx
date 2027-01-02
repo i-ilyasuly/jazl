@@ -1,11 +1,11 @@
 // Басты бет (Figma 20): бүгінгі көрсеткіштер, 7 күн, соңғы қолданулар, назар аударатын жайлар, комиссия деңгейі.
 import { Link } from "react-router-dom";
 import { ArrowRight, ClipboardList, MessageSquareWarning, QrCode, Star, Tag } from "lucide-react";
-import { useL } from "../i18n";
-import { Bars, Card, Chip, Delta, Empty, Load, PageHead, PageSkeleton } from "../ui";
+import { useL } from "../lib/i18n";
+import { Bars, Card, Chip, Delta, Empty, Load, PageHead, PageSkeleton } from "../components/ui";
 import { usePulse } from "../shell/Shell";
-import { dayKey, dayMonth, hm, money, num, pct, useComplaintHours, useCurrent, useData, V, type Use } from "../venue";
-import { me } from "../api";
+import { dayKey, dayMonth, hm, money, num, pct, useComplaintHours, useCurrent, useData, V, type Use } from "../lib/venue";
+import { me } from "../lib/api";
 
 export function Home() {
   const L = useL();

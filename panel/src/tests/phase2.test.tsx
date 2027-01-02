@@ -4,20 +4,20 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
 const st = vi.hoisted(() => ({ lang: "kk", orders: [] as unknown[], iiko: null as unknown }));
-vi.mock("./i18n", () => {
+vi.mock("../lib/i18n", () => {
   const L = (kk: string, ru: string) => (st.lang === "ru" ? ru : kk);
   return { L, useL: () => L, useLang: () => st.lang, getLang: () => st.lang, setLang: () => {}, errText: (c: string) => c };
 });
-vi.mock("./api", () => ({
+vi.mock("../lib/api", () => ({
   API_BASE: "", ApiError: class extends Error {}, api: vi.fn(), post: vi.fn(), put: vi.fn(), errCode: () => "",
   read: () => null, write: () => {}, onSys: () => () => {}, onForbidden: () => {}, sysState: () => null, me: () => ({ firstName: "Асан" }),
 }));
-vi.mock("./venue", async (orig) => ({
-  ...(await orig<typeof import("./venue")>()),
+vi.mock("../lib/venue", async (orig) => ({
+  ...(await orig<typeof import("../lib/venue")>()),
   useCurrent: () => ({ role: "owner", branchId: null, venue: { id: "v1", name: "Dämdi", rating: 4.8, reviews: 12 }, branches: [{ id: "b1", address: "Ерубаев 12" }] }),
   useData: (k: string) => ({ data: k.startsWith("orders:") ? st.orders : k.startsWith("iiko:") ? st.iiko : null, error: null, loading: false, reload: async () => {}, set: () => {} }),
 }));
-import Orders from "./pages/Orders";
+import Orders from "../pages/Orders";
 
 it("#10: Orders.tsx «Дайын» батырмасы >2 сағат қалғанда шықпайды, ≤2 сағатта шығады", () => {
   vi.stubGlobal("location", { search: "" });

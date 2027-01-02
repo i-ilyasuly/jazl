@@ -4,12 +4,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Clock, FileText, ImagePlus, Paperclip, PartyPopper, Plus, Trash2, X, XCircle } from "lucide-react";
-import { api, ApiError, errCode, put } from "../api";
+import { api, ApiError, errCode, put } from "../lib/api";
 import { Full, TopBar } from "../auth/Frame";
-import { errText, useL, useLang } from "../i18n";
-import { SITE, SUPPORT } from "../links";
-import { Card, Chip, Field, PageSkeleton, Seg, useAction, useToast } from "../ui";
-import { loadStaff, pickVenue, when } from "../venue";
+import { errText, useL, useLang } from "../lib/i18n";
+import { SITE, SUPPORT } from "../lib/links";
+import { Card, Chip, Field, PageSkeleton, Seg, useAction, useToast } from "../components/ui";
+import { loadStaff, pickVenue, when } from "../lib/venue";
 import { clean, localMissing, type Application, type Branch, type Data, type Kind, type Part, type Pos } from "./applyData";
 
 const POS: [Pos, string, string][] = [["iiko", "iiko", "iiko"], ["r_keeper", "r_keeper", "r_keeper"], ["poster", "Poster", "Poster"], ["syrve", "Syrve", "Syrve"], ["paloma", "Paloma365", "Paloma365"], ["other", "Басқа", "Другая"], ["none", "Жоқ", "Нет"]];
