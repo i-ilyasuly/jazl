@@ -8,8 +8,8 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { openSeedBranches } from "./helpers.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { makeDynamicQr } from "../src/qr.js";
+import { loadConfig } from "../src/core/config.js";
+import { makeDynamicQr } from "../src/services/qr.js";
 import { packCardHtml } from "../src/bot/packCard.js";
 import type { TgCall } from "../src/bot/api.js";
 

@@ -1,31 +1,31 @@
 // B2 · Сатып алу, пакеттер, чектер.
 // Ереже: баға тек серверде есептеледі (клиент жіберген бағаға сенбейміз); бір сатып алу кілті — бір төлем (идемпотенттік);
 // бәрі бір транзакцияда: төлем → пакет → тарих → чек. Қазір төлем сынақ режимінде (ақша жүрмейді).
-import { payReturnUrl } from "../applinks.js";
-import { appUrl, DEFAULT_BASE, giftUrl } from "../links.js";
+import { payReturnUrl } from "../core/applinks.js";
+import { appUrl, DEFAULT_BASE, giftUrl } from "../core/links.js";
 import { fiscalForReceipt, kickFiscal } from "../fiscal/index.js";
-import { ipFrom } from "../rateLimit.js";
-import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
-import { bonusOf, holdBonus, releaseBonus } from "../bonus.js";
+import { ipFrom } from "../core/rateLimit.js";
+import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../core/secret.js";
+import { bonusOf, holdBonus, releaseBonus } from "../services/bonus.js";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { receiptPdf, type PublicReceipt } from "../receipt/pdf.js";
 import { Hono } from "hono";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { normalizePhone } from "../auth/native.js";
 import { branches, feedback, gifts, offerWaits, offers, packEvents, packs, paymentCards, payments, receipts, users, venues } from "../db/schema.js";
 import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type CardInfo, type PaymentProvider } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
-import { leftValue } from "../value.js";
+import { leftValue } from "../services/value.js";
 import { onPackChanged } from "../bot/packCard.js";
-import { FEATURE_OFF, featureOn, getSettings } from "../settings.js";
-import { CARRY_DAYS, rebuyClosed } from "../rebuy.js";
-import { snapshotOffer, type OfferSnapshot } from "../packSnapshot.js";
-import { offPeakPrice, type OffPeakT } from "../offpeak.js";
-import { checkLimits, checkVenueCap } from "../limits.js";
+import { FEATURE_OFF, featureOn, getSettings } from "../core/settings.js";
+import { CARRY_DAYS, rebuyClosed } from "../services/rebuy.js";
+import { snapshotOffer, type OfferSnapshot } from "../services/packSnapshot.js";
+import { offPeakPrice, type OffPeakT } from "../services/offpeak.js";
+import { checkLimits, checkVenueCap } from "../services/limits.js";
 import { applyEvent } from "./payments.js";
 
 const pgCode = (e: unknown): string | undefined => ((e as { code?: string; cause?: { code?: string } } | null)?.code ?? (e as { cause?: { code?: string } } | null)?.cause?.code);

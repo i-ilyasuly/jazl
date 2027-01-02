@@ -6,13 +6,13 @@ import { createApp } from "../src/app.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { webhookSecret, type TgCall } from "../src/bot/api.js";
 import { botRoutes } from "../src/bot/handler.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { readFileSync } from "node:fs";
-import { MARK_SVG } from "../src/brand.js";
-import { parseSource, sourceKey } from "../src/source.js";
+import { MARK_SVG } from "../src/core/brand.js";
+import { parseSource, sourceKey } from "../src/core/source.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

@@ -5,11 +5,11 @@
 // Refresh әр қолданылғанда ауысады; ескісі қайта келсе (ұрланған токен) — сессия бірден жабылады.
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { authSessions, userIdentities, users } from "../db/schema.js";
-import { safeEqual, signKey, verifyKeys } from "../secret.js";
-import { parseSource, type UserSource } from "../source.js";
+import { safeEqual, signKey, verifyKeys } from "../core/secret.js";
+import { parseSource, type UserSource } from "../core/source.js";
 
 export type User = typeof users.$inferSelect;
 export type Provider = "phone" | "apple" | "google" | "telegram";

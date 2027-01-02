@@ -3,13 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { classify, money, rekassaClient, RekassaError, type RekassaClient, type TicketInput } from "../src/fiscal/rekassa.js";
 import { processFiscal, syncFiscalQueue } from "../src/fiscal/index.js";
-import { getSettings, setSetting } from "../src/settings.js";
+import { getSettings, setSetting } from "../src/core/settings.js";
 import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: unknown };
 function fakeKassa(opts: { expireOnce?: boolean; unauthorizeOnce?: boolean; noCrPassword?: boolean } = {}) {

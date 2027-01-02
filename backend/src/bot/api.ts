@@ -1,6 +1,6 @@
 // Telegram Bot API шақыру (токен журналға ешқашан жазылмайды). Бот — @Mmedeo_bot: хабарламалармен бірдей ереже (MINIAPP_BOT_TOKEN, жоқ болса BOT_TOKEN).
 import { createHmac } from "node:crypto";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 
 export const botToken = (cfg: Config) => cfg.MINIAPP_BOT_TOKEN || cfg.BOT_TOKEN;
 /** Вебхук құпиясы (X-Telegram-Bot-Api-Secret-Token): токеннен шығарылады, бөлек сақтаудың қажеті жоқ */

@@ -9,12 +9,12 @@
 //    Логика — бар API: /v1/auth/telegram/link, /v1/auth/telegram/link/poll (existingOnly: true, platform: web), /v1/me/pin/verify, DELETE /v1/me, /v1/auth/logout.
 import { Hono, type Context } from "hono";
 import { sql } from "drizzle-orm";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
-import { featureOn } from "../settings.js";
-import { botUrl, panelPath, panelUrl } from "../links.js";
-import { MARK_SVG } from "../brand.js";
-import { sourceKey } from "../source.js";
+import { featureOn } from "../core/settings.js";
+import { botUrl, panelPath, panelUrl } from "../core/links.js";
+import { MARK_SVG } from "../core/brand.js";
+import { sourceKey } from "../core/source.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 const money = (n: number) => n.toLocaleString("ru-RU").replace(/[\s,]/g, " ") + " ₸";

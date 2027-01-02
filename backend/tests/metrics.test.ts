@@ -6,7 +6,7 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -99,7 +99,7 @@ d("Looker Studio көріністері (bi)", () => {
 });
 
 // Терең талдау белгілері (Патша, 2026-12-06)
-import { channelVerdict, offerNeedsCheck } from "../src/pilot.js";
+import { channelVerdict, offerNeedsCheck } from "../src/services/pilot.js";
 describe("Талдау белгілері", () => {
   it("ұсыныс: < 10% және ≥ 300 қарау → Тексеру керек", () => {
     expect(offerNeedsCheck(300, 29)).toBe(true);

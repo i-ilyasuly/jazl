@@ -4,8 +4,8 @@ import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
-import type { Notifier } from "../notify.js";
-import { clientIp } from "../rateLimit.js";
+import type { Notifier } from "../notify/index.js";
+import { clientIp } from "../core/rateLimit.js";
 
 const Lead = z.object({
   venue: z.string().trim().min(2).max(80),

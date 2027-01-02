@@ -7,7 +7,7 @@
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { branchDisplayStatus } from "../hours.js";
+import { branchDisplayStatus } from "../core/hours.js";
 
 const num = (v: string | undefined, min: number, max: number) => { const n = Number(v); return v !== undefined && v !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null; };
 const KINDS = new Set(["food", "coffee", "hair"]);

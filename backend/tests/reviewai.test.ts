@@ -5,8 +5,8 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
-import { loadConfig } from "../src/config.js";
-import { moderatePending } from "../src/reviewAi.js";
+import { loadConfig } from "../src/core/config.js";
+import { moderatePending } from "../src/services/reviewAi.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const d = URL ? describe : describe.skip;

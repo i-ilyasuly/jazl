@@ -7,11 +7,11 @@ import { runMigrations } from "../src/db/migrate.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { tgAttach } from "./tg.js";
 import { createSign, generateKeyPairSync } from "node:crypto";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { seedCatalog } from "../src/db/seed.js";
 import type { Jwk } from "../src/auth/oidc.js";
-import { makePush, memoryPush } from "../src/push.js";
-import { makeNotifier } from "../src/notify.js";
+import { makePush, memoryPush } from "../src/notify/push.js";
+import { makeNotifier } from "../src/notify/index.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...(publicKey.export({ format: "jwk" }) as Jwk), kid: "acc1", alg: "RS256", use: "sig" };

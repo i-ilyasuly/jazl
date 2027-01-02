@@ -2,8 +2,8 @@
 //   1) src/payments/<name>.ts — PaymentProvider-ды жүзеге асыру (charge, tokenize, webhook — қолтаңбаны міндетті тексеру);
 //   2) config.ts: PAYMENTS_PROVIDER енумына қосу, кілттер — Secret Manager арқылы;
 //   3) клиентте: провайдердің кітапханасымен криптограмма жасау (карта нөмірі серверге келмейді); қазір қосымша тек банктің өз бетін ашады.
-import type { Config } from "../config.js";
-import { signKey, verifyKeys } from "../secret.js";
+import type { Config } from "../core/config.js";
+import { signKey, verifyKeys } from "../core/secret.js";
 import type { PaymentProvider } from "./types.js";
 import { testProvider } from "./test.js";
 import { halykProvider } from "./halyk.js";

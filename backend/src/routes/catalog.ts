@@ -4,9 +4,9 @@ import { Hono } from "hono";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { branches, offers, venues } from "../db/schema.js";
-import { getSettings } from "../settings.js";
-import { limitsOf, soldThisMonth } from "../limits.js";
-import { SITE_MIN_CONFIDENCE } from "../reviewAi.js";
+import { getSettings } from "../core/settings.js";
+import { limitsOf, soldThisMonth } from "../services/limits.js";
+import { SITE_MIN_CONFIDENCE } from "../services/reviewAi.js";
 
 /** Клиентке көрінетін ережелер: «Тек жоспар бойынша» және бос сағат терезесі; «Алдын ала тапсырыс» өшірулі болса — preorder: false (қалғаны — ішкі) */
 const rulesOut = (r: unknown, installmentOn: boolean, activeBranchIds?: Set<string>) => {

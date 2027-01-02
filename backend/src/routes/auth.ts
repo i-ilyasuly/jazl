@@ -2,22 +2,22 @@
 import { Hono, type Context } from "hono";
 import { and, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { authSessions, pushTokens, userIdentities, users } from "../db/schema.js";
 import type { Env } from "../app.js";
-import { clientIp } from "../rateLimit.js";
-import { safeEqual, signKey } from "../secret.js";
+import { clientIp } from "../core/rateLimit.js";
+import { safeEqual, signKey } from "../core/secret.js";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { deleteAccount, deletePreview, isEmptyAccount, mergeEmptyInto } from "../account.js";
-import type { Notifier } from "../notify.js";
+import { deleteAccount, deletePreview, isEmptyAccount, mergeEmptyInto } from "../services/account.js";
+import type { Notifier } from "../notify/index.js";
 import { pinTokenOk } from "./pin.js";
 import { APPLE, GOOGLE, TELEGRAM, jwksCache, truthy, verifyIdToken, type JwksFetcher, type KeyFor } from "../auth/oidc.js";
 import {
   createSession, linkIdentity, maskPhone, publicUser, refreshSession, revokeSession, signInIdentity,
   type ClientInfo, type Profile, type Provider, type User,
 } from "../auth/native.js";
-import { parseSource, SOURCE_HEADER } from "../source.js";
+import { parseSource, SOURCE_HEADER } from "../core/source.js";
 
 export type AuthDeps = { jwks?: JwksFetcher; notify?: Notifier };
 

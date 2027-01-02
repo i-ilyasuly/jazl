@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import { loadConfig } from "../config.js";
+import { loadConfig } from "../core/config.js";
 import { createDb, type Db } from "./client.js";
 import { branches, offers, venues } from "./schema.js";
 

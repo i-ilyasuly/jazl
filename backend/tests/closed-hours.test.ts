@@ -3,12 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { createApp } from "../src/app.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
-import { branchDisplayStatus, branchOpenFor, branchStatus } from "../src/hours.js";
-import { makeDynamicQr, makeSessionQr } from "../src/qr.js";
+import { branchDisplayStatus, branchOpenFor, branchStatus } from "../src/core/hours.js";
+import { makeDynamicQr, makeSessionQr } from "../src/services/qr.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

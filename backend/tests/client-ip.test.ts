@@ -1,8 +1,8 @@
 // Клиент IP-і (аудит 2026-11-25): X-Forwarded-For басын клиент өзі жаза алады — IP_HOPS берілсе, оңнан санаймыз
 import { describe, expect, it } from "vitest";
-import { ipFrom } from "../src/rateLimit.js";
+import { ipFrom } from "../src/core/rateLimit.js";
 import { createApp } from "../src/app.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import type { Db } from "../src/db/client.js";
 
 describe("ipFrom", () => {

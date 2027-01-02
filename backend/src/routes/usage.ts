@@ -1,26 +1,26 @@
 // B3 · Пакетті қолдану: кассадағы QR (scan), қазір тапсырыс (order), жоспар/жазылу (plan); бас тарту; кассир растауы.
 // Басты ереже: бірлік тек транзакция ішінде, пакет жолын бұғаттап (SELECT … FOR UPDATE) шегеріледі — екі сұрау қатар келсе де
 // бір бірлік екі рет жұмсалмайды. Әр қолдануға чек (receipts.kind = use | order) жазылады: алу тәсілі, слот, код — ішкі бөлікте.
-import { ipFrom } from "../rateLimit.js";
-import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../secret.js";
+import { ipFrom } from "../core/rateLimit.js";
+import { hmac, safeEqual, sigOk, signKey, verifyKeys } from "../core/secret.js";
 import { onPackChanged } from "../bot/packCard.js";
 import { createHash } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { and, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
-import type { Notifier } from "../notify.js";
+import type { Notifier } from "../notify/index.js";
 import { branches, notifyLog, offers, orders, packEvents, packs, qrSessions, receipts, redemptions, users, venueStaff, venues } from "../db/schema.js";
 import { stickerUrl } from "./sticker.js";
-import { makeDynamicQr, makeSessionQr, parseQr } from "../qr.js";
-import { branchOpenFor, branchStatus, todayHours } from "../hours.js";
-import { inOffPeak, type OffPeakT } from "../offpeak.js";
-import { takeValue, unitPrice as unitPriceOf } from "../value.js";
+import { makeDynamicQr, makeSessionQr, parseQr } from "../services/qr.js";
+import { branchOpenFor, branchStatus, todayHours } from "../core/hours.js";
+import { inOffPeak, type OffPeakT } from "../services/offpeak.js";
+import { takeValue, unitPrice as unitPriceOf } from "../services/value.js";
 import { iikoCancel, iikoEnqueue, IIKO_COOKING_STATUSES, kickIiko } from "../iiko/index.js";
-import { pruneUnusedPackRating } from "../venueScore.js";
-import { bookingsOf, busySlots, capacityOf, closedEverKey, closedKey, fits, isClosedPlan, isEverClosed, isOrderClosedNow, LIVE, lockVenue, newCode, orderDurMs, returnUnit, serviceMs, settlePlans, type OrderRow as DbOrder } from "../orders.js";
+import { pruneUnusedPackRating } from "../services/venueScore.js";
+import { bookingsOf, busySlots, capacityOf, closedEverKey, closedKey, fits, isClosedPlan, isEverClosed, isOrderClosedNow, LIVE, lockVenue, newCode, orderDurMs, returnUnit, serviceMs, settlePlans, type OrderRow as DbOrder } from "../services/orders.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type User = typeof users.$inferSelect;

@@ -8,7 +8,7 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { signInitData } from "../src/auth/telegram.js";
 import { tgAttach, tgSignIn } from "./tg.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { normalizePhone } from "../src/auth/native.js";
 import type { Jwk } from "../src/auth/oidc.js";
 import { Hono } from "hono";
@@ -336,7 +336,7 @@ d("Нативті кіру", () => {
     expect((await app.request("/v1/packs", { headers: h })).status).toBe(200);
     const sent: number[] = [];
     // Басқарудан клиентке хат (toUser): Telegram ID жоқ болса — ештеңе жіберілмейді, қате де жоқ
-    const { makeNotifier } = await import("../src/notify.js");
+    const { makeNotifier } = await import("../src/notify/index.js");
     const n = makeNotifier(dbh.db, async (m) => { sent.push(m.chatId); });
     await n.toUser(l.user.id, "сынақ");
     expect(sent).toHaveLength(0);

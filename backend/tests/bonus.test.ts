@@ -7,10 +7,10 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { makeTestCryptogram } from "../src/payments/test.js";
-import { creditBreakage } from "../src/bonus.js";
-import { makeNotifier, type Msg } from "../src/notify.js";
+import { creditBreakage } from "../src/services/bonus.js";
+import { makeNotifier, type Msg } from "../src/notify/index.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

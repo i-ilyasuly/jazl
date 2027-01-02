@@ -1,6 +1,6 @@
 // Панельдегі санаттар тізімі сервердікімен бірдей болуы керек: әйтпесе ұсыныс клиенттің сүзгісінен шықпайды
 import { expect, it } from "vitest";
-import { CATEGORIES } from "../src/categories.js";
+import { CATEGORIES } from "../src/core/categories.js";
 import { CATEGORIES as PANEL } from "../../panel/src/categories.js";
 
 it("панель мен сервердің санаттары бірдей", () => {

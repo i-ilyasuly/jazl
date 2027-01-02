@@ -6,12 +6,12 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { createSign, generateKeyPairSync } from "node:crypto";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { signInitData } from "../src/auth/telegram.js";
 import type { Jwk } from "../src/auth/oidc.js";
-import { makeNotifier, type Msg } from "../src/notify.js";
-import { memoryPush } from "../src/push.js";
-import { panelPath, startUrl } from "../src/links.js";
+import { makeNotifier, type Msg } from "../src/notify/index.js";
+import { memoryPush } from "../src/notify/push.js";
+import { panelPath, startUrl } from "../src/core/links.js";
 import { tgAttach } from "./tg.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });

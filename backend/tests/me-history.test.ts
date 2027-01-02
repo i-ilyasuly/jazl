@@ -5,10 +5,10 @@ import { createApp } from "../src/app.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { seedCatalog } from "../src/db/seed.js";
-import { makePush } from "../src/push.js";
-import { setFeature } from "../src/settings.js";
+import { makePush } from "../src/notify/push.js";
+import { setFeature } from "../src/core/settings.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

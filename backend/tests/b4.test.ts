@@ -8,8 +8,8 @@ import { seedCatalog } from "../src/db/seed.js";
 import { openSeedBranches } from "./helpers.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { makeDynamicQr } from "../src/qr.js";
+import { loadConfig } from "../src/core/config.js";
+import { makeDynamicQr } from "../src/services/qr.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

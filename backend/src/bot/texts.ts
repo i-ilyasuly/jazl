@@ -1,7 +1,7 @@
 // Medeo ботының мәтіндері (Патша, 2026-11-18: мінезі «байсалды-жылы, орнымен көңілді», символсыз; клиентке «Сіз»/«вы» — CLAUDE.md, 2026-12-24: бүкіл бот ауыстырылды).
 // Ережелер: хабар 3–5 жолдан аспайды, бір эмодзи, ақша туралы мәтінде әзіл жоқ. Қазақша — әдепкі (language_code жоқ), орысша — «ru», ағылшынша — «en» (42-құжат, 2026-12-23).
-import { moneyIn } from "../i18n.js";
-import type { Settings } from "../settings.js";
+import { moneyIn } from "../core/i18n.js";
+import type { Settings } from "../core/settings.js";
 
 export type BotLang = "kk" | "ru" | "en";
 export const LANGS: BotLang[] = ["kk", "ru", "en"];

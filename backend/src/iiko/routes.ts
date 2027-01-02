@@ -5,12 +5,12 @@ import { Hono, type Context } from "hono";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { branches, iikoOrders, offers, venueIiko, venueStaff } from "../db/schema.js";
-import type { Notifier } from "../notify.js";
-import { safeEqual, signKey } from "../secret.js";
-import { isUuid } from "../validate.js";
+import type { Notifier } from "../notify/index.js";
+import { safeEqual, signKey } from "../core/secret.js";
+import { isUuid } from "../core/validate.js";
 import { IikoRejected, IikoTemporary, iikoClient, paymentTypeProblem, sealKey } from "./client.js";
 import { clientFor, iikoEnabled, iikoWebhook, kickIiko, newWebhookToken, resealVenueKey } from "./index.js";
 

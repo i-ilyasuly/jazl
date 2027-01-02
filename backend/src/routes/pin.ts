@@ -8,10 +8,10 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { authSessions, users } from "../db/schema.js";
-import { hmac, sigOk, signKey } from "../secret.js";
+import { hmac, sigOk, signKey } from "../core/secret.js";
 
 /** H5 · A7 (2026-12-06): 10 → 3 минут — бір PIN-мен ұзақ уақыт бірлік жұмсауға болмайды. Мерзімі өткен токен → pin_required (клиент PIN-ді қайта сұрайды) */
 export const PIN_TOKEN_TTL = 3 * 60;

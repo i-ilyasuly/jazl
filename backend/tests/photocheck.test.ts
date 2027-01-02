@@ -1,9 +1,9 @@
 // Мекеме суреттерін тексеру (Патша, 2026-12-06): код тексерісі + Gemini шешімі (docs/photo-requirements.md)
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { loadConfig } from "../src/config.js";
-import { askGemini, decide, inspect, laplacianVariance, technicalWarnings } from "../src/photoCheck.js";
-import { PHOTO_MESSAGES } from "../src/photoMessages.js";
+import { loadConfig } from "../src/core/config.js";
+import { askGemini, decide, inspect, laplacianVariance, technicalWarnings } from "../src/services/photoCheck.js";
+import { PHOTO_MESSAGES } from "../src/services/photoMessages.js";
 
 const solid = (w: number, h: number, bg = "#808080") => sharp({ create: { width: w, height: h, channels: 3, background: bg } }).png().toBuffer();
 /** Жіті сурет: шахмат торы (көп жиек) */

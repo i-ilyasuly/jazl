@@ -7,9 +7,9 @@
 //  • Жауап жоғалса: келесі әрекет алдында соңғы екі ауысымнан externalId бойынша іздейміз; ауысым ауысып, чек табылмаса —
 //    қайта жібермей «reconcile» (қос чек шықпайды). Касса деңгейіндегі ақау — партия тоқтайды, Басқаруға fiscalAlert
 import { sql } from "drizzle-orm";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
-import { getSettings, setSetting } from "../settings.js";
+import { getSettings, setSetting } from "../core/settings.js";
 import { RekassaError, rekassaClient, type ErrorClass, type RekassaClient, type TicketKind, type TicketResult } from "./rekassa.js";
 
 export const fiscalEnabled = (cfg: Config) => cfg.FISCAL === "rekassa" && Boolean(cfg.REKASSA_API_KEY && cfg.REKASSA_NUMBER && cfg.REKASSA_PASSWORD);

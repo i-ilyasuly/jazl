@@ -6,7 +6,7 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { botRoutes } from "../src/bot/handler.js";
 import { runSetup, setupOnce } from "../src/bot/setup.js";
 import { webhookSecret, type TgCall } from "../src/bot/api.js";

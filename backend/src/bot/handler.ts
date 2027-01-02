@@ -4,14 +4,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
 import { B, botLang, LANGS, TXT, tgTime, type BotLang } from "./texts.js";
 import { supportBridge, type SupportMessage } from "./support.js";
-import { appUrl, startUrl } from "../links.js";
-import { loc } from "../i18n.js";
-import { featureOn, getSettings } from "../settings.js";
+import { appUrl, startUrl } from "../core/links.js";
+import { loc } from "../core/i18n.js";
+import { featureOn, getSettings } from "../core/settings.js";
 
 type Btn = { text: string; url?: string; callback_data?: string; style?: "primary" | "success" | "danger" };
 type Update = {

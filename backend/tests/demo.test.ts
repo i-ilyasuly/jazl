@@ -4,14 +4,14 @@ import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { CATEGORIES } from "../src/categories.js";
-import { loadConfig } from "../src/config.js";
+import { CATEGORIES } from "../src/core/categories.js";
+import { loadConfig } from "../src/core/config.js";
 import { createDb } from "../src/db/client.js";
 import { DEMO_FILE, readSeed, seedCatalog } from "../src/db/seed.js";
 import { OLD_OFFERS, RENAME, hideDemo, refreshDemo } from "../src/db/demo.js";
 import { runMigrations } from "../src/db/migrate.js";
-import { unitEn } from "../src/i18n.js";
-import { SETTING_DEFAULTS } from "../src/settings.js";
+import { unitEn } from "../src/core/i18n.js";
+import { SETTING_DEFAULTS } from "../src/core/settings.js";
 
 const D = readSeed(DEMO_FILE);
 type Det = Record<string, unknown> & { packName: string; packNameRu: string; packNameEn: string; includes: unknown[]; demo: { active: number; sold: number; month?: number } };

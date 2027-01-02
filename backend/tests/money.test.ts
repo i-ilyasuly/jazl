@@ -9,9 +9,9 @@ import { seedCatalog } from "../src/db/seed.js";
 import { openSeedBranches } from "./helpers.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { makeDynamicQr } from "../src/qr.js";
-import { leftValue, takeValue } from "../src/value.js";
+import { loadConfig } from "../src/core/config.js";
+import { makeDynamicQr } from "../src/services/qr.js";
+import { leftValue, takeValue } from "../src/services/value.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -79,7 +79,7 @@ d("Ақша есебі", () => {
     await q("update app.packs set units_left=2, valid_until=now()-interval '1 day' where id=$1", [a]);
     const r = await buy({ fromPackId: a });
     await q("update app.packs set units_left=1, valid_until=now()-interval '10 days' where id=$1", [r.pack.id]);
-    const { creditBreakage } = await import("../src/bonus.js");
+    const { creditBreakage } = await import("../src/services/bonus.js");
     await creditBreakage(dbh.db);
     // 6000 + 3000 = 9000 / 6 бірлік = 1500; 1 бірлік қалды → 1500 ₸ бонус
     expect((await q("select amount from app.bonuses where pack_id=$1", [r.pack.id]))[0].amount).toBe(1500);
@@ -107,7 +107,7 @@ d("Ақша есебі", () => {
     expect(await res.json()).toMatchObject({ ok: false, error: "refund_failed", reason: "declined" });
     expect((await q("select status from app.packs where id=$1", [r.pack.id]))[0].status).toBe("active");
     // Async pending кейсін тексерейік: refunding → Басқару pushRefund қайта жібереді → done + refunded
-    const { pushRefund, finalizeRefund } = await import("../src/refund.js");
+    const { pushRefund, finalizeRefund } = await import("../src/services/refund.js");
     const pid = (await q("select id from app.payments where pack_id=$1", [r.pack.id]))[0].id;
     await q("update app.packs set status = 'refunding' where id=$1", [r.pack.id]);
     const [pkInfo] = await q(

@@ -6,10 +6,10 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { makeNotifier, type Msg } from "../src/notify.js";
-import { busySlots, closeStaleOrders, peak } from "../src/orders.js";
-import { makeDynamicQr } from "../src/qr.js";
+import { loadConfig } from "../src/core/config.js";
+import { makeNotifier, type Msg } from "../src/notify/index.js";
+import { busySlots, closeStaleOrders, peak } from "../src/services/orders.js";
+import { makeDynamicQr } from "../src/services/qr.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

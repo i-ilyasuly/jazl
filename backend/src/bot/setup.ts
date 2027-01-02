@@ -1,7 +1,7 @@
 // Боттың баптауларын орнату: сервер жаңарған соң өзі (setupOnce, app.ts /cron/tick) не қолмен (Cloud Run job: node dist/bot/setup.js). Қайта іске қосуға болады — нәтиже бірдей.
 // Ретімен: getMe (дұрыс бот па) → мәзір батырмасы (командалар) → командалар → сипаттамалар → вебхук.
 import { sql } from "drizzle-orm";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import { tgApi, webhookSecret, type TgCall } from "./api.js";
 import { COMMANDS, DESCRIPTION, LANGS, SHORT } from "./texts.js";
@@ -51,7 +51,7 @@ export async function setupOnce(db: Db, cfg: Config, call: TgCall = tgApi(cfg), 
 
 // Тікелей іске қосылғанда (Cloud Run job)
 if (process.argv[1]?.endsWith("setup.js")) {
-  const { loadConfig } = await import("../config.js");
+  const { loadConfig } = await import("../core/config.js");
   const ok = await runSetup(loadConfig(process.env));
   process.exit(ok ? 0 : 1);
 }

@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { loadConfig } from "./config.js";
+import { loadConfig } from "./core/config.js";
 import { createDb } from "./db/client.js";
 import { createApp } from "./app.js";
 import { hideDemo } from "./db/demo.js";

@@ -5,9 +5,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
-import { loadConfig } from "../src/config.js";
-import { askGemini, decide, inspect, technicalWarnings, type PhotoCode } from "../src/photoCheck.js";
-import type { Kind } from "../src/categories.js";
+import { loadConfig } from "../src/core/config.js";
+import { askGemini, decide, inspect, technicalWarnings, type PhotoCode } from "../src/services/photoCheck.js";
+import type { Kind } from "../src/core/categories.js";
 
 const [dir, manifestPath] = process.argv.slice(2);
 if (!dir || !manifestPath) { console.error("usage: photo-calibrate.ts <dir> <manifest.json>"); process.exit(2); }

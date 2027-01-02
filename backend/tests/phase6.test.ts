@@ -7,12 +7,12 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { setFeature } from "../src/settings.js";
-import { finalizeExtend, returnPendingGifts } from "../src/routes/b4.js";
+import { loadConfig } from "../src/core/config.js";
+import { setFeature } from "../src/core/settings.js";
+import { finalizeExtend, returnPendingGifts } from "../src/routes/pack-actions/index.js";
 import { applyEvent } from "../src/routes/payments.js";
-import { refundPack } from "../src/refund.js";
-import { inboxVisible } from "../src/inbox.js";
+import { refundPack } from "../src/services/refund.js";
+import { inboxVisible } from "../src/notify/inbox.js";
 import { sql } from "drizzle-orm";
 import type { PaymentProvider } from "../src/payments/types.js";
 

@@ -1,7 +1,7 @@
 // Бот хабарын жіберу: тек Medeo боты (ескі @oylarbot өшірілді, 2026-11-18) — қате болса қайталанбайды, тек журналға жазылады
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadConfig } from "../src/config.js";
-import { telegramSender } from "../src/notify.js";
+import { loadConfig } from "../src/core/config.js";
+import { telegramSender } from "../src/notify/index.js";
 
 describe("telegramSender", () => {
   const cfg = loadConfig({ DATABASE_URL: "postgres://x", BOT_TOKEN: "1:HMAC", MINIAPP_BOT_TOKEN: "2:NEW", NODE_ENV: "test" });

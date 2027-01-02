@@ -8,9 +8,9 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { branchDisplayStatus, branchStatus } from "../src/hours.js";
-import { accrued, payeeGroups } from "../src/venueMoney.js";
+import { loadConfig } from "../src/core/config.js";
+import { branchDisplayStatus, branchStatus } from "../src/core/hours.js";
+import { accrued, payeeGroups } from "../src/services/venueMoney.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

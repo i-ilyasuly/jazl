@@ -7,12 +7,12 @@ import { Hono, type Context } from "hono";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import { devToolsFor, type Config } from "../config.js";
+import { devToolsFor, type Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
-import type { Notifier } from "../notify.js";
+import type { Notifier } from "../notify/index.js";
 import { branches, venueApplications, venueDocs, venuePayees, venueStaff, venues } from "../db/schema.js";
-import { MediaError, mediaStore, type MediaKind } from "../media.js";
-import { docMagicOk, mediaUrlSchema } from "../validate.js";
+import { MediaError, mediaStore, type MediaKind } from "../services/media.js";
+import { docMagicOk, mediaUrlSchema } from "../core/validate.js";
 
 /** Қазақстан БСН/ЖСН бақылау саны (12 сан): салмақ 1..11, қалдық 10 болса — 3..11,1,2 */
 export function validBin(v: string) {

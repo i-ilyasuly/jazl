@@ -7,8 +7,8 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import type { Msg } from "../src/notify.js";
+import { loadConfig } from "../src/core/config.js";
+import type { Msg } from "../src/notify/index.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";
@@ -92,7 +92,7 @@ d("Сату лимиті", () => {
     expect((await catalogLatte()).limit.left).toBe(0);
   });
   it("төлемі шешілмеген пакет 2 сағатқа дейін орын ұстайды; төлем сәтсіз болса не 2 сағат өтсе — босайды", async () => {
-    const { soldThisMonth } = await import("../src/limits.js");
+    const { soldThisMonth } = await import("../src/services/limits.js");
     const oid = (await dbh.pool.query("select id from app.offers where slug = 'latte'")).rows[0].id;
     const base = (await soldThisMonth(dbh.db, [oid])).get(oid) ?? 0;
     const u = (await dbh.pool.query("select id from app.users limit 1")).rows[0].id;

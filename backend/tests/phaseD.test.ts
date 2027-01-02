@@ -4,12 +4,12 @@ import pg from "pg";
 import { createSign, generateKeyPairSync, randomUUID } from "node:crypto";
 import { createApp } from "../src/app.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
-import { branchDisplayStatus, branchStatus } from "../src/hours.js";
-import { mergeEmptyInto } from "../src/account.js";
+import { branchDisplayStatus, branchStatus } from "../src/core/hours.js";
+import { mergeEmptyInto } from "../src/services/account.js";
 import type { Jwk } from "../src/auth/oidc.js";
 
 const URL = process.env.TEST_DATABASE_URL;

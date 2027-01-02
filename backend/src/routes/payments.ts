@@ -1,19 +1,19 @@
 // Карта төлемі (src/payments): сақталған карталар, төлем күйі, 3-D Secure, провайдер вебхугы, бас тарту және ескірген төлемдерді жабу (#18, #23).
-import { releaseBonus } from "../bonus.js";
+import { releaseBonus } from "../services/bonus.js";
 import { Hono } from "hono";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../app.js";
-import { devToolsFor, type Config } from "../config.js";
+import { devToolsFor, type Config } from "../core/config.js";
 import { withAdvisoryLock, type Db } from "../db/client.js";
 import { paymentCards, payments } from "../db/schema.js";
 import { hostedProviders, kaspiProvider, paymentProvider, providerByName, type PaymentProvider, type WebhookEvent } from "../payments/index.js";
 import { PaymentError } from "../payments/types.js";
 import { finalizePurchase, paymentReply, saveCard } from "./purchases.js";
-import { finalizeExtend } from "./b4.js";
+import { finalizeExtend } from "./pack-actions/index.js";
 import { kickFiscal, settleFiscal } from "../fiscal/index.js";
-import { finalizeRefund } from "../refund.js";
-import type { Notifier } from "../notify.js";
+import { finalizeRefund } from "../services/refund.js";
+import type { Notifier } from "../notify/index.js";
 
 /** Төлем түріне қарай аяқтау: сатып алу (пакет, сыйлық, қайта алу) не мерзімді ұзарту */
 const finalizePayment = async (db: Db, cfg: Config, pay: typeof payments.$inferSelect) =>
@@ -278,7 +278,7 @@ export function paymentRoutes(cfg: Config, db: Db, notify?: Notifier) {
   return r;
 }
 
-export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../notify.js").Notifier) {
+export function paymentWebhookRoutes(cfg: Config, db: Db, notify?: import("../notify/index.js").Notifier) {
   const r = new Hono();
   r.post("/:provider", async (c) => {
     if (cfg.PAYMENTS_MODE === "live" && c.req.param("provider") === "test") return c.json({ ok: false, error: "not_found" }, 404);

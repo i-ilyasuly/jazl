@@ -4,12 +4,12 @@
 // Бір пакетке бір карта: packs.widget_msg_id (-1 — жіберу мүмкін болмады, қайталамаймыз). Жаңа карталар тек соңғы 3 күнде белсенді болған пакеттерге
 // (енгізілген күні ескі пакеттер үшін ешкімге көп хабар кетпейді).
 import { sql } from "drizzle-orm";
-import { appUrl } from "../links.js";
-import type { Config } from "../config.js";
+import { appUrl } from "../core/links.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
 import type { TgCall } from "./api.js";
 import { botLang, type BotLang } from "./texts.js";
-import { loc } from "../i18n.js";
+import { loc } from "../core/i18n.js";
 
 const MON = { kk: ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"], ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };

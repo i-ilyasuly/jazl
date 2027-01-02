@@ -7,9 +7,9 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { eventOf, xpaymentProvider, xpaySignature } from "../src/payments/xpayment.js";
-import { pushRefund } from "../src/refund.js";
+import { pushRefund } from "../src/services/refund.js";
 
 const URL = process.env.TEST_DATABASE_URL;
 const TOKEN = "123456:TEST-token-not-real";

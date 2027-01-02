@@ -6,8 +6,8 @@ import { createDb } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { AiError, suggestCategory } from "../src/ai.js";
+import { loadConfig } from "../src/core/config.js";
+import { AiError, suggestCategory } from "../src/services/ai.js";
 
 const TOKEN = "123456:TEST-token-not-real";
 const KEY = "AIza-test-key-not-real-000000";

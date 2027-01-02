@@ -5,8 +5,8 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { branches, stickerScans, venues } from "../db/schema.js";
-import type { Config } from "../config.js";
-import { appUrl, DEFAULT_BASE } from "../links.js";
+import type { Config } from "../core/config.js";
+import { appUrl, DEFAULT_BASE } from "../core/links.js";
 
 /** Басып шығаратын QR мазмұны: домен жоқ кезде — Cloud Run мекенжайы (тұрақты, сервер өзгерсе де жұмыс істейді) */
 export const stickerUrl = (cfg: Config, code: string) => `${(cfg.STICKER_BASE_URL ?? cfg.PUBLIC_URL ?? DEFAULT_BASE).replace(/\/$/, "")}/b/${code}`;

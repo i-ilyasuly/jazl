@@ -1,7 +1,7 @@
 // Миграцияларды іске қосу: npm run db:migrate (Cloud Run-ға шығармас бұрын, бөлек job ретінде).
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { fileURLToPath } from "node:url";
-import { loadConfig } from "../config.js";
+import { loadConfig } from "../core/config.js";
 import { createDb } from "./client.js";
 import { refreshDemo } from "./demo.js";
 

@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import * as schema from "./schema.js";
 
 const pools = new WeakMap<Db, pg.Pool>();

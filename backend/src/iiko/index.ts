@@ -6,11 +6,11 @@
 // iiko-дан вебхук: «дайын» (CookingCompleted/Waiting) → клиентке «дайын» хабары; «жабылды» (Closed/Delivered) → Medeo-да тапсырыс берілді.
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import type { Config } from "../config.js";
+import type { Config } from "../core/config.js";
 import type { Db } from "../db/client.js";
-import { openKeys, signKey } from "../secret.js";
-import type { Notifier } from "../notify.js";
-import { LIVE, returnUnit, type OrderRow } from "../orders.js";
+import { openKeys, signKey } from "../core/secret.js";
+import type { Notifier } from "../notify/index.js";
+import { LIVE, returnUnit, type OrderRow } from "../services/orders.js";
 import { IikoRejected, IikoTemporary, iikoClient, iikoTime, openKey, sealKey, type IikoClient, type IikoOrderInfo } from "./client.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

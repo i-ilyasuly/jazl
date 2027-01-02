@@ -7,7 +7,7 @@ import { runMigrations } from "../src/db/migrate.js";
 import { seedCatalog } from "../src/db/seed.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
+import { loadConfig } from "../src/core/config.js";
 import { makeTestCryptogram } from "../src/payments/test.js";
 import { paymentProvider } from "../src/payments/index.js";
 
@@ -105,7 +105,7 @@ d("Карта төлемі", () => {
   });
 
   it("қайтару: провайдерден жауап келмесе — «белгісіз» (pending), «сәтсіз» емес: Басқару қайта жібере алмайды", async () => {
-    const { pushRefund } = await import("../src/refund.js");
+    const { pushRefund } = await import("../src/services/refund.js");
     const p = paymentProvider(cfg); const orig = p.refund;
     const pid = (await dbh.pool.query("select id from app.payments where status = 'paid' and provider = 'test' order by created_at desc limit 1")).rows[0].id;
     await dbh.pool.query("update app.payments set refund_status = 'pending', refunded = 100, meta = coalesce(meta, '{}'::jsonb) || '{\"lastRefund\": 100}'::jsonb where id = $1", [pid]);

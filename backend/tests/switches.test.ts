@@ -9,12 +9,12 @@ import { seedCatalog } from "../src/db/seed.js";
 import { openSeedBranches } from "./helpers.js";
 import { featuresOn } from "./on.js";
 import { signInitData } from "../src/auth/telegram.js";
-import { loadConfig } from "../src/config.js";
-import { creditBreakage, keepHiddenBonus } from "../src/bonus.js";
-import { returnPendingGifts } from "../src/routes/b4.js";
-import { makeNotifier, type Msg } from "../src/notify.js";
-import { makeDynamicQr } from "../src/qr.js";
-import { FEATURES, featuresOf, getSettings, setFeature } from "../src/settings.js";
+import { loadConfig } from "../src/core/config.js";
+import { creditBreakage, keepHiddenBonus } from "../src/services/bonus.js";
+import { returnPendingGifts } from "../src/routes/pack-actions/index.js";
+import { makeNotifier, type Msg } from "../src/notify/index.js";
+import { makeDynamicQr } from "../src/services/qr.js";
+import { FEATURES, featuresOf, getSettings, setFeature } from "../src/core/settings.js";
 import { TXT } from "../src/bot/texts.js";
 
 const URL = process.env.TEST_DATABASE_URL;
