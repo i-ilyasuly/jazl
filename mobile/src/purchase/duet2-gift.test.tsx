@@ -36,7 +36,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   Redirect: () => null,
 }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
 });

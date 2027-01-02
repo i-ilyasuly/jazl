@@ -12,12 +12,12 @@ import { useFeature } from '@/lib/features';
 import { useLocation } from '@/location/LocationProvider';
 import { CITIES, cityKey, isCityOpen, nearestCity, type City } from '@/onboarding/cities';
 import { useTheme, type ThemeChoice } from '@/theme/ThemeProvider';
-import { HoldButton } from '@/ui/HoldButton';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { HoldButton } from '@/ui/primitives/HoldButton';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 import { fixed } from '@/theme/tokens';
 
 /** Тақырып блогы (Figma «Тақырып»): H2 → 4 → Caption ink2 */

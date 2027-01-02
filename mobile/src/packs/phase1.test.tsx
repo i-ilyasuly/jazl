@@ -18,8 +18,8 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(),
 jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(() => Promise.resolve()), deactivateKeepAwake: jest.fn() }));
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
-jest.mock('@/ui/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactElement }) => (open ? children : null) }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/layout/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactElement }) => (open ? children : null) }));
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
 });

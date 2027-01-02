@@ -20,10 +20,10 @@ import { prefs } from '@/lib/prefs';
 import { clearPinToken } from '@/packs/api';
 import { dropBio } from '@/packs/bio';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { useToast } from '@/ui/Feedback';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text, TextScale } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { useToast } from '@/ui/feedback/Feedback';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text, TextScale } from '@/ui/primitives/Text';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 

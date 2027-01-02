@@ -14,17 +14,17 @@ import { dayWord, useNow } from '@/packs/time';
 import { cancelGift, useGifts, type Gift } from '@/profile/api';
 import { BigButton, Card, Note, Page, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { Segmented } from '@/ui/Controls';
-import { Skeleton, useToast } from '@/ui/Feedback';
-import { FadeSwap, Halo } from '@/ui/Motion';
-import { Sway } from '@/ui/Sway';
-import { HoldButton } from '@/ui/HoldButton';
-import { Pressable } from '@/ui/Pressable';
-import { Sheet } from '@/ui/Sheet';
-import { Icon } from '@/ui/Icon';
-import { ErrorBlock } from '@/ui/States';
-import { Text } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { Segmented } from '@/ui/primitives/Controls';
+import { Skeleton, useToast } from '@/ui/feedback/Feedback';
+import { FadeSwap, Halo } from '@/ui/motion/Motion';
+import { Sway } from '@/ui/motion/Sway';
+import { HoldButton } from '@/ui/primitives/HoldButton';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Icon } from '@/ui/primitives/Icon';
+import { ErrorBlock } from '@/ui/feedback/States';
+import { Text } from '@/ui/primitives/Text';
 
 type Tab = 'sent' | 'got';
 

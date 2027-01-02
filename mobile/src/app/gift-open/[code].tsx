@@ -22,11 +22,11 @@ import { dayTo } from '@/packs/time';
 import { BigButton, NavCircle } from '@/profile/ui';
 import { GiftCard, type GiftInfo } from '@/purchase/GiftCard';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Skeleton, useToast } from '@/ui/Feedback';
-import { Flower } from '@/ui/Flower';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Skeleton, useToast } from '@/ui/feedback/Feedback';
+import { Flower } from '@/ui/motion/Flower';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 /** Екінші гүлдің өніп шығуы: 0–1,6 с (assets/flower/*_giftopen) */
 const GROW_MS = 1700;

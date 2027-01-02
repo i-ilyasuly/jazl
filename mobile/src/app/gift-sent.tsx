@@ -19,12 +19,12 @@ import { ddmm } from '@/packs/time';
 import { BigButton } from '@/profile/ui';
 import { GiftCard, type GiftInfo } from '@/purchase/GiftCard';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Confetti } from '@/ui/Confetti';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Confetti } from '@/ui/motion/Confetti';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 /** Сыйлық беті: суреті мен атауы көрінеді, «Сыйлықты ашу» қосымшаны ашады (backend routes/share.ts) */
 export const giftLink = (code: string) => `${API_BASE}/gift/${code}`;

@@ -12,14 +12,14 @@ import { Card, Note, Page, Sep } from '@/profile/ui';
 import { useCards, type SavedCard } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import { brands, fonts, type ColorName } from '@/theme/tokens';
-import { Button } from '@/ui/Button';
-import { useToast } from '@/ui/Feedback';
-import { HoldButton } from '@/ui/HoldButton';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { useToast } from '@/ui/feedback/Feedback';
+import { HoldButton } from '@/ui/primitives/HoldButton';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 
 function Brand({ label, bg, fg = 'onAccent' }: { label: string; bg?: ColorName; fg?: ColorName }) {
   const { c } = useTheme();

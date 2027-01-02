@@ -12,7 +12,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { prefs } from '@/lib/prefs';
-import { useToast } from '@/ui/Feedback';
+import { useToast } from '@/ui/feedback/Feedback';
 
 const FAILED = 'Apple арқылы кіру мүмкін болмады. Қайта көріңіз не Telegram арқылы кіріңіз';
 const UNAVAILABLE = 'Бұл құрылғыда Apple арқылы кіру қолжетімсіз. Telegram арқылы кіріңіз';

@@ -8,7 +8,7 @@ import { LangProvider, type Lang } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { TILE_R } from '@/theme/tokens';
 import type { RedeemOut } from './api';
-import { Flower } from '@/ui/Flower';
+import { Flower } from '@/ui/motion/Flower';
 import { ScanDone } from './ScanDone';
 import type { PackVM } from './view';
 

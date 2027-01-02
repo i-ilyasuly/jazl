@@ -17,7 +17,7 @@ import { useCatalogModel } from '@/catalog/api';
 import { fmtKm, inCity, norm } from '@/catalog/model';
 import { photoBg } from '@/catalog/OfferCard';
 import type { Kind } from '@/catalog/types';
-import { KIND_LABEL, TILE_ART } from '@/home/parts';
+import { KIND_LABEL, TILE_ART } from '@/home/CategoryShelf';
 import { decimal, money, useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useCity } from '@/location/city';
@@ -27,12 +27,12 @@ import { MapCanvas, mapAvailable } from '@/map/SafeMap';
 import type { MapCanvasHandle, Pin } from '@/map/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, alpha, fixed } from '@/theme/tokens';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 
 type Chip = Kind | 'all' | 'open';
 const CHIPS: { key: Chip; label: string }[] = [

@@ -20,14 +20,14 @@ import { usePackVMs } from '@/packs/view';
 import { usePurchases, type Purchase } from '@/profile/api';
 import { Card, Page, Sep, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Segmented } from '@/ui/Controls';
-import { Skeleton, useToast } from '@/ui/Feedback';
-import { FadeSwap, PulsingDots } from '@/ui/Motion';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Empty, ErrorBlock } from '@/ui/States';
-import { Strike } from '@/ui/Strike';
-import { Text } from '@/ui/Text';
+import { Segmented } from '@/ui/primitives/Controls';
+import { Skeleton, useToast } from '@/ui/feedback/Feedback';
+import { FadeSwap, PulsingDots } from '@/ui/motion/Motion';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Empty, ErrorBlock } from '@/ui/feedback/States';
+import { Strike } from '@/ui/motion/Strike';
+import { Text } from '@/ui/primitives/Text';
 
 type Tab = 'buy' | 'use';
 

@@ -7,7 +7,8 @@ import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { allOff, allOn } from '@/lib/features.testutil';
 import { DarkScope, ThemeProvider } from '@/theme/ThemeProvider';
-import { Banners, CategoryShelf } from './parts';
+import { Banners } from './Banners';
+import { CategoryShelf } from './CategoryShelf';
 
 let mockBlur: (() => void) | undefined, mockFocus: (() => void | (() => void)) | undefined;
 jest.mock('expo-router', () => ({
@@ -111,7 +112,7 @@ describe('өзі ауысуы: 8 секунд сайын', () => {
     await fireEvent(screen.getByTestId('banners'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 0 }, contentSize: { width: 1000, height: 120 }, layoutMeasurement: { width: 393, height: 120 }, velocity: { x: 0, y: 0 } } });
     await wait(7900); expect(to).not.toHaveBeenCalled();
     await wait(200); expect(to).toHaveBeenCalledTimes(1);
-  });
+  }, 15_000);
 
   it('басқа бетке өткенде тоқтайды, Басты бетке қайтқанда жалғасады', async () => {
     await show();

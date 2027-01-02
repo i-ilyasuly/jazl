@@ -17,10 +17,10 @@ import { usePackVM } from '@/packs/view';
 import { BigButton, Page } from '@/profile/ui';
 import { BuySheet } from '@/purchase/BuySheet';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Skeleton } from '@/ui/Feedback';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Skeleton } from '@/ui/feedback/Feedback';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 /** Ұяшықтар саны 10-нан аспайды: көп бірлікті пакетте үлес сақталады (қалғаны кемінде 1 ұяшық) */
 export function cells(left: number, add: number): ('left' | 'new')[] {

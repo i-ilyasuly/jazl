@@ -92,16 +92,16 @@ jest.mock('@/api', () => ({ ...jest.requireActual('@/api'), api: { get: (p: stri
 jest.mock('@/auth/AuthProvider', () => ({ ...jest.requireActual('@/auth/AuthProvider'), useAuth: () => ({ status: 'signedIn', onboarded: true, requireAuth: () => true, signOut: jest.fn(), forget: jest.fn(), updateMe: jest.fn(() => Promise.resolve()),
   user: { id: 'u1', firstName: 'Айгерім', lastName: null, phone: '77011234512', username: null, city: 'karaganda', telegram: false, hasPin: true, photoUrl: null, lang: 'kk', notify: { expiry: true, offers: true } } }) }));
 jest.mock('@/location/LocationProvider', () => ({ useLocation: () => ({ coords: null, perm: 'denied', asked: true, request: jest.fn() }) }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
 });
-jest.mock('@/ui/FlowMoney', () => { const { Text } = jest.requireActual('react-native'); return { FlowMoney: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> }; });
+jest.mock('@/ui/motion/FlowMoney', () => { const { Text } = jest.requireActual('react-native'); return { FlowMoney: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> }; });
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
 jest.mock('@/lib/push', () => ({ askPush: jest.fn(), syncPush: jest.fn() }));
-jest.mock('@/ui/Sheet', () => { // жабық парақтың да мәтіні тексеріледі; ашығының белгісі — sheet-open
+jest.mock('@/ui/layout/Sheet', () => { // жабық парақтың да мәтіні тексеріледі; ашығының белгісі — sheet-open
   const { View } = jest.requireActual('react-native');
-  return { ...jest.requireActual('@/ui/Sheet'), Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => <View testID={open ? 'sheet-open' : 'sheet-closed'}>{children}</View> };
+  return { ...jest.requireActual('@/ui/layout/Sheet'), Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => <View testID={open ? 'sheet-open' : 'sheet-closed'}>{children}</View> };
 });
 jest.mock('expo-secure-store', () => ({ AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1, getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 

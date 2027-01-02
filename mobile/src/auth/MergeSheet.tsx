@@ -13,10 +13,10 @@ import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { SUPPORT_BOT } from '@/lib/links';
 import { isSafeUrl } from '@/lib/safeUrl';
-import { Button } from '@/ui/Button';
-import { useToast } from '@/ui/Feedback';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 
 export type MergeInfo = { mergeable: boolean; ticket: string | null };
 

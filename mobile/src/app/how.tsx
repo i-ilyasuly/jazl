@@ -10,9 +10,9 @@ import { money, useT } from '@/i18n';
 import { useFeature } from '@/lib/features';
 import { BigButton, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 const STEPS: { title: string; text: string }[] = [
   { title: 'Пакетті алдын ала алыңыз', text: '4–12 бірлік, бір төлеммен, жеңілдікпен' },

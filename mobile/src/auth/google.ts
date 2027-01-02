@@ -15,7 +15,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
 import { haptic } from '@/lib/haptics';
 import { prefs } from '@/lib/prefs';
-import { useToast } from '@/ui/Feedback';
+import { useToast } from '@/ui/feedback/Feedback';
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';

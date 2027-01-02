@@ -13,7 +13,7 @@ import { EmptyBody } from '@/packs/ScanSheets';
 import { usePackVMs } from '@/packs/view';
 import { useDeleteAccount } from '@/profile/useDeleteAccount';
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import { ToastProvider } from '@/ui/Feedback';
+import { ToastProvider } from '@/ui/feedback/Feedback';
 import RebuyDone from '@/app/rebuy-done';
 import { BuySheet } from './BuySheet';
 
@@ -25,12 +25,12 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
 }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()), openAuthSessionAsync: jest.fn(() => Promise.resolve()) }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, suffix, testID }: { value: number; suffix?: string; testID?: string }) => <Text testID={testID}>{`${value}${suffix ?? ''}`}</Text> };
 });
-jest.mock('@/ui/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null) }));
-jest.mock('@/ui/Confetti', () => ({ Confetti: () => null }));
+jest.mock('@/ui/layout/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null) }));
+jest.mock('@/ui/motion/Confetti', () => ({ Confetti: () => null }));
 jest.mock('@/lib/prefs', () => ({
   prefs: {
     get: jest.fn(() => Promise.resolve('77011234567')),

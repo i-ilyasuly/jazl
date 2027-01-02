@@ -23,11 +23,11 @@ import { hideSplash } from '@/lib/splash';
 import { startup } from '@/lib/startup';
 import { fixed } from '@/theme/tokens';
 import { nativeOpening, type MedeoOpening } from '../../modules/medeo-opening';
-import { Flower } from '@/ui/Flower';
-import { Pressable } from '@/ui/Pressable';
+import { Flower } from '@/ui/motion/Flower';
+import { Pressable } from '@/ui/primitives/Pressable';
 import { HEART, RestingFlower } from './Logo';
 import mark from './mark.json';
-import { opening, useOpening } from './opening-store';
+import { opening, useOpening } from './openingStore';
 
 const BIG = require('../../assets/images/flower-big.png');
 /** Кіші гүлдің торы, dp: scripts/brand-assets.mjs-тегі ашылу экраны суретімен бірдей */

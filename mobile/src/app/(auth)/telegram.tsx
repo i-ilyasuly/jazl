@@ -17,11 +17,11 @@ import { haptic } from '@/lib/haptics';
 import { prefs } from '@/lib/prefs';
 import { useTheme } from '@/theme/ThemeProvider';
 import { BigButton } from '@/profile/ui';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text, TextScale } from '@/ui/Text';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text, TextScale } from '@/ui/primitives/Text';
 
 const mmss = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 

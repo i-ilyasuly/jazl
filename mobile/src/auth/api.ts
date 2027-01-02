@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 import { api, APP_VERSION, ApiError, NetworkError } from '@/api';
 import type { Tokens } from '@/api/tokens';
-import type { Features } from '@/lib/feature-store';
+import type { Features } from '@/lib/featureStore';
 import { forgetSource, sourceHeaders } from '@/lib/source';
 import { prefs } from '@/lib/prefs';
 import type { User } from './AuthProvider';

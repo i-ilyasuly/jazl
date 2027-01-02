@@ -13,9 +13,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { useOpening } from '@/brand/opening-store';
+import { useOpening } from '@/brand/openingStore';
 import { touchWatch, whenIdle } from '@/lib/idle';
-import { TabBar } from '@/ui/TabBar';
+import { TabBar } from '@/ui/layout/TabBar';
 
 // Таб-бар қасиеттерінің қоймасы (тек TabBar жазылады)
 let barProps: BottomTabBarProps | null = null;

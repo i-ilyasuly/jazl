@@ -29,7 +29,7 @@ jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/auth/flow', () => ({ afterSignIn: (...a: unknown[]) => mockAfter(...a) }));
 jest.mock('@/i18n', () => ({ useT: () => ({ t: (s: string) => s, tt: (s: string) => s }) }));
 jest.mock('@/lib/haptics', () => ({ haptic: { success: jest.fn(), error: jest.fn() } }));
-jest.mock('@/ui/Feedback', () => ({ useToast: () => mockToast }));
+jest.mock('@/ui/feedback/Feedback', () => ({ useToast: () => mockToast }));
 jest.mock('@/theme/ThemeProvider', () => ({ useTheme: () => ({ c: new Proxy({}, { get: () => 'transparent' }), scheme: 'light' }) }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));

@@ -14,12 +14,12 @@ import { BuySheet } from './BuySheet';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()), openAuthSessionAsync: jest.fn(() => Promise.resolve()) }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
 });
 // Парақ (Modal + Reanimated) тестте қажет емес — ішіндегісін тікелей саламыз
-jest.mock('@/ui/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null) }));
+jest.mock('@/ui/layout/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null) }));
 jest.mock('@/lib/prefs', () => ({ prefs: { get: jest.fn(() => Promise.resolve('77011234512')), set: jest.fn(() => Promise.resolve()) } }));
 let mockN = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockN).padStart(12, '0')}` }));

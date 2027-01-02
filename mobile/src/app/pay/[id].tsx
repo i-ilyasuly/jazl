@@ -14,11 +14,11 @@ import { askPush } from '@/lib/push';
 import { dayTo } from '@/packs/time';
 import { paymentStatus, payError, type PayResult } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { Confetti } from '@/ui/Confetti';
-import { Flower } from '@/ui/Flower';
-import { ShimmerText, StaggerTitle } from '@/ui/Motion';
-import { Text } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { Confetti } from '@/ui/motion/Confetti';
+import { Flower } from '@/ui/motion/Flower';
+import { ShimmerText, StaggerTitle } from '@/ui/motion/Motion';
+import { Text } from '@/ui/primitives/Text';
 
 const isTerminalError = (e: unknown): e is ApiError =>
   e instanceof ApiError && (e.code === 'payment_failed' || e.status === 404 || e.status === 401);

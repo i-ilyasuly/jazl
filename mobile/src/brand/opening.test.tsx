@@ -4,11 +4,11 @@ import * as RN from 'react-native';
 
 import { prefs } from '@/lib/prefs';
 import { Opening, resetOpening } from './Opening';
-import { opening } from './opening-store';
+import { opening } from './openingStore';
 
 const mockHide = jest.fn();
 jest.mock('@/lib/splash', () => ({ hideSplash: () => mockHide() }));
-jest.mock('@/ui/FlowerPlayer', () => {
+jest.mock('@/ui/motion/FlowerPlayer', () => {
   const React = jest.requireActual('react'); const { View } = jest.requireActual('react-native');
   return { FlowerPlayer: ({ id, onReady }: { id: string; onReady?: () => void }) => { React.useEffect(() => { onReady?.(); }, [onReady]); return React.createElement(View, { testID: `player-${id}` }); } };
 });

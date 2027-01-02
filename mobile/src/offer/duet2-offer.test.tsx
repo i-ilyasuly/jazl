@@ -11,7 +11,7 @@ import { LangProvider, type Lang } from '@/i18n';
 import { cyrillicLeft } from '@/i18n/cyrillic.testutil';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { ReviewsV2, type ReviewsData } from './Reviews';
-import { Accordion, Contents, Facts, genitive, HelpCard, KeyTerms, Place, Steps } from './v2';
+import { Accordion, Contents, Facts, genitive, HelpCard, KeyTerms, Place, Steps } from './OfferSections';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 

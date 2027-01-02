@@ -8,10 +8,10 @@ import { money, useT } from '@/i18n';
 import { ddmm } from '@/packs/time';
 import { BigButton, Card } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Confetti } from '@/ui/Confetti';
-import { Icon } from '@/ui/Icon';
-import { StaggerTitle } from '@/ui/Motion';
-import { Text } from '@/ui/Text';
+import { Confetti } from '@/ui/motion/Confetti';
+import { Icon } from '@/ui/primitives/Icon';
+import { StaggerTitle } from '@/ui/motion/Motion';
+import { Text } from '@/ui/primitives/Text';
 
 export default function RebuyDone() {
   const { c } = useTheme();

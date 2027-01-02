@@ -3,14 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { burnedUnits, carryUnits, packState, type Pack } from '@/packs/api';
 import { payError } from '@/purchase/api';
-import { FEATURES, featureStore, KEEP_MS } from './feature-store';
+import { FEATURES, featureStore, KEEP_MS } from './featureStore';
 import { allOff, allOn } from './features.testutil';
 import { pathForStart } from './start';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Redirect: () => null }));
 
 const KEY = 'medeo.features';
-const fresh = (): typeof featureStore => { let m!: typeof featureStore; jest.isolateModules(() => { m = jest.requireActual<{ featureStore: typeof featureStore }>('./feature-store').featureStore; }); return m; };
+const fresh = (): typeof featureStore => { let m!: typeof featureStore; jest.isolateModules(() => { m = jest.requireActual<{ featureStore: typeof featureStore }>('./featureStore').featureStore; }); return m; };
 const state = (s: typeof featureStore) => FEATURES.map((k) => s.get(k));
 beforeEach(() => AsyncStorage.clear());
 

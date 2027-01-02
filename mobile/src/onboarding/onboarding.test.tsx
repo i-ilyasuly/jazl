@@ -23,7 +23,7 @@ jest.mock('@/auth/flow', () => ({ afterSignIn: (...a: unknown[]) => mockAfter(..
 jest.mock('@/lib/nav', () => ({ goBack: () => mockBack() }));
 jest.mock('@/lib/splash', () => ({ hideSplash: () => mockHide() }));
 jest.mock('@/lib/links', () => ({ openLegal: (...a: unknown[]) => mockLegal(...a) }));
-jest.mock('@/ui/Feedback', () => ({ useToast: () => jest.fn() }));
+jest.mock('@/ui/feedback/Feedback', () => ({ useToast: () => jest.fn() }));
 
 jest.setTimeout(30_000); // толық айналым (≈40 с жалған уақыт) жүктелген машинада 5 секундтан ұзаққа созылады
 const open = (page = <Welcome />) => render(

@@ -14,20 +14,20 @@ import { SUB_KEYS } from '@/catalog/dict';
 import { useFavorites } from '@/catalog/favorites';
 import { inCity, sortOffers, spacePromos, type OfferVM } from '@/catalog/model';
 import { OFFER_CARD_GAP, OFFER_CARD_INSET, OfferCard, offerCardVariant, useCardScale } from '@/catalog/OfferCard';
-import { MapFab, useFabScroll } from '@/ui/MapFab';
+import { MapFab, useFabScroll } from '@/ui/layout/MapFab';
 import type { Kind } from '@/catalog/types';
 import { money, useT } from '@/i18n';
 import { useCity } from '@/location/city';
 import { useLocation } from '@/location/LocationProvider';
-import { Nav } from '@/packs/parts';
+import { Nav } from '@/packs/PackCardParts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { Sway } from '@/ui/Sway';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/SearchField';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { Sway } from '@/ui/motion/Sway';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { SEARCH_FIELD, SEARCH_TEXT } from '@/ui/primitives/SearchField';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 
 const SUBS: Record<Kind, { key: string; label: string }[]> = {
   food: [

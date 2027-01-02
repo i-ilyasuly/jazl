@@ -24,16 +24,16 @@ import { dropBioServer, dropPin, setPin } from '@/profile/api';
 import { Card, Page, Section, Sep } from '@/profile/ui';
 import { useDeleteAccount } from '@/profile/useDeleteAccount';
 import { useTheme } from '@/theme/ThemeProvider';
-import { useShake } from '@/ui/motionHooks';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
-import { PinField } from '@/ui/PinField';
-import { Text } from '@/ui/Text';
-import { Toggle } from '@/ui/Toggle';
+import { useShake } from '@/ui/motion/motionHooks';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import type { IconName } from '@/ui/primitives/iconData';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Sheet } from '@/ui/layout/Sheet';
+import { PinField } from '@/ui/primitives/PinField';
+import { Text } from '@/ui/primitives/Text';
+import { Toggle } from '@/ui/primitives/Toggle';
 
 type Flow = { kind: 'on' | 'off' | 'change' | 'bio'; step: number; pins: string[] } | null;
 

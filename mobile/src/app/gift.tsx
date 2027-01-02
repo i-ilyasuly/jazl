@@ -24,11 +24,11 @@ import { BigButton, Card, Page, st } from '@/profile/ui';
 import { BuySheet } from '@/purchase/BuySheet';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { Segmented } from '@/ui/Controls';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Segmented } from '@/ui/primitives/Controls';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 type Mode = 'phone' | 'user' | 'link';
 type Look = { state: 'idle' | 'busy' } | { state: 'found'; name: string | null; phone: string } | { state: 'none'; phone: string } | { state: 'error' };

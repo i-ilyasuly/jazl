@@ -8,7 +8,7 @@ import { AppState, View } from 'react-native';
 
 import { useAppConfig } from '@/auth/api';
 import { useTheme } from '@/theme/ThemeProvider';
-import { featureStore, type Feature } from './feature-store';
+import { featureStore, type Feature } from './featureStore';
 
 export function useFeature(k: Feature): boolean {
   return useSyncExternalStore(featureStore.subscribe, () => featureStore.get(k));

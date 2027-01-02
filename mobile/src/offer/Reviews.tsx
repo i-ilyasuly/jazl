@@ -9,11 +9,11 @@ import { DEMO_REVIEWS } from '@/catalog/dict';
 import { decimal, useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TILE_R } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { Sheet } from '@/ui/Sheet';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { Sheet } from '@/ui/layout/Sheet';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 export type Review = { name: string; stars: number; tags: string[]; text: string | null; reply: string | null; at: string };
 export type ReviewsData = { count: number; avg: number | null; reviews: Review[] };

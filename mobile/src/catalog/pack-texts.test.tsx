@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LangProvider } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import { BAR, ParallaxBar } from '@/ui/Parallax';
+import { BAR, ParallaxBar } from '@/ui/motion/Parallax';
 import { packTexts } from './model';
 import type { OfferDetails } from './types';
 

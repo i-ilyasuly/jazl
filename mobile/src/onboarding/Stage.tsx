@@ -21,19 +21,19 @@ import { useGoogle } from '@/auth/google';
 import { useTelegram } from '@/auth/telegramLogin';
 import { RestingFlower } from '@/brand/Logo';
 import { OPENING_SIZE } from '@/brand/Opening';
-import { useOpening } from '@/brand/opening-store';
+import { useOpening } from '@/brand/openingStore';
 import { useT } from '@/i18n';
 import { openLegal } from '@/lib/links';
 import { prefs } from '@/lib/prefs';
 import { hideSplash } from '@/lib/splash';
 import { CITIES } from '@/onboarding/cities';
-import { LangPill, Segments } from '@/onboarding/parts';
+import { LangPill, Segments } from '@/onboarding/OnboardingControls';
 import { Hello, PackCard, Services, TillCards } from '@/onboarding/slides';
 import { alpha, fixed } from '@/theme/tokens';
-import { Flower } from '@/ui/Flower';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text, TextScale } from '@/ui/Text';
+import { Flower } from '@/ui/motion/Flower';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text, TextScale } from '@/ui/primitives/Text';
 
 /** Әр суретке берілген уақыт, мс: түймедақтың сәлемі (10 с) + суреттер (7 с-тан) */
 export const SHOW = [10_400, 7000, 7000, 7000] as const;

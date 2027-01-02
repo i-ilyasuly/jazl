@@ -10,7 +10,7 @@ import { usePacks } from '@/packs/api';
 import { usePinGate } from '@/packs/PinSheet';
 import { deleteAccount, useBonus, useDeletePreview } from '@/profile/api';
 import { DeleteSheet } from '@/profile/sheets';
-import { useToast } from '@/ui/Feedback';
+import { useToast } from '@/ui/feedback/Feedback';
 
 const BLOCKER_KEY: Record<string, string> = {
   venue_staff: 'Сіз ашық мекеменің жалғыз иесісіз — алдымен иелікті басқа қызметкерге беріңіз',

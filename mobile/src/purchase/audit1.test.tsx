@@ -13,9 +13,9 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
 jest.mock('@/lib/push', () => ({ askPush: jest.fn(() => Promise.resolve()) }));
-jest.mock('@/ui/Confetti', () => ({ Confetti: () => null }));
-jest.mock('@/ui/Flower', () => ({ Flower: () => null }));
-jest.mock('@/ui/Motion', () => {
+jest.mock('@/ui/motion/Confetti', () => ({ Confetti: () => null }));
+jest.mock('@/ui/motion/Flower', () => ({ Flower: () => null }));
+jest.mock('@/ui/motion/Motion', () => {
   const { Text } = jest.requireActual('react-native');
   return {
     ShimmerText: ({ text }: { text: string }) => <Text>{text}</Text>,

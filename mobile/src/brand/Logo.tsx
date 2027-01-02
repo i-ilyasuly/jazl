@@ -7,8 +7,8 @@ import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
 import mark from './mark.json';
 import { fixed } from '@/theme/tokens';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 const nums = (mark.core.match(/-?[\d.]+/g) ?? []).map(Number);
 const mean = (odd: number) => { const v = nums.filter((_, i) => i % 2 === odd); return v.reduce((a, b) => a + b, 0) / v.length; };

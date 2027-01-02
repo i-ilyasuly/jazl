@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import { DaysPill } from './parts';
+import { DaysPill } from './PackCardParts';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() } }));
 

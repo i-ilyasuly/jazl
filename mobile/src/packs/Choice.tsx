@@ -10,9 +10,9 @@ import { useCatalog } from '@/catalog/api';
 import type { OfferChoice } from '@/catalog/types';
 import { content, useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 /** init — алдыңғы беттен келген таңдау (JSON), мысалы «Тапсырыс» → «Күнін таңдау» */
 export function useOfferChoices(offerSlug: string | undefined, init?: string, fallbackChoices?: OfferChoice[] | null) {

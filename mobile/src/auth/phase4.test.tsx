@@ -31,7 +31,7 @@ jest.mock('@/auth/api', () => ({
   mergeAccount: (ticket: string) => mockMerge(ticket),
   useAppConfig: () => ({ data: { support: { telegram: 'https://t.me/Mmedeo_bot?start=support' } } }),
 }));
-jest.mock('@/ui/Feedback', () => ({ useToast: () => mockToast }));
+jest.mock('@/ui/feedback/Feedback', () => ({ useToast: () => mockToast }));
 
 const wrap = (node: React.ReactElement) =>
   render(

@@ -107,7 +107,7 @@ describe('Жазылым карточкасы · барлық жерде бір 
       'app/venue/[slug].tsx',
       'app/search.tsx',
       'app/(tabs)/favorites.tsx',
-      'offer/v2.tsx',
+      'offer/OfferSections.tsx',
     ];
     for (const rel of screens) {
       const src = readFileSync(join(__dirname, '..', rel), 'utf8');
@@ -185,6 +185,6 @@ describe('Жазылым карточкасы · әйнек белгілер', (
     const tree = JSON.stringify(screen.toJSON());
     expect(tree).not.toMatch(/GlassView|GlassEffect|BlurView|ExpoBlur/);
     expect(tree).not.toContain('inset ');
-    expect(readFileSync(join(__dirname, '..', 'ui', 'GlassBadge.tsx'), 'utf8')).not.toMatch(/from 'expo-(glass-effect|blur)'/);
+    expect(readFileSync(join(__dirname, '..', 'ui', 'primitives', 'GlassBadge.tsx'), 'utf8')).not.toMatch(/from 'expo-(glass-effect|blur)'/);
   });
 });

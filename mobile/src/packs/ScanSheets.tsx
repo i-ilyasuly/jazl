@@ -25,12 +25,12 @@ import { Bang, Tick } from '@/purchase/BuySheet';
 import { useBonus } from '@/purchase/api';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
-import { useShake } from '@/ui/motionHooks';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import type { IconName } from '@/ui/primitives/iconData';
+import { useShake } from '@/ui/motion/motionHooks';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 import type { PackVM } from './view';
 import { alpha, fixed } from '@/theme/tokens';
 

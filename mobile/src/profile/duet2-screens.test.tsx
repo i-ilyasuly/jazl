@@ -59,7 +59,7 @@ const mockReceipt = { id: 'r1', no: 'MD-100185', kind: 'use', total: 6000, title
 void mockAgo;
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), navigate: jest.fn(), canGoBack: () => true }, useRouter: () => ({ push: jest.fn(), back: jest.fn() }), useLocalSearchParams: () => ({ no: 'MD-100185' }) }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
 });

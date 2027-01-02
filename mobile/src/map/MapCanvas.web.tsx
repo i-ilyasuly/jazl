@@ -4,7 +4,7 @@ import { forwardRef, useImperativeHandle, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { Pressable } from '@/ui/Pressable';
+import { Pressable } from '@/ui/primitives/Pressable';
 import { PinView } from './Marker';
 import type { MapCanvasHandle, MapCanvasProps } from './types';
 import { alpha, art, fixed } from '@/theme/tokens';

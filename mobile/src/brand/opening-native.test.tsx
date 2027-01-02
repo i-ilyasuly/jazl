@@ -2,7 +2,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 
 import { Opening, resetOpening } from './Opening';
-import { opening } from './opening-store';
+import { opening } from './openingStore';
 
 const mockNative = { up: true, let: (): void => undefined, calls: [] as boolean[] };
 jest.mock('../../modules/medeo-opening', () => ({

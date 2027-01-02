@@ -12,11 +12,11 @@ import { goBack } from '@/lib/nav';
 import { startup } from '@/lib/startup';
 import { NavCircle } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { Segmented } from '@/ui/Controls';
-import { Flower, FLOWER_KIND, type FlowerKind, type FlowerScene } from '@/ui/Flower';
-import { Pressable } from '@/ui/Pressable';
-import { Text } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { Segmented } from '@/ui/primitives/Controls';
+import { Flower, FLOWER_KIND, type FlowerKind, type FlowerScene } from '@/ui/motion/Flower';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { Text } from '@/ui/primitives/Text';
 
 const SCENES: [FlowerScene, string][] = [
   ['daily', 'Күнде ашқанда'], ['first', 'Алғаш ашқанда'], ['empty', 'Пакет әлі жоқ'], ['wait', 'Төлемді күту'], ['pack', 'Пакет сіздікі!'], ['fail', 'Төлем өтпеді'],

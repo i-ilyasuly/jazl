@@ -16,11 +16,11 @@ import { isSafeUrl } from '@/lib/safeUrl';
 import { Card, Page, Sep } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, roles } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import { Collapse } from '@/ui/Motion';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { Collapse } from '@/ui/motion/Motion';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 /** gift — сұрақ features.gifts қосулы болса ғана; expiry — жауабы бонус пен тегін ұзарту қосқыштарына қарай */
 const FAQ: { q: string; a: string; gift?: boolean; expiry?: boolean }[] = [

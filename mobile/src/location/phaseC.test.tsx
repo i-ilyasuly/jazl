@@ -21,7 +21,7 @@ const mockApiGet = jest.fn((url: string) => (url === '/v1/catalog' ? Promise.res
 const mockApiRequest = jest.fn((_path: string, _opt?: unknown) => Promise.resolve({ user: { id: 'u1', firstName: 'A', lastName: null, username: null, photoUrl: null, lang: 'kk', city: 'almaty', hasPin: false } }));
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
-jest.mock('@/ui/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null) }));
+jest.mock('@/ui/layout/Sheet', () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null) }));
 jest.mock('@/location/LocationProvider', () => ({ useLocation: () => ({ perm: 'unknown', asked: false, coords: null, request: jest.fn(() => Promise.resolve(false)), markAsked: jest.fn() }) }));
 jest.mock('@/lib/features', () => ({ useFeature: () => false }));
 jest.mock('@/lib/haptics', () => ({ haptic: { selection: jest.fn(), success: jest.fn(), error: jest.fn(), tap: jest.fn() } }));

@@ -18,17 +18,17 @@ import { haptic } from '@/lib/haptics';
 import { actionError, newKey, placeOrder, usePackBranches, usePacks, useRefreshPacks } from '@/packs/api';
 import { BranchPick, useBranchList } from '@/packs/BranchPick';
 import { ChoicePicker, SectionHead, useOfferChoices } from '@/packs/Choice';
-import { Thumb } from '@/packs/parts';
+import { Thumb } from '@/packs/PackCardParts';
 import { usePinGate } from '@/packs/PinSheet';
 import { usePackVM } from '@/packs/view';
 import { BigButton, Page } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Skeleton, useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Skeleton, useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import type { IconName } from '@/ui/primitives/iconData';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 export default function OrderScreen() {
   const { pack: packId } = useLocalSearchParams<{ pack: string }>();

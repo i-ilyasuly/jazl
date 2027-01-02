@@ -8,11 +8,11 @@ import { useT } from '@/i18n';
 import { useLocation } from '@/location/LocationProvider';
 import { Radio } from '@/profile/sheets';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 import type { Branch } from './api';
 
 export type BranchAt = { b: Branch; km: number | null };

@@ -13,7 +13,7 @@ import { Platform } from 'react-native';
 import { api } from '@/api';
 import { bannerFrom } from '@/lib/pushBanner';
 import { isSafeUrl } from '@/lib/safeUrl';
-import { showInApp } from '@/ui/InAppBanner';
+import { showInApp } from '@/ui/feedback/InAppBanner';
 import { pathForStart } from './start';
 
 const native = Platform.OS === 'ios' || Platform.OS === 'android';

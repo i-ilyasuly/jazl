@@ -13,11 +13,11 @@ import { CITIES, cityKey, isCityOpen } from '@/onboarding/cities';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Sheet } from '@/ui/Sheet';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text } from '@/ui/primitives/Text';
 
 export function CityPick({ open, value, onClose, onDone }: { open: boolean; value: string; onClose: () => void; onDone: (key: string) => void }) {
   return (

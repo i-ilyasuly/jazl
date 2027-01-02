@@ -5,7 +5,7 @@
 // (қосқыш әлі белгісіз болса, беттің өзі шешеді: lib/features.tsx withFeature).
 import { API_BASE } from '@/api';
 
-import { featureStore, type Feature } from './feature-store';
+import { featureStore, type Feature } from './featureStore';
 
 const off = (k: Feature) => featureStore.known() && !featureStore.get(k);
 

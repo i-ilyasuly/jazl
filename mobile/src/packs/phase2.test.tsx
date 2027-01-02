@@ -30,7 +30,7 @@ jest.mock('@/api', () => {
   };
 });
 jest.mock('expo-crypto', () => ({ digestStringAsync: jest.fn(), randomUUID: () => 'uuid-1' }));
-jest.mock('@/ui/RollNumber', () => ({ RollNumber: ({ value }: { value: number }) => value }));
+jest.mock('@/ui/motion/RollNumber', () => ({ RollNumber: ({ value }: { value: number }) => value }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams.value,

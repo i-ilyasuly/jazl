@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { money } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Text } from '@/ui/Text';
+import { Text } from '@/ui/primitives/Text';
 import type { Pin } from './types';
 import { fixed } from '@/theme/tokens';
 

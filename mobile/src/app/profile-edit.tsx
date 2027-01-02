@@ -27,12 +27,12 @@ import { maskPhone } from '@/lib/phone';
 import { BigButton, Card, Page, Section, Sep, StatusTag } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, roles } from '@/theme/tokens';
-import { useToast } from '@/ui/Feedback';
-import { ShimmerText } from '@/ui/Motion';
-import { Pressable } from '@/ui/Pressable';
-import { usePhoto } from '@/ui/usePhoto';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { useToast } from '@/ui/feedback/Feedback';
+import { ShimmerText } from '@/ui/motion/Motion';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { usePhoto } from '@/ui/primitives/usePhoto';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 const PROVIDER: Record<string, string> = { telegram: 'Telegram', phone: 'Телефон', apple: 'Apple', google: 'Google' };
 

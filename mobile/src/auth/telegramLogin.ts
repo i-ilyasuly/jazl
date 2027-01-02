@@ -15,7 +15,7 @@ import { Platform } from 'react-native';
 import { useAppConfig, type TgLoginConfig } from '@/auth/api';
 import { useT } from '@/i18n';
 import { prefs } from '@/lib/prefs';
-import { useToast } from '@/ui/Feedback';
+import { useToast } from '@/ui/feedback/Feedback';
 
 const BASE = 'https://oauth.telegram.org';
 /** profile — нөмірлі ID мен аты-жөні (бұрынғы аккаунтты осы ID-мен табамыз); bot_access — боттан «Тапсырыс дайын» хабары келуі үшін */

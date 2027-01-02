@@ -12,10 +12,10 @@ import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useR
 import { RestingFlower } from '@/brand/Logo';
 import { useT } from '@/i18n';
 import { fixed } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import { ICONS, type IconName } from '@/ui/icon-data';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { ICONS, type IconName } from '@/ui/primitives/iconData';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 const PACK = 6;
 /** Пакеттің толу қарқыны, шеңберге айналу және гүлдің ашылу сәттері, мс */

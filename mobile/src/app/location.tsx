@@ -11,7 +11,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCatalogModel } from '@/catalog/api';
-import { KIND_LABEL } from '@/home/parts';
+import { KIND_LABEL } from '@/home/CategoryShelf';
 import { useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useCity } from '@/location/city';
@@ -19,10 +19,10 @@ import { CityPick } from '@/location/CityPick';
 import { useLocation } from '@/location/LocationProvider';
 import { BigButton } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text, TextScale } from '@/ui/Text';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text, TextScale } from '@/ui/primitives/Text';
 import { alpha, fixed } from '@/theme/tokens';
 
 /** Чиптердің орны (Figma, 353 енді карта ішінде) */

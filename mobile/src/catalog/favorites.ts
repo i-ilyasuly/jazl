@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { useAuth } from '@/auth/AuthProvider';
 import { useT } from '@/i18n';
-import { useToast } from '@/ui/Feedback';
+import { useToast } from '@/ui/feedback/Feedback';
 
 const KEY = ['favorites'];
 

@@ -33,7 +33,7 @@ jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ signIn: mockSignIn }
 jest.mock('@/i18n', () => ({ useT: () => ({ t: (s: string) => s, tt: (s: string) => s }) }));
 jest.mock('@/lib/haptics', () => ({ haptic: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/prefs', () => ({ prefs: { get: () => Promise.resolve(mockHad) } }));
-jest.mock('@/ui/Feedback', () => ({ useToast: () => mockToast }));
+jest.mock('@/ui/feedback/Feedback', () => ({ useToast: () => mockToast }));
 
 const TOKEN = { idToken: 'h.p.s', nonce: '11111111-2222-4333-8444-555555555555' };
 const native = (code: string) => Object.assign(new Error(code), { code });

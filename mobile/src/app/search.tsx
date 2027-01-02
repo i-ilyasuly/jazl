@@ -27,22 +27,22 @@ import { inCity, score, sortOffers, type OfferVM, type SortKey } from '@/catalog
 import { OFFER_CARD_INSET, OfferCardList } from '@/catalog/OfferCard';
 import { maskPii, track } from '@/lib/track';
 import type { Kind } from '@/catalog/types';
-import { KIND_LABEL, TILE_ART } from '@/home/parts';
+import { KIND_LABEL, TILE_ART } from '@/home/CategoryShelf';
 import { useT } from '@/i18n';
 import { goBack } from '@/lib/nav';
 import { useCity } from '@/location/city';
 import { useLocation } from '@/location/LocationProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { Button } from '@/ui/Button';
-import { Field } from '@/ui/Controls';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale, useScaled } from '@/ui/scale';
-import { searchHint } from '@/ui/searchHint';
-import { Sheet } from '@/ui/Sheet';
-import { Text, TextScale } from '@/ui/Text';
+import { Button } from '@/ui/primitives/Button';
+import { Field } from '@/ui/primitives/Controls';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale, useScaled } from '@/ui/layout/scale';
+import { searchHint } from '@/ui/primitives/searchHint';
+import { Sheet } from '@/ui/layout/Sheet';
+import { Text, TextScale } from '@/ui/primitives/Text';
 
 const RECENT_KEY = 'medeo.recentSearches';
 const CHIPS: SortKey[] = ['relevance', 'near', 'cheap', 'best']; // Figma 13: чип жолы

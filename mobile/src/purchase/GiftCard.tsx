@@ -5,9 +5,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
-import { Icon } from '@/ui/Icon';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 /** GET /v1/gifts/:code — жіберуші көретін бөлігі */
 export type GiftInfo = { code: string; status: string; title: string; titleRu: string | null; titleEn?: string | null; offerSlug: string; venue: string; units: number; validDays: number; photo: string | null;

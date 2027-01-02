@@ -21,18 +21,18 @@ import { useFeature } from '@/lib/features';
 import { useBonus, useRefetchLocalized, useSavings, useUnread } from '@/profile/api';
 import { CitySheet, LangSheet, LogoutSheet, ThemeSheet } from '@/profile/sheets';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
-import { usePhoto } from '@/ui/usePhoto';
+import { Button } from '@/ui/primitives/Button';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import type { IconName } from '@/ui/primitives/iconData';
+import { usePhoto } from '@/ui/primitives/usePhoto';
 import { openSite, VENUE_APPLY } from '@/lib/links';
-import { ListGroup, ListRow } from '@/ui/List';
+import { ListGroup, ListRow } from '@/ui/layout/List';
 import { maskPhone } from '@/lib/phone';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale, useScaled } from '@/ui/scale';
-import { tabBarSpace } from '@/ui/TabBar';
-import { Text, TextScale } from '@/ui/Text';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale, useScaled } from '@/ui/layout/scale';
+import { tabBarSpace } from '@/ui/layout/TabBar';
+import { Text, TextScale } from '@/ui/primitives/Text';
 
 type SheetKind = 'lang' | 'city' | 'theme' | 'logout' | null;
 

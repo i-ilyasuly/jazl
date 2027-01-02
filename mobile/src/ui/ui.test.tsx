@@ -4,9 +4,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LangProvider } from '@/i18n';
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import { Button } from './Button';
-import { Segmented } from './Controls';
-import { ListGroup, ListRow } from './List';
+import { Button } from './primitives/Button';
+import { Segmented } from './primitives/Controls';
+import { ListGroup, ListRow } from './layout/List';
 
 const wrap = async (ui: ReactNode, lang: 'kk' | 'ru' = 'kk') => render(<GestureHandlerRootView><ThemeProvider><LangProvider initial={lang}>{ui}</LangProvider></ThemeProvider></GestureHandlerRootView>);
 

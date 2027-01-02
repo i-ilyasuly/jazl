@@ -10,10 +10,10 @@ import { Card, Note, Page } from '@/profile/ui';
 import { Toggle } from '@/profile/Toggle';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
-import { useToast } from '@/ui/Feedback';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
-import { Text } from '@/ui/Text';
+import { useToast } from '@/ui/feedback/Feedback';
+import { Icon } from '@/ui/primitives/Icon';
+import type { IconName } from '@/ui/primitives/iconData';
+import { Text } from '@/ui/primitives/Text';
 
 const ROWS: { k: keyof Notify; icon: IconName; bg: ColorName; fg: ColorName; title: string; sub: string }[] = [
   { k: 'expiry', icon: 'gClock', bg: 'yellowSoft', fg: 'yellowInk', title: 'Мерзім ескертулері', sub: 'Пакет бітер алдында хабарлау' },

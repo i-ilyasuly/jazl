@@ -12,10 +12,10 @@ import { useFeature } from '@/lib/features';
 import { siteUrl } from '@/lib/links';
 import { Card, Page, Section, Sep } from '@/profile/ui';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Icon } from '@/ui/Icon';
-import { Pressable } from '@/ui/Pressable';
-import { sc, usePageScale } from '@/ui/scale';
-import { Text } from '@/ui/Text';
+import { Icon } from '@/ui/primitives/Icon';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { sc, usePageScale } from '@/ui/layout/scale';
+import { Text } from '@/ui/primitives/Text';
 
 type Doc = { id: string; title: string; short: string };
 const BUY: Doc[] = [

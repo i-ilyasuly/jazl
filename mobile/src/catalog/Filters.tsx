@@ -12,14 +12,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { currentLang, translate, useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
-import type { IconName } from '@/ui/icon-data';
-import { Pressable } from '@/ui/Pressable';
-import { Sheet } from '@/ui/Sheet';
-import { sc } from '@/ui/scale';
-import { Text, TextScale } from '@/ui/Text';
-import { Toggle } from '@/ui/Toggle';
+import { Button } from '@/ui/primitives/Button';
+import { Icon } from '@/ui/primitives/Icon';
+import type { IconName } from '@/ui/primitives/iconData';
+import { Pressable } from '@/ui/primitives/Pressable';
+import { Sheet } from '@/ui/layout/Sheet';
+import { sc } from '@/ui/layout/scale';
+import { Text, TextScale } from '@/ui/primitives/Text';
+import { Toggle } from '@/ui/primitives/Toggle';
 import type { SortKey } from './model';
 
 export const SORT_LABEL: Record<SortKey, { chip: string; sheet: string }> = {

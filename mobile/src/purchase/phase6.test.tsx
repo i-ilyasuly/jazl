@@ -11,7 +11,7 @@ import PurchasesScreen from '@/app/purchases';
 import { LangProvider, type Lang } from '@/i18n';
 import type { Pack } from '@/packs/api';
 import { ThemeProvider } from '@/theme/ThemeProvider';
-import { ToastProvider } from '@/ui/Feedback';
+import { ToastProvider } from '@/ui/feedback/Feedback';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -32,15 +32,15 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000066' }));
-jest.mock('@/ui/RollNumber', () => {
+jest.mock('@/ui/motion/RollNumber', () => {
   const { Text } = jest.requireActual('react-native');
   return { RollNumber: ({ value, suffix, testID }: { value: number; suffix?: string; testID?: string }) => <Text testID={testID}>{`${value}${suffix ?? ''}`}</Text> };
 });
-jest.mock('@/ui/FlowMoney', () => {
+jest.mock('@/ui/motion/FlowMoney', () => {
   const { Text } = jest.requireActual('react-native');
   return { FlowMoney: ({ value, testID }: { value: number; testID?: string }) => <Text testID={testID}>{String(value)}</Text> };
 });
-jest.mock('@/ui/Sheet', () => ({
+jest.mock('@/ui/layout/Sheet', () => ({
   Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? children : null),
 }));
 jest.mock('@/lib/features', () => ({
