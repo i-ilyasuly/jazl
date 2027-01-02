@@ -3,7 +3,6 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AlertTriangle, Inbox, Lock, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { ApiError, errBody, errCode } from "./api";
 import { errText, useL } from "./i18n";
-import { initials } from "./data";
 
 export function Card({ title, extra, children, pad = true, className }: { title?: ReactNode; extra?: ReactNode; children: ReactNode; pad?: boolean; className?: string }) {
   return (
@@ -29,12 +28,6 @@ export const Toggle = ({ on, onChange, label, disabled }: { on: boolean; onChang
 export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode }) {
   return <label className="field"><span>{label}</span><div className={`input ${error ? "err" : ""}`}>{children}</div>{error ? <div className="hint err">{error}</div> : hint ? <div className="hint">{hint}</div> : null}</label>;
 }
-export const Avatar = ({ name, url, tone }: { name: string; url?: string | null; tone?: "blue" | "green" | "orange" | "purple" }) =>
-  <div className={`avatar ${tone ? "av-" + tone : ""}`}>{url ? <img src={url} alt="" /> : initials(name)}</div>;
-const tones = ["blue", "green", "orange", "purple"] as const;
-export const toneOf = (s: string) => tones[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % tones.length];
-
-export function Stars({ n }: { n: number }) { return <span aria-label={`${n}/5`} style={{ color: "var(--amber)", letterSpacing: 1 }}>{"★".repeat(n)}<span style={{ color: "var(--chart-dim)" }}>{"★".repeat(5 - n)}</span></span>; }
 
 export function Delta({ v, suffix = "%" }: { v: number | null; suffix?: string }) {
   if (v == null) return null;
@@ -133,21 +126,11 @@ export function useAction() {
 }
 
 // ── Басқаруға тән бөлшектер ──
-/** Шағын сызықтық график (KPI карточкалары) */
-export function Spark({ values, tone = "blue", h = 32 }: { values: number[]; tone?: Tone; h?: number }) {
-  if (values.length < 2) return <div style={{ height: h }} />;
-  const max = Math.max(1, ...values), min = Math.min(0, ...values), w = 100;
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - 2 - ((v - min) / (max - min || 1)) * (h - 4)}`).join(" ");
-  return <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ width: "100%", height: h, display: "block" }} aria-hidden><polyline points={pts} fill="none" stroke={`var(--${tone})`} strokeWidth={1.75} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" /></svg>;
-}
 /** Үлес жолағы: міндеттеме / шек, воронка қадамы */
 export function Meter({ value, max, tone }: { value: number; max: number; tone?: Tone }) {
   const p = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const t = tone ?? (p >= 90 ? "red" : p >= 70 ? "amber" : "blue");
   return <div className="track" title={`${Math.round(p)}%`}><i style={{ width: `${p}%`, background: `var(--${t})` }} /></div>;
-}
-export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
-  return <div><span className="t-label">{label}</span><span className="t-num">{value}</span>{sub && <span className="t-cap c3">{sub}</span>}</div>;
 }
 
 /** Қауіпті әрекетті PIN-мен растау (Figma «Әрекетті растаңыз»): 6 таңба, қате болса — қалған әрекет, 3 қатеден соң 15 мин құлып */

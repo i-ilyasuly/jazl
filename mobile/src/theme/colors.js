@@ -56,46 +56,35 @@ const theme = {
     success: '#0F7A3D', successSoft: '#E3F5EA', warning: '#A04A00', warningSoft: '#FFF1DE', dDanger: RED.main, dangerSoft: RED.soft,
     accent: BRAND.main, accentSoft: BRAND.soft, dOnAccent: BRAND.on, accentInk: BRAND.ink, 
     successOnAccent: '#3DD68C', // таңдалған (қара) өлшемдегі «−31%»
-    promoTop: BLUE.main, promoTopSoft: BLUE.soft, onPromoTop: BLUE.on, // «ТОП» — ақылы орын: белгісі ашық көк фонда қою көк жазу (promoTopSoft + promoTop, Патша, 2026-12-26)
+    promoTop: BLUE.main, // «ТОП» — ақылы орын: белгісі ашық көк фонда қою көк жазу
     ringOk: RING.ok, ringMid: RING.mid, ringLow: RING.low, ringOkSoft: RING.okSoft, ringMidSoft: RING.midSoft, ringLowSoft: RING.lowSoft,
     banner: CELL, // басты беттегі ауыспалы блок («Қалай жұмыс істейді?»): бейтарап фон, жазуы ink
     bannerRail: OFF, // «Қалай жұмыс істейді?» блогындағы қосушы сызық пен сақинаның бос бөлігі: banner үстінде екі режимде де көрінеді
     // «Болат» слайды (Патша, 2026-12-27): жарық режимде ақ, түнгі режимде қара; жиегі тек түнде көрінеді
     steel: CELL, steelEdge: CELL, steelSub: '#55555B',
     photoTile: '#FFF1DE', // тағам мен кофе фотосының асты
-    green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D', greenStrong: '#15803D', onGreen: WHITE,
+    green: '#22C55E', greenSoft: '#E7F8EE', greenTrack: '#8BDFAA', redTrack: '#F3A1A8', greenInk: '#15803D',
     orange: '#F1592A', orangeSoft: '#FFF0E8', orangeInk: '#C2410C', hotInk: '#B33C0B', // hotInk — «Ыстық» әйнек белгісінің жазуы: градиентте анық оқылуы үшін сәл қоюлау
-    violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6', violetStrong: '#6B46E5',
+    violet: '#7C5CF2', violetSoft: '#F0ECFE', violetInk: '#5B3FD6',
     yellow: YELLOW.main, yellowSoft: YELLOW.soft, yellowInk: YELLOW.ink, star: STAR, glassStar: GLASS_STAR,
     red: RED.main, redSoft: RED.soft, heart: RED.heart,
     // Қосымша (айнымалысыз) түстер
     onAccent: WHITE, // қара / түсті фондағы мәтін (281 рет)
     black: BLACK, // Apple батырмасы (брендбук)
-    segment: CELL, // қойындылар (сегмент) жолағы
     track: OFF, // прогресс жолағы, бөлгіш
     fillAlt: '#E6E9F0', // жүктелу қаңқасы: ақ карточка орнында тұрады, бетте де, карточкада да көрінеді
-    fillWeak: '#F7F7F5', // көлем таңдауы (таңдалмаған)
     danger: RED.main, // жою әрекеті (белгіше, батырма)
     dangerText: RED.main,
     // басты беттегі промо слайд, профильдегі «Тіл» белгішесі
     teal: '#0F766E', // профиль «Қауіпсіздік» белгішесінің фоны
     visa: '#1A1F71', // Visa белгісінің фоны (брендбук; Figma 23 P2)
-    amber: '#F59E0B', // профиль «Medeo бонусы» белгішесі (Figma 06)
-    tileGrey: '#6B6B70', // профиль «Чектер», «Шарттар» белгішесі (қараңғыда #636368)
     radio: '#D4D4D0', // таңдалмаған радио/белгі жиегі (Figma 09 «Тіл таңдау»)
     telegram: '#0088CC', // Telegram батырмасы (Figma 09/10 ережесі: #2AABEE → #0088CC, 3,9:1)
-    googleBorder: '#747775', // Google батырмасының жиегі (Google брендбук; қараңғыда — line)
-    telegramBrand: '#2AABEE', // Telegram белгісі мен E4 сақинасы (брендбук)
     chev: '#9A9A9F', // тізімдегі › белгісі
-    photoPeach: '#F6EEE4', photoRose: '#FDE9D9', photoSand: '#FFF4D6', // фото жүктелгенше
-    hotCard: '#FEF5CA', // ақылы карточка фоны — Figma 02 «1г · А» (Патша 2026-12-11): «Ыстық» (сары), «ТОП» (көк)
     scrim: 'rgba(0,0,0,0.40)', // төменгі парақ астындағы күңгірт
     glassTint: 'rgba(255,255,255,0.72)', // шыны fallback (blur үстіндегі)
     glassTintThin: 'rgba(255,255,255,0.45)', // нағыз бұлдыр үстіндегі жұқа бояу
     glassFlat: 'rgba(255,255,255,0.94)', // Android жарық: blur-сыз жартылай мөлдір бет
-    // Навигация 2-раунд + Яндекс логикасындағы іздеу (Патша, 2026-12-10, Figma 02 «Навигация — 2-раунд»)
-    // tabPill — навигация көлеңкесі: Claude-тағыдай бейтарап сұр (6-раунд A, Патша 2026-12-14; бұрын #F0F0EC)
-    tabPill: '#F3F3F3', tabOff: '#9A9A9E', searchFill: '#E9E9E5',
     shadow: BLACK,
     // «Medeo бонусы» әмияны (883:14921): градиент 151,7°, 0 → 71,4%, белгі фоны — ақ 18%; түнгіде де дәл осы
     walletFrom: BRAND.walletFrom, walletTo: BRAND.walletTo, walletChip: 'rgba(255,255,255,0.18)',
@@ -108,44 +97,33 @@ const theme = {
     success: '#3DD68C', successSoft: '#0F2A1B', warning: '#FFB04D', warningSoft: '#33230D', dDanger: RED.night, dangerSoft: RED.nightSoft,
     accent: BRAND.night, accentSoft: BRAND.nightSoft, dOnAccent: BRAND.nightOn, accentInk: BRAND.night, 
     successOnAccent: '#0F7A3D',
-    promoTop: BLUE.night, promoTopSoft: BLUE.nightSoft, onPromoTop: BLUE.nightOn,
+    promoTop: BLUE.night,
     ringOk: RING.nightOk, ringMid: RING.nightMid, ringLow: RING.nightLow, ringOkSoft: RING.nightOkSoft, ringMidSoft: RING.nightMidSoft, ringLowSoft: RED.nightSoft,
     banner: NIGHT.tile,
     bannerRail: '#5A5A63',
     steel: BLACK, steelEdge: NIGHT.line, steelSub: '#C6C6CC',
     photoTile: NIGHT.tile, // бұрын қоңыр (warningSoft) — көмір сұрының үстінде лас көрінетін
-    green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158', greenStrong: '#30D158', onGreen: '#0E0E0F',
+    green: '#30D158', greenSoft: '#15301F', greenTrack: '#217A42', redTrack: '#853232', greenInk: '#30D158',
     orange: '#FF7A45', orangeSoft: '#3A2418', orangeInk: '#FF7A45', hotInk: '#FF7A45',
-    violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF', violetStrong: '#6B46E5',
+    violet: '#9D85FF', violetSoft: '#2A2240', violetInk: '#9D85FF',
     yellow: YELLOW.night, yellowSoft: YELLOW.nightSoft, yellowInk: YELLOW.night, star: GLASS_STAR, glassStar: GLASS_STAR,
     red: RED.night, redSoft: RED.nightSoft, heart: RED.night,
     // Қараңғы қосымша түстер: danger (#EF4444), chev/SMS (#636366), track (#383D3B), scrim — Figma-дан.
-    // segment, fillAlt, fillWeak, photo* — Figma қараңғы фреймдерінде айнымалысыз мәні жоқ: токен жүйесінен алынған (line/fill), Патшаға белгіленді.
     onAccent: WHITE,
     black: BLACK,
-    segment: '#2C2C2E',
     track: '#383D3B',
     fillAlt: '#2C2C2E',
-    fillWeak: '#222224',
     danger: RED.night,
     dangerText: RED.night,
-
     teal: '#0F766E',
     visa: '#1A1F71',
-    amber: '#F59E0B',
-    tileGrey: '#636368',
     radio: '#48484A',
     telegram: '#0088CC',
-    googleBorder: '#2C2C2E',
-    telegramBrand: '#2AABEE',
     chev: '#7C7C80', // контраст аудиті 2026-12-02: беттегі › белгісі ≥ 3:1 (бұрын 2,8)
-    photoPeach: '#2A2622', photoRose: '#2E2420', photoSand: '#2E2A1E',
-    hotCard: '#3A321A', // Figma 02/14/18 қараңғы кадрлары (2026-12-12)
     scrim: 'rgba(0,0,0,0.60)',
     glassTint: 'rgba(28,28,30,0.72)',
     glassTintThin: 'rgba(28,28,30,0.45)',
     glassFlat: 'rgba(28,28,30,0.94)',
-    tabPill: '#2E2E30', tabOff: '#8A8A8F', searchFill: '#323234',
     shadow: BLACK,
     walletFrom: BRAND.walletFrom, walletTo: BRAND.walletTo, walletChip: 'rgba(255,255,255,0.18)',
   },

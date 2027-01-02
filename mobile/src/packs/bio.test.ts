@@ -1,4 +1,6 @@
 // D-кезең (47-құжат №24): биометрия құпиясы SecureStore-ға бірінші сақталады, сәтсіз болса серверге жіберілмейді.
+import { enrollBio, hasBioSecret } from './bio';
+
 const mockPost = jest.fn();
 const mockSetItem = jest.fn();
 const mockDeleteItem = jest.fn();
@@ -36,8 +38,6 @@ jest.mock('./api', () => ({
   pinHeaders: () => (mockPinToken ? { 'X-Pin-Token': mockPinToken } : {}),
   setPinToken: jest.fn(),
 }));
-
-import { enrollBio, hasBioSecret } from './bio';
 
 describe('bio.ts (#24)', () => {
   beforeEach(() => {

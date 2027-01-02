@@ -7,13 +7,12 @@ Expo SDK 58 · React Native 0.88 · Expo Router · TypeScript strict · Reanimat
 
 | Бума | Мазмұны |
 |---|---|
-| `src/app/` | Экрандар (Expo Router). `(tabs)` — Басты, Карта, Пакеттерім, Профиль; `scanner`; `playground` — дизайн жүйесінің ойын алаңы |
+| `src/app/` | Экрандар (Expo Router). `(tabs)` — Басты, Таңдаулы, Пакеттерім, Профиль; `scanner` |
 | `src/theme/` | Токендер (түс — `colors.js`, Figma-да «Duet · Тақырып», қаріп Inter, бұрыш, аралық, қозғалыс), тақырып (жүйе / жарық / қараңғы) |
 | `src/ui/` | UI жиынтығы: Text, Icon, Pressable, Button, Card, List, Segmented, Chip, Field, Sheet, Toast, Skeleton, Glass, TabBar |
 | `src/i18n/` | Қазақша (кілт) → орысша сөздік, көпше түр; `figma-glossary.ru.json` — Figma RU экрандарының терминдері |
 | `src/api/` | API клиенті: нұсқа тақырыптары, 426, Bearer, бір мезгілде бір refresh, SecureStore |
 | `scripts/web-shots.mjs` | Web-экспорт скриншоттары (393×852, жарық/қараңғы) — тек орналасуды тексеру |
-| `scripts/e2e-web.mjs` | 1-кезең e2e (ескі сценарий; телефонмен кіру 2026-12-26 жойылды) |
 | `scripts/e2e-web-2.mjs` | 2-кезең e2e: басты бет (қонақ / пакеті бар), іздеу (санатпен), сұрыптау, ♥, карта (DATABASE_URL — пакет қосу үшін) |
 | `scripts/e2e-web-5.mjs` | 5–6-кезең e2e: Профиль және ішкі беттері, тіл/қала/тақырып, PIN, хабарландырулар, сыйлық (G1→G2→G3), чек, аккаунтты жою |
 | `scripts/e2e-features.mjs` | Қосымша мүмкіндіктерді (settings.features) сценарийге керек күйге қою: `e2e-web-2` — өшірулі (бөліп төлеу де), `e2e-web-5` мен `e2e-web-duet2` — қосулы күйін тексереді |
@@ -28,7 +27,7 @@ npm ci
 npm run typecheck && npx expo lint && npm test
 npx expo export --platform ios --platform android --output-dir dist-check   # нативті бандлдар жинала ма
 MEDEO_API_URL=http://localhost:8787 npm run test:live                       # нақты бэкендке қарсы
-npx expo export -p web --output-dir dist-web && node scripts/web-shots.mjs <бума> /profile /playground
+npx expo export -p web --output-dir dist-web && node scripts/web-shots.mjs <бума> /profile
 EXPO_PUBLIC_API_URL=http://<компьютер-IP>:8787 npx expo start               # әзірлеу (құрылғыда — development build)
 ```
 

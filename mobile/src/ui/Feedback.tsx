@@ -1,6 +1,6 @@
 // Кері байланыс: Toast (жоғарыдан түседі, 2.5 с, жоғары сырғытып жабуға болады) және Skeleton (1.2 с жылтыр; Reduce Motion — жай сұр).
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, FadeIn, makeMutable, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -124,5 +124,3 @@ export function Skeleton({ width = '100%', height, radius = 12, style }: { width
     </Animated.View>
   );
 }
-
-export function Spacer({ h = 0, w = 0 }: { h?: number; w?: number }) { return <View style={{ height: h, width: w }} />; }

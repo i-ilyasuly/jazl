@@ -1,10 +1,11 @@
 // E-кезең (47-құжат): №31, №34.5, №34.12 мобиль регрессия тесттері
 import fs from 'node:fs';
+import { timeUntilText } from './catalog/model';
+import { canRefund, type Pack } from './packs/api';
+
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-0000000000ee' }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api', () => ({ api: { get: jest.fn(), post: jest.fn() }, NetworkError: class extends Error {} }));
-import { timeUntilText } from './catalog/model';
-import { canRefund, type Pack } from './packs/api';
 
 const basePack = (over: Partial<Pack> = {}): Pack => ({
   id: 'p-1',

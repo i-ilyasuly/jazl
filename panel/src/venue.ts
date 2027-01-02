@@ -1,6 +1,6 @@
 // Мекеме деректері: түрлер (сервер: backend/src/routes/venue.ts), сұраулар, таңдалған мекеме, пішімдеу.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { api, ApiError, onForbidden, post, put, API_BASE, session } from "./api";
+import { api, ApiError, onForbidden, post, put } from "./api";
 import { getLang, L } from "./i18n";
 
 export type Role = "owner" | "manager" | "cashier";
@@ -155,8 +155,6 @@ export const V = {
   iikoDisconnect: (vid: string) => post(`/v1/venue/${vid}/iiko/disconnect`),
   pause: (vid: string, on: boolean) => post<{ paused: boolean; offers: number }>(`/v1/venue/${vid}/pause`, { on }),
 };
-export const apiBase = API_BASE;
-export const hasSession = () => !!session();
 
 // ── Деректі алу: беттер арасында кэш (бұрынғысы бірден көрінеді, жаңасы фонда келеді) ──
 const cache = new Map<string, unknown>();

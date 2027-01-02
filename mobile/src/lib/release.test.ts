@@ -1,5 +1,4 @@
 // H5 · K2 + S2 (2026-12-06): шығарылым баптауы — production жинағында демо режимі жоқ, сақтық көшірме жабық, биометрия аппаратқа байланған.
-/* eslint-disable @typescript-eslint/no-require-imports */
 const eas = require('../../eas.json');
 const app = require('../../app.json');
 

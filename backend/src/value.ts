@@ -22,4 +22,3 @@ export const unitPrice = (V: number, T: number) => (T > 0 ? Math.round(V / T) : 
 /** SQL нұсқасы (жиынтық есептерге): p — пакеттің бүркеншік аты */
 export const leftValueSql = (p = "p"): SQL =>
   sql.raw(`(${p}.value_total - floor(${p}.value_total::numeric * (${p}.units_total - ${p}.units_left) / greatest(${p}.units_total, 1)))::int`);
-export const unitPriceSql = (p = "p"): SQL => sql.raw(`round(${p}.value_total::numeric / greatest(${p}.units_total, 1))::int`);

@@ -1,12 +1,12 @@
 // Жарнама көзі (Патша, 2026-12-26): сілтемедегі код сақталып, алғашқы кіруде бір-ақ рет серверге кетеді
+import { Platform } from 'react-native';
+import { forgetSource, readInstallSource, rememberSource, sourceFromUrl, sourceHeaders } from './source';
+import { pathFromUrl } from './start';
+
 const mockStore: Record<string, string> = {};
 jest.mock('./prefs', () => ({ prefs: { get: async (k: string) => mockStore[k] ?? null, set: async (k: string, v: string) => { mockStore[k] = v; }, remove: async (k: string) => { delete mockStore[k]; } } }));
 const mockReferrer = jest.fn<Promise<string>, []>();
 jest.mock('expo-application', () => ({ getInstallReferrerAsync: () => mockReferrer(), nativeApplicationVersion: '1.0.0' }));
-
-import { Platform } from 'react-native';
-import { forgetSource, readInstallSource, rememberSource, sourceFromUrl, sourceHeaders } from './source';
-import { pathFromUrl } from './start';
 
 beforeEach(() => { for (const k of Object.keys(mockStore)) delete mockStore[k]; mockReferrer.mockReset(); Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true }); });
 afterEach(() => { jest.useRealTimers(); });

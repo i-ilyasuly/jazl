@@ -1,6 +1,6 @@
 // 1-кезең (46-құжат): мобильді регрессиялық тестілер — 1.1 (offer метадеректеріне сүйену), 1.3 (жапсырма 5 мин таймер және ескіру), 1.4 (PIN-ді телефон арқылы тастау), 1.7 (қала сүзгісі және басқа қала ескертуі).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 

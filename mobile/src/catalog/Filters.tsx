@@ -7,8 +7,8 @@
 // Duet 13 (Іздеу, 834:7706): SearchChip — түпнұсқа чип Duet түсінде (36, бұрыш 18, 13 Semi Bold; таңдалғаны — ink фон + сұрыптау белгісі);
 //   SortFilterSheet — «Сұрыптау және сүзгі» парағы v1-a (834:8307): тәсіл капсулалары, «Қазір ашық / Тек жеңілдікпен / Жеткізу бар»
 //   ауыстырғыштары, «Қашықтық» 500 м · 1 км · 3 км · Қала, «N ұсынысты көрсету». Барлық өлшем Figma × k.
-import { useContext, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useContext, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { currentLang, translate, useT, type Lang } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -21,27 +21,6 @@ import { sc } from '@/ui/scale';
 import { Text, TextScale } from '@/ui/Text';
 import { Toggle } from '@/ui/Toggle';
 import type { SortKey } from './model';
-
-// outline — беттегі чип: ақ + жұқа жиек (cellLine), таңдалғанда — ink.
-export function FilterChip({ label, on, onPress, icon, testID, outline }: { label: string; on: boolean; onPress: () => void; icon?: IconName; testID?: string; outline?: boolean }) {
-  const { c } = useTheme();
-  return (
-    <Pressable testID={testID} accessibilityRole="radio" aria-checked={on} aria-selected={on} feedback="selection" hitSlop={{ top: 5, bottom: 5 }} onPress={onPress}
-      style={[s.chip, { backgroundColor: on ? c.ink : c.surface }, outline ? { borderWidth: 1, borderColor: on ? c.ink : c.cellLine } : null]}>
-      {icon ? <Icon name={icon} size={16} color={on ? 'bg' : 'ink'} /> : null}
-      <Text size={14} weight={on ? 'semibold' : 'medium'} style={{ color: on ? c.bg : c.ink }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-export function ChipRow({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={label}
-      style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
-      {children}
-    </ScrollView>
-  );
-}
 
 export const SORT_LABEL: Record<SortKey, { chip: string; sheet: string }> = {
   relevance: { chip: 'Сәйкестігі', sheet: 'Сәйкестігі бойынша' },

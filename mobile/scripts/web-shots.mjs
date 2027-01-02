@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const out = process.argv[2] ?? 'shots';
-const routes = process.argv.slice(3).length ? process.argv.slice(3) : ['/', '/profile', '/playground'];
+const routes = process.argv.slice(3).length ? process.argv.slice(3) : ['/', '/profile'];
 const root = new URL('../dist-web/', import.meta.url).pathname;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ttf': 'font/ttf', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const srv = createServer(async (req, res) => {
@@ -29,8 +29,7 @@ for (const scheme of ['light', 'dark']) {
   page.on('pageerror', (e) => errs.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   for (const r of routes) {
-    // Ұзын бет (ойын алаңы): ScrollView веб-те ішінен айналады — толық түсіру үшін биік экран
-    await page.setViewportSize({ width: 393, height: r === '/playground' ? 3600 : 852 });
+    await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(`http://localhost:${port}${r}`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(600);
     const name = `${r === '/' ? 'home' : r.slice(1).replace(/\//g, '_')}-${scheme}`;

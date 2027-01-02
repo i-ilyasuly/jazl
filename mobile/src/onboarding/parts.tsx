@@ -6,20 +6,11 @@ import { View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { useT, type Lang } from '@/i18n';
-import { goBack } from '@/lib/nav';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fixed } from '@/theme/tokens';
-import { GlassButton } from '@/ui/Glass';
 import { Pressable } from '@/ui/Pressable';
 import { sc, usePageScale } from '@/ui/scale';
 import { Text } from '@/ui/Text';
-
-// Кіру беттеріндегі (телефон, код, Telegram) «артқа» — iOS 26 шыны дөңгелегі (35-құжат 1.2); күндіз — ақ дөңгелек (cell), сұрғылт бетте көрінеді.
-export function BackButton({ onPress, size = 40 }: { onPress?: () => void; size?: number }) {
-  const { t } = useT();
-  const { c, scheme } = useTheme();
-  return <GlassButton icon="back" tint={scheme === 'dark' ? undefined : c.cell} label={t('Артқа')} onPress={onPress ?? goBack} size={size} iconSize={size >= 44 ? 22 : 20} testID="auth-back" />;
-}
 
 /** Суреттердің барысы: өткені ақ, қазіргісі ms ішінде толады. ms = 0 — қозғалыссыз (Reduce Motion): қазіргісі бірден ақ */
 export function Segments({ at, of, ms, play }: { at: number; of: number; ms: number; play: number }) {

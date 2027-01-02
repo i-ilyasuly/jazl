@@ -8,8 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
-import type { ColorName, Role } from '@/theme/tokens';
-import { Icon } from './Icon';
+import type { Role } from '@/theme/tokens';
 import { Text, type TxtProps } from './Text';
 
 // ─── 2.1 Bouncy Accordion ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -29,15 +28,6 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
       <Animated.View style={[s.measure, inner]} onLayout={(e) => { const v = Math.ceil(e.nativeEvent.layout.height); if (v !== h) setH(v); }}>{children}</Animated.View>
     </Animated.View>
   );
-}
-
-// Ашылғанда жебе серіппемен 180°-қа бұрылады
-export function Chevron({ open, color = 'ink2', size = 18 }: { open: boolean; color?: ColorName; size?: number }) {
-  const reduce = useReducedMotion();
-  const r = useSharedValue(open ? 1 : 0);
-  useEffect(() => { r.set(reduce ? withTiming(open ? 1 : 0, { duration: 0 }) : withSpring(open ? 1 : 0, OPEN)); }, [open, reduce, r]);
-  const st = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.get() * 180}deg` }] }));
-  return <Animated.View style={st}><Icon name="chevDown" size={size} color={color} /></Animated.View>;
 }
 
 // ─── 2.2 Fade Component ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -162,26 +152,6 @@ export function SaveLabel({ state, title, doneTitle, color, role }: { state: 'id
         </>
       ) : <Text {...tx} style={{ color }}>{title}</Text>}
     </Animated.View>
-  );
-}
-
-// ─── 2.12 Rotating Placeholder ───────────────────────────────────────────────────────────────────────────────────────
-// Іздеу жолындағы мысал ауысып тұрады: ескісі жоғары жылжып ериді, жаңасы төменнен шығады (2,8 с сайын).
-export function RotatingHint({ items, prefix = '', size = 16, color = 'ink3', weight }: { items: string[]; prefix?: string; size?: TxtProps['size']; color?: ColorName; weight?: TxtProps['weight'] }) {
-  const reduce = useReducedMotion();
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (reduce || items.length < 2) return;
-    const id = setInterval(() => setI((x) => (x + 1) % items.length), 2800);
-    return () => clearInterval(id);
-  }, [reduce, items.length]);
-  const p = useSharedValue(1);
-  useEffect(() => { if (!reduce) { p.set(0); p.set(withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) })); } }, [i, reduce, p]);
-  const st = useAnimatedStyle(() => ({ opacity: p.get(), transform: [{ translateY: (1 - p.get()) * 10 }] }));
-  return (
-    <View style={{ flex: 1, overflow: 'hidden' }}>
-      <Animated.View style={st}><Text size={size} weight={weight} color={color} numberOfLines={1}>{prefix + (items[i] ?? '')}</Text></Animated.View>
-    </View>
   );
 }
 

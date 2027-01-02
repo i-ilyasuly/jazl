@@ -46,8 +46,6 @@ export type Weight = keyof typeof fonts;
  *  17 және кіші — берілген салмақ (Regular мәтін, Medium белгі, SemiBold батырма/жол атауы, Bold баға). */
 export const weightFor = (size: number, w: Weight): Weight => (size >= 20 && w !== 'regular' ? 'bold' : w);
 
-/** Мәтін шкаласы — 6 өлшем (Патша, 2026-12-02): 12 / 13 / 15 / 17 / 20 / 26; 30+ тек дисплей сандары. Text компоненті басқа өлшемді жақынына тартады (snapSize). */
-export const typeScale = [12, 13, 15, 17, 20, 26] as const;
 // Дисплей сандары (30+) — 5 өлшем: 30 / 34 / 40 / 48 / 64 (Патша, 2026-12-04: «шрифттерді біркелкі, стандартқа келтір»)
 const displayScale = [30, 34, 40, 48, 64] as const;
 export function snapSize(n: number): number {
@@ -79,8 +77,6 @@ export const roles = {
   button: { size: 16, lineHeight: 20, weight: 'semibold', tracking: -0.2 },
 } as const satisfies Record<string, { size: number; lineHeight: number; weight: Weight; tracking: number }>;
 export type Role = keyof typeof roles;
-/** Duet · Өлшем: радиус (sm 8 — белгі, md 12 — өріс, lg 16 — карточка, xl 24 — парақ, full — батырма) */
-export const dRadius = { sm: 8, md: 12, lg: 16, xl: 24, full: 999 } as const;
 
 /** Figma Inter «auto» жол биіктігі */
 export const lineHeightFor = (size: number) => Math.round(size * 1.21);
@@ -107,11 +103,4 @@ export const motion = {
   celebrate: { duration: 1000, bounce: 0.2 },
   skeleton: { period: 1500 },
   reduce: { duration: 150 },
-} as const;
-
-/** Көлеңкелер (Figma эффектілері) */
-export const shadows = {
-  tabBar: { offsetY: 8, blur: 24, opacity: 0.06 },
-  fab: { offsetY: 8, blur: 20, opacity: 0.18 },
-  card: { offsetY: 2, blur: 8, opacity: 0.04 },
 } as const;

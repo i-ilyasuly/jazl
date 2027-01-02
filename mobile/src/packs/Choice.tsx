@@ -75,5 +75,3 @@ export const choiceTitle = (ch: OfferChoice, lang: Lang) => content(lang, ch.tit
 /** Таңдаудың бір нұсқасы тілге қарай; табылмаса null (шақырушы қазақшасын көрсетеді) */
 export const choiceItem = (ch: OfferChoice | undefined, i: number, lang: Lang): string | null =>
   !ch || i < 0 ? null : content(lang, ch.items[i] ?? '', ch.itemsRu?.[i], ch.itemsEn?.[i]) || null;
-/** Шарттар жолы үшін: «Сырлы · Барбекю · …» */
-export const choiceItems = (ch: OfferChoice, lang: Lang) => ch.items.map((it, i) => choiceItem(ch, i, lang) ?? it).join(' · ');

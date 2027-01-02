@@ -11,7 +11,7 @@ import { fmtKm, type OfferVM } from '@/catalog/model';
 import { useT } from '@/i18n';
 import type { OfferContents } from '@/offer/contents';
 import { useTheme } from '@/theme/ThemeProvider';
-import { cardShadow, TILE_R } from '@/theme/tokens';
+import { TILE_R } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Collapse } from '@/ui/Motion';
 import { Pressable } from '@/ui/Pressable';

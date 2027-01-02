@@ -11,7 +11,7 @@
 //    жылжытамыз/масштабтаймыз немесе үстіне бөлек қабат жабамыз.
 import { BlurView } from 'expo-blur';
 import * as Device from 'expo-device';
-import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { useEffect, useState } from 'react';
@@ -86,14 +86,6 @@ export function Glass({ children, style, radius, interactive, blurTarget, tint, 
   );
 }
 
-// Бірнеше шыны элемент жақын тұрса, iOS 26-да бір «сұйық» материалға қосылады (Apple-дің GlassEffectContainer-і).
-// Басқа платформада — қарапайым View.
-export function GlassGroup({ children, style, spacing = 10 }: { children: ReactNode; style?: StyleProp<ViewStyle>; spacing?: number }) {
-  const solid = useReduceTransparency();
-  if (liquid && !solid) return <GlassContainer spacing={spacing} style={style}>{children}</GlassContainer>;
-  return <View style={style}>{children}</View>;
-}
-
 // Шыны жиегінің жарығы (тек fallback-та: нативті шыныда жүйе өзі салады) — жоғарғы шетте ақшыл жарқыл, айналасы жұқа сызық.
 function Rim({ radius, clear }: { radius: number; clear?: boolean }) {
   const { scheme } = useTheme();
@@ -131,28 +123,9 @@ export function GlassButton({ icon, label, onPress, testID, size = 44, iconSize 
   );
 }
 
-// Бірнеше әрекет бір капсулада (iOS 26 toolbar: «бөлісу · ♥»): бір шыны, ішінде 44×44 батырмалар.
-export function GlassPill({ items, style }: { items: { icon: IconName; label: string; onPress: () => void; testID?: string; render?: ReactNode; selected?: boolean }[]; style?: StyleProp<ViewStyle> }) {
-  const solid = useReduceTransparency();
-  const h = 44;
-  return (
-    <View style={[{ height: h, borderRadius: h / 2, flexDirection: 'row' }, liquid || solid ? null : s.shadow, style]}>
-      <Glass radius={h / 2} interactive style={StyleSheet.absoluteFill}>
-        {liquid || solid ? null : <Rim radius={h / 2} />}
-      </Glass>
-      {items.map((it) => (
-        <Pressable key={it.icon} testID={it.testID} accessibilityLabel={it.label} accessibilityState={it.selected != null ? { selected: it.selected } : undefined} onPress={it.onPress} hitSlop={4} scaleTo={liquid && !solid ? 1 : 0.9} style={s.seg}>
-          {it.render ?? <Icon name={it.icon} size={22} />}
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 export const hasLiquidGlass = liquid;
 
 const s = StyleSheet.create({
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   shadow: { boxShadow: `0 4px 20px ${alpha(fixed.black, 0.12)}` },
-  seg: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });
